@@ -23,6 +23,30 @@ function safeFormats(value) {
     .filter(Boolean))].sort();
 }
 
+function safeHttpUrl(value) {
+  const text = cleanString(value, 2000);
+  if (!text) return null;
+  try {
+    const parsed = new URL(text);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function boundedFactMap(value, { allowedKeys = null, maxEntries = 20, maxValueLength = 2000 } = {}) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const allowed = allowedKeys ? new Set(allowedKeys) : null;
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key]) => !allowed || allowed.has(key))
+    .slice(0, maxEntries)
+    .flatMap(([key, entry]) => {
+      const safeKey = cleanString(key, 100);
+      const safeValue = cleanString(entry, maxValueLength);
+      return safeKey && safeValue ? [[safeKey, safeValue]] : [];
+    }));
+}
+
 const REVIEWED_IDENTIFIER_POLICIES = Object.freeze([
   { source: 'imdb_id', scheme: 'imdb.title', target: 'work', strength: 'exclusive' },
   { source: 'bluray_product_id', scheme: 'bluray.product', target: 'edition', strength: 'exclusive' },
@@ -70,15 +94,32 @@ function buildEditionFacts(mapping) {
   const variant = mapping?.variant || {};
   const identifiers = mapping?.identifiers || {};
   const hints = mapping?.import_hints || {};
+  const raw = variant.raw_json && typeof variant.raw_json === 'object' ? variant.raw_json : {};
+  const pageMetadata = raw.page_metadata && typeof raw.page_metadata === 'object' ? raw.page_metadata : {};
+  const releaseDetails = pageMetadata.release_details && typeof pageMetadata.release_details === 'object'
+    ? pageMetadata.release_details
+    : {};
+  const technicalSpecs = boundedFactMap(pageMetadata.specs, {
+    allowedKeys: ['video', 'audio', 'subtitles', 'discs', 'digital', 'packaging', 'playback']
+  });
+  const providerRatings = boundedFactMap(pageMetadata.ratings, { maxEntries: 20, maxValueLength: 500 });
   return {
     edition_name: cleanString(variant.edition || hints.type_details?.edition),
-    release_date: cleanString(variant.raw_json?.physical_release_date, 10),
+    release_title: cleanString(pageMetadata.release_title, 500),
+    release_date: cleanString(raw.physical_release_date, 10),
     format_label: cleanString(variant.container || hints.format, 100),
     owned_formats: safeFormats(hints.owned_formats),
+    country: cleanString(pageMetadata.country, 120),
+    studio_label: cleanString(releaseDetails.studio, 500),
+    content_rating: cleanString(releaseDetails.rating, 100),
+    cover_url: safeHttpUrl(pageMetadata.cover_image_url || hints.poster_path),
+    source_url: safeHttpUrl(raw.canonical_url || raw.url || hints.type_details?.provider_external_url),
     runtime_minutes: Number.isInteger(Number(variant.runtime_minutes)) ? Number(variant.runtime_minutes) : null,
     resolution: cleanString(variant.resolution, 50),
     video_codec: cleanString(variant.video_codec, 50),
     audio_codec: cleanString(variant.audio_codec, 50),
+    technical_facts: technicalSpecs,
+    provider_ratings: providerRatings,
     identifiers: {
       asin: cleanString(identifiers.asin),
       bluray_content_id: cleanString(identifiers.bluray_content_id),
@@ -228,14 +269,21 @@ async function upsertReviewedBluRayOwnership({
   const editionResult = await db.query(
     `INSERT INTO collection_editions (
        space_id, library_id, work_id, source_provider, source_item_id,
-       edition_name, release_date, format_label, owned_formats, technical_facts,
+       edition_name, release_title, release_date, format_label, owned_formats,
+       country, studio_label, content_rating, cover_url, source_url, technical_facts,
        reviewed_at, reviewed_by
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::text[],$10::jsonb,$11,$12)
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::text[],$11,$12,$13,$14,$15,$16::jsonb,$17,$18)
      ON CONFLICT (space_id, library_id, source_provider, source_item_id) DO UPDATE SET
        edition_name = EXCLUDED.edition_name,
+       release_title = EXCLUDED.release_title,
        release_date = EXCLUDED.release_date,
        format_label = EXCLUDED.format_label,
        owned_formats = EXCLUDED.owned_formats,
+       country = EXCLUDED.country,
+       studio_label = EXCLUDED.studio_label,
+       content_rating = EXCLUDED.content_rating,
+       cover_url = EXCLUDED.cover_url,
+       source_url = EXCLUDED.source_url,
        technical_facts = EXCLUDED.technical_facts,
        reviewed_at = EXCLUDED.reviewed_at,
        reviewed_by = EXCLUDED.reviewed_by,
@@ -244,12 +292,14 @@ async function upsertReviewedBluRayOwnership({
      RETURNING id`,
     [
       spaceId, libraryId, workId, sourceProvider, sourceItemId,
-      facts.edition_name, facts.release_date, facts.format_label, facts.owned_formats,
+      facts.edition_name, facts.release_title, facts.release_date, facts.format_label, facts.owned_formats,
+      facts.country, facts.studio_label, facts.content_rating, facts.cover_url, facts.source_url,
       JSON.stringify({
         runtime_minutes: facts.runtime_minutes,
         resolution: facts.resolution,
         video_codec: facts.video_codec,
-        audio_codec: facts.audio_codec
+        audio_codec: facts.audio_codec,
+        ...facts.technical_facts
       }),
       reviewedAt, actorId
     ]

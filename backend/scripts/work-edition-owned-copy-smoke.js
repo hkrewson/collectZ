@@ -4,6 +4,7 @@ const assert = require('assert');
 const pool = require('../db/pool');
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const { buildBrowserCaptureMapping, applyBrowserCaptureMapping } = require('../services/browserCaptureMapping');
+const { listReviewedEditions } = require('../services/editionReadback');
 
 function fixtureMapping(usedAmount = 14.99) {
   return buildBrowserCaptureMapping({
@@ -24,12 +25,27 @@ function fixtureMapping(usedAmount = 14.99) {
       upc: '883929701223'
     },
     page_metadata: {
+      release_title: 'Dune 4K Blu-ray',
       edition: '4K Ultra HD + Blu-ray + Digital',
       media_format: '4K Ultra HD + Blu-ray + Digital',
-      release_details: { year: '2021', runtime: '155 minutes', release_date: 'January 11, 2022' },
+      country: 'United States',
+      cover_image_url: 'https://images.example.test/dune.jpg',
+      ratings: { blu_ray: '8.8', movie: '8.2' },
+      release_details: {
+        year: '2021',
+        studio: 'Warner Bros.',
+        runtime: '155 minutes',
+        rating: 'PG-13',
+        release_date: 'January 11, 2022'
+      },
       specs: {
         video: 'Codec: HEVC / H.265 Resolution: Native 4K (2160p) HDR: HDR10',
-        audio: 'English: Dolby Atmos'
+        audio: 'English: Dolby Atmos',
+        subtitles: 'English SDH, French, Spanish',
+        discs: '4K UHD, Blu-ray',
+        digital: 'Movies Anywhere',
+        packaging: 'Slipcover in original pressing',
+        playback: 'Region A'
       },
       pricing: { used: { amount: usedAmount, currency: 'USD', display: `$${usedAmount}` } }
     }
@@ -150,6 +166,49 @@ async function main() {
           { target_kind: 'edition', identifier_scheme: 'gs1.upc', resolution_strength: 'corroborating' },
           { target_kind: 'work', identifier_scheme: 'imdb.title', resolution_strength: 'exclusive' }
         ]);
+        const editionReadback = await client.query(
+          `SELECT release_title, country, studio_label, content_rating,
+                  cover_url, source_url, technical_facts
+             FROM collection_editions WHERE id = $1`,
+          [first.ownership.edition.id]
+        );
+        assert.deepStrictEqual(editionReadback.rows[0], {
+          release_title: 'Dune 4K Blu-ray',
+          country: 'United States',
+          studio_label: 'Warner Bros.',
+          content_rating: 'PG-13',
+          cover_url: 'https://images.example.test/dune.jpg',
+          source_url: 'https://www.blu-ray.com/movies/Dune-4K-Blu-ray/295838/',
+          technical_facts: {
+            runtime_minutes: 155,
+            resolution: 'Native 4K (2160p)',
+            video_codec: 'HEVC / H.265',
+            audio_codec: 'Dolby Atmos',
+            video: 'Codec: HEVC / H.265 Resolution: Native 4K (2160p) HDR: HDR10',
+            audio: 'English: Dolby Atmos',
+            subtitles: 'English SDH, French, Spanish',
+            discs: '4K UHD, Blu-ray',
+            digital: 'Movies Anywhere',
+            packaging: 'Slipcover in original pressing',
+            playback: 'Region A'
+          }
+        });
+        const observationReadback = await client.query(
+          `SELECT normalized_facts -> 'provider_ratings' AS provider_ratings
+             FROM edition_source_observations WHERE id = $1`,
+          [first.ownership.observation.id]
+        );
+        assert.deepStrictEqual(observationReadback.rows[0].provider_ratings, { blu_ray: '8.8', movie: '8.2' });
+        const reviewedEditions = await listReviewedEditions(client, {
+          mediaId: media.rows[0].id,
+          spaceId: Number(scope.space_id),
+          libraryId: Number(scope.library_id)
+        });
+        assert.strictEqual(reviewedEditions.length, 1);
+        assert.strictEqual(reviewedEditions[0].provider_item_id, '295838');
+        assert.strictEqual(reviewedEditions[0].identifiers.length, 6);
+        assert.deepStrictEqual(reviewedEditions[0].latest_source_evidence.ratings, { blu_ray: '8.8', movie: '8.2' });
+        assert.strictEqual(reviewedEditions[0].latest_source_evidence.legacy_variant_fallback, false);
 
         const conflictCapture = await client.query(
           `INSERT INTO capture_items (
@@ -216,7 +275,7 @@ async function main() {
         assert.deepStrictEqual(lifecycleCounts.rows[0], { works: 0, editions: 0, copies: 0, observations: 0, identifiers: 0 });
         report = {
           ok: true,
-          migration: 153,
+          migration: 155,
           compatibility_variant_count: 1,
           work_count: 1,
           edition_count: 1,
@@ -224,6 +283,7 @@ async function main() {
           unchanged_replay_observation_count: 1,
           changed_evidence_observation_count: 2,
           reviewed_identifier_count: 6,
+          reviewed_edition_metadata_parity: true,
           exclusive_identifier_collision_rolled_back: true,
           observations_retained_after_capture_cleanup: 2,
           authorized_work_lifecycle_cleanup: true,

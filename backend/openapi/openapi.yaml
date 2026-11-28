@@ -1177,6 +1177,66 @@
         "type": "object",
         "additionalProperties": true
       },
+      "ReviewedEditionIdentifier": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "target": { "type": "string", "enum": ["work", "edition"] },
+          "scheme": { "type": "string" },
+          "value": { "type": "string" },
+          "normalized_value": { "type": "string" },
+          "strength": { "type": "string", "enum": ["exclusive", "corroborating", "grouping"] },
+          "source_provider": { "type": "string" },
+          "last_seen_at": { "type": "string", "format": "date-time" }
+        },
+        "required": ["target", "scheme", "value", "normalized_value", "strength", "source_provider", "last_seen_at"]
+      },
+      "ReviewedEdition": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "provider": { "type": "string" },
+          "provider_item_id": { "type": "string" },
+          "edition_name": { "type": ["string", "null"] },
+          "release_title": { "type": ["string", "null"] },
+          "release_date": { "type": ["string", "null"], "format": "date" },
+          "format_label": { "type": ["string", "null"] },
+          "owned_formats": { "type": "array", "items": { "type": "string" } },
+          "country": { "type": ["string", "null"] },
+          "studio": { "type": ["string", "null"] },
+          "content_rating": { "type": ["string", "null"] },
+          "cover_url": { "type": ["string", "null"], "format": "uri" },
+          "source_url": { "type": ["string", "null"], "format": "uri" },
+          "technical_facts": { "type": "object", "additionalProperties": true },
+          "owned_copy_count": { "type": "integer", "minimum": 0 },
+          "ownership_statuses": { "type": "array", "items": { "type": "string" } },
+          "reviewed_at": { "type": "string", "format": "date-time" },
+          "identifiers": { "type": "array", "items": { "$ref": "#/components/schemas/ReviewedEditionIdentifier" } },
+          "latest_source_evidence": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "properties": {
+              "provider": { "type": "string" },
+              "provider_item_id": { "type": "string" },
+              "source_observed_at": { "type": ["string", "null"], "format": "date-time" },
+              "observed_at": { "type": ["string", "null"], "format": "date-time" },
+              "ratings": { "type": "object", "additionalProperties": { "type": "string" } },
+              "legacy_variant_fallback": { "type": "boolean" }
+            },
+            "required": ["provider", "provider_item_id", "source_observed_at", "observed_at", "ratings", "legacy_variant_fallback"]
+          }
+        },
+        "required": ["id", "provider", "provider_item_id", "edition_name", "release_title", "release_date", "format_label", "owned_formats", "country", "studio", "content_rating", "cover_url", "source_url", "technical_facts", "owned_copy_count", "ownership_statuses", "reviewed_at", "identifiers", "latest_source_evidence"]
+      },
+      "ReviewedEditionListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "editions": { "type": "array", "items": { "$ref": "#/components/schemas/ReviewedEdition" } }
+        },
+        "required": ["editions"]
+      },
       "BookOrbitEditionSummary": {
         "type": "object",
         "additionalProperties": false,
@@ -11893,6 +11953,38 @@
           },
           "404": {
             "description": "Media item not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/{id}/editions": {
+      "get": {
+        "tags": ["Media"],
+        "summary": "List reviewed native Editions for a media record",
+        "description": "Returns workspace-scoped reviewed Edition current state, correctly scoped reviewed identifiers, Owned Copy counts, and latest provider-rating evidence. Raw capture payloads, actors, idempotency keys, and internal provenance links are omitted.",
+        "security": [
+          { "cookieSession": [] },
+          { "bearerAuth": [] }
+        ],
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reviewed Editions attached to this Work",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReviewedEditionListResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "Media item not found in the active scope",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Error" }

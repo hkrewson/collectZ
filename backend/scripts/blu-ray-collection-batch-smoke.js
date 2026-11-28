@@ -247,7 +247,7 @@ async function main() {
       JSON.stringify(
         {
           ok: true,
-          migration: 153,
+          migration: 155,
           batch_idempotent: true,
           duplicate_page_safe: true,
           hidden_child_rows: true,

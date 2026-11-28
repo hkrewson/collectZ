@@ -910,6 +910,158 @@ function MergeEvidenceSection({
   );
 }
 
+function ReviewedEditionReadback({ editions = [] }) {
+  const [activeTab, setActiveTab] = useState('editions');
+  const [selectedId, setSelectedId] = useState(editions[0]?.id || null);
+  const selected = editions.find((edition) => edition.id === selectedId) || editions[0];
+  if (!selected) return null;
+  const technicalFacts = selected.technical_facts && typeof selected.technical_facts === 'object' ? selected.technical_facts : {};
+  const technicalLabels = {
+    runtime_minutes: 'Runtime',
+    resolution: 'Resolution',
+    video_codec: 'Video codec',
+    audio_codec: 'Audio codec',
+    video: 'Video',
+    audio: 'Audio',
+    subtitles: 'Subtitles',
+    discs: 'Discs',
+    digital: 'Digital',
+    packaging: 'Packaging',
+    playback: 'Playback / region'
+  };
+  const identifiers = Array.isArray(selected.identifiers) ? selected.identifiers : [];
+  const ratings =
+    selected.latest_source_evidence?.ratings && typeof selected.latest_source_evidence.ratings === 'object'
+      ? selected.latest_source_evidence.ratings
+      : {};
+  const tabButton = (key, label) => (
+    <button
+      type="button"
+      className={cx(
+        'border-b-2 px-0 py-2 text-sm transition-colors',
+        activeTab === key ? 'border-brand text-ink' : 'border-transparent text-dim hover:text-ink'
+      )}
+      onClick={() => setActiveTab(key)}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="space-y-4" data-testid="reviewed-edition-readback">
+      {editions.length > 1 ? (
+        <div className="flex flex-wrap gap-2">
+          {editions.map((edition) => (
+            <button
+              key={edition.id}
+              type="button"
+              className={cx('btn-secondary btn-sm', edition.id === selected.id && 'border-brand text-ink')}
+              onClick={() => setSelectedId(edition.id)}
+            >
+              {edition.edition_name || edition.release_title || `Edition ${edition.provider_item_id}`}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="flex gap-5 border-b border-edge/70">
+        {tabButton('editions', 'Edition')}
+        {tabButton('technical', 'Technical')}
+        {tabButton('source', 'Source')}
+      </div>
+      {activeTab === 'editions' ? (
+        <div className="grid gap-4 sm:grid-cols-[120px_minmax(0,1fr)]">
+          {selected.cover_url ? (
+            <img
+              src={posterUrl(selected.cover_url)}
+              alt={`${selected.release_title || selected.edition_name || 'Edition'} cover`}
+              className="aspect-[2/3] w-[120px] rounded-lg border border-edge object-cover"
+            />
+          ) : null}
+          <div className="space-y-2">
+            <p className="text-base font-medium text-ink">{selected.release_title || selected.edition_name || 'Reviewed edition'}</p>
+            {selected.release_title && selected.edition_name && selected.release_title !== selected.edition_name ? (
+              <p className="text-sm text-dim">{selected.edition_name}</p>
+            ) : null}
+            <p className="text-sm text-ghost">
+              {[selected.format_label, selected.country, selected.release_date ? String(selected.release_date).slice(0, 10) : null]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+            <p className="text-sm text-ghost">
+              {[selected.studio, selected.content_rating, selected.owned_copy_count ? `${selected.owned_copy_count} owned copy` : null]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+            {selected.source_url ? (
+              <a
+                href={selected.source_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 text-sm text-brand-300 hover:text-ink"
+              >
+                <Icons.Link /> Open edition source
+              </a>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      {activeTab === 'technical' ? (
+        <div className="grid gap-3 md:grid-cols-2">
+          {Object.entries(technicalFacts)
+            .filter(([, value]) => value !== null && value !== undefined && String(value).trim())
+            .map(([key, value]) => (
+              <div key={key} className="border-b border-edge/60 pb-2">
+                <p className="label">{technicalLabels[key] || key.replace(/_/g, ' ')}</p>
+                <p className="mt-1 text-sm text-dim">{key === 'runtime_minutes' ? `${value} min` : String(value)}</p>
+              </div>
+            ))}
+          {Object.keys(technicalFacts).length === 0 ? <p className="text-sm text-ghost">No reviewed technical facts yet.</p> : null}
+        </div>
+      ) : null}
+      {activeTab === 'source' ? (
+        <div className="space-y-5">
+          <div>
+            <p className="label mb-2">Reviewed identifiers</p>
+            {identifiers.length > 0 ? (
+              <div className="grid gap-2 md:grid-cols-2">
+                {identifiers.map((identifier) => (
+                  <div
+                    key={`${identifier.target}:${identifier.scheme}:${identifier.normalized_value}`}
+                    className="border-b border-edge/60 pb-2"
+                  >
+                    <p className="text-xs uppercase tracking-wide text-ghost">
+                      {identifier.scheme} · {identifier.target}
+                    </p>
+                    <p className="mt-1 break-all font-mono text-sm text-ink">{identifier.value}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-ghost">No reviewed identifiers yet.</p>
+            )}
+          </div>
+          <div>
+            <p className="label mb-2">Provider rating evidence</p>
+            {Object.keys(ratings).length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(ratings).map(([name, value]) => (
+                  <span key={name} className="badge badge-muted">
+                    {name.replace(/_/g, ' ')}: {String(value)}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-ghost">No source rating evidence supplied.</p>
+            )}
+            <p className="mt-2 text-xs text-ghost">
+              Source ratings are evidence from {selected.provider}; they do not replace your rating.
+            </p>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function MediaDetail({
   item,
   onClose,
@@ -924,6 +1076,7 @@ function MediaDetail({
   canWritePlex = false
 }) {
   const [variants, setVariants] = useState([]);
+  const [reviewedEditions, setReviewedEditions] = useState([]);
   const [variantLoading, setVariantLoading] = useState(false);
   const [mergeDetails, setMergeDetails] = useState(null);
   const [mergeDetailsLoading, setMergeDetailsLoading] = useState(false);
@@ -1905,6 +2058,7 @@ function MediaDetail({
     if (!item?.id) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setVariants([]);
+      setReviewedEditions([]);
       setVariantLoading(false);
       setMergeDetails(null);
       setMergeDetailsLoading(false);
@@ -1954,6 +2108,17 @@ function MediaDetail({
       .finally(() => {
         if (active) setVariantLoading(false);
       });
+    if (item.media_type === 'movie') {
+      apiCall('get', `/media/${item.id}/editions`)
+        .then((payload) => {
+          if (active) setReviewedEditions(Array.isArray(payload?.editions) ? payload.editions : []);
+        })
+        .catch(() => {
+          if (active) setReviewedEditions([]);
+        });
+    } else {
+      setReviewedEditions([]);
+    }
     return () => {
       active = false;
     };
@@ -3239,11 +3404,11 @@ function MediaDetail({
                 <div>
                   <p className="label mb-2">{item.media_type === 'tv_series' ? 'Seasons' : 'Editions'}</p>
                   {variantLoading && <p className="text-sm text-ghost">Loading variants…</p>}
-                  {!variantLoading && variants.length === 0 && (
+                  {!variantLoading && variants.length === 0 && reviewedEditions.length === 0 && (
                     <p className="text-sm text-ghost">{item.media_type === 'tv_series' ? 'No season data yet' : 'No edition data yet'}</p>
                   )}
                   {!variantLoading &&
-                    variants.length > 0 &&
+                    (variants.length > 0 || (item.media_type === 'movie' && reviewedEditions.length > 0)) &&
                     (item.media_type === 'tv_series' ? (
                       <div className="space-y-4">
                         <div className="overflow-x-auto no-scrollbar border-b border-edge/70">
@@ -3376,6 +3541,8 @@ function MediaDetail({
                             );
                           })()}
                       </div>
+                    ) : item.media_type === 'movie' && reviewedEditions.length > 0 ? (
+                      <ReviewedEditionReadback editions={reviewedEditions} />
                     ) : (
                       <div className="space-y-2">
                         {variants

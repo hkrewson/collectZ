@@ -9935,19 +9935,27 @@ results.push(run('blu-ray browser captures map structured release evidence witho
       upc: '883929701223'
     },
     page_metadata: {
+      release_title: 'Dune 4K Blu-ray',
       edition: '4K Ultra HD + Blu-ray + Digital',
       media_format: '4K Ultra HD + Blu-ray + Digital',
+      country: 'United States',
       cover_image_url: 'https://images.example.test/dune.jpg',
       trailer_url: 'https://video.example.test/dune.mp4',
       release_details: {
         year: '2021',
+        studio: 'Warner Bros.',
         runtime: '155 minutes',
+        rating: 'PG-13',
         release_date: 'January 11, 2022'
       },
       specs: {
         video: 'Codec: HEVC / H.265 Resolution: Native 4K (2160p) HDR: HDR10',
-        audio: 'English: Dolby Atmos'
+        audio: 'English: Dolby Atmos',
+        subtitles: 'English SDH, French, Spanish',
+        packaging: 'Slipcover in original pressing',
+        price: '$29.99'
       },
+      ratings: { blu_ray: '8.8', movie: '8.2' },
       pricing: {
         used: {
           amount: 14.99,
@@ -9975,7 +9983,21 @@ results.push(run('blu-ray browser captures map structured release evidence witho
   assert.deepStrictEqual(mapping.review_plan.map((entry) => entry.key), ['work', 'edition', 'owned_copy']);
   const editionFacts = buildEditionFacts(mapping);
   assert.strictEqual(editionFacts.edition_name, '4K Ultra HD + Blu-ray + Digital');
+  assert.strictEqual(editionFacts.release_title, 'Dune 4K Blu-ray');
   assert.strictEqual(editionFacts.release_date, '2022-01-11');
+  assert.strictEqual(editionFacts.country, 'United States');
+  assert.strictEqual(editionFacts.studio_label, 'Warner Bros.');
+  assert.strictEqual(editionFacts.content_rating, 'PG-13');
+  assert.strictEqual(editionFacts.cover_url, 'https://images.example.test/dune.jpg');
+  assert.strictEqual(editionFacts.source_url, 'https://www.blu-ray.com/movies/Dune-4K-Blu-ray/295838/');
+  assert.deepStrictEqual(editionFacts.technical_facts, {
+    video: 'Codec: HEVC / H.265 Resolution: Native 4K (2160p) HDR: HDR10',
+    audio: 'English: Dolby Atmos',
+    subtitles: 'English SDH, French, Spanish',
+    packaging: 'Slipcover in original pressing'
+  });
+  assert.deepStrictEqual(editionFacts.provider_ratings, { blu_ray: '8.8', movie: '8.2' });
+  assert.ok(!Object.prototype.hasOwnProperty.call(editionFacts.technical_facts, 'price'));
   assert.deepStrictEqual(editionFacts.owned_formats, ['bluray', 'digital', 'uhd']);
   assert.strictEqual(fingerprintEditionFacts(editionFacts), fingerprintEditionFacts({ ...editionFacts }));
   assert.deepStrictEqual(formatsFromBlurayLabel('UHD/BD Combo + Digital HD'), ['bluray', 'uhd', 'digital']);

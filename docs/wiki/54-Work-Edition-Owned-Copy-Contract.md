@@ -25,6 +25,7 @@ CollectZ must distinguish a creative title from a market release and from the ph
 7. The runtime can read or write the new records only inside an authorized exact-library database transaction.
 8. Deleting a converted Capture Inbox receipt retains its Edition Source Observation and clears only the receipt pointer. Direct observation mutation/deletion remains forbidden; an authorized Work/Edition deletion may remove dependent evidence through the normal cascade.
 9. Apply promotes supported reviewed identifiers atomically: IMDb title ID to the Work; Blu-ray product, content, global grouping, UPC/EAN, and ASIN values to the Edition. Strong cross-target collisions reject the item; corroborating values may be shared.
+10. Apply promotes reliable exact-release current state to the Edition: release title/date, format, country, studio label, content rating, cover/source links, and bounded video/audio/subtitle/disc/digital/packaging/playback facts. Provider ratings remain source-specific observation evidence and never replace Work or user ratings.
 
 ## Collection batch invariants
 
@@ -47,13 +48,13 @@ CollectZ must distinguish a creative title from a market release and from the ph
 
 ## Review and compatibility behavior
 
-Before import, the Capture Inbox names the Work, Edition, and Owned Copy outcomes in plain language. After import, the API returns their public UUIDs and whether each record was created or reused. Existing title, owned-format, physical-variant, metadata, cover, trailer, and valuation mapping continues unchanged.
+Before import, the Capture Inbox names the Work, Edition, and Owned Copy outcomes in plain language. After import, the API returns their public UUIDs and whether each record was created or reused. The scoped Edition read API and movie drawer expose reviewed current Edition facts, correctly scoped identifiers, Owned Copy counts, and latest provider-rating evidence without returning raw captures or actor/internal idempotency data. Existing title, owned-format, physical-variant, metadata, cover, trailer, and valuation mapping continues unchanged.
 
 ## Deferred program scope
 
 - Multiple copies of one Edition outside distinct reviewed capture receipts.
 - Wishlist, ordered, loaned, for-sale, and rented status mapping.
-- Edition editing, upgrade discovery, price history, alerts, and Plex watched-state propagation.
+- Edition editing, upgrade discovery, price/rating history, alerts, and Plex watched-state propagation.
 - Backfill or automatic splitting of existing `media_variants`.
 - Work sharing across libraries or adoption by books, games, audio, comics, or other providers.
 - Removal of compatibility projections.

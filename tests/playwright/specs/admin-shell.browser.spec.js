@@ -1139,13 +1139,26 @@ test.describe('admin shell browser regressions', () => {
               upc: String(suffix).slice(-12)
             },
             page_metadata: {
+              release_title: `${browserCaptureTitle} 4K Blu-ray`,
               edition: '4K Ultra HD + Blu-ray + Digital',
               media_format: '4K Ultra HD + Blu-ray + Digital',
+              country: 'United States',
+              cover_image_url: 'https://images.example.test/playwright-edition.jpg',
               release_details: {
                 year: '2021',
+                studio: 'Playwright Studio',
                 runtime: '155 minutes',
+                rating: 'PG-13',
                 release_date: 'January 11, 2022'
               },
+              specs: {
+                video: 'Native 4K HDR10',
+                audio: 'English Dolby Atmos',
+                subtitles: 'English SDH',
+                packaging: 'SteelBook',
+                playback: 'Region A'
+              },
+              ratings: { blu_ray: '9.1', movie: '8.4' },
               pricing: {
                 used: {
                   amount: 14.99,
@@ -1353,6 +1366,38 @@ test.describe('admin shell browser regressions', () => {
       );
       expect(browserImportPayload?.mapping?.ownership?.observation?.created).toBe(true);
       await page.unroute(`**/api/capture-items/${browserCaptureId}/import-match`);
+      const editionResponse = await requestContext.get(`/api/media/${browserCaptureMediaId}/editions`);
+      expect(editionResponse.ok()).toBeTruthy();
+      const editionPayload = await editionResponse.json();
+      expect(editionPayload?.editions).toHaveLength(1);
+      expect(editionPayload.editions[0]).toEqual(
+        expect.objectContaining({
+          release_title: `${browserCaptureTitle} 4K Blu-ray`,
+          country: 'United States',
+          studio: 'Playwright Studio',
+          content_rating: 'PG-13'
+        })
+      );
+      expect(editionPayload.editions[0].technical_facts.packaging).toBe('SteelBook');
+      expect(editionPayload.editions[0].latest_source_evidence.ratings).toEqual({ blu_ray: '9.1', movie: '8.4' });
+      const editionUiResponse = page.waitForResponse(
+        (response) => response.url().includes(`/api/media/${browserCaptureMediaId}/editions`) && response.request().method() === 'GET'
+      );
+      await page.goto('/dashboard?tab=library-movies');
+      await page.getByPlaceholder('Search title, creator, or identifier…').fill(browserCaptureTitle);
+      const browserMediaCard = page.locator('article').filter({ hasText: browserCaptureTitle }).first();
+      await expect(browserMediaCard).toBeVisible();
+      await browserMediaCard.click();
+      expect((await editionUiResponse).ok()).toBeTruthy();
+      const reviewedEdition = page.getByTestId('reviewed-edition-readback');
+      await expect(reviewedEdition).toContainText(`${browserCaptureTitle} 4K Blu-ray`);
+      await expect(reviewedEdition).toContainText('Playwright Studio');
+      await reviewedEdition.getByRole('button', { name: 'Technical', exact: true }).click();
+      await expect(reviewedEdition).toContainText('SteelBook');
+      await reviewedEdition.getByRole('button', { name: 'Source', exact: true }).click();
+      await expect(reviewedEdition).toContainText('bluray.product · edition');
+      await expect(reviewedEdition).toContainText('blu ray: 9.1');
+      await page.goto('/dashboard?tab=library-capture');
       const replayConflictReview = page.getByLabel('Replay conflict review').first();
       const replayReason = page.getByLabel('Capture review reasons').filter({ hasText: 'Replay conflict' }).first();
       await expect(replayReason).toBeVisible();

@@ -4,14 +4,55 @@ This roadmap converts product direction into implementation milestones with acce
 
 Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file stays focused on numbered milestones and the work that has already been selected for release planning.
 
-The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, and staged row-level security milestones, the `3.29.0` through `3.29.12` reliability and provider-observation milestones, and `3.30.0` BookOrbit edition provenance are complete and hosted-certified. `3.31.0` begins the broader Work/Edition/Owned Copy program, `3.31.1` establishes authenticated collection traversal and batch receipts, `3.31.2` makes those receipts reviewable and actionable with exact-product edition enrichment, `3.31.3` makes partial enrichment honest and recoverable, `3.31.4` closes deterministic format parsing and extension-worker traversal gaps found by live collection intake, `3.31.5` keeps traversal and incremental review lifecycle boundaries honest, and `3.31.6` promotes reviewed identifiers onto their correct Work or Edition.
+The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, and staged row-level security milestones, the `3.29.0` through `3.29.12` reliability and provider-observation milestones, and `3.30.0` BookOrbit edition provenance are complete and hosted-certified. `3.31.0` begins the broader Work/Edition/Owned Copy program, `3.31.1` establishes authenticated collection traversal and batch receipts, `3.31.2` makes those receipts reviewable and actionable with exact-product edition enrichment, `3.31.3` makes partial enrichment honest and recoverable, `3.31.4` closes deterministic format parsing and extension-worker traversal gaps found by live collection intake, `3.31.5` keeps traversal and incremental review lifecycle boundaries honest, `3.31.6` promotes reviewed identifiers onto their correct Work or Edition, and `3.31.7` promotes reliable reviewed Blu-ray release facts into native Edition readback.
+
+---
+
+## 3.31.7 — Blu-ray Edition Metadata Parity
+
+**Goal:** Preserve reliable reviewed Blu-ray release metadata on the native Edition and expose it after Apply without flattening edition-specific facts onto the Work.
+**Status:** Complete locally; hosted certification pending an authorized push.
+
+### Selected scope
+
+- Persist reviewed release title, country, studio label, content rating, cover, source link, and bounded technical/specification facts on the exact Edition.
+- Keep provider ratings as source-specific immutable observation evidence rather than canonical Work ratings or a premature rating-history model.
+- Backfill existing exact Blu-ray Editions from their matching compatibility variant without guessing across editions.
+- Add a workspace-scoped Edition read API and use it for post-Apply Editions, Technical, and Source review in the media drawer.
+- Version CollectZ `3.31.7`; browser companion `0.3.2` remains compatible and unchanged.
+
+### Acceptance criteria
+
+- A reviewed Apply stores the reliable release and technical facts already visible before Apply on the exact Edition.
+- Canonical reviewed identifiers remain visible at Work or Edition scope; captured provider ratings remain visibly labeled source evidence.
+- Existing reviewed Blu-ray Editions recover only facts from an exact provider/product variant match.
+- Post-Apply movie details show the Edition cover, release facts, technical specifications, identifiers, provider ratings, and source link.
+- RLS, migration/init parity, retained-data backfill, runtime Apply, browser readback, and release gates agree.
+
+### Milestone boundary
+
+This slice closes current-state metadata parity for the existing reviewed Blu-ray intake. It does not add price or rating history, Wishlist/Ordered/Loaned status mapping, notifications, Plex watched-state propagation, provider crawling, or upgrade discovery.
+
+### 3.31.7 implementation and version closeout checkpoint
+
+- **Roadmap slice:** `3.31.7 — Blu-ray Edition Metadata Parity` is complete locally.
+- **Project docs/checklists used:** `AGENTS.md`; `docs/wiki/07-Release-Roadmap.md`; `docs/wiki/08-Backlog.md`; `docs/wiki/10-CI-CD-and-Registry-Deploy.md`; `docs/wiki/17-Release-Go-No-Go-Checklist.md`; `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`; `docs/releases/v3.31.7.md`.
+- **Verified facts:** reviewed Blu-ray Apply now persists release title/date, country, studio label, content rating, cover/source links, bounded technical facts, and provider-rating evidence on the exact Edition or its immutable observation. Edition readback returns current Edition facts, Owned Copy counts, correctly scoped identifiers, and latest provider-rating evidence without exposing raw capture payloads, actors, or internal idempotency data. The retained canonical database currently contains `23` Blu-ray Editions; all `23` have exact-match release title, country, studio, cover, and source data after the conservative backfill.
+- **Inference:** exact provider/product compatibility variants are sufficiently specific for the bounded migration `155` backfill. Rows without that exact relationship must remain unchanged rather than borrowing facts from another release; the migration and service enforce that boundary.
+- **Runtime verification used:** rebuilt and recreated the canonical `collectz-private` stack in place on port `3201`; applied migrations `154` and `155`; verified healthy application/frontend/backend/build `3.31.7`; confirmed Help > Releases serves `3.31.7` first; ran reviewed Apply/replay, Edition API projection, identifier/rating readback, authorized media/capture deletion lifecycle, retained-data backfill, platform boundary, and browser drawer verification against the running stack.
+- **CI/checks run:** standard local release gate; backend unit (`391` source assertions plus `57` maintained Node tests); frontend unit (`10`); OpenAPI; changed-file ESLint/Prettier; frontend production build; zero-finding backend/frontend production dependency audits; fresh-install migration authority through `155`; retained `154 -> 155` migration/restore rehearsal; identity-upgrade certification; runtime-role certification (`32/32`); external-identity certification (`21`); control-plane runtime authority (`5/5`); workspace ownership (`88` tables, `368` routes, `12` execution paths); Work/Edition/Owned Copy, Blu-ray batch, Edition HTTP, platform boundary, Help > Releases, and Core RBAC checks; maintained Core browser regression (`57` passed, `6` edition-expected skips); observability evidence (`9/9`); canonical health; secret-pattern inspection; and diff hygiene.
+- **Blocked/unverified:** the canonical local development stack intentionally uses development cookie settings, so the secure-cookie Compose-smoke subcheck remains CI-only. The maintained local Core runtime helper creates an isolated Compose project and volume, which project policy forbids without explicit authorization; current Core `runtime-smoke`, `compose-smoke`, `secret-scan`, and `image-security-and-sbom` therefore remain hosted-CI gates for this version. The user-confirmed hosted workflows apply to `3.31.6`, not this unpushed `3.31.7` commit.
+- **Files changed:** additive Edition metadata and exact-match backfill migrations; reviewed apply and Edition readback services; actor-authorized media/capture deletion lifecycle; Edition API/OpenAPI contract; movie drawer Edition/Technical/Source review; focused unit, HTTP, database, and browser coverage; workspace ownership contract; Work/Edition documentation; CollectZ `3.31.7` manifests, release note/feed, roadmap/backlog; and refreshed migration, identity, runtime-role, external-identity, control-plane, dependency, observability, quality, and preflight evidence.
+- **Risks or follow-ups:** provider ratings remain latest immutable source evidence, not user ratings or normalized history. Price history, non-owned collection states, notifications, Plex propagation, provider crawling, and upgrade discovery remain separate roadmap work. The older non-canonical `collectz` Compose project still exists and must not be mistaken for the canonical development stack.
+- **What remains in the milestone:** no local implementation remains. Hosted certification and publication require an authorized push of `main` followed by the hosted release gates.
+- **Recommended commit message:** `release: ship v3.31.7 Blu-ray Edition metadata parity`.
 
 ---
 
 ## 3.31.6 — Reviewed Work and Edition Identifier Registry
 
 **Goal:** Make reviewed product and title identifiers first-class, correctly scoped identity records instead of leaving them only in observation JSON and compatibility fields.
-**Status:** Complete locally; hosted certification awaits an authorized push.
+**Status:** Complete and hosted-certified.
 
 ### Selected scope
 

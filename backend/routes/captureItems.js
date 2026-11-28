@@ -1541,10 +1541,20 @@ router.delete('/capture-items/:id', asyncHandler(async (req, res) => {
   if (!Number.isInteger(id) || id <= 0) return res.status(404).json({ error: 'Capture item not found.' });
 
   const scopeContext = resolveScopeContext(req);
-  const params = [];
-  const where = buildScopedWhere(params, scopeContext, id);
-  const result = await pool.query(`DELETE FROM capture_items ${where} RETURNING id, title, capture_type, space_id, library_id`, params);
-  const deleted = result.rows[0];
+  const deleted = await withAuthorizedScopeTransaction(
+    pool,
+    { spaceId: scopeContext.spaceId, libraryId: scopeContext.libraryId || null },
+    req.user.id,
+    async (client) => {
+      const params = [];
+      const where = buildScopedWhere(params, scopeContext, id);
+      const result = await client.query(
+        `DELETE FROM capture_items ${where} RETURNING id, title, capture_type, space_id, library_id`,
+        params
+      );
+      return result.rows[0] || null;
+    }
+  );
   if (!deleted) return res.status(404).json({ error: 'Capture item not found.' });
 
   await logActivity(req, 'capture.delete', 'capture_item', deleted.id, {

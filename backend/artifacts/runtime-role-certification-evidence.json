@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-11-28T07:13:55.786Z",
+  "generated_at": "2026-11-28T15:50:53.661Z",
   "certification": "runtime-role",
-  "latest_migration": 153,
-  "legacy_baseline": 152,
+  "latest_migration": 155,
+  "legacy_baseline": 154,
   "runtime_role": "ephemeral (redacted)",
   "provisioning_inventory": {
     "contractVersion": 1,
@@ -95,15 +95,15 @@
     "brokerMappingCount": 1
   },
   "runtime_authority": {
-    "generatedAt": "2026-11-28T07:13:56.447Z",
+    "generatedAt": "2026-11-28T15:50:54.638Z",
     "status": "passed",
     "certificationMode": "migration_built_runtime_authority",
     "authority": {
       "source": "append_only_migration_chain",
       "databaseOrigin": "empty_database",
-      "expectedMigrationVersion": 153,
-      "appliedMigrationVersion": 153,
-      "appliedMigrationCount": 153,
+      "expectedMigrationVersion": 155,
+      "appliedMigrationVersion": 155,
+      "appliedMigrationCount": 155,
       "everyMigrationApplied": true
     },
     "runtime": {
@@ -131,14 +131,14 @@
       {
         "id": "migration_chain_reaches_expected_version",
         "pass": true,
-        "expected": 153,
-        "actual": 153
+        "expected": 155,
+        "actual": 155
       },
       {
         "id": "migration_chain_contains_every_version",
         "pass": true,
-        "expected": 153,
-        "actual": 153
+        "expected": 155,
+        "actual": 155
       },
       {
         "id": "required_bootstrap_rows_present",
@@ -162,7 +162,7 @@
       "label": "legacy baseline migrated with seeded row",
       "pass": true,
       "detail": {
-        "baseline": 152
+        "baseline": 154
       }
     },
     {
@@ -181,7 +181,7 @@
       "label": "runtime role verifies schema current",
       "pass": true,
       "detail": {
-        "version": 153
+        "version": 155
       }
     },
     {
@@ -200,7 +200,7 @@
       "pass": true,
       "detail": {
         "certificationMode": "migration_built_runtime_authority",
-        "migrationVersion": 153
+        "migrationVersion": 155
       }
     },
     {

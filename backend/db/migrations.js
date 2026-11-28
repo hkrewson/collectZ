@@ -5024,7 +5024,11 @@ CREATE INDEX IF NOT EXISTS idx_tv_device_expiry ON tv_device_authorizations(expi
   { version: 152, description: 'Backfill reviewed Work and Edition identifiers',
     up: require('fs').readFileSync(require('path').join(__dirname, 'collectionObjectIdentifiersBackfill.sql'), 'utf8') },
   { version: 153, description: 'Backfill reviewed Blu-ray UPC and EAN identifiers',
-    up: require('fs').readFileSync(require('path').join(__dirname, 'collectionObjectIdentifiersCompatibilityBackfill.sql'), 'utf8') }
+    up: require('fs').readFileSync(require('path').join(__dirname, 'collectionObjectIdentifiersCompatibilityBackfill.sql'), 'utf8') },
+  { version: 154, description: 'Expand reviewed Blu-ray Edition metadata parity',
+    up: require('fs').readFileSync(require('path').join(__dirname, 'bluRayEditionMetadataParity.sql'), 'utf8') },
+  { version: 155, description: 'Backfill exact reviewed Blu-ray Edition metadata',
+    up: require('fs').readFileSync(require('path').join(__dirname, 'bluRayEditionMetadataParityBackfill.sql'), 'utf8') }
 ];
 
 async function runMigrationsForClient(client, options = {}) {

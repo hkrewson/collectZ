@@ -843,7 +843,7 @@ These are product-level capability gaps discovered from the current shape of the
 - Shipped in `3.31.0`: reviewed single-title Work/Edition/Owned Copy creation, exact-product upsert, immutable normalized Edition Source Observation, compatibility projection, and pre-apply outcome review.
 - Selected for `3.31.1`: batch/session and normalized collection-item contracts, authenticated paginated traversal, duplicate-safe delivery, conflict-first batch review, staged Include/Skip decisions, and independent owned-item apply.
 1. Completed through `3.31.6`: exact-product detail enrichment, identity validation, visible edition/identifier/technical/provenance review, numeric collection pagination, explicit reviewer Include before apply, challenge-aware adaptive retry, failed-only recovery, deterministic format fallback, alarm-backed traversal recovery, honest partial-completion reporting, safe incremental apply that retains unapplied review rows, and reviewed identifier promotion at Work/Edition scope.
-2. Expand single-title mapping to remaining reliable edition fields and ratings without flattening them onto the Work.
+2. Selected as `3.31.7`: expand single-title mapping to remaining reliable edition fields, preserve ratings as source-specific observation evidence, and expose the reviewed Edition after Apply without flattening it onto the Work.
 3. Extend exact-edition matching to Wishlist/Ordered/status mapping and review flags for Loaned/trade/sell; exclude Rented.
 4. Add normalized price/rating/source history and current per-source Overview readback.
 5. Add the per-user global notification inbox plus admin/owner aggregate visibility and title-local sync warnings.

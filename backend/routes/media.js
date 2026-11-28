@@ -158,6 +158,7 @@ const {
   buildMergedOwnedFormatsPayload
 } = require('../services/mediaFormats');
 const { formatSyncJob } = require('../services/syncJobs');
+const { listReviewedEditions } = require('../services/editionReadback');
 const { logError, logActivity } = require('../services/audit');
 const {
   recordImportJobEvent,
@@ -17270,11 +17271,16 @@ router.post('/bulk-delete', validate(mediaBulkDeleteSchema), asyncHandler(async 
       ownerClause = ` AND added_by = $${deleteParams.length}`;
     }
     const deleteScopeClause = appendScopeSql(deleteParams, scopeContext);
-    const deleted = await pool.query(
-      `DELETE FROM media
-       WHERE id = ANY($1::int[])${ownerClause}${deleteScopeClause}
-       RETURNING id`,
-      deleteParams
+    const deleted = await withAuthorizedScopeTransaction(
+      pool,
+      { spaceId: scopeContext.spaceId, libraryId: scopeContext.libraryId || null },
+      req.user.id,
+      (client) => client.query(
+        `DELETE FROM media
+         WHERE id = ANY($1::int[])${ownerClause}${deleteScopeClause}
+         RETURNING id`,
+        deleteParams
+      )
     );
     deletedRows = deleted.rows || [];
   }
@@ -17312,30 +17318,41 @@ router.post('/bulk-delete', validate(mediaBulkDeleteSchema), asyncHandler(async 
 router.delete('/:id', asyncHandler(async (req, res) => {
   const scopeContext = resolveScopeContext(req);
   const { id } = req.params;
-
-  const existingParams = [id];
-  const existingScopeClause = appendScopeSql(existingParams, scopeContext);
-  const existing = await pool.query(
-    `SELECT id, added_by, title, media_type, library_id, space_id
-     FROM media
-     WHERE id = $1${existingScopeClause}`,
-    existingParams
+  const result = await withAuthorizedScopeTransaction(
+    pool,
+    { spaceId: scopeContext.spaceId, libraryId: scopeContext.libraryId || null },
+    req.user.id,
+    async (client) => {
+      const existingParams = [id];
+      const existingScopeClause = appendScopeSql(existingParams, scopeContext);
+      const existing = await client.query(
+        `SELECT id, added_by, title, media_type, library_id, space_id
+         FROM media
+         WHERE id = $1${existingScopeClause}`,
+        existingParams
+      );
+      const row = existing.rows[0];
+      if (!row) return { status: 404 };
+      if (req.user.role !== 'admin' && Number(row.added_by) !== Number(req.user.id)) {
+        return { status: 403 };
+      }
+      const deleteParams = [id];
+      const deleteScopeClause = appendScopeSql(deleteParams, scopeContext);
+      await client.query(`DELETE FROM media WHERE id = $1${deleteScopeClause}`, deleteParams);
+      return { status: 200, row };
+    }
   );
-  if (existing.rows.length === 0) {
+  if (result.status === 404) {
     return res.status(404).json({ error: 'Media item not found' });
   }
-  if (req.user.role !== 'admin' && existing.rows[0].added_by !== req.user.id) {
+  if (result.status === 403) {
     return res.status(403).json({ error: 'You do not have permission to delete this item' });
   }
-
-  const deleteParams = [id];
-  const deleteScopeClause = appendScopeSql(deleteParams, scopeContext);
-  await pool.query(`DELETE FROM media WHERE id = $1${deleteScopeClause}`, deleteParams);
   await logActivity(req, 'media.delete', 'media', Number(id), {
-    title: existing.rows[0].title || null,
-    mediaType: existing.rows[0].media_type || null,
-    libraryId: existing.rows[0].library_id || null,
-    spaceId: existing.rows[0].space_id || scopeContext.spaceId || null
+    title: result.row.title || null,
+    mediaType: result.row.media_type || null,
+    libraryId: result.row.library_id || null,
+    spaceId: result.row.space_id || scopeContext.spaceId || null
   });
   res.json({ message: 'Media deleted' });
 }));
@@ -17343,6 +17360,30 @@ router.delete('/:id', asyncHandler(async (req, res) => {
 router.startPlexWebhookImportHintAutoProcessor = startPlexWebhookImportHintAutoProcessor;
 router.getPlexWebhookImportAutoProcessorRuntimeConfig = getPlexWebhookImportAutoProcessorRuntimeConfig;
 router.runPlexWebhookImportHintAutoProcessorOnce = runPlexWebhookImportHintAutoProcessorOnce;
+router.get('/:id/editions', asyncHandler(async (req, res) => {
+  const scopeContext = resolveScopeContext(req);
+  const mediaId = Number(req.params.id);
+  if (!Number.isInteger(mediaId) || mediaId <= 0) {
+    return res.status(400).json({ error: 'Invalid media id' });
+  }
+  const editions = await withAuthorizedScopeTransaction(
+    pool,
+    { spaceId: scopeContext.spaceId, libraryId: scopeContext.libraryId || null },
+    req.user.id,
+    async (client) => {
+      const media = await loadScopedMediaItem(mediaId, scopeContext, client);
+      if (!media) return null;
+      return listReviewedEditions(client, {
+        mediaId,
+        spaceId: Number(media.space_id),
+        libraryId: Number(media.library_id)
+      });
+    }
+  );
+  if (!editions) return res.status(404).json({ error: 'Media item not found' });
+  return res.json({ editions });
+}));
+
 router.startPlexWatchStateRefreshScheduler = startPlexWatchStateRefreshScheduler;
 router.getPlexWatchStateRefreshRuntimeConfig = getPlexWatchStateRefreshRuntimeConfig;
 router.getEffectivePlexWatchStateRefreshRuntimeConfig = getEffectivePlexWatchStateRefreshRuntimeConfig;
