@@ -3,6 +3,7 @@
 'use strict';
 
 const bcrypt = require('bcrypt');
+const crypto = require('crypto');
 const pool = require('../db/pool');
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
@@ -201,12 +202,12 @@ async function main() {
   const suffix = Date.now();
   const adminEmail = process.env.RBAC_ADMIN_EMAIL || process.env.ADMIN_EMAIL || 'ci-rbac-admin@example.com';
   const userEmail = `rbac-user-${suffix}@example.com`;
-  const adminPassword = process.env.RBAC_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || 'Passw0rd!123';
+  const adminPassword = process.env.RBAC_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || `R!${crypto.randomBytes(24).toString('base64url')}`;
   const fallbackEmail = process.env.RBAC_ADMIN_EMAIL || process.env.ADMIN_EMAIL || adminEmail;
   const fallbackPassword = process.env.RBAC_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || adminPassword;
-  const userPassword = 'Passw0rd!123';
+  const userPassword = `R!${crypto.randomBytes(24).toString('base64url')}`;
   const tempAdminEmail = `rbac-admin-${suffix}@example.com`;
-  const tempAdminPassword = 'Passw0rd!123';
+  const tempAdminPassword = `R!${crypto.randomBytes(24).toString('base64url')}`;
 
   const admin = new HttpClient('admin');
   const user = new HttpClient('user');

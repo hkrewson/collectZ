@@ -48,6 +48,7 @@ const {
   DEFAULT_EBAY_BROWSE_API_URL,
   DEFAULT_EBAY_MARKETPLACE_ID,
   MIN_PRICECHARTING_INTERVAL_MS,
+  getEbayApplicationToken,
   normalizePositiveInteger
 } = require('../services/valuations');
 const { normalizeVisionPreset } = require('../services/captureImageOcr');
@@ -1707,6 +1708,56 @@ router.post('/spaces/:spaceId/integrations/test-comics', authenticateToken, requ
 router.post('/spaces/:spaceId/integrations/test-cwa', authenticateToken, requireSessionAuth, requireRecentReauthentication, asyncHandler(async (req, res) => runManagedIntegrationTest(req, res, {
   section: 'cwa',
   handler: async () => res.status(410).json({ ok: false, authenticated: false, status: 410, provider: 'cwa_opds', detail: 'CWA OPDS integration testing is deferred and currently disabled.' })
+})));
+
+router.post('/spaces/:spaceId/integrations/test-ebay', authenticateToken, requireSessionAuth, requireRecentReauthentication, asyncHandler(async (req, res) => runManagedIntegrationTest(req, res, {
+  section: 'ebay',
+  handler: async (config) => {
+    if (!config.eBayBrowseEnabled) {
+      return res.status(400).json({
+        ok: false,
+        authenticated: false,
+        provider: 'ebay_browse',
+        detail: 'Enable and save eBay Browse before testing the connection.'
+      });
+    }
+    if (!config.eBayBrowseClientId || !config.eBayBrowseClientSecret) {
+      return res.status(400).json({
+        ok: false,
+        authenticated: false,
+        provider: 'ebay_browse',
+        detail: 'eBay Browse Client ID and Client Secret are required.'
+      });
+    }
+
+    try {
+      await getEbayApplicationToken(config, { bypassCache: true });
+      const environment = String(config.eBayBrowseApiUrl || '').includes('sandbox.ebay.com')
+        ? 'sandbox'
+        : 'production';
+      return res.json({
+        ok: true,
+        authenticated: true,
+        status: 200,
+        provider: 'ebay_browse',
+        environment,
+        marketplaceId: config.eBayBrowseMarketplaceId || DEFAULT_EBAY_MARKETPLACE_ID,
+        detail: `eBay ${environment} credentials authenticated successfully.`
+      });
+    } catch (error) {
+      logError('Test eBay Browse integration (space)', error);
+      const rejected = /rejected with 4\d\d/.test(String(error.message || ''));
+      return res.status(rejected ? 200 : 502).json({
+        ok: false,
+        authenticated: false,
+        status: rejected ? 401 : 502,
+        provider: 'ebay_browse',
+        detail: rejected
+          ? 'eBay rejected the saved Client ID and Client Secret for this environment.'
+          : 'eBay could not complete the credential check. Try again shortly.'
+      });
+    }
+  }
 })));
 
 router.post('/spaces/:spaceId/integrations/test-kavita', authenticateToken, requireSessionAuth, requireRecentReauthentication, asyncHandler(async (req, res) => runManagedIntegrationTest(req, res, {

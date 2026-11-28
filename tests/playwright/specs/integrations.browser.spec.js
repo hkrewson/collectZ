@@ -1,5 +1,6 @@
 'use strict';
 
+const { randomBytes } = require('crypto');
 const { test, expect } = require('@playwright/test');
 const { ensureSavedAdminCredentials, createAuthenticatedRequestContext, getCurrentUser } = require('../helpers/auth');
 const { getIntegrationSettings, snapshotIntegrationState, restoreIntegrationState } = require('../helpers/integrations');
@@ -391,5 +392,66 @@ test.describe('integrations browser regressions', () => {
     } finally {
       await requestContext.dispose();
     }
+  });
+
+  test('sensitive integration saves use a masked password dialog and retry after reauthentication', async ({ page }) => {
+    const adminCredentials = await ensureSavedAdminCredentials();
+    const runtimePasswordProof = randomBytes(24).toString('base64url');
+    let integrationWrites = 0;
+    let reauthenticationMatched = false;
+
+    await signInThroughUi(page, adminCredentials);
+    await page.goto('/workspace/settings');
+    await page.getByRole('button', { name: 'Integrations', exact: true }).click();
+    await openIntegrationsSection(page, 'eBay Browse');
+
+    await page.route('**/api/spaces/*/integrations', async (route) => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      integrationWrites += 1;
+      if (integrationWrites === 1) {
+        return route.fulfill({
+          status: 403,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: 'Recent password confirmation required',
+            code: 'recent_reauthentication_required'
+          })
+        });
+      }
+      const payload = route.request().postDataJSON();
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          valuationProviders: {
+            pricecharting: {},
+            ebayBrowse: {
+              enabled: Boolean(payload.eBayBrowseEnabled),
+              apiUrl: payload.eBayBrowseApiUrl,
+              clientId: payload.eBayBrowseClientId,
+              clientSecretSet: true,
+              marketplaceId: payload.eBayBrowseMarketplaceId
+            }
+          }
+        })
+      });
+    });
+    await page.route('**/api/auth/reauthenticate', async (route) => {
+      reauthenticationMatched = route.request().postDataJSON()?.password === runtimePasswordProof;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+    });
+
+    await page.getByRole('button', { name: 'Save EBAY' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Confirm your password' });
+    await expect(dialog).toBeVisible();
+    const passwordInput = dialog.getByLabel('Password');
+    await expect(passwordInput).toHaveAttribute('type', 'password');
+    await passwordInput.fill(runtimePasswordProof);
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
+
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText('EBAY settings saved')).toBeVisible();
+    expect(reauthenticationMatched).toBe(true);
+    expect(integrationWrites).toBe(2);
   });
 });

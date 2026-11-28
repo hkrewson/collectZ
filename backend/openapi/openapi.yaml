@@ -8515,6 +8515,24 @@
         "responses": { "410": { "description": "CWA live connection testing is intentionally deferred", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
       }
     },
+    "/api/spaces/{id}/integrations/test-ebay": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Test saved workspace eBay Browse application credentials",
+        "description": "Requires recent session reauthentication. Performs a fresh OAuth application-token exchange and returns redacted status only.",
+        "security": [{ "cookieSession": [], "csrfHeader": [] }],
+        "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+        "responses": {
+          "200": {
+            "description": "Redacted eBay credential diagnostic result",
+            "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } }
+          },
+          "400": { "description": "eBay Browse is disabled or required credentials are missing" },
+          "403": { "description": "Recent password confirmation or workspace-management permission required" },
+          "502": { "description": "eBay token service was unavailable" }
+        }
+      }
+    },
     "/api/spaces/{id}/integrations/test-plex-providers": {
       "post": {
         "tags": ["Auth"],

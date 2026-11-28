@@ -3,14 +3,10 @@ import TVActivationView from './components/TVActivationView';
 import appMeta from './app-meta.json';
 import AuthPageView from './components/AuthPage';
 import DashboardShell from './components/app/DashboardShell';
+import ReauthenticationDialog from './components/app/ReauthenticationDialog';
 import NowPlayingView from './components/NowPlayingView';
 import { routeFromPath, Spinner, Icons, cx } from './components/app/AppPrimitives';
-import {
-  appRouteUrl,
-  dashboardUrl,
-  readDashboardStateFromUrl,
-  selectDashboardTabValue
-} from './components/app/dashboardRouting';
+import { appRouteUrl, dashboardUrl, readDashboardStateFromUrl, selectDashboardTabValue } from './components/app/dashboardRouting';
 import useApiClient from './components/app/hooks/useApiClient';
 import useImportJobPolling from './components/app/hooks/useImportJobPolling';
 import useSessionBootstrap from './components/app/hooks/useSessionBootstrap';
@@ -25,14 +21,12 @@ import {
   normalizeProductEdition,
   SUPPORT_STAFF_ROLE
 } from './components/app/productEdition';
-
 const APP_VERSION = readFrontendEnv('VITE_APP_VERSION', appMeta.frontend || appMeta.version || 'unknown');
 
 export default function App() {
   if (window.location.pathname === '/activate') return <TVActivationView />;
   return <CollectZApp />;
 }
-
 function CollectZApp() {
   const initialDashboardState = readDashboardStateFromUrl();
   const [route, setRoute] = useState(routeFromPath(window.location.pathname));
@@ -52,48 +46,52 @@ function CollectZApp() {
   });
   const [toast, setToast] = useState(null);
   const showToast = useCallback((message, type = 'ok') => setToast({ message, type }), []);
-  const { apiCall, apiUrl } = useApiClient();
+  const { apiCall, apiUrl, reauthenticationPrompt, submitReauthentication, cancelReauthentication } = useApiClient();
   const { user, setUser, authChecked, setAuthChecked } = useSessionBootstrap({ route, apiCall, setRoute });
-  const applyScopePayload = useCallback((payload) => {
-    const nextSpaces = Array.isArray(payload?.spaces) ? payload.spaces : [];
-    const nextLibraries = Array.isArray(payload?.libraries) ? payload.libraries : [];
-    const nextActiveSpaceId = Number(payload?.active_space_id || 0) || null;
-    let nextActiveLibraryId = Number(payload?.active_library_id || 0) || null;
-    if (!nextActiveLibraryId && nextLibraries.length > 0) {
-      nextActiveLibraryId = Number(nextLibraries[0].id);
-    }
+  const applyScopePayload = useCallback(
+    (payload) => {
+      const nextSpaces = Array.isArray(payload?.spaces) ? payload.spaces : [];
+      const nextLibraries = Array.isArray(payload?.libraries) ? payload.libraries : [];
+      const nextActiveSpaceId = Number(payload?.active_space_id || 0) || null;
+      let nextActiveLibraryId = Number(payload?.active_library_id || 0) || null;
+      if (!nextActiveLibraryId && nextLibraries.length > 0) {
+        nextActiveLibraryId = Number(nextLibraries[0].id);
+      }
 
-    setSpaces(nextSpaces);
-    setLibraries(nextLibraries);
-    setActiveSpaceId(nextActiveSpaceId);
-    setActiveLibraryId(nextActiveLibraryId);
-    setUser((prev) => {
-      if (!prev) return prev;
-      const prevActive = Number(prev.active_library_id || 0) || null;
-      const prevActiveSpace = Number(prev.active_space_id || 0) || null;
-      return prevActive === nextActiveLibraryId && prevActiveSpace === nextActiveSpaceId
-        ? prev
-        : { ...prev, active_space_id: nextActiveSpaceId, active_library_id: nextActiveLibraryId };
-    });
-    return {
-      nextSpaces,
-      nextLibraries,
-      nextActiveSpaceId,
-      nextActiveLibraryId
-    };
-  }, [setUser]);
+      setSpaces(nextSpaces);
+      setLibraries(nextLibraries);
+      setActiveSpaceId(nextActiveSpaceId);
+      setActiveLibraryId(nextActiveLibraryId);
+      setUser((prev) => {
+        if (!prev) return prev;
+        const prevActive = Number(prev.active_library_id || 0) || null;
+        const prevActiveSpace = Number(prev.active_space_id || 0) || null;
+        return prevActive === nextActiveLibraryId && prevActiveSpace === nextActiveSpaceId
+          ? prev
+          : { ...prev, active_space_id: nextActiveSpaceId, active_library_id: nextActiveLibraryId };
+      });
+      return {
+        nextSpaces,
+        nextLibraries,
+        nextActiveSpaceId,
+        nextActiveLibraryId
+      };
+    },
+    [setUser]
+  );
   const productEdition = normalizeProductEdition(user?.runtime_mode || user?.[LEGACY_PRODUCT_FIELD]);
   const supportHelpEnabled = isSupportHelpEnabled(productEdition);
   const platformBridgeEnabled = !isLocalProductEdition(productEdition);
   const dashboardRouteOptions = useMemo(() => ({ productEdition, platformBridgeEnabled }), [productEdition, platformBridgeEnabled]);
   const supportStaffInEdition = supportHelpEnabled && ['admin', SUPPORT_STAFF_ROLE].includes(String(user?.role || ''));
-  const nowPlayingDisplayToken = route === 'now-playing'
-    ? new URLSearchParams(window.location.search).get('token') || ''
-    : '';
-  const navigate = useCallback((nextRoute) => {
-    window.history.pushState({}, '', appRouteUrl(nextRoute, activeTab, activeIntegrationSection, dashboardRouteOptions));
-    setRoute(nextRoute);
-  }, [activeIntegrationSection, activeTab, dashboardRouteOptions]);
+  const nowPlayingDisplayToken = route === 'now-playing' ? new URLSearchParams(window.location.search).get('token') || '' : '';
+  const navigate = useCallback(
+    (nextRoute) => {
+      window.history.pushState({}, '', appRouteUrl(nextRoute, activeTab, activeIntegrationSection, dashboardRouteOptions));
+      setRoute(nextRoute);
+    },
+    [activeIntegrationSection, activeTab, dashboardRouteOptions]
+  );
 
   useEffect(() => {
     const sync = () => {
@@ -124,12 +122,7 @@ function CollectZApp() {
     if (currentUrl !== nextUrl) window.history.replaceState({}, '', nextUrl);
   }, [route, activeTab, activeIntegrationSection, dashboardRouteOptions]);
 
-  const {
-    importJobs,
-    upsertImportJob,
-    dismissImportJob,
-    clearImportJobs
-  } = useImportJobPolling({ user, apiCall });
+  const { importJobs, upsertImportJob, dismissImportJob, clearImportJobs } = useImportJobPolling({ user, apiCall });
 
   const {
     mediaItems,
@@ -145,23 +138,41 @@ function CollectZApp() {
     rateMedia
   } = useMediaApi({ apiCall, showToast });
 
-  const handleAuth = useCallback((usr) => {
-    setUser(usr || null);
-    setAuthChecked(true);
-    const nextProductEdition = normalizeProductEdition(usr?.runtime_mode || usr?.[LEGACY_PRODUCT_FIELD]);
-    window.history.replaceState({}, '', dashboardUrl(activeTab, activeIntegrationSection, {
-      productEdition: nextProductEdition,
-      platformBridgeEnabled
-    }));
-    setRoute('dashboard');
-  }, [activeIntegrationSection, activeTab, platformBridgeEnabled, setAuthChecked, setUser]);
+  const handleAuth = useCallback(
+    (usr) => {
+      setUser(usr || null);
+      setAuthChecked(true);
+      const nextProductEdition = normalizeProductEdition(usr?.runtime_mode || usr?.[LEGACY_PRODUCT_FIELD]);
+      window.history.replaceState(
+        {},
+        '',
+        dashboardUrl(activeTab, activeIntegrationSection, {
+          productEdition: nextProductEdition,
+          platformBridgeEnabled
+        })
+      );
+      setRoute('dashboard');
+    },
+    [activeIntegrationSection, activeTab, platformBridgeEnabled, setAuthChecked, setUser]
+  );
 
-  const selectDashboardTab = useCallback((nextValue) => {
-    selectDashboardTabValue(nextValue, { activeIntegrationSection, dashboardRouteOptions, setActiveTab, setActiveIntegrationSection, setRoute });
-  }, [activeIntegrationSection, dashboardRouteOptions]);
+  const selectDashboardTab = useCallback(
+    (nextValue) => {
+      selectDashboardTabValue(nextValue, {
+        activeIntegrationSection,
+        dashboardRouteOptions,
+        setActiveTab,
+        setActiveIntegrationSection,
+        setRoute
+      });
+    },
+    [activeIntegrationSection, dashboardRouteOptions]
+  );
 
   const logout = useCallback(async () => {
-    try { await apiCall('post', '/auth/logout'); } catch (_) {
+    try {
+      await apiCall('post', '/auth/logout');
+    } catch (_) {
       // Local session cleanup should still run if the server-side logout has already expired.
     }
     setUser(null);
@@ -175,14 +186,13 @@ function CollectZApp() {
     navigate('login');
   }, [apiCall, clearImportJobs, navigate, setMediaItems, setUser, setAuthChecked]);
 
-  const handleUserUpdate = useCallback((nextUser) => {
-    if (!nextUser) return;
-    setUser((prev) => (
-      prev
-        ? { ...prev, ...nextUser }
-        : nextUser
-    ));
-  }, [setUser]);
+  const handleUserUpdate = useCallback(
+    (nextUser) => {
+      if (!nextUser) return;
+      setUser((prev) => (prev ? { ...prev, ...nextUser } : nextUser));
+    },
+    [setUser]
+  );
 
   const loadClientFeatureFlags = useCallback(async () => {
     if (!user) return;
@@ -202,68 +212,75 @@ function CollectZApp() {
     }
   }, [apiCall, user]);
 
-  const loadAuthScope = useCallback(async ({ silent = false } = {}) => {
-    if (!user) return null;
-    try {
-      const payload = await apiCall('get', '/auth/scope');
-      const nextScope = applyScopePayload(payload);
-      return nextScope?.nextActiveLibraryId || null;
-    } catch (error) {
-      if (!silent) showToast(error.response?.data?.error || 'Failed to load session context', 'error');
-      return null;
-    }
-  }, [apiCall, applyScopePayload, showToast, user]);
+  const loadAuthScope = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!user) return null;
+      try {
+        const payload = await apiCall('get', '/auth/scope');
+        const nextScope = applyScopePayload(payload);
+        return nextScope?.nextActiveLibraryId || null;
+      } catch (error) {
+        if (!silent) showToast(error.response?.data?.error || 'Failed to load session context', 'error');
+        return null;
+      }
+    },
+    [apiCall, applyScopePayload, showToast, user]
+  );
 
-  const handleSpaceSelect = useCallback(async (spaceIdRaw, options = {}) => {
-    const nextSpaceId = Number(spaceIdRaw || 0) || null;
-    if (!nextSpaceId) return null;
-    if (nextSpaceId === Number(activeSpaceId || 0) && !options.force) return null;
-    try {
-      const payload = await apiCall('post', '/auth/scope', { space_id: nextSpaceId });
-      const nextScope = applyScopePayload(payload);
-      setMediaItems([]);
-      clearImportJobs();
-      if (!options.silent) {
-        const targetSpace = nextScope?.nextSpaces?.find((space) => Number(space.id) === Number(nextScope.nextActiveSpaceId || 0));
-        showToast(`Switched to ${targetSpace?.name || 'workspace'}`);
+  const handleSpaceSelect = useCallback(
+    async (spaceIdRaw, options = {}) => {
+      const nextSpaceId = Number(spaceIdRaw || 0) || null;
+      if (!nextSpaceId) return null;
+      if (nextSpaceId === Number(activeSpaceId || 0) && !options.force) return null;
+      try {
+        const payload = await apiCall('post', '/auth/scope', { space_id: nextSpaceId });
+        const nextScope = applyScopePayload(payload);
+        setMediaItems([]);
+        clearImportJobs();
+        if (!options.silent) {
+          const targetSpace = nextScope?.nextSpaces?.find((space) => Number(space.id) === Number(nextScope.nextActiveSpaceId || 0));
+          showToast(`Switched to ${targetSpace?.name || 'workspace'}`);
+        }
+        return payload;
+      } catch (error) {
+        if (!options.silent) {
+          showToast(error.response?.data?.error || 'Failed to switch workspace', 'error');
+        }
+        return null;
       }
-      return payload;
-    } catch (error) {
-      if (!options.silent) {
-        showToast(error.response?.data?.error || 'Failed to switch workspace', 'error');
-      }
-      return null;
-    }
-  }, [activeSpaceId, apiCall, applyScopePayload, clearImportJobs, setMediaItems, showToast]);
+    },
+    [activeSpaceId, apiCall, applyScopePayload, clearImportJobs, setMediaItems, showToast]
+  );
 
-  const handleLibrarySelect = useCallback(async (libraryIdRaw) => {
-    const libraryId = Number(libraryIdRaw || 0);
-    if (!Number.isFinite(libraryId) || libraryId <= 0 || libraryId === Number(activeLibraryId || 0)) return;
-    try {
-      const payload = await apiCall('post', '/libraries/select', { library_id: libraryId });
-      const nextActiveSpaceId = Number(payload?.active_space_id || 0) || null;
-      const nextActiveLibraryId = Number(payload?.active_library_id || 0) || null;
-      setActiveSpaceId(nextActiveSpaceId);
-      setActiveLibraryId(nextActiveLibraryId);
-      setMediaItems([]);
-      clearImportJobs();
-      setUser((prev) => (
-        prev
-          ? { ...prev, active_space_id: nextActiveSpaceId, active_library_id: nextActiveLibraryId }
-          : prev
-      ));
-      if (nextActiveSpaceId !== Number(activeSpaceId || 0)) {
-        await loadAuthScope({ silent: true });
+  const handleLibrarySelect = useCallback(
+    async (libraryIdRaw) => {
+      const libraryId = Number(libraryIdRaw || 0);
+      if (!Number.isFinite(libraryId) || libraryId <= 0 || libraryId === Number(activeLibraryId || 0)) return;
+      try {
+        const payload = await apiCall('post', '/libraries/select', { library_id: libraryId });
+        const nextActiveSpaceId = Number(payload?.active_space_id || 0) || null;
+        const nextActiveLibraryId = Number(payload?.active_library_id || 0) || null;
+        setActiveSpaceId(nextActiveSpaceId);
+        setActiveLibraryId(nextActiveLibraryId);
+        setMediaItems([]);
+        clearImportJobs();
+        setUser((prev) => (prev ? { ...prev, active_space_id: nextActiveSpaceId, active_library_id: nextActiveLibraryId } : prev));
+        if (nextActiveSpaceId !== Number(activeSpaceId || 0)) {
+          await loadAuthScope({ silent: true });
+        }
+        showToast('Active library updated');
+      } catch (error) {
+        showToast(error.response?.data?.error || 'Failed to switch libraries', 'error');
       }
-      showToast('Active library updated');
-    } catch (error) {
-      showToast(error.response?.data?.error || 'Failed to switch libraries', 'error');
-    }
-  }, [activeLibraryId, activeSpaceId, apiCall, clearImportJobs, loadAuthScope, setMediaItems, setUser, showToast]);
+    },
+    [activeLibraryId, activeSpaceId, apiCall, clearImportJobs, loadAuthScope, setMediaItems, setUser, showToast]
+  );
 
   useEffect(() => {
     if (!(route === 'dashboard' && authChecked && user)) return;
-    apiCall('get', '/settings/general').then((data) => setUiSettings(data)).catch(() => {});
+    apiCall('get', '/settings/general')
+      .then((data) => setUiSettings(data))
+      .catch(() => {});
   }, [route, authChecked, user, activeSpaceId, apiCall]);
 
   useRootAppearance(uiSettings);
@@ -304,11 +321,12 @@ function CollectZApp() {
 
   const activeSpace = spaces.find((space) => Number(space.id) === Number(activeSpaceId)) || null;
   const activeMembershipRole = activeSpace?.membership_role || null;
-  const canManageActiveSpace = user?.role === 'admin'
-    ? ['owner', 'admin'].includes(activeMembershipRole)
-    : user?.role === SUPPORT_STAFF_ROLE
-      ? false
-      : ['owner', 'admin'].includes(activeMembershipRole);
+  const canManageActiveSpace =
+    user?.role === 'admin'
+      ? ['owner', 'admin'].includes(activeMembershipRole)
+      : user?.role === SUPPORT_STAFF_ROLE
+        ? false
+        : ['owner', 'admin'].includes(activeMembershipRole);
   const fallbackManageableSpace = spaces.find((space) => ['owner', 'admin'].includes(String(space?.membership_role || ''))) || null;
   const scopeKey = `${activeSpaceId || 'none'}:${activeLibraryId || 'none'}`;
   const collapsed = !pinnedExpanded;
@@ -316,11 +334,11 @@ function CollectZApp() {
   useEffect(() => {
     if (!(route === 'dashboard' && authChecked && user)) return;
     if (
-      activeTab !== 'space-manage'
-      || canManageActiveSpace
-      || supportStaffInEdition
-      || !fallbackManageableSpace
-      || Number(fallbackManageableSpace.id) === Number(activeSpaceId || 0)
+      activeTab !== 'space-manage' ||
+      canManageActiveSpace ||
+      supportStaffInEdition ||
+      !fallbackManageableSpace ||
+      Number(fallbackManageableSpace.id) === Number(activeSpaceId || 0)
     ) {
       return;
     }
@@ -341,18 +359,19 @@ function CollectZApp() {
 
   useEffect(() => {
     if (!(route === 'dashboard' && authChecked && user)) return;
-    const waitingForSpaceScope = activeTab === 'space-manage'
-      && !activeMembershipRole
-      && !canManageActiveSpace
-      && !isLocalProductEdition(productEdition)
-      && spaces.length === 0;
+    const waitingForSpaceScope =
+      activeTab === 'space-manage' &&
+      !activeMembershipRole &&
+      !canManageActiveSpace &&
+      !isLocalProductEdition(productEdition) &&
+      spaces.length === 0;
     if (waitingForSpaceScope) return;
     if (
-      activeTab === 'space-manage'
-      && !canManageActiveSpace
-      && !supportStaffInEdition
-      && fallbackManageableSpace
-      && Number(fallbackManageableSpace.id) !== Number(activeSpaceId || 0)
+      activeTab === 'space-manage' &&
+      !canManageActiveSpace &&
+      !supportStaffInEdition &&
+      fallbackManageableSpace &&
+      Number(fallbackManageableSpace.id) !== Number(activeSpaceId || 0)
     ) {
       return;
     }
@@ -390,7 +409,10 @@ function CollectZApp() {
     if (!authChecked) {
       return (
         <div className="min-h-screen bg-void flex items-center justify-center text-dim">
-          <div className="flex items-center gap-3"><Spinner size={18} />Checking session...</div>
+          <div className="flex items-center gap-3">
+            <Spinner size={18} />
+            Checking session...
+          </div>
         </div>
       );
     }
@@ -438,7 +460,10 @@ function CollectZApp() {
   if (!authChecked) {
     return (
       <div className="min-h-screen bg-void flex items-center justify-center text-dim">
-        <div className="flex items-center gap-3"><Spinner size={18} />Checking session...</div>
+        <div className="flex items-center gap-3">
+          <Spinner size={18} />
+          Checking session...
+        </div>
       </div>
     );
   }
@@ -461,56 +486,64 @@ function CollectZApp() {
   const activeLibrary = libraries.find((library) => Number(library.id) === Number(activeLibraryId)) || null;
 
   return (
-    <DashboardShell
-      user={user}
-      onUserUpdate={handleUserUpdate}
-      activeTab={activeTab}
-      setActiveTab={selectDashboardTab}
-      canManageActiveSpace={canManageActiveSpace}
-      spaces={spaces}
-      activeSpaceId={activeSpaceId}
-      handleSpaceSelect={handleSpaceSelect}
-      productEdition={productEdition}
-      platformBridgeEnabled={platformBridgeEnabled}
-      featureFlags={featureFlags}
-      setActiveIntegrationSection={setActiveIntegrationSection}
-      logout={logout}
-      collapsed={collapsed}
-      pinnedExpanded={pinnedExpanded}
-      setPinnedExpanded={setPinnedExpanded}
-      mobileNavOpen={mobileNavOpen}
-      setMobileNavOpen={setMobileNavOpen}
-      appVersion={APP_VERSION}
-      libraries={libraries}
-      activeLibraryId={activeLibraryId}
-      handleLibrarySelect={handleLibrarySelect}
-      activeMembershipRole={activeMembershipRole}
-      activeSpace={activeSpace}
-      activeLibrary={activeLibrary}
-      apiCall={apiCall}
-      showToast={showToast}
-      mediaItems={mediaItems}
-      mediaLoading={mediaLoading}
-      mediaError={mediaError}
-      mediaPagination={mediaPagination}
-      loadMedia={loadMedia}
-      addMedia={addMedia}
-      editMedia={editMedia}
-      deleteMedia={deleteMedia}
-      bulkDeleteMedia={bulkDeleteMedia}
-      rateMedia={rateMedia}
-      upsertImportJob={upsertImportJob}
-      importJobs={importJobs}
-      apiUrl={apiUrl}
-      setUiSettings={setUiSettings}
-      activeIntegrationSection={activeIntegrationSection}
-      libraryReviewFilter={libraryReviewFilter}
-      setLibraryReviewFilter={setLibraryReviewFilter}
-      scopeKey={scopeKey}
-      loadAuthScope={loadAuthScope}
-      dismissImportJob={dismissImportJob}
-      toast={toast}
-      setToast={setToast}
-    />
+    <>
+      <DashboardShell
+        user={user}
+        onUserUpdate={handleUserUpdate}
+        activeTab={activeTab}
+        setActiveTab={selectDashboardTab}
+        canManageActiveSpace={canManageActiveSpace}
+        spaces={spaces}
+        activeSpaceId={activeSpaceId}
+        handleSpaceSelect={handleSpaceSelect}
+        productEdition={productEdition}
+        platformBridgeEnabled={platformBridgeEnabled}
+        featureFlags={featureFlags}
+        setActiveIntegrationSection={setActiveIntegrationSection}
+        logout={logout}
+        collapsed={collapsed}
+        pinnedExpanded={pinnedExpanded}
+        setPinnedExpanded={setPinnedExpanded}
+        mobileNavOpen={mobileNavOpen}
+        setMobileNavOpen={setMobileNavOpen}
+        appVersion={APP_VERSION}
+        libraries={libraries}
+        activeLibraryId={activeLibraryId}
+        handleLibrarySelect={handleLibrarySelect}
+        activeMembershipRole={activeMembershipRole}
+        activeSpace={activeSpace}
+        activeLibrary={activeLibrary}
+        apiCall={apiCall}
+        showToast={showToast}
+        mediaItems={mediaItems}
+        mediaLoading={mediaLoading}
+        mediaError={mediaError}
+        mediaPagination={mediaPagination}
+        loadMedia={loadMedia}
+        addMedia={addMedia}
+        editMedia={editMedia}
+        deleteMedia={deleteMedia}
+        bulkDeleteMedia={bulkDeleteMedia}
+        rateMedia={rateMedia}
+        upsertImportJob={upsertImportJob}
+        importJobs={importJobs}
+        apiUrl={apiUrl}
+        setUiSettings={setUiSettings}
+        activeIntegrationSection={activeIntegrationSection}
+        libraryReviewFilter={libraryReviewFilter}
+        setLibraryReviewFilter={setLibraryReviewFilter}
+        scopeKey={scopeKey}
+        loadAuthScope={loadAuthScope}
+        dismissImportJob={dismissImportJob}
+        toast={toast}
+        setToast={setToast}
+      />
+      <ReauthenticationDialog
+        open={Boolean(reauthenticationPrompt)}
+        reason={reauthenticationPrompt?.reason}
+        onSubmit={submitReauthentication}
+        onCancel={cancelReauthentication}
+      />
+    </>
   );
 }

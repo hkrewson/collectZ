@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('assert');
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -171,6 +172,7 @@ const {
   extractEbayBrowseValuation,
   deriveEbayTokenUrl,
   buildEbayKeywordCandidate,
+  getEbayApplicationToken,
   refreshMediaValuation
 } = require('../services/valuations');
 process.env.INTEGRATION_ENCRYPTION_KEY = process.env.INTEGRATION_ENCRYPTION_KEY || 'unit-test-integration-key';
@@ -752,8 +754,16 @@ results.push(run('sensitive operations require a machine-checked session-bound r
   assert.ok(initSqlSource.includes('reauthenticated_at TIMESTAMP'));
   assert.ok(useApiClientSource.includes("code === 'recent_reauthentication_required'"));
   assert.ok(useApiClientSource.includes("url: `${apiBase}/auth/reauthenticate`"));
+  assert.ok(!useApiClientSource.includes('window.prompt'));
+  assert.ok(useApiClientSource.includes('requestReauthenticationPassword'));
+  const reauthenticationDialogSource = readFrontendSource(path.join('components', 'app', 'ReauthenticationDialog'));
+  assert.ok(reauthenticationDialogSource.includes('type="password"'));
+  assert.ok(reauthenticationDialogSource.includes('aria-modal="true"'));
   assert.ok(profileViewSource.includes('requireRecentReauthentication: true'));
   assert.ok(adminIntegrationsViewSource.includes('sensitiveOperationConfig'));
+  const rbacRegressionSource = fs.readFileSync(require.resolve('./rbac-regression-check'), 'utf8');
+  assert.ok(rbacRegressionSource.includes('crypto.randomBytes'));
+  assert.ok(!rbacRegressionSource.includes('Passw0rd!123'));
 }));
 
 results.push(run('identity upgrade certification selects identity-sensitive migrations and protects evidence', () => {
@@ -3715,6 +3725,8 @@ results.push(run('integrations route source extends platform integrations with v
   assert.ok(!integrationsRoutesSource.includes("platformRouter.post('/admin/settings/integrations/test-pricecharting'"));
   assert.ok(!integrationsRoutesSource.includes("platformRouter.post('/admin/settings/integrations/test-ebay'"));
   assert.ok(!integrationsRoutesSource.includes("platformRouter.post('/admin/settings/integrations/test-logs'"));
+  assert.ok(spaceIntegrationsRoutesSource.includes("router.post('/spaces/:spaceId/integrations/test-ebay', authenticateToken, requireSessionAuth, requireRecentReauthentication"));
+  assert.ok(spaceIntegrationsRoutesSource.includes('bypassCache: true'));
 }));
 
 results.push(run('media route source hardens image upload handlers', () => {
@@ -6824,6 +6836,31 @@ results.push(run('valuations.deriveEbayTokenUrl switches to sandbox identity for
     deriveEbayTokenUrl('https://api.ebay.com/buy/browse/v1/item_summary/search'),
     'https://api.ebay.com/identity/v1/oauth2/token'
   );
+}));
+
+results.push(run('valuations.getEbayApplicationToken can bypass cached credentials for a live diagnostic', async () => {
+  let requestCount = 0;
+  const issuedTokens = [];
+  const httpClient = {
+    async post() {
+      requestCount += 1;
+      const accessToken = crypto.randomBytes(24).toString('base64url');
+      issuedTokens.push(accessToken);
+      return { status: 200, data: { access_token: accessToken, expires_in: 7200 } };
+    }
+  };
+  const config = {
+    eBayBrowseEnabled: true,
+    eBayBrowseClientId: crypto.randomBytes(18).toString('base64url'),
+    eBayBrowseClientSecret: crypto.randomBytes(24).toString('base64url'),
+    eBayBrowseApiUrl: 'https://api.sandbox.ebay.com/buy/browse/v1/item_summary/search'
+  };
+
+  const firstToken = await getEbayApplicationToken(config, { httpClient });
+  assert.strictEqual(firstToken, issuedTokens[0]);
+  assert.strictEqual(await getEbayApplicationToken(config, { httpClient }), firstToken);
+  assert.strictEqual(await getEbayApplicationToken(config, { httpClient, bypassCache: true }), issuedTokens[1]);
+  assert.strictEqual(requestCount, 2);
 }));
 
 results.push(run('valuations.buildEbayKeywordCandidate includes year when present', () => {

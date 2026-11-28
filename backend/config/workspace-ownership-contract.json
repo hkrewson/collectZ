@@ -6146,7 +6146,21 @@
       "locality": "core_local"
     },
     {
-      "id": "spaceIntegrations.js:router:POST:'/spaces/:spaceId/integrations/test-kavita':32",
+      "id": "spaceIntegrations.js:router:POST:'/spaces/:spaceId/integrations/test-ebay':32",
+      "module": "spaceIntegrations.js",
+      "router": "router",
+      "method": "POST",
+      "routeExpression": "'/spaces/:spaceId/integrations/test-ebay'",
+      "ownership": "workspace",
+      "permission": "workspace.integrations.manage",
+      "scopeSource": "explicit_workspace",
+      "authentication": "required",
+      "csrf": "global_cookie_policy",
+      "reauthentication": "session_credential_required",
+      "locality": "core_local"
+    },
+    {
+      "id": "spaceIntegrations.js:router:POST:'/spaces/:spaceId/integrations/test-kavita':33",
       "module": "spaceIntegrations.js",
       "router": "router",
       "method": "POST",

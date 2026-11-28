@@ -4,7 +4,50 @@ This roadmap converts product direction into implementation milestones with acce
 
 Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file stays focused on numbered milestones and the work that has already been selected for release planning.
 
-The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, and staged row-level security milestones, the `3.29.0` through `3.29.12` reliability and provider-observation milestones, and `3.30.0` BookOrbit edition provenance are complete and hosted-certified. `3.31.0` begins the broader Work/Edition/Owned Copy program, `3.31.1` establishes authenticated collection traversal and batch receipts, `3.31.2` makes those receipts reviewable and actionable with exact-product edition enrichment, `3.31.3` makes partial enrichment honest and recoverable, `3.31.4` closes deterministic format parsing and extension-worker traversal gaps found by live collection intake, `3.31.5` keeps traversal and incremental review lifecycle boundaries honest, `3.31.6` promotes reviewed identifiers onto their correct Work or Edition, and `3.31.7` promotes reliable reviewed Blu-ray release facts into native Edition readback.
+The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, and staged row-level security milestones, the `3.29.0` through `3.29.12` reliability and provider-observation milestones, and `3.30.0` BookOrbit edition provenance are complete and hosted-certified. `3.31.0` begins the broader Work/Edition/Owned Copy program, `3.31.1` establishes authenticated collection traversal and batch receipts, `3.31.2` makes those receipts reviewable and actionable with exact-product edition enrichment, `3.31.3` makes partial enrichment honest and recoverable, `3.31.4` closes deterministic format parsing and extension-worker traversal gaps found by live collection intake, `3.31.5` keeps traversal and incremental review lifecycle boundaries honest, `3.31.6` promotes reviewed identifiers onto their correct Work or Edition, `3.31.7` promotes reliable reviewed Blu-ray release facts into native Edition readback, and `3.31.8` hardens workspace integration diagnostics and password confirmation.
+
+---
+
+## 3.31.8 — Integration Diagnostics and Password Prompt Hardening
+
+**Goal:** Make workspace eBay credential tests truthful and ensure sensitive-operation password confirmation never displays a password in clear text.
+**Status:** Complete locally; hosted certification pending an authorized push.
+
+### Selected scope
+
+- Add the missing workspace-scoped eBay Browse credential diagnostic used by the Integrations screen.
+- Force the diagnostic to perform a fresh eBay OAuth token exchange instead of accepting a cached token.
+- Return only redacted connection status, environment, and marketplace information.
+- Replace the browser-native clear-text password prompt with a shared accessible masked password dialog.
+- Add unit, ownership-contract, and browser regression coverage for the route and password retry flow.
+- Version CollectZ `3.31.8`; browser companion `0.3.2` remains compatible and unchanged.
+
+### Acceptance criteria
+
+- Testing saved eBay workspace credentials no longer returns a CollectZ `404`.
+- Sandbox and production credentials are checked against the environment selected by the saved Browse API URL.
+- Credential diagnostics do not return, log, or retain Client Secrets or OAuth tokens.
+- Sensitive integration saves display a password input whose value is masked and retry the original operation only after successful reauthentication.
+- Canceling password confirmation leaves the sensitive operation unapplied.
+- Workspace authorization, recent-reauthentication, release metadata, Help > Releases, and relevant release gates agree.
+
+### Milestone boundary
+
+This patch repairs the existing workspace-owned eBay integration and shared recent-password UX. It does not add eBay user authorization, listing mutation, marketplace account access, or new valuation providers.
+
+### 3.31.8 implementation and version closeout checkpoint
+
+- **Roadmap slice:** `3.31.8 — Integration Diagnostics and Password Prompt Hardening` is complete locally.
+- **Project docs/checklists used:** `AGENTS.md`; `GLOSSARY.md`; `docs/wiki/07-Release-Roadmap.md`; `docs/wiki/08-Backlog.md`; `docs/wiki/10-CI-CD-and-Registry-Deploy.md`; `docs/wiki/14-Engineering-Delivery-Policy.md`; `docs/wiki/17-Release-Go-No-Go-Checklist.md`; `docs/releases/v3.31.8.md`.
+- **Verified facts:** the workspace Integrations screen now has an authorized recent-password-protected `test-ebay` route; it uses the saved workspace configuration and bypasses the OAuth token cache for every diagnostic. The retained workspace-2 sandbox credentials completed a fresh token exchange after the canonical stack rebuild. Sensitive requests now use a shared accessible masked password dialog, and browser coverage proved the password is submitted only to reauthentication before the original integration save retries. The old `window.prompt` path is absent.
+- **Inference:** a successful fresh sandbox token exchange proves that the stored App ID/Client ID and Cert ID/Client Secret are valid for the selected sandbox environment. It does not prove production-key validity, user authorization, or listing mutation access.
+- **Runtime verification used:** rebuilt and recreated the canonical `collectz-private` backend/frontend in place on port `3201`; verified healthy application/frontend/backend/build `3.31.8`; confirmed Help > Releases serves `3.31.8` first; exercised a fresh redacted eBay OAuth exchange against the retained workspace configuration; passed live sensitive-operation and Core RBAC smokes; and passed the browser-visible masked-password retry flow.
+- **CI/checks run:** backend unit (`392` source assertions plus `57` maintained Node tests); frontend unit (`10`); OpenAPI; changed-file ESLint/Prettier; frontend production build; zero-finding backend/frontend production dependency audits; workspace ownership (`88` tables, `369` routes, `12` execution paths); sensitive-operation certification and live smoke; Core RBAC; maintained Core browser regression (`58` passed, `6` edition-expected skips); canonical health; Help > Releases readback; secret-bearing response/diff inspection; and diff hygiene. The standard local release gate passed every implementation gate but remains NO-GO on stale `3.31.7` observability evidence.
+- **Blocked/unverified:** refreshing observability evidence would create and reset separate monitoring and logging Compose projects, which canonical-stack policy forbids without explicit authorization. The development stack intentionally does not use CI secure-cookie settings. Core `runtime-smoke`, secure-cookie `compose-smoke`, `secret-scan`, and `image-security-and-sbom` therefore remain hosted-CI gates after push; hosted browser regression must also confirm the locally passing browser suite.
+- **Files changed:** workspace eBay diagnostic route and OpenAPI contract; fresh-token diagnostic support; shared masked reauthentication dialog and API-client retry flow; unit, browser, ownership, and RBAC test hardening; CollectZ `3.31.8` manifests, release note/feed, roadmap, quality and preflight evidence.
+- **Risks or follow-ups:** eBay environment selection is still inferred from the saved Browse API URL, so sandbox keys must remain paired with the sandbox URL and production keys with the production URL. The diagnostic intentionally validates application credentials only.
+- **What remains in the milestone:** no local implementation remains. Hosted certification and publication require an authorized push and the blocked hosted release gates; a separate authorization is required if fresh local observability infrastructure rehearsal is desired before push.
+- **Recommended commit message:** `release: ship v3.31.8 eBay diagnostics and masked password confirmation`.
 
 ---
 

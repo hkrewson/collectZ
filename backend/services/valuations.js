@@ -323,7 +323,11 @@ function extractEbayBrowseValuation(payload = {}, { currency = 'USD' } = {}) {
   };
 }
 
-async function getEbayApplicationToken(config = {}, { httpClient = axios, now = () => Date.now() } = {}) {
+async function getEbayApplicationToken(config = {}, {
+  httpClient = axios,
+  now = () => Date.now(),
+  bypassCache = false
+} = {}) {
   if (!config.eBayBrowseEnabled || !config.eBayBrowseClientId || !config.eBayBrowseClientSecret) {
     throw new Error('eBay Browse is not configured');
   }
@@ -332,7 +336,7 @@ async function getEbayApplicationToken(config = {}, { httpClient = axios, now = 
   const cacheKey = `${tokenUrl}|${config.eBayBrowseClientId}`;
   const current = Number(now()) || Date.now();
   const cached = eBayAppTokenCache.get(cacheKey);
-  if (cached && cached.token && cached.expiresAt > current + 15000) {
+  if (!bypassCache && cached && cached.token && cached.expiresAt > current + 15000) {
     return cached.token;
   }
 

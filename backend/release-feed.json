@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.31.8",
+      "version": "3.31.8",
+      "date": "2026-11-28",
+      "status": null,
+      "summary": "Repairs the workspace eBay credential test and replaces clear-text browser password prompts with a shared masked confirmation dialog for sensitive operations.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Adds the missing workspace-authorized eBay Browse diagnostic endpoint used by the Integrations screen.",
+            "Performs a fresh OAuth application-token exchange so rotated or incorrect credentials cannot pass because of a cached token.",
+            "Reports only redacted authentication status, selected eBay environment, and marketplace.",
+            "Replaces the browser-native prompt with an accessible password dialog using a masked current-password field.",
+            "Preserves the existing recent-reauthentication contract: the original sensitive request retries only after password confirmation succeeds.",
+            "Adds route, cache-bypass, workspace-ownership, and browser-visible password masking regression coverage."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.31.7",
       "version": "3.31.7",
       "date": "2026-11-28",
@@ -174,25 +194,6 @@
             "Adds Provider history presentation for the observed group, current BookOrbit record, provider-selected lead, edition labels, formats, and sibling identities.",
             "Keeps edition relationships outside canonical metadata comparison/review/apply, duplicate merging, and identity-rematch scoring.",
             "Extends BookOrbit transport, authoritative import, OpenAPI, browser, and source-observation coverage for the BookOrbit 3.10 contract."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.29.12",
-      "version": "3.29.12",
-      "date": "2026-11-24",
-      "status": null,
-      "summary": "Adds a read-only, exact-library preview of possible canonical targets for an existing BookOrbit External Identity, using bounded observation evidence and explicit conflict blockers without moving anything.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Added deterministic candidate discovery from explicit BookOrbit provider identifiers, normalized ISBN, book title/author, and comic series/issue/volume evidence.",
-            "Restricts discovery to the active workspace and exact library, excludes the currently attached record, and returns no internal identity ids or provider configuration.",
-            "Labels candidate confidence, matched evidence, and conflicts such as mismatched identifiers, ISBN, media type, comic position, or an existing different BookOrbit identity.",
-            "Added a compact read-only Identity match preview to Library Provider history, including loading, empty, eligible, and blocked states.",
-            "Fingerprints the immutable observation and candidate state for a later reviewed-rematch contract while keeping `mutationEnabled` false."
           ]
         }
       ]
