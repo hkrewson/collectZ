@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.31.9",
+      "version": "3.31.9",
+      "date": "2026-11-28",
+      "status": null,
+      "summary": "Makes captured Blu-ray.com used-price evidence visible on the exact reviewed Edition and automatically requests configured market valuation after successful Apply.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Preserves the captured amount, currency, display price, seller, condition, and asking-price type in the immutable Edition source observation.",
+            "Shows captured price evidence in the Edition Source tab with its observation time and a clear warning that it is not a confirmed sale or authoritative market value.",
+            "Automatically queues the existing authorized valuation worker after reviewed Blu-ray Apply when the workspace has a usable valuation integration.",
+            "Returns and audits the queue outcome without allowing disabled configuration or enqueue failure to invalidate a successful import.",
+            "Keeps the existing compatibility valuation floor and overwrite protections intact."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.31.8",
       "version": "3.31.8",
       "date": "2026-11-28",
@@ -174,26 +193,6 @@
             "Rejects silent Edition reassignment and cross-workspace/library relationships.",
             "Keeps `media` and `media_variants` as compatibility projections so existing title, owned-format, identifier, cover, trailer, and valuation behavior continues.",
             "Shows the Work, Edition, and Owned Copy outcomes in the Capture Inbox before apply and returns their created/reused identities afterward."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.30.0",
-      "version": "3.30.0",
-      "date": "2026-11-25",
-      "status": null,
-      "summary": "Preserves BookOrbit 3.10 edition groups as immutable, reviewable provider provenance while keeping each BookOrbit book identity and CollectZ Canonical Object distinct.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Accepts bounded BookOrbit edition names, first-publication years, group ids, lead status, the current edition summary, and visible sibling editions from identity-matched native detail responses.",
-            "Represents every edition by its stable `urn:bookorbit:book:{id}` identity and rejects mismatched, duplicate, oversized, or structurally invalid groups.",
-            "Omits BookOrbit reading progress, last-read activity, internal library ids, credentials, endpoints, and raw payloads from retained observation facts.",
-            "Adds Provider history presentation for the observed group, current BookOrbit record, provider-selected lead, edition labels, formats, and sibling identities.",
-            "Keeps edition relationships outside canonical metadata comparison/review/apply, duplicate merging, and identity-rematch scoring.",
-            "Extends BookOrbit transport, authoritative import, OpenAPI, browser, and source-observation coverage for the BookOrbit 3.10 contract."
           ]
         }
       ]

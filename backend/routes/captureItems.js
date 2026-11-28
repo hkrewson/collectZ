@@ -1235,6 +1235,29 @@ async function importCaptureItemForRequest(req, res, captureItemId = null) {
     )
     : { applied: [], skipped: [], variant_id: null, ownership: null };
 
+  let valuationRefresh = { queued: false, count: 0, jobId: null, provider: null };
+  if (
+    metadataMappingResult.ownership?.applied
+    && typeof mediaRouter.queueImportedValuationRefreshForRequest === 'function'
+  ) {
+    try {
+      valuationRefresh = await mediaRouter.queueImportedValuationRefreshForRequest(req, {
+        mediaIds: [importResult.body.media_id],
+        scopeContext,
+        importSource: 'blu-ray.com_review'
+      });
+    } catch (error) {
+      valuationRefresh = {
+        queued: false,
+        count: 0,
+        jobId: null,
+        provider: null,
+        reason: 'enqueue_failed'
+      };
+      console.error('Blu-ray reviewed import valuation enqueue failed:', error.message);
+    }
+  }
+
   const importedAt = new Date().toISOString();
   const importedObjectType = normalizeObjectType(
     importResult.body.media?.media_type
@@ -1263,6 +1286,7 @@ async function importCaptureItemForRequest(req, res, captureItemId = null) {
       skipped: metadataMappingResult.skipped,
       variant_id: metadataMappingResult.variant_id,
       ownership: metadataMappingResult.ownership,
+      valuation_refresh: valuationRefresh,
       mapped_at: importedAt
     },
     capture_import_mode: directReviewMatch ? 'review_title' : 'lookup_match',
@@ -1307,6 +1331,9 @@ async function importCaptureItemForRequest(req, res, captureItemId = null) {
     workId: metadataMappingResult.ownership?.work?.id || null,
     editionId: metadataMappingResult.ownership?.edition?.id || null,
     ownedCopyId: metadataMappingResult.ownership?.owned_copy?.id || null,
+    valuationRefreshQueued: Boolean(valuationRefresh.queued),
+    valuationRefreshJobId: valuationRefresh.jobId || null,
+    valuationRefreshProvider: valuationRefresh.provider || null,
     spaceId: updated.space_id,
     libraryId: updated.library_id
   });
@@ -1315,7 +1342,8 @@ async function importCaptureItemForRequest(req, res, captureItemId = null) {
     item: updated,
     import: importResult.body,
     match: selectedMatch,
-    mapping: metadataMappingResult
+    mapping: metadataMappingResult,
+    valuation_refresh: valuationRefresh
   });
 }
 

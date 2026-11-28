@@ -148,6 +148,8 @@ function buildBrowserCaptureMapping(sourceContext = {}) {
   const usedAmount = positiveNumber(structuredUsed.amount ?? legacyUsed?.amount);
   const usedCurrency = cleanString(structuredUsed.currency ?? legacyUsed?.currency)?.toUpperCase() || null;
   const usedDisplay = cleanString(structuredUsed.display ?? legacyUsed?.display);
+  const usedSeller = cleanString(structuredUsed.seller ?? legacyUsed?.seller);
+  const usedCondition = cleanString(structuredUsed.condition ?? legacyUsed?.condition) || 'used';
   const mediaFormat = cleanString(pageMetadata.media_format || pageMetadata.edition || pageMetadata.release_title);
   const ownedFormats = formatsFromBlurayLabel(mediaFormat);
   const year = positiveInteger(releaseDetails.year);
@@ -196,6 +198,9 @@ function buildBrowserCaptureMapping(sourceContext = {}) {
       used_amount: usedAmount,
       currency: usedCurrency,
       display: usedDisplay,
+      seller: usedSeller,
+      condition: usedCondition,
+      price_type: 'asking_price',
       source: BLURAY_VALUATION_SOURCE,
       observed_at: capturedAt
     },

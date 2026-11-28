@@ -208,6 +208,14 @@ async function main() {
         assert.strictEqual(reviewedEditions[0].provider_item_id, '295838');
         assert.strictEqual(reviewedEditions[0].identifiers.length, 6);
         assert.deepStrictEqual(reviewedEditions[0].latest_source_evidence.ratings, { blu_ray: '8.8', movie: '8.2' });
+        assert.deepStrictEqual(reviewedEditions[0].latest_source_evidence.valuation, {
+          amount: 14.99,
+          currency: 'USD',
+          display: '$14.99',
+          seller: null,
+          condition: 'used',
+          price_type: 'asking_price'
+        });
         assert.strictEqual(reviewedEditions[0].latest_source_evidence.legacy_variant_fallback, false);
 
         const conflictCapture = await client.query(

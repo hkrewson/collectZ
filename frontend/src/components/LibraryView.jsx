@@ -934,6 +934,20 @@ function ReviewedEditionReadback({ editions = [] }) {
     selected.latest_source_evidence?.ratings && typeof selected.latest_source_evidence.ratings === 'object'
       ? selected.latest_source_evidence.ratings
       : {};
+  const sourceValuation = selected.latest_source_evidence?.valuation || null;
+  const sourceValuationDisplay = (() => {
+    if (!sourceValuation) return null;
+    if (sourceValuation.display) return sourceValuation.display;
+    try {
+      return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: sourceValuation.currency || 'USD',
+        maximumFractionDigits: 2
+      }).format(Number(sourceValuation.amount));
+    } catch (_) {
+      return `${sourceValuation.currency || ''} ${sourceValuation.amount}`.trim();
+    }
+  })();
   const tabButton = (key, label) => (
     <button
       type="button"
@@ -1037,6 +1051,31 @@ function ReviewedEditionReadback({ editions = [] }) {
               </div>
             ) : (
               <p className="text-sm text-ghost">No reviewed identifiers yet.</p>
+            )}
+          </div>
+          <div>
+            <p className="label mb-2">Observed price evidence</p>
+            {sourceValuation ? (
+              <div className="rounded-lg border border-edge/60 bg-panel/30 p-3">
+                <p className="text-base font-medium text-ink">{sourceValuationDisplay}</p>
+                <p className="mt-1 text-sm text-dim">
+                  {[
+                    sourceValuation.condition ? `${sourceValuation.condition} asking price` : 'Asking price',
+                    sourceValuation.seller,
+                    selected.latest_source_evidence?.source_observed_at
+                      ? `observed ${new Date(selected.latest_source_evidence.source_observed_at).toLocaleString()}`
+                      : null
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+                <p className="mt-2 text-xs text-ghost">
+                  This is source-specific asking-price evidence from {selected.provider}, not a confirmed sale or authoritative market
+                  value.
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm text-ghost">No source price evidence supplied.</p>
             )}
           </div>
           <div>

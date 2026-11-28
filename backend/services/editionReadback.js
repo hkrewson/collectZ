@@ -16,6 +16,25 @@ function publicIdentifier(row) {
   };
 }
 
+function publicValuationEvidence(value) {
+  const valuation = objectValue(value);
+  if (valuation.amount === null || valuation.amount === undefined || valuation.amount === '') return null;
+  const amount = Number(valuation.amount);
+  if (!Number.isFinite(amount) || amount < 0) return null;
+  return {
+    amount,
+    currency: typeof valuation.currency === 'string' && valuation.currency.trim()
+      ? valuation.currency.trim().toUpperCase()
+      : null,
+    display: typeof valuation.display === 'string' && valuation.display.trim() ? valuation.display.trim() : null,
+    seller: typeof valuation.seller === 'string' && valuation.seller.trim() ? valuation.seller.trim() : null,
+    condition: typeof valuation.condition === 'string' && valuation.condition.trim() ? valuation.condition.trim() : 'used',
+    price_type: typeof valuation.price_type === 'string' && valuation.price_type.trim()
+      ? valuation.price_type.trim()
+      : 'asking_price'
+  };
+}
+
 async function listReviewedEditions(db, { mediaId, spaceId, libraryId }) {
   const editionsResult = await db.query(
     `SELECT ce.id, ce.work_id, ce.source_provider, ce.source_item_id,
@@ -96,6 +115,7 @@ async function listReviewedEditions(db, { mediaId, spaceId, libraryId }) {
     const legacyPage = objectValue(objectValue(variants.get(row.id)).page_metadata);
     const providerRatings = objectValue(facts.provider_ratings);
     const legacyRatings = objectValue(legacyPage.ratings);
+    const valuation = publicValuationEvidence(facts.valuation);
     return {
       id: row.id,
       provider: row.source_provider,
@@ -123,6 +143,7 @@ async function listReviewedEditions(db, { mediaId, spaceId, libraryId }) {
               source_observed_at: observation?.source_observed_at || null,
               observed_at: observation?.observed_at || null,
               ratings: Object.keys(providerRatings).length > 0 ? providerRatings : legacyRatings,
+              valuation,
               legacy_variant_fallback: Object.keys(providerRatings).length === 0 && Object.keys(legacyRatings).length > 0
             }
           : null
@@ -130,4 +151,4 @@ async function listReviewedEditions(db, { mediaId, spaceId, libraryId }) {
   });
 }
 
-module.exports = { listReviewedEditions, publicIdentifier };
+module.exports = { listReviewedEditions, publicIdentifier, publicValuationEvidence };

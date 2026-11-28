@@ -6051,6 +6051,21 @@ async function queueImportedValuationRefresh({
   };
 }
 
+async function queueImportedValuationRefreshForRequest(req, {
+  mediaIds = [],
+  scopeContext = null,
+  importSource = null
+} = {}) {
+  return queueImportedValuationRefresh({
+    mediaIds,
+    userId: req?.user?.id,
+    scopeContext,
+    mode: resolveValuationExecutionMode(req),
+    auditReq: req,
+    importSource
+  });
+}
+
 async function executeValuationRefreshDurableJob(job, context) {
   const target = job.targetRef || {};
   const mediaIds = [...new Set(
@@ -17408,6 +17423,7 @@ router.getPlexReconciliationSyncRuntimeConfig = getPlexReconciliationSyncRuntime
 router.getEffectivePlexReconciliationSyncRuntimeConfig = getEffectivePlexReconciliationSyncRuntimeConfig;
 router.runPlexReconciliationSyncSchedulerOnce = runPlexReconciliationSyncSchedulerOnce;
 router.importBarcodeMatchForRequest = importBarcodeMatchForRequest;
+router.queueImportedValuationRefreshForRequest = queueImportedValuationRefreshForRequest;
 router.lookupScannerBarcodeCandidates = async function lookupScannerBarcodeCandidates({
   barcode,
   symbology = '',

@@ -119,6 +119,7 @@ const {
   parseLegacyUsedPrice
 } = require('../services/browserCaptureMapping');
 const { buildEditionFacts, fingerprint: fingerprintEditionFacts } = require('../services/workEditionOwnedCopy');
+const { publicValuationEvidence } = require('../services/editionReadback');
 const { optionalNonNegativeInt, deriveCaptureBatchReviewStatus } = require('../services/captureBatchProgress');
 const { compareReleaseVersions, parseReleaseMarkdown } = require('../services/releaseNotes');
 const { buildCoreInstanceContract } = require('../services/coreInstance');
@@ -9807,6 +9808,9 @@ results.push(run('mobile capture inbox foundation is scoped, routed, and reviewa
   assert.ok(captureItemsRoutesSource.includes('buildBrowserCaptureMapping'));
   assert.ok(captureItemsRoutesSource.includes('applyBrowserCaptureMapping'));
   assert.ok(captureItemsRoutesSource.includes('capture_metadata_mapping'));
+  assert.ok(captureItemsRoutesSource.includes("importSource: 'blu-ray.com_review'"));
+  assert.ok(captureItemsRoutesSource.includes('queueImportedValuationRefreshForRequest'));
+  assert.ok(mediaRoutesSource.includes('async function queueImportedValuationRefreshForRequest('));
   assert.ok(captureItemsRoutesSource.includes('capture_lookup_matches'));
   assert.ok(captureItemsRoutesSource.includes('selected_capture_lookup_match'));
   assert.ok(mediaRoutesSource.includes('router.lookupScannerBarcodeCandidates'));
@@ -10012,6 +10016,9 @@ results.push(run('blu-ray browser captures map structured release evidence witho
   assert.deepStrictEqual(mapping.import_hints.owned_formats, ['bluray', 'uhd', 'digital']);
   assert.strictEqual(mapping.identifiers.imdb_id, 'tt1160419');
   assert.strictEqual(mapping.valuation.used_amount, 14.99);
+  assert.strictEqual(mapping.valuation.seller, 'Amazon');
+  assert.strictEqual(mapping.valuation.condition, 'used');
+  assert.strictEqual(mapping.valuation.price_type, 'asking_price');
   assert.strictEqual(mapping.valuation.source, BLURAY_VALUATION_SOURCE);
   assert.strictEqual(mapping.variant.source_item_key, '295838');
   assert.strictEqual(mapping.variant.raw_json.physical_release_date, '2022-01-11');
@@ -10034,6 +10041,17 @@ results.push(run('blu-ray browser captures map structured release evidence witho
     packaging: 'Slipcover in original pressing'
   });
   assert.deepStrictEqual(editionFacts.provider_ratings, { blu_ray: '8.8', movie: '8.2' });
+  assert.deepStrictEqual(editionFacts.valuation, {
+    amount: 14.99,
+    currency: 'USD',
+    display: '$14.99',
+    seller: 'Amazon',
+    condition: 'used',
+    price_type: 'asking_price'
+  });
+  assert.deepStrictEqual(publicValuationEvidence(editionFacts.valuation), editionFacts.valuation);
+  assert.strictEqual(publicValuationEvidence({ amount: 'not-a-price' }), null);
+  assert.strictEqual(publicValuationEvidence({ amount: null }), null);
   assert.ok(!Object.prototype.hasOwnProperty.call(editionFacts.technical_facts, 'price'));
   assert.deepStrictEqual(editionFacts.owned_formats, ['bluray', 'digital', 'uhd']);
   assert.strictEqual(fingerprintEditionFacts(editionFacts), fingerprintEditionFacts({ ...editionFacts }));

@@ -4,7 +4,49 @@ This roadmap converts product direction into implementation milestones with acce
 
 Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file stays focused on numbered milestones and the work that has already been selected for release planning.
 
-The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, and staged row-level security milestones, the `3.29.0` through `3.29.12` reliability and provider-observation milestones, and `3.30.0` BookOrbit edition provenance are complete and hosted-certified. `3.31.0` begins the broader Work/Edition/Owned Copy program, `3.31.1` establishes authenticated collection traversal and batch receipts, `3.31.2` makes those receipts reviewable and actionable with exact-product edition enrichment, `3.31.3` makes partial enrichment honest and recoverable, `3.31.4` closes deterministic format parsing and extension-worker traversal gaps found by live collection intake, `3.31.5` keeps traversal and incremental review lifecycle boundaries honest, `3.31.6` promotes reviewed identifiers onto their correct Work or Edition, `3.31.7` promotes reliable reviewed Blu-ray release facts into native Edition readback, and `3.31.8` hardens workspace integration diagnostics and password confirmation.
+The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, and staged row-level security milestones, the `3.29.0` through `3.29.12` reliability and provider-observation milestones, and `3.30.0` BookOrbit edition provenance are complete and hosted-certified. `3.31.0` begins the broader Work/Edition/Owned Copy program, `3.31.1` establishes authenticated collection traversal and batch receipts, `3.31.2` makes those receipts reviewable and actionable with exact-product edition enrichment, `3.31.3` makes partial enrichment honest and recoverable, `3.31.4` closes deterministic format parsing and extension-worker traversal gaps found by live collection intake, `3.31.5` keeps traversal and incremental review lifecycle boundaries honest, `3.31.6` promotes reviewed identifiers onto their correct Work or Edition, `3.31.7` promotes reliable reviewed Blu-ray release facts into native Edition readback, `3.31.8` hardens workspace integration diagnostics and password confirmation, and `3.31.9` makes captured Edition price evidence reviewable while automatically requesting configured market enrichment after Apply.
+
+---
+
+## 3.31.9 — Blu-ray Edition Price Evidence and Automatic Valuation
+
+**Goal:** Preserve Blu-ray.com asking-price evidence on the exact reviewed Edition and automatically request configured market valuation after a reviewed Blu-ray import is applied.
+**Status:** Complete locally; hosted certification pending an authorized push.
+
+### Selected scope
+
+- Preserve captured used asking-price amount, currency, display value, seller, condition, and price type in the immutable Edition source observation.
+- Expose the latest captured price in Edition Source review with its observation time and an explicit asking-price—not confirmed-sale—label.
+- Queue the existing authorized workspace valuation worker after successful reviewed Blu-ray Apply.
+- Keep Apply successful when valuation is disabled, unconfigured, or temporarily cannot enqueue; return the queue outcome in the Apply response and audit details.
+- Version CollectZ `3.31.9`; browser companion `0.3.2` remains compatible and unchanged.
+
+### Acceptance criteria
+
+- Captured Blu-ray.com pricing is attached to the exact Edition observation and never flattened into Work evidence.
+- Edition Source review distinguishes provider asking-price evidence from the compatibility market estimate.
+- Successful reviewed Apply requests a market refresh when the active workspace has a usable valuation integration.
+- UPC/EAN and the existing media identity projection remain available to the existing identifier-first valuation lookup.
+- Missing valuation configuration does not fail, roll back, or misreport a successful reviewed import.
+- API, OpenAPI, browser UI, runtime behavior, release metadata, and relevant release gates agree.
+
+### Milestone boundary
+
+This slice reuses the existing immutable Edition observation and durable valuation worker. It does not introduce realized-sale history, comparable-selection AI, valuation notifications, a recurring valuation scheduler, or new provider credentials.
+
+### 3.31.9 implementation and version closeout checkpoint
+
+- **Roadmap slice:** `3.31.9 — Blu-ray Edition Price Evidence and Automatic Valuation` is complete locally.
+- **Project docs/checklists used:** `AGENTS.md`; `docs/wiki/07-Release-Roadmap.md`; `docs/wiki/08-Backlog.md`; `docs/wiki/10-CI-CD-and-Registry-Deploy.md`; `docs/wiki/17-Release-Go-No-Go-Checklist.md`; `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`; `docs/releases/v3.31.9.md`.
+- **Verified facts:** reviewed Blu-ray Apply now records the captured amount, currency, display price, seller, condition, and asking-price type in the exact immutable Edition observation. The Edition Source tab exposes that evidence with its observation time and explicitly distinguishes it from a confirmed sale or authoritative market value. Apply requests the existing workspace-owned durable valuation worker and reports its queue outcome without allowing disabled configuration or enqueue failure to invalidate a successful import.
+- **Inference:** a Blu-ray.com used offer is useful Edition-level asking-price evidence, but it is not a realized sale and should not be treated as sufficient market consensus. The configured valuation worker remains the independent market-enrichment path.
+- **Runtime verification used:** rebuilt and recreated the canonical `collectz-private` backend/frontend in place on port `3201`; verified healthy application/frontend/backend/build `3.31.9`; confirmed Help > Releases serves `3.31.9` first; passed reviewed Blu-ray HTTP Apply with automatic fixture valuation queue and durable-worker settlement; passed Edition API readback, immutable Work/Edition/Owned Copy behavior, retained Platform boundary, Core RBAC, and browser-visible Edition Source evidence.
+- **CI/checks run:** backend unit (`392` source assertions plus `57` maintained Node tests); frontend unit (`10`); OpenAPI; changed-file ESLint/Prettier; frontend production build; zero-finding backend/frontend production dependency audits; Work/Edition/Owned Copy runtime smoke; Edition readback/automatic valuation runtime smoke; Core RBAC; retained Platform boundary; Help > Releases; focused Blu-ray browser regression; maintained Core browser regression (`58` passed, `6` edition-expected skips); version/release-feed alignment; secret-bearing diff/evidence inspection; and diff hygiene. The standard local release gate passed every implementation gate but remains NO-GO on observability evidence for the previous version.
+- **Blocked/unverified:** refreshing observability evidence would create/reset separate monitoring and logging Compose projects, which canonical-stack policy forbids without explicit authorization. The canonical development stack intentionally does not reproduce the secure-cookie CI topology, and the Core fresh-runtime harness creates a parallel Compose project. Therefore hosted `compose-smoke`, fresh Core `runtime-smoke`, `secret-scan`, and `image-security-and-sbom` remain required after push. The current migration/init/runtime-role/control-plane evidence remains valid through migration `155` because this release has no schema change; hosted migration and control-plane evidence checks must still confirm it in the release run.
+- **Files changed:** Blu-ray capture mapping and reviewed Edition facts/readback; Capture Apply valuation enqueue and response/audit projection; Edition Source UI and OpenAPI; unit, runtime, and browser regressions; Work/Edition contract; CollectZ `3.31.9` manifests, lockfiles, release note/feed, roadmap, and preflight evidence.
+- **Risks or follow-ups:** automatic refresh uses whichever supported valuation provider is enabled for the workspace. Blu-ray.com price evidence remains a single captured asking-price observation; realized-sale history, comparable-selection intelligence, recurring refresh, and native Edition-scoped market history remain separate work.
+- **What remains in the milestone:** no local implementation remains. Hosted certification and publication require an authorized push and the blocked hosted gates; a separate authorization is required to recreate local observability projects.
+- **Recommended commit message:** `release: ship v3.31.9 Blu-ray Edition price evidence and automatic valuation`.
 
 ---
 

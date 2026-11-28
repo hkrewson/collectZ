@@ -6,7 +6,6 @@ const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const pool = require('../db/pool');
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
-const { buildBrowserCaptureMapping, applyBrowserCaptureMapping } = require('../services/browserCaptureMapping');
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:3001';
 
@@ -20,8 +19,8 @@ class HttpClient {
       if (separator > 0) this.cookies.set(pair.slice(0, separator), pair.slice(separator + 1));
     }
   }
-  async request(pathname, { method = 'GET', body, expected, csrf = false } = {}) {
-    const headers = { Accept: 'application/json' };
+  async request(pathname, { method = 'GET', body, expected, csrf = false, headers: requestHeaders = {} } = {}) {
+    const headers = { Accept: 'application/json', ...requestHeaders };
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (this.cookies.size) headers.cookie = Array.from(this.cookies.entries()).map(([key, value]) => `${key}=${value}`).join('; ');
     if (csrf) {
@@ -43,8 +42,8 @@ class HttpClient {
   }
 }
 
-function fixtureMapping(productId) {
-  return buildBrowserCaptureMapping({
+function fixtureSourceContext(productId) {
+  return {
     contract: 'collectz.browser_capture.v1',
     extension_version: '0.3.2',
     source: 'browser_extension',
@@ -71,9 +70,24 @@ function fixtureMapping(productId) {
       specs: {
         video: 'Native 4K HDR10', audio: 'English Dolby Atmos', subtitles: 'English SDH', packaging: 'SteelBook', playback: 'Region A'
       },
-      ratings: { blu_ray: '9.1', movie: '8.4' }
+      ratings: { blu_ray: '9.1', movie: '8.4' },
+      pricing: { used: { amount: 18.5, currency: 'USD', display: '$18.50', seller: 'Amazon', condition: 'used' } }
     }
-  });
+  };
+}
+
+async function waitForValuationJob({ jobId, spaceId, libraryId, userId }) {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const job = await withAuthorizedScopeTransaction(
+      pool,
+      { spaceId, libraryId },
+      userId,
+      (db) => db.query('SELECT status, summary FROM sync_jobs WHERE id = $1', [jobId])
+    );
+    if (['succeeded', 'failed', 'cancelled'].includes(job.rows[0]?.status)) return job.rows[0];
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error('Timed out waiting for automatic valuation refresh');
 }
 
 async function main() {
@@ -86,6 +100,7 @@ async function main() {
   let libraryId;
   let mediaId;
   let captureId;
+  let valuationJobId;
   try {
     userId = Number((await pool.query(
       `INSERT INTO users (email, password, name, role, email_verified, email_verified_at)
@@ -106,21 +121,50 @@ async function main() {
     await pool.query('UPDATE users SET active_space_id = $2, active_library_id = $3 WHERE id = $1', [userId, spaceId, libraryId]);
 
     await withAuthorizedScopeTransaction(pool, { spaceId, libraryId }, userId, async (db) => {
-      mediaId = Number((await db.query(
-        `INSERT INTO media (title, media_type, library_id, space_id, owned_formats, added_by)
-         VALUES ('Edition Readback Smoke', 'movie', $1, $2, ARRAY['uhd']::text[], $3) RETURNING id`,
-        [libraryId, spaceId, userId]
-      )).rows[0].id);
+      await db.query(
+        `INSERT INTO app_integrations (space_id, pricecharting_enabled)
+         VALUES ($1, true)`,
+        [spaceId]
+      );
       captureId = Number((await db.query(
         `INSERT INTO capture_items (title, capture_type, object_type, source_context, library_id, space_id, created_by)
          VALUES ('Edition Readback Smoke','manual_note','movie',$1::jsonb,$2,$3,$4) RETURNING id`,
-        [JSON.stringify({ adapter: 'bluray', source: 'browser_extension' }), libraryId, spaceId, userId]
+        [JSON.stringify(fixtureSourceContext(productId)), libraryId, spaceId, userId]
       )).rows[0].id);
-      await applyBrowserCaptureMapping({ db, mediaId, mapping: fixtureMapping(productId), captureItemId: captureId, actorUserId: userId });
     });
 
     const http = new HttpClient();
     await http.request('/api/auth/login', { method: 'POST', body: { email, password }, expected: 200 });
+    const imported = await http.request(`/api/capture-items/${captureId}/import-match`, {
+      method: 'POST',
+      csrf: true,
+      expected: 201,
+      headers: {
+        'x-import-enrichment-mode': 'skip',
+        'x-valuation-refresh-mode': 'fixture'
+      },
+      body: {
+        match: {
+          id: `capture-review:${captureId}`,
+          source: 'capture_review',
+          match_type: 'capture_review',
+          title: 'Edition Readback Smoke',
+          mediaTypeGuess: 'movie',
+          media_type: 'movie'
+        },
+        media_type: 'movie'
+      }
+    });
+    mediaId = Number(imported.import.media_id);
+    valuationJobId = Number(imported.valuation_refresh.jobId);
+    assert.strictEqual(imported.valuation_refresh.queued, true);
+    assert.strictEqual(imported.valuation_refresh.provider, 'pricecharting');
+    assert.ok(valuationJobId > 0);
+    assert.strictEqual(imported.item.review_decision.capture_metadata_mapping.valuation_refresh.jobId, valuationJobId);
+    const valuationJob = await waitForValuationJob({ jobId: valuationJobId, spaceId, libraryId, userId });
+    assert.strictEqual(valuationJob.status, 'succeeded');
+    assert.strictEqual(valuationJob.summary.importSource, 'blu-ray.com_review');
+    assert.strictEqual(valuationJob.summary.matched, 1);
     const response = await http.request(`/api/media/${mediaId}/editions`, { expected: 200 });
     assert.strictEqual(response.editions.length, 1);
     const edition = response.editions[0];
@@ -129,6 +173,14 @@ async function main() {
     assert.strictEqual(edition.studio, 'Example Studio');
     assert.strictEqual(edition.technical_facts.packaging, 'SteelBook');
     assert.deepStrictEqual(edition.latest_source_evidence.ratings, { blu_ray: '9.1', movie: '8.4' });
+    assert.deepStrictEqual(edition.latest_source_evidence.valuation, {
+      amount: 18.5,
+      currency: 'USD',
+      display: '$18.50',
+      seller: 'Amazon',
+      condition: 'used',
+      price_type: 'asking_price'
+    });
     assert.ok(edition.identifiers.some((identifier) => identifier.scheme === 'bluray.product' && identifier.target === 'edition'));
     assert.ok(edition.identifiers.some((identifier) => identifier.scheme === 'imdb.title' && identifier.target === 'work'));
     assert.ok(!Object.prototype.hasOwnProperty.call(edition, 'actor_user_id'));
@@ -139,13 +191,24 @@ async function main() {
     const deletedCapture = await http.request(`/api/capture-items/${captureId}`, { method: 'DELETE', csrf: true, expected: 200 });
     assert.strictEqual(deletedCapture.ok, true);
     captureId = null;
+    await withAuthorizedScopeTransaction(pool, { spaceId, libraryId }, userId, async (db) => {
+      await db.query('DELETE FROM sync_jobs WHERE id = $1', [valuationJobId]);
+      await db.query('DELETE FROM app_integrations WHERE space_id = $1', [spaceId]);
+    });
+    valuationJobId = null;
     console.log(JSON.stringify({
       status: 'passed',
-      checks: ['authenticated exact-library readback', 'edition metadata parity', 'scoped identifiers', 'provider rating evidence', 'bounded public projection', 'authorized media cascade delete', 'authorized capture cleanup']
+      checks: ['reviewed Blu-ray HTTP apply', 'automatic fixture valuation queue and settlement', 'authenticated exact-library readback', 'edition metadata parity', 'scoped identifiers', 'provider rating evidence', 'provider asking-price evidence', 'bounded public projection', 'authorized media cascade delete', 'authorized capture cleanup']
     }, null, 2));
   } finally {
     if (mediaId && userId && spaceId && libraryId) {
       await withAuthorizedScopeTransaction(pool, { spaceId, libraryId }, userId, (db) => db.query('DELETE FROM media WHERE id = $1', [mediaId])).catch(() => {});
+    }
+    if (valuationJobId && userId && spaceId && libraryId) {
+      await withAuthorizedScopeTransaction(pool, { spaceId, libraryId }, userId, (db) => db.query('DELETE FROM sync_jobs WHERE id = $1', [valuationJobId])).catch(() => {});
+    }
+    if (spaceId && userId) {
+      await withAuthorizedScopeTransaction(pool, { spaceId, libraryId: null }, userId, (db) => db.query('DELETE FROM app_integrations WHERE space_id = $1', [spaceId])).catch(() => {});
     }
     if (libraryId) await pool.query('DELETE FROM library_memberships WHERE library_id = $1', [libraryId]).catch(() => {});
     if (libraryId) await pool.query('DELETE FROM libraries WHERE id = $1', [libraryId]).catch(() => {});

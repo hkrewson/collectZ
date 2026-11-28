@@ -1380,6 +1380,14 @@ test.describe('admin shell browser regressions', () => {
       );
       expect(editionPayload.editions[0].technical_facts.packaging).toBe('SteelBook');
       expect(editionPayload.editions[0].latest_source_evidence.ratings).toEqual({ blu_ray: '9.1', movie: '8.4' });
+      expect(editionPayload.editions[0].latest_source_evidence.valuation).toEqual({
+        amount: 14.99,
+        currency: 'USD',
+        display: '$14.99',
+        seller: 'Amazon',
+        condition: 'used',
+        price_type: 'asking_price'
+      });
       const editionUiResponse = page.waitForResponse(
         (response) => response.url().includes(`/api/media/${browserCaptureMediaId}/editions`) && response.request().method() === 'GET'
       );
@@ -1396,6 +1404,10 @@ test.describe('admin shell browser regressions', () => {
       await expect(reviewedEdition).toContainText('SteelBook');
       await reviewedEdition.getByRole('button', { name: 'Source', exact: true }).click();
       await expect(reviewedEdition).toContainText('bluray.product · edition');
+      await expect(reviewedEdition).toContainText('Observed price evidence');
+      await expect(reviewedEdition).toContainText('$14.99');
+      await expect(reviewedEdition).toContainText('used asking price · Amazon');
+      await expect(reviewedEdition).toContainText('not a confirmed sale or authoritative market value');
       await expect(reviewedEdition).toContainText('blu ray: 9.1');
       await page.goto('/dashboard?tab=library-capture');
       const replayConflictReview = page.getByLabel('Replay conflict review').first();

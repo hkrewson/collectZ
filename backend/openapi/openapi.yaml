@@ -1222,9 +1222,22 @@
               "source_observed_at": { "type": ["string", "null"], "format": "date-time" },
               "observed_at": { "type": ["string", "null"], "format": "date-time" },
               "ratings": { "type": "object", "additionalProperties": { "type": "string" } },
+              "valuation": {
+                "type": ["object", "null"],
+                "additionalProperties": false,
+                "properties": {
+                  "amount": { "type": "number", "minimum": 0 },
+                  "currency": { "type": ["string", "null"] },
+                  "display": { "type": ["string", "null"] },
+                  "seller": { "type": ["string", "null"] },
+                  "condition": { "type": "string" },
+                  "price_type": { "type": "string", "enum": ["asking_price"] }
+                },
+                "required": ["amount", "currency", "display", "seller", "condition", "price_type"]
+              },
               "legacy_variant_fallback": { "type": "boolean" }
             },
-            "required": ["provider", "provider_item_id", "source_observed_at", "observed_at", "ratings", "legacy_variant_fallback"]
+            "required": ["provider", "provider_item_id", "source_observed_at", "observed_at", "ratings", "valuation", "legacy_variant_fallback"]
           }
         },
         "required": ["id", "provider", "provider_item_id", "edition_name", "release_title", "release_date", "format_label", "owned_formats", "country", "studio", "content_rating", "cover_url", "source_url", "technical_facts", "owned_copy_count", "ownership_statuses", "reviewed_at", "identifiers", "latest_source_evidence"]
@@ -4408,6 +4421,9 @@
               "used_amount": { "type": "number", "minimum": 0 },
               "currency": { "type": ["string", "null"] },
               "display": { "type": ["string", "null"] },
+              "seller": { "type": ["string", "null"] },
+              "condition": { "type": "string" },
+              "price_type": { "type": "string", "enum": ["asking_price"] },
               "source": { "type": "string" },
               "observed_at": { "type": ["string", "null"], "format": "date-time" }
             },
@@ -4771,9 +4787,22 @@
             "required": ["ok", "status", "action", "media_id"]
           },
           "match": { "$ref": "#/components/schemas/BarcodeLookupMatch" },
-          "mapping": { "$ref": "#/components/schemas/CaptureImportMappingResult" }
+          "mapping": { "$ref": "#/components/schemas/CaptureImportMappingResult" },
+          "valuation_refresh": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Automatic market-valuation follow-up. queued is false when the workspace has no usable valuation integration.",
+            "properties": {
+              "queued": { "type": "boolean" },
+              "count": { "type": "integer", "minimum": 0 },
+              "jobId": { "type": ["integer", "null"] },
+              "provider": { "type": ["string", "null"] },
+              "reason": { "type": "string" }
+            },
+            "required": ["queued", "count", "jobId", "provider"]
+          }
         },
-        "required": ["ok", "item", "import", "match", "mapping"]
+        "required": ["ok", "item", "import", "match", "mapping", "valuation_refresh"]
       },
       "CaptureReplayConflictResolveResponse": {
         "type": "object",
@@ -11984,7 +12013,7 @@
       "get": {
         "tags": ["Media"],
         "summary": "List reviewed native Editions for a media record",
-        "description": "Returns workspace-scoped reviewed Edition current state, correctly scoped reviewed identifiers, Owned Copy counts, and latest provider-rating evidence. Raw capture payloads, actors, idempotency keys, and internal provenance links are omitted.",
+        "description": "Returns workspace-scoped reviewed Edition current state, correctly scoped reviewed identifiers, Owned Copy counts, and latest provider rating and asking-price evidence. Raw capture payloads, actors, idempotency keys, and internal provenance links are omitted.",
         "security": [
           { "cookieSession": [] },
           { "bearerAuth": [] }

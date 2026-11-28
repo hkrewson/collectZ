@@ -48,7 +48,7 @@ CollectZ must distinguish a creative title from a market release and from the ph
 
 ## Review and compatibility behavior
 
-Before import, the Capture Inbox names the Work, Edition, and Owned Copy outcomes in plain language. After import, the API returns their public UUIDs and whether each record was created or reused. The scoped Edition read API and movie drawer expose reviewed current Edition facts, correctly scoped identifiers, Owned Copy counts, and latest provider-rating evidence without returning raw captures or actor/internal idempotency data. Existing title, owned-format, physical-variant, metadata, cover, trailer, and valuation mapping continues unchanged.
+Before import, the Capture Inbox names the Work, Edition, and Owned Copy outcomes in plain language. After import, the API returns their public UUIDs and whether each record was created or reused. The scoped Edition read API and movie drawer expose reviewed current Edition facts, correctly scoped identifiers, Owned Copy counts, and latest provider rating and asking-price evidence without returning raw captures or actor/internal idempotency data. Captured Blu-ray.com used pricing remains immutable Edition evidence, is labeled as an asking price rather than a confirmed sale, and continues to project conservatively into the compatibility valuation floor. Successful reviewed Blu-ray Apply also requests the existing workspace-owned market valuation worker when configured; the queue outcome is additive and cannot invalidate an otherwise successful Apply.
 
 ## Deferred program scope
 

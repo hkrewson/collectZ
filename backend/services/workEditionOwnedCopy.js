@@ -132,7 +132,10 @@ function buildEditionFacts(mapping) {
     valuation: mapping?.valuation ? {
       amount: Number(mapping.valuation.used_amount),
       currency: cleanString(mapping.valuation.currency, 10),
-      condition: 'used'
+      display: cleanString(mapping.valuation.display, 100),
+      seller: cleanString(mapping.valuation.seller, 120),
+      condition: cleanString(mapping.valuation.condition, 40) || 'used',
+      price_type: cleanString(mapping.valuation.price_type, 40) || 'asking_price'
     } : null
   };
 }
