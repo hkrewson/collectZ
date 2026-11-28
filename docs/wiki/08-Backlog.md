@@ -875,6 +875,44 @@ These are product-level capability gaps discovered from the current shape of the
 - Public review-feed monitoring can identify configurable format and collector-edition upgrades for owned titles without using private Blu-ray.com credentials.
 - Tests cover payload normalization, mapping, canonical/edition matching, conflict defaults, status handling, pagination/resume, batch transaction boundaries, price-change deduplication, watched-state idempotency/loop prevention, Plex retry recovery, notification permissions, and upgrade matching.
 
+### Backlog Item: Nod-Assisted Pricing Comparables and Metadata Enrichment
+**Type:** Discussion and product experiment
+**Tags:** `ai`, `agents`, `nod`, `valuation`, `ebay`, `enrichment`, `editions`, `provenance`
+**Status:** Unscheduled; evaluate Nod against a simpler structured model call before selecting an implementation or promoting a numbered milestone.
+
+**Goal:** Improve pricing evidence and metadata quality through intelligent, explainable matching that preserves CollectZ ownership, identity, and review rules.
+
+**Why this work exists**
+- The current eBay valuation path in `backend/services/valuations.js` summarizes returned listing prices without first establishing that each listing is a comparable edition, format, bundle, or condition.
+- Enrichment can require investigating missing identifiers, resolving conflicting provider metadata, and distinguishing a Work from an Edition or Owned Copy.
+- [Nod](https://github.com/n8n-io/nod) is a candidate agent runtime with tools, saved tasks, browser capabilities, and model connections. Its suitability, integration boundaries, license/dependency obligations, and operational cost must be evaluated rather than assumed.
+
+**Proposed first experiment**
+- Use representative eBay result fixtures and human-reviewed expected matches to compare existing behavior, a structured model call, and Nod-assisted selection.
+- Return included, excluded, and uncertain candidates with evidence references and reasons; exercise wrong formats, releases, bundles, empty cases, incomplete copies, condition differences, and insufficient evidence.
+- Keep arithmetic, currency and shipping handling, and price-range calculation in deterministic application code after comparable selection.
+- Distinguish asking-price observations from confirmed sales; agent reasoning must not invent sale evidence or compensate for unavailable provider data.
+- Measure matching precision, false inclusions, abstentions, latency, and model cost against predeclared acceptance thresholds before recommending adoption.
+
+**Intended scope after evaluation**
+- Prefer a replaceable external adapter using narrow authenticated API/MCP tools over coupling CollectZ to Nod internals; validate private-network connectivity and supported unattended execution before committing to that architecture.
+- Submit structured proposals through CollectZ with target identity, evidence, explanation, uncertainty, model/version, and review status; retain accepted and rejected decisions and define when new evidence may reopen review.
+- Reuse the Work/Edition/Owned Copy contract, immutable source observations, and durable workspace-aware job mechanics rather than introducing competing identity or queue models.
+- Start with reviewed pricing proposals; consider missing-identifier investigation, conflicting metadata resolution, and edition matching only after the first workflow demonstrates value.
+- Enforce workspace/library authorization, field locks, validation, and idempotent apply inside CollectZ. Scope agent retrieval, memory, credentials, and task history so they cannot mix workspace data.
+- Bound retries, execution time, provider traffic, and model spending; redact credentials and treat retrieved listing/document content as untrusted input.
+
+**Out of scope**
+- Automatic canonical metadata or valuation replacement in the first experiment.
+- Broad agent database access, a required AI dependency for ordinary CollectZ operation, or an immediate fork/embedding of Nod.
+- TekDocs relationship discovery implementation; it is a related opportunity for that project's own backlog.
+
+**Acceptance Criteria**
+- A reproducible reviewed evaluation demonstrates whether Nod adds value over both existing matching and a simpler model call; a no-adoption result is valid.
+- Proposals explain exclusions and uncertainty with inspectable evidence and preserve exact edition/copy context where available.
+- A later pilot, if selected, provides authorized review/apply, replay safety, audit history, workspace isolation, and visible cost/failure behavior without overwriting locked fields.
+- Runtime selection, provider-data limitations, deployment requirements, evaluation results, and follow-up scope are documented before promotion.
+
 ### Backlog Item: Saved Views and Smart Collections
 **Type:** Deferred milestone
 **Tags:** `product`, `saved-views`, `smart-collections`, `filters`
