@@ -25,6 +25,7 @@ function fixtureMapping(usedAmount = 14.99) {
       upc: '883929701223'
     },
     page_metadata: {
+      collection_status: 'Owned',
       release_title: 'Dune 4K Blu-ray',
       edition: '4K Ultra HD + Blu-ray + Digital',
       media_format: '4K Ultra HD + Blu-ray + Digital',
@@ -283,7 +284,7 @@ async function main() {
         assert.deepStrictEqual(lifecycleCounts.rows[0], { works: 0, editions: 0, copies: 0, observations: 0, identifiers: 0 });
         report = {
           ok: true,
-          migration: 155,
+          migration: 156,
           compatibility_variant_count: 1,
           work_count: 1,
           edition_count: 1,

@@ -65,6 +65,5 @@ export function batchEditionEvidence(item = {}) {
 
 export function canIncludeBatchEdition(item = {}) {
   const evidence = batchEditionEvidence(item);
-  const sourceStatus = text(item.source_status)?.toLowerCase();
-  return evidence.enrichmentStatus === 'enriched' && ['owned', 'in collection'].includes(sourceStatus);
+  return evidence.enrichmentStatus === 'enriched' && ['owned', 'wishlist', 'ordered', 'watched'].includes(item.disposition);
 }

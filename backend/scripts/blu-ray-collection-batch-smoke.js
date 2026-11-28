@@ -85,7 +85,7 @@ async function main() {
     const pageBody = {
       page: 1,
       total_pages: 1,
-      expected_item_count: 3,
+      expected_item_count: 4,
       items: [
         {
           item_key: `owned-${context.suffix}`,
@@ -151,6 +151,21 @@ async function main() {
           position: 3,
           enrichment_status: 'failed',
           enrichment_error: 'detail_http_429'
+        },
+        {
+          item_key: `rented-${context.suffix}`,
+          product_id: `rented-${context.suffix}`,
+          title: `Batch Rented ${context.suffix}`,
+          url: `https://www.blu-ray.com/movies/Batch-Rented/${Date.now() + 2}/`,
+          status: 'Rented',
+          ownership_basis: 'row_status',
+          format: 'Blu-ray',
+          year: 2024,
+          page: 1,
+          position: 4,
+          enrichment_status: 'enriched',
+          extension_version: '0.3.3',
+          page_metadata: { release_title: `Batch Rented ${context.suffix} Blu-ray`, media_format: 'Blu-ray' }
         }
       ]
     };
@@ -169,20 +184,22 @@ async function main() {
     assert.strictEqual(stillCollecting.items.filter((item) => item.status === 'converted').length, 0, 'rejected early apply must not import rows');
     await request(`/api/capture-batches/${batchId}/progress`, context.token, {
       method: 'PATCH',
-      body: { status: 'ready', current_page: 1, total_pages: 1, expected_item_count: 3 }
+      body: { status: 'ready', current_page: 1, total_pages: 1, expected_item_count: 4 }
     });
 
     const detail = await request(`/api/capture-batches/${batchId}`, context.token);
-    assert.strictEqual(detail.items.length, 3, 'duplicate page delivery must not duplicate review rows');
+    assert.strictEqual(detail.items.length, 4, 'duplicate page delivery must not duplicate review rows');
     assert.strictEqual(detail.batch.review_status, 'ready_with_issues');
-    assert.strictEqual(detail.batch.enriched_item_count, 2);
+    assert.strictEqual(detail.batch.enriched_item_count, 3);
     assert.strictEqual(detail.batch.enrichment_failed_item_count, 1);
     assert.strictEqual(detail.items.find((item) => item.id === ownedItem.id).decision, 'include');
     assert.strictEqual(ownedItem.source_context.enrichment_status, 'enriched');
     assert.strictEqual(ownedItem.source_context.identifiers.upc, '012345678905');
     assert.strictEqual(ownedItem.source_context.page_metadata.edition, 'SteelBook');
     assert.strictEqual(ownedItem.source_context.page_metadata.media_format, '4K Ultra HD + Blu-ray');
-    assert.strictEqual(detail.items.find((item) => item.source_status === null).decision, 'skip');
+    assert.strictEqual(detail.items.find((item) => item.source_status === null).decision, 'pending');
+    assert.strictEqual(detail.items.find((item) => item.source_status === 'Rented').decision, 'skip');
+    assert.strictEqual(detail.items.find((item) => item.source_status === 'Rented').disposition, 'rented');
 
     const retryItem = {
       ...pageBody.items[2],
@@ -197,13 +214,18 @@ async function main() {
     await request(`/api/capture-batches/${batchId}/items`, context.token, {
       method: 'POST',
       statuses: [201],
-      body: { page: 1, total_pages: 1, expected_item_count: 2, items: [retryItem] }
+      body: { page: 1, total_pages: 1, expected_item_count: 4, items: [retryItem] }
     });
     const retriedDetail = await request(`/api/capture-batches/${batchId}`, context.token);
     assert.strictEqual(retriedDetail.batch.review_status, 'ready');
-    assert.strictEqual(retriedDetail.batch.enriched_item_count, 3);
+    assert.strictEqual(retriedDetail.batch.enriched_item_count, 4);
     assert.strictEqual(retriedDetail.batch.enrichment_failed_item_count, 0);
-    assert.strictEqual(retriedDetail.items.find((item) => item.source_status === null).decision, 'skip');
+    const unknownItem = retriedDetail.items.find((item) => item.source_status === null);
+    assert.strictEqual(unknownItem.decision, 'pending');
+    await request(`/api/capture-batches/${batchId}/items/${unknownItem.id}`, context.token, {
+      method: 'PATCH',
+      body: { decision: 'skip' }
+    });
     const ordinary = await request('/api/capture-items?status=all', context.token);
     assert.strictEqual(ordinary.items.length, 0, 'batch children must stay out of the ordinary Capture Inbox list');
 
@@ -247,13 +269,13 @@ async function main() {
       JSON.stringify(
         {
           ok: true,
-          migration: 155,
+          migration: 156,
           batch_idempotent: true,
           duplicate_page_safe: true,
           hidden_child_rows: true,
           enriched_review_required: true,
           failed_only_retry: true,
-          explicit_owned_only: true,
+          explicit_status_policy: true,
           independent_apply: true,
           ownership: ownership.rows[0]
         },

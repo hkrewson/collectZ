@@ -4,7 +4,51 @@ This roadmap converts product direction into implementation milestones with acce
 
 Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file stays focused on numbered milestones and the work that has already been selected for release planning.
 
-The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, and staged row-level security milestones, the `3.29.0` through `3.29.12` reliability and provider-observation milestones, and `3.30.0` BookOrbit edition provenance are complete and hosted-certified. `3.31.0` begins the broader Work/Edition/Owned Copy program, `3.31.1` establishes authenticated collection traversal and batch receipts, `3.31.2` makes those receipts reviewable and actionable with exact-product edition enrichment, `3.31.3` makes partial enrichment honest and recoverable, `3.31.4` closes deterministic format parsing and extension-worker traversal gaps found by live collection intake, `3.31.5` keeps traversal and incremental review lifecycle boundaries honest, `3.31.6` promotes reviewed identifiers onto their correct Work or Edition, `3.31.7` promotes reliable reviewed Blu-ray release facts into native Edition readback, `3.31.8` hardens workspace integration diagnostics and password confirmation, and `3.31.9` makes captured Edition price evidence reviewable while automatically requesting configured market enrichment after Apply.
+The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, and staged row-level security milestones, the `3.29.0` through `3.29.12` reliability and provider-observation milestones, and `3.30.0` BookOrbit edition provenance are complete and hosted-certified. `3.31.0` begins the broader Work/Edition/Owned Copy program, `3.31.1` establishes authenticated collection traversal and batch receipts, `3.31.2` makes those receipts reviewable and actionable with exact-product edition enrichment, `3.31.3` makes partial enrichment honest and recoverable, `3.31.4` closes deterministic format parsing and extension-worker traversal gaps found by live collection intake, `3.31.5` keeps traversal and incremental review lifecycle boundaries honest, `3.31.6` promotes reviewed identifiers onto their correct Work or Edition, `3.31.7` promotes reliable reviewed Blu-ray release facts into native Edition readback, `3.31.8` hardens workspace integration diagnostics and password confirmation, `3.31.9` makes captured Edition price evidence reviewable while automatically requesting configured market enrichment after Apply, and `3.31.10` maps provider collection states without conflating acquisition intent, watched state, and ownership.
+
+---
+
+## 3.31.10 — Blu-ray Collection Status Mapping
+
+**Goal:** Apply supported Blu-ray.com collection states to the exact reviewed Edition while keeping acquisition intent, watched state, and ownership distinct.
+**Status:** Complete locally; hosted certification pending an authorized push.
+
+### Selected scope
+
+- Preserve the browser companion's explicit Owned, Wishlist, Ordered, Loaned, trade/sell, Rented, and Watched source states.
+- Create an Owned Copy and compatibility ownership projection only for Owned.
+- Link Wishlist and Ordered acquisition intent to the exact reviewed Edition.
+- Record positive Watched state for the reviewing user at Work scope without clearing an existing state from missing or negative source evidence.
+- Keep Loaned and trade/sell rows visible for review, exclude Rented automatically, and retain unknown states for explicit resolution.
+- Show the planned CollectZ outcome in batch review before Include and Apply.
+- Version CollectZ `3.31.10` and browser companion `0.3.3`.
+
+### Acceptance criteria
+
+- Every importable source state resolves or creates the exact Work and Edition and promotes reviewed identifiers at the correct scope.
+- Only Owned creates an Owned Copy, owned-format compatibility state, Edition compatibility variant, canonical UPC/ASIN projection, or automatic valuation refresh.
+- Wishlist and Ordered create idempotent exact-Edition acquisition intent without silently reopening acquired or dismissed intent or downgrading Ordered to Wishlist.
+- Watched is positive-only, user-scoped, idempotent, and does not imply ownership.
+- Loaned, trade/sell, unknown, and Rented behaviors are explicit in the review UI and API.
+- Migration/RLS, OpenAPI, browser companion extraction, runtime behavior, release metadata, and relevant release gates agree.
+
+### Milestone boundary
+
+This slice maps provider collection state inside CollectZ. It does not implement loan borrower details, sale/trade workflows, watched-state propagation to Plex, price history, notifications, upgrade discovery, or provider writeback.
+
+### 3.31.10 implementation and version closeout checkpoint
+
+- **Roadmap slice:** `3.31.10 — Blu-ray Collection Status Mapping` is complete locally.
+- **Project docs/checklists used:** `AGENTS.md`; `GLOSSARY.md`; `docs/wiki/07-Release-Roadmap.md`; `docs/wiki/08-Backlog.md`; `docs/wiki/10-CI-CD-and-Registry-Deploy.md`; `docs/wiki/17-Release-Go-No-Go-Checklist.md`; `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`; `docs/releases/v3.31.10.md`.
+- **Verified facts:** browser companion `0.3.3` preserves supported provider collection states. Every importable state creates or reuses the exact Work and Edition. Only Owned creates an Owned Copy and compatibility ownership projection; Wishlist and Ordered create idempotent exact-Edition acquisition intent; Watched records positive user-scoped Work state. Loaned and trade/sell remain review-only, Rented is excluded, unknown state requires review, and the review drawer shows the planned result before Apply.
+- **Inference:** positive-only watched evidence is safe to merge from the provider because missing source evidence cannot erase user state. Loan, trade, and sale labels need native lifecycle models before automatic Apply can preserve their meaning safely.
+- **Runtime verification used:** rebuilt and recreated the canonical `collectz-private` backend/frontend in place on port `3201`; verified healthy application/frontend/backend build `3.31.10`; applied migration `156` to the retained database; confirmed the new Edition intent link and scoped watched-state table live; passed status mapping, Work/Edition/Owned Copy, reviewed capture mapping, Edition readback, collection-batch, workspace ownership, external identity, Core RBAC, and Help > Releases checks against the running stack.
+- **CI/checks run:** backend unit (`392` source assertions plus `57` maintained Node tests); frontend unit (`11`); OpenAPI; changed-file ESLint/Prettier; frontend production build; zero-finding backend/frontend production dependency audits; migration chain, migration rehearsal, identity upgrade, runtime-role, and control-plane certifications through migration `156`; browser companion typecheck/build (`29` tests); focused capture-inbox browser regression; maintained Core browser regression (`57` passed, `6` edition-expected skips, with one unrelated media-dialog click timing miss passing on immediate focused rerun); version/release-feed alignment; secret-bearing diff/evidence inspection; and diff hygiene.
+- **Blocked/unverified:** the standard local release gate passes its implementation checks but remains NO-GO because the observability artifact is stale; refreshing it would create or reset separate monitoring/logging Compose projects, which canonical-stack policy forbids without explicit authorization. The local preflight helper's host-side Compose probe cannot resolve the in-stack `frontend` hostname even though canonical backend/frontend health and `/api/health` were verified directly. Hosted `compose-smoke`, fresh Core `runtime-smoke`, `secret-scan`, `image-security-and-sbom`, and the maintained browser retry must confirm the release after an authorized push.
+- **Files changed:** migration and scoped status models; Blu-ray review/apply mapping and APIs; acquisition-intent and watched-state readback; Capture Inbox and movie-detail UI; OpenAPI; status, migration, runtime, unit, and browser regressions; Work/Edition contract and glossary; CollectZ `3.31.10` release metadata/feed; and browser companion `0.3.3` state extraction.
+- **Risks or follow-ups:** existing Wishlist rows without an Edition link remain valid. Concurrent creation of the same provider intent relies on the existing request serialization and lookup contract. Loan/trade/sale lifecycle, negative watched state, Plex propagation, normalized price history, notifications, and upgrade discovery remain separate roadmap/backlog work.
+- **What remains in the milestone:** no local implementation remains. Hosted certification and publication require an authorized push and the blocked hosted gates; refreshing local observability evidence requires separate authorization because it affects additional Compose projects.
+- **Recommended commit message:** `release: ship v3.31.10 Blu-ray collection status mapping`.
 
 ---
 

@@ -345,6 +345,44 @@
       ]
     },
     {
+      "name": "collection_work_user_states",
+      "category": "library_owned",
+      "ownershipKey": "library_id",
+      "rationale": "Positive per-user Work state inherits the exact library and workspace of its Work target.",
+      "sameWorkspaceForeignKeys": [
+        {
+          "column": "space_id",
+          "referencesTable": "spaces",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "space_id",
+          "referencesTable": "libraries",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "library_id",
+          "referencesTable": "libraries",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "work_id",
+          "referencesTable": "collection_works",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "space_id",
+          "referencesTable": "collection_works",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "library_id",
+          "referencesTable": "collection_works",
+          "expectation": "same_workspace"
+        }
+      ]
+    },
+    {
       "name": "collections",
       "category": "library_owned",
       "ownershipKey": "library_id",

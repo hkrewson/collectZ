@@ -4,6 +4,7 @@ import { batchEditionEvidence, canIncludeBatchEdition } from './batchEditionEvid
 const item = {
   title: 'Example Movie',
   source_status: 'Owned',
+  disposition: 'owned',
   source_context: {
     url: 'https://www.blu-ray.com/movies/Example-Movie/123/',
     captured_at: '2026-11-26T00:00:00.000Z',
@@ -48,5 +49,12 @@ describe('batchEditionEvidence', () => {
     const partial = { ...item, source_context: { ...item.source_context, enrichment_status: 'failed', url: 'javascript:alert(1)' } };
     expect(batchEditionEvidence(partial)).toMatchObject({ enrichmentStatus: 'failed', sourceUrl: null });
     expect(canIncludeBatchEdition(partial)).toBe(false);
+  });
+
+  it('allows enriched wishlist, ordered, and watched outcomes without treating review-only states as importable', () => {
+    expect(canIncludeBatchEdition({ ...item, disposition: 'wishlist', source_status: 'Wishlist' })).toBe(true);
+    expect(canIncludeBatchEdition({ ...item, disposition: 'ordered', source_status: 'Ordered' })).toBe(true);
+    expect(canIncludeBatchEdition({ ...item, disposition: 'watched', source_status: 'Watched' })).toBe(true);
+    expect(canIncludeBatchEdition({ ...item, disposition: 'for_trade', source_status: 'For Trade' })).toBe(false);
   });
 });

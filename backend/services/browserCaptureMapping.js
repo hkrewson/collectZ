@@ -2,7 +2,8 @@
 
 const { appendScopeSql } = require('../db/scopeContext');
 const { buildOwnedFormatsPayload, getOwnedFormatLabel, sortOwnedFormats } = require('./mediaFormats');
-const { upsertReviewedBluRayOwnership } = require('./workEditionOwnedCopy');
+const { upsertReviewedBluRayEdition } = require('./workEditionOwnedCopy');
+const { collectionStatusPolicy } = require('./bluRayCollectionStatus');
 
 const BLURAY_VARIANT_SOURCE = 'blu-ray.com';
 const BLURAY_VALUATION_SOURCE = 'blu-ray.com used-from';
@@ -139,6 +140,7 @@ function buildBrowserCaptureMapping(sourceContext = {}) {
   }
 
   const pageMetadata = objectValue(context.page_metadata);
+  const statusPolicy = collectionStatusPolicy(pageMetadata.collection_status);
   const identifiers = objectValue(context.identifiers);
   const releaseDetails = objectValue(pageMetadata.release_details);
   const specs = objectValue(pageMetadata.specs);
@@ -165,10 +167,14 @@ function buildBrowserCaptureMapping(sourceContext = {}) {
   const mapping = {
     available: true,
     provider: BLURAY_VARIANT_SOURCE,
+    collection_disposition: statusPolicy.disposition,
+    planned_outcome: statusPolicy.outcome,
     review_plan: [
       { key: 'work', label: 'Work', value: 'Reuse the reviewed movie title' },
       { key: 'edition', label: 'Edition', value: 'Add or update this exact Blu-ray release' },
-      { key: 'owned_copy', label: 'Owned Copy', value: 'Add one copy to this library' }
+      ...(statusPolicy.disposition === 'owned'
+        ? [{ key: 'owned_copy', label: 'Owned Copy', value: 'Add one copy to this library' }]
+        : [{ key: 'collection_state', label: 'Collection state', value: statusPolicy.outcome }])
     ],
     import_hints: {
       year,
@@ -268,6 +274,8 @@ async function applyBrowserCaptureMapping({
   }
 
   const hints = mapping.import_hints || {};
+  const disposition = mapping.collection_disposition || 'unknown';
+  const createsOwnedCopy = disposition === 'owned';
   const mergedFormats = sortOwnedFormats('movie', [
     ...(Array.isArray(current.owned_formats) ? current.owned_formats : []),
     ...(Array.isArray(hints.owned_formats) ? hints.owned_formats : [])
@@ -288,19 +296,19 @@ async function applyBrowserCaptureMapping({
   recordCanonicalOutcome('runtime', current.runtime, hints.runtime);
   recordCanonicalOutcome('cover', current.poster_path, hints.poster_path);
   recordCanonicalOutcome('trailer', current.trailer_url, hints.trailer_url);
-  recordCanonicalOutcome('upc', current.upc, hints.upc);
-  if (Array.isArray(hints.owned_formats) && hints.owned_formats.length) applied.push('owned_formats');
-  if (Object.keys(nextTypeDetails).length) applied.push('edition_details');
+  if (createsOwnedCopy) recordCanonicalOutcome('upc', current.upc, hints.upc);
+  if (createsOwnedCopy && Array.isArray(hints.owned_formats) && hints.owned_formats.length) applied.push('owned_formats');
+  if (createsOwnedCopy && Object.keys(nextTypeDetails).length) applied.push('edition_details');
   await db.query(
     `UPDATE media
         SET year = COALESCE(year, $2),
             runtime = COALESCE(runtime, $3),
-            format = COALESCE($4, format),
-            owned_formats = $5::text[],
+            format = CASE WHEN $10 THEN COALESCE($4, format) ELSE format END,
+            owned_formats = CASE WHEN $10 THEN $5::text[] ELSE owned_formats END,
             poster_path = COALESCE(poster_path, $6),
             trailer_url = COALESCE(trailer_url, $7),
-            upc = COALESCE(upc, $8),
-            type_details = $9::jsonb || COALESCE(type_details, '{}'::jsonb),
+            upc = CASE WHEN $10 THEN COALESCE(upc, $8) ELSE upc END,
+            type_details = CASE WHEN $10 THEN $9::jsonb || COALESCE(type_details, '{}'::jsonb) ELSE type_details END,
             updated_at = CURRENT_TIMESTAMP
       WHERE id = $1`,
     [
@@ -312,7 +320,8 @@ async function applyBrowserCaptureMapping({
       hints.poster_path || null,
       hints.trailer_url || null,
       hints.upc || null,
-      JSON.stringify(nextTypeDetails)
+      JSON.stringify(nextTypeDetails),
+      createsOwnedCopy
     ]
   );
 
@@ -320,13 +329,13 @@ async function applyBrowserCaptureMapping({
     await upsertMetadata(db, mediaId, 'imdb_id', mapping.identifiers.imdb_id);
     applied.push('imdb_id');
   }
-  if (mapping.identifiers?.asin) {
+  if (createsOwnedCopy && mapping.identifiers?.asin) {
     await upsertMetadata(db, mediaId, 'amazon_item_id', mapping.identifiers.asin);
     applied.push('asin');
   }
 
   let variantId = null;
-  if (mapping.variant?.source_item_key) {
+  if (createsOwnedCopy && mapping.variant?.source_item_key) {
     const variant = mapping.variant;
     const variantResult = await db.query(
       `INSERT INTO media_variants (
@@ -356,7 +365,7 @@ async function applyBrowserCaptureMapping({
     applied.push('physical_variant');
   }
 
-  if (mapping.valuation?.used_amount !== null && mapping.valuation?.used_amount !== undefined) {
+  if (createsOwnedCopy && mapping.valuation?.used_amount !== null && mapping.valuation?.used_amount !== undefined) {
     const currentSource = cleanString(current.valuation_source)?.toLowerCase();
     const sourceOwned = currentSource === BLURAY_VALUATION_SOURCE;
     const hasExistingValue = [current.estimated_value_low, current.estimated_value_mid, current.estimated_value_high]
@@ -382,20 +391,80 @@ async function applyBrowserCaptureMapping({
   }
 
   let ownership = null;
-  if (captureItemId && actorUserId && variantId) {
-    ownership = await upsertReviewedBluRayOwnership({
+  let wantedItem = null;
+  let watchedState = null;
+  if (captureItemId && actorUserId && mapping.variant?.source_item_key) {
+    ownership = await upsertReviewedBluRayEdition({
       db,
       media: current,
       mapping,
       captureItemId,
-      actorUserId
+      actorUserId,
+      createOwnedCopy: createsOwnedCopy
     });
-    if (ownership.applied) applied.push('work_edition_owned_copy');
+    if (ownership.applied) applied.push(createsOwnedCopy ? 'work_edition_owned_copy' : 'work_edition');
+    if (ownership.applied && ['wishlist', 'ordered'].includes(disposition)) {
+      const desiredStatus = disposition === 'ordered' ? 'ordered' : 'wanted';
+      const existing = await db.query(
+        `SELECT id, status FROM wanted_items
+          WHERE space_id = $1 AND library_id = $2 AND provider = $3 AND provider_key = $4
+          ORDER BY updated_at DESC, id DESC LIMIT 1`,
+        [current.space_id, current.library_id, mapping.provider, mapping.variant.source_item_key]
+      );
+      const existingStatus = existing.rows[0]?.status;
+      const preservedTerminal = ['acquired', 'dismissed'].includes(existingStatus);
+      const effectiveStatus = existingStatus === 'ordered' && desiredStatus === 'wanted' ? 'ordered' : desiredStatus;
+      if (preservedTerminal) {
+        wantedItem = { id: existing.rows[0].id, status: existingStatus, preserved: true };
+        skipped.push('acquisition_intent_preserved');
+      } else {
+        const values = [current.title, effectiveStatus, hints.format, mapping.variant.edition,
+          JSON.stringify(mapping.identifiers || {}),
+          JSON.stringify({ source: 'blu-ray.com collection', disposition, capture_item_id: captureItemId }),
+          mapping.provider, mapping.variant.source_item_key, mediaId, ownership.edition.id,
+          current.library_id, current.space_id, actorUserId];
+        const result = existing.rowCount
+          ? await db.query(
+            `UPDATE wanted_items SET title = $1, status = $2, desired_format = $3,
+               desired_edition = $4, identifiers = $5::jsonb, source_context = $6::jsonb,
+               linked_media_id = $9, linked_edition_id = $10, updated_at = CURRENT_TIMESTAMP
+             WHERE id = $14 RETURNING id, status`,
+            [...values, existing.rows[0].id]
+          )
+          : await db.query(
+            `INSERT INTO wanted_items (
+               title, object_type, status, desired_format, desired_edition,
+               identifiers, source_context, provider, provider_key,
+               linked_media_id, linked_edition_id, library_id, space_id, created_by
+             ) VALUES ($1,'movie',$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8,$9,$10,$11,$12,$13)
+             RETURNING id, status`,
+            values
+          );
+        wantedItem = { ...result.rows[0], created: existing.rowCount === 0 };
+        applied.push(disposition === 'ordered' ? 'ordered_intent' : 'wishlist_intent');
+      }
+    }
+    if (ownership.applied && disposition === 'watched') {
+      const result = await db.query(
+        `INSERT INTO collection_work_user_states (
+           space_id, library_id, work_id, user_id, watch_state, source_provider, source_item_id
+         ) VALUES ($1,$2,$3,$4,'watched',$5,$6)
+         ON CONFLICT (space_id, library_id, work_id, user_id) DO UPDATE SET
+           watch_state = 'watched', source_provider = EXCLUDED.source_provider,
+           source_item_id = EXCLUDED.source_item_id, watched_at = CURRENT_TIMESTAMP,
+           updated_at = CURRENT_TIMESTAMP
+         RETURNING id, watch_state, watched_at`,
+        [current.space_id, current.library_id, ownership.work.id, actorUserId,
+          mapping.provider, mapping.variant.source_item_key]
+      );
+      watchedState = result.rows[0] || null;
+      applied.push('watched_state');
+    }
   } else if (mapping.variant?.source_item_key) {
     skipped.push('ownership_requires_reviewed_capture');
   }
 
-  return { applied, skipped, variant_id: variantId, ownership };
+  return { applied, skipped, variant_id: variantId, ownership, wanted_item: wantedItem, watched_state: watchedState, collection_disposition: disposition };
 }
 
 module.exports = {

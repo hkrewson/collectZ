@@ -1160,6 +1160,7 @@ async function importCaptureItemForRequest(req, res, captureItemId = null) {
   if (directReviewMatch && !MEDIA_LIBRARY_OBJECT_TYPES.has(requestedMediaType)) {
     return res.status(400).json({ error: 'Choose a supported library type before importing this capture.' });
   }
+  const createsOwnedCopy = !captureMapping.available || captureMapping.collection_disposition === 'owned';
   const selectedMatch = directReviewMatch
     ? {
         ...providedMatch,
@@ -1171,20 +1172,20 @@ async function importCaptureItemForRequest(req, res, captureItemId = null) {
         year: captureMapping.import_hints?.year || providedMatch.year || null,
         image: captureMapping.import_hints?.poster_path || providedMatch.image || null,
         upc: captureMapping.import_hints?.upc || shapedCurrent.barcode || providedMatch.upc || null,
-        format: captureMapping.import_hints?.format || providedMatch.format || null,
-        owned_formats: captureMapping.import_hints?.owned_formats || providedMatch.owned_formats || null,
+        format: createsOwnedCopy ? (captureMapping.import_hints?.format || providedMatch.format || null) : null,
+        owned_formats: createsOwnedCopy ? (captureMapping.import_hints?.owned_formats || providedMatch.owned_formats || null) : [],
         typeDetails: {
           ...jsonObject(providedMatch.typeDetails || providedMatch.type_details),
-          ...jsonObject(captureMapping.import_hints?.type_details)
+          ...(createsOwnedCopy ? jsonObject(captureMapping.import_hints?.type_details) : {})
         },
         typeEnrichment: {
           year: captureMapping.import_hints?.year || null,
           runtime: captureMapping.import_hints?.runtime || null,
-          format: captureMapping.import_hints?.format || null,
-          owned_formats: captureMapping.import_hints?.owned_formats || null,
+          format: createsOwnedCopy ? (captureMapping.import_hints?.format || null) : null,
+          owned_formats: createsOwnedCopy ? (captureMapping.import_hints?.owned_formats || null) : [],
           poster_path: captureMapping.import_hints?.poster_path || null,
           trailer_url: captureMapping.import_hints?.trailer_url || null,
-          type_details: jsonObject(captureMapping.import_hints?.type_details)
+          type_details: createsOwnedCopy ? jsonObject(captureMapping.import_hints?.type_details) : {}
         }
       }
     : (storedMatch || providedMatch);
@@ -1237,7 +1238,7 @@ async function importCaptureItemForRequest(req, res, captureItemId = null) {
 
   let valuationRefresh = { queued: false, count: 0, jobId: null, provider: null };
   if (
-    metadataMappingResult.ownership?.applied
+    metadataMappingResult.ownership?.owned_copy?.id
     && typeof mediaRouter.queueImportedValuationRefreshForRequest === 'function'
   ) {
     try {
@@ -1286,6 +1287,9 @@ async function importCaptureItemForRequest(req, res, captureItemId = null) {
       skipped: metadataMappingResult.skipped,
       variant_id: metadataMappingResult.variant_id,
       ownership: metadataMappingResult.ownership,
+      collection_disposition: metadataMappingResult.collection_disposition,
+      wanted_item: metadataMappingResult.wanted_item,
+      watched_state: metadataMappingResult.watched_state,
       valuation_refresh: valuationRefresh,
       mapped_at: importedAt
     },
@@ -1331,6 +1335,9 @@ async function importCaptureItemForRequest(req, res, captureItemId = null) {
     workId: metadataMappingResult.ownership?.work?.id || null,
     editionId: metadataMappingResult.ownership?.edition?.id || null,
     ownedCopyId: metadataMappingResult.ownership?.owned_copy?.id || null,
+    collectionDisposition: metadataMappingResult.collection_disposition || null,
+    wantedItemId: metadataMappingResult.wanted_item?.id || null,
+    watchedStateId: metadataMappingResult.watched_state?.id || null,
     valuationRefreshQueued: Boolean(valuationRefresh.queued),
     valuationRefreshJobId: valuationRefresh.jobId || null,
     valuationRefreshProvider: valuationRefresh.provider || null,

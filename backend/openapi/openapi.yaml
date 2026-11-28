@@ -1246,9 +1246,19 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "editions": { "type": "array", "items": { "$ref": "#/components/schemas/ReviewedEdition" } }
+          "editions": { "type": "array", "items": { "$ref": "#/components/schemas/ReviewedEdition" } },
+          "user_state": {
+            "type": ["object", "null"],
+            "properties": {
+              "watch_state": { "type": "string", "enum": ["watched"] },
+              "watched_at": { "type": "string", "format": "date-time" },
+              "source_provider": { "type": "string" }
+            },
+            "required": ["watch_state", "watched_at", "source_provider"],
+            "additionalProperties": false
+          }
         },
-        "required": ["editions"]
+        "required": ["editions", "user_state"]
       },
       "BookOrbitEditionSummary": {
         "type": "object",
@@ -4156,6 +4166,7 @@
           "booth": { "type": ["string", "null"] },
           "target_price": { "type": ["number", "null"] },
           "linked_media_id": { "type": ["integer", "null"] },
+          "linked_edition_id": { "type": ["string", "null"], "format": "uuid" },
           "library_id": { "type": ["integer", "null"] },
           "space_id": { "type": ["integer", "null"] },
           "created_by": { "type": ["integer", "null"] },
@@ -4497,13 +4508,15 @@
           "id": { "type": "integer" }, "item_key": { "type": "string" }, "position": { "type": "integer" },
           "title": { "type": ["string", "null"] }, "source_status": { "type": ["string", "null"] },
           "source_context": { "type": "object", "description": "Sanitized list and detail-page edition evidence, identifiers, enrichment state, and provenance.", "additionalProperties": true },
-          "classification": { "type": "string", "enum": ["exact_edition", "existing_work", "new_work", "needs_choice", "missing_identity", "needs_review"] },
+          "classification": { "type": "string", "enum": ["exact_edition", "existing_work", "new_work", "needs_choice", "missing_identity", "needs_review", "needs_status_mapping", "excluded_source_state"] },
           "decision": { "type": "string", "enum": ["include", "skip", "pending"] },
+          "disposition": { "type": "string", "enum": ["owned", "wishlist", "ordered", "loaned", "for_trade", "for_sale", "rented", "watched", "unknown"] },
+          "planned_outcome": { "type": "string" },
           "selected_media_id": { "type": ["integer", "null"] },
           "candidates": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
           "reason": { "type": ["string", "null"] }, "apply_status": { "type": ["string", "null"] }, "apply_error": { "type": ["string", "null"] }
         },
-        "required": ["id", "item_key", "source_context", "classification", "decision", "candidates"]
+        "required": ["id", "item_key", "source_context", "classification", "decision", "disposition", "planned_outcome", "candidates"]
       },
       "CaptureBatchResponse": { "type": "object", "properties": { "batch": { "$ref": "#/components/schemas/CaptureBatch" } }, "required": ["batch"] },
       "CaptureBatchDetailResponse": {
@@ -6003,7 +6016,7 @@
       "responses": { "200": { "description": "Decision staged", "content": { "application/json": { "schema": { "type": "object", "properties": { "item": { "$ref": "#/components/schemas/CaptureBatchReviewItem" } }, "required": ["item"] } } } } }
     } },
     "/api/capture-batches/{id}/apply": { "post": {
-      "tags": ["Capture"], "summary": "Apply included owned editions independently through reviewed intake",
+      "tags": ["Capture"], "summary": "Apply included collection items independently through reviewed edition intake",
       "description": "Each included row uses the existing single-title reviewed import path. Successful rows stay committed if another row fails.",
       "security": [{ "cookieSession": [], "csrfHeader": [] }, { "bearerAuth": [] }, { "mobileBearerAuth": [] }],
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],

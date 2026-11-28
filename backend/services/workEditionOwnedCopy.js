@@ -216,12 +216,13 @@ async function upsertReviewedObjectIdentifiers({
   return applied;
 }
 
-async function upsertReviewedBluRayOwnership({
+async function upsertReviewedBluRayEdition({
   db,
   media,
   mapping,
   captureItemId,
   actorUserId,
+  createOwnedCopy = false,
   reviewedAt = new Date().toISOString()
 }) {
   const spaceId = Number(media?.space_id);
@@ -232,7 +233,7 @@ async function upsertReviewedBluRayOwnership({
   const sourceProvider = cleanString(mapping?.provider, 80);
   const sourceItemId = cleanString(mapping?.variant?.source_item_key);
   if (![spaceId, libraryId, mediaId, captureId, actorId].every((value) => Number.isInteger(value) && value > 0)) {
-    throw new Error('Reviewed Blu-ray ownership requires an exact media, capture, library, workspace, and actor.');
+    throw new Error('Reviewed Blu-ray edition requires an exact media, capture, library, workspace, and actor.');
   }
   if (media.media_type !== 'movie' || sourceProvider !== 'blu-ray.com' || !sourceItemId) {
     return { applied: false, reason: 'unsupported_edition_mapping' };
@@ -310,33 +311,37 @@ async function upsertReviewedBluRayOwnership({
   const editionId = editionResult.rows[0]?.id;
   if (!editionId) throw new Error('The reviewed Blu-ray edition could not be attached to this Work.');
 
-  const copyKey = `capture:${captureId}`;
-  const existingCopy = await db.query(
-    `SELECT id, edition_id FROM owned_copies
-      WHERE space_id = $1 AND library_id = $2
-        AND source_kind = 'capture_item' AND source_item_key = $3
-      LIMIT 1`,
-    [spaceId, libraryId, copyKey]
-  );
-  if (existingCopy.rows[0] && existingCopy.rows[0].edition_id !== editionId) {
-    const error = new Error('This capture already created an Owned Copy for a different Edition.');
-    error.status = 409;
-    throw error;
+  let ownedCopy = null;
+  if (createOwnedCopy) {
+    const copyKey = `capture:${captureId}`;
+    const existingCopy = await db.query(
+      `SELECT id, edition_id FROM owned_copies
+        WHERE space_id = $1 AND library_id = $2
+          AND source_kind = 'capture_item' AND source_item_key = $3
+        LIMIT 1`,
+      [spaceId, libraryId, copyKey]
+    );
+    if (existingCopy.rows[0] && existingCopy.rows[0].edition_id !== editionId) {
+      const error = new Error('This capture already created an Owned Copy for a different Edition.');
+      error.status = 409;
+      throw error;
+    }
+    const copyResult = await db.query(
+      `INSERT INTO owned_copies (
+         space_id, library_id, edition_id, ownership_status,
+         source_kind, source_item_key, created_by
+       ) VALUES ($1,$2,$3,'owned','capture_item',$4,$5)
+       ON CONFLICT (space_id, library_id, source_kind, source_item_key) DO UPDATE SET
+         ownership_status = 'owned',
+         updated_at = CURRENT_TIMESTAMP
+       WHERE owned_copies.edition_id = EXCLUDED.edition_id
+       RETURNING id`,
+      [spaceId, libraryId, editionId, copyKey, actorId]
+    );
+    const copyId = copyResult.rows[0]?.id;
+    if (!copyId) throw new Error('The reviewed capture could not create its Owned Copy.');
+    ownedCopy = { id: copyId, created: existingCopy.rowCount === 0, status: 'owned' };
   }
-  const copyResult = await db.query(
-    `INSERT INTO owned_copies (
-       space_id, library_id, edition_id, ownership_status,
-       source_kind, source_item_key, created_by
-     ) VALUES ($1,$2,$3,'owned','capture_item',$4,$5)
-     ON CONFLICT (space_id, library_id, source_kind, source_item_key) DO UPDATE SET
-       ownership_status = 'owned',
-       updated_at = CURRENT_TIMESTAMP
-     WHERE owned_copies.edition_id = EXCLUDED.edition_id
-     RETURNING id`,
-    [spaceId, libraryId, editionId, copyKey, actorId]
-  );
-  const copyId = copyResult.rows[0]?.id;
-  if (!copyId) throw new Error('The reviewed capture could not create its Owned Copy.');
 
   const contentHash = fingerprint(facts);
   const idempotencyKey = fingerprint({ capture_id: captureId, content_hash: contentHash, source_item_id: sourceItemId });
@@ -383,10 +388,14 @@ async function upsertReviewedBluRayOwnership({
     applied: true,
     work: { id: workId, created: existingWork.rowCount === 0 },
     edition: { id: editionId, created: existingEdition.rowCount === 0, provider: sourceProvider, provider_item_id: sourceItemId },
-    owned_copy: { id: copyId, created: existingCopy.rowCount === 0, status: 'owned' },
+    owned_copy: ownedCopy,
     observation: { id: observationId, created: observationResult.rowCount === 1 },
     identifiers: objectIdentifiers
   };
+}
+
+async function upsertReviewedBluRayOwnership(options) {
+  return upsertReviewedBluRayEdition({ ...options, createOwnedCopy: true });
 }
 
 module.exports = {
@@ -394,5 +403,6 @@ module.exports = {
   buildReviewedObjectIdentifiers,
   fingerprint,
   normalizeIdentifierValue,
+  upsertReviewedBluRayEdition,
   upsertReviewedBluRayOwnership
 };

@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-11-28T15:50:35.993Z",
-  "baselineVersion": 154,
-  "latestVersion": 155,
+  "generatedAt": "2026-11-28T19:55:49.913Z",
+  "baselineVersion": 155,
+  "latestVersion": 156,
   "status": "passed",
   "databases": {
-    "legacyDb": "collectz_rehearsal_legacy_mx0l77wn",
-    "snapshotDb": "collectz_rehearsal_snapshot_mx0l77wn",
-    "rollbackDb": "collectz_rehearsal_rollback_mx0l77wn",
-    "restoredDb": "collectz_rehearsal_restored_mx0l77wn"
+    "legacyDb": "collectz_rehearsal_legacy_mx0tyl8q",
+    "snapshotDb": "collectz_rehearsal_snapshot_mx0tyl8q",
+    "rollbackDb": "collectz_rehearsal_rollback_mx0tyl8q",
+    "restoredDb": "collectz_rehearsal_restored_mx0tyl8q"
   },
   "preUpgradeCounts": {
     "users": 1,
@@ -54,7 +54,7 @@
     "feature_flags": 8
   },
   "restoreAuthority": {
-    "generatedAt": "2026-11-28T15:50:37.369Z",
+    "generatedAt": "2026-11-28T19:55:51.210Z",
     "status": "passed",
     "certificationMode": "restored_migration_built_runtime_authority",
     "authority": {
@@ -62,9 +62,9 @@
       "databaseOrigin": "restored_migration_built_snapshot",
       "sourceDatabaseOrigin": "empty_database",
       "restoreMethod": "postgresql_template_snapshot",
-      "expectedMigrationVersion": 155,
-      "appliedMigrationVersion": 155,
-      "appliedMigrationCount": 155,
+      "expectedMigrationVersion": 156,
+      "appliedMigrationVersion": 156,
+      "appliedMigrationCount": 156,
       "everyMigrationApplied": true
     },
     "runtime": {
@@ -102,14 +102,14 @@
       {
         "id": "migration_chain_reaches_expected_version",
         "pass": true,
-        "expected": 155,
-        "actual": 155
+        "expected": 156,
+        "actual": 156
       },
       {
         "id": "migration_chain_contains_every_version",
         "pass": true,
-        "expected": 155,
-        "actual": 155
+        "expected": 156,
+        "actual": 156
       },
       {
         "id": "required_bootstrap_rows_present",
@@ -129,14 +129,14 @@
     ]
   },
   "checks": {
-    "preUpgradeVersion": 154,
+    "preUpgradeVersion": 155,
     "preUpgradeInvitationState": {
       "tokenColumnPresent": false,
       "tokenHashRequired": true,
       "missingHashCount": 0,
       "plaintextValueCount": 0
     },
-    "postUpgradeVersion": 155,
+    "postUpgradeVersion": 156,
     "postUpgradeInvitationState": {
       "tokenColumnPresent": false,
       "tokenHashRequired": true,
@@ -148,7 +148,7 @@
     "eventExclusiveSourceOwnershipBackfilled": true,
     "objectRelationshipOwnershipBackfilled": true,
     "syncJobOwnershipRetained": true,
-    "rollbackVersion": 154,
+    "rollbackVersion": 155,
     "rollbackInvitationState": {
       "tokenColumnPresent": false,
       "tokenHashRequired": true,

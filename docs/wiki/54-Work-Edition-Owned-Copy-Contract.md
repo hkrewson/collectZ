@@ -9,6 +9,8 @@ CollectZ must distinguish a creative title from a market release and from the ph
 - A **Work** is the creative movie title. In the first slice, one Work is anchored to one existing movie Canonical Object in one library.
 - An **Edition** is one exact Blu-ray.com product/release of that Work. Its stable release key is the provider plus Blu-ray.com product id.
 - An **Owned Copy** is one library-owned instance of that Edition. The first intake path creates one copy per reviewed Capture Inbox item.
+- An **Acquisition Intent** is a Wishlist or Ordered plan linked to an exact Edition. It is not an Owned Copy.
+- A **Positive Watched State** is a user-scoped affirmative state on the Work and never implies ownership.
 - An **Edition Source Observation** is immutable normalized release evidence retained from the reviewed capture. It is evidence for the Edition, not current Work metadata and not a raw browser payload.
 - `media` remains the compatibility projection used by existing title APIs and UI.
 - `media_variants` remains a compatibility projection for existing Blu-ray and Plex consumers. It is not authoritative ownership state.
@@ -19,7 +21,7 @@ CollectZ must distinguish a creative title from a market release and from the ph
 1. Only an explicit Capture Inbox import of a supported Blu-ray.com movie capture creates these records.
 2. A reviewed capture reuses the Work for its exact scoped Canonical Object.
 3. `(workspace, library, provider, provider item id)` identifies one Edition. An Edition already attached to another Work fails for review; intake never silently reassigns it.
-4. One Capture Inbox item creates at most one Owned Copy. A replay updates the same copy rather than increasing inventory.
+4. Only an Owned source state creates an Owned Copy. One Owned Capture Inbox item creates at most one copy; replay updates that copy rather than increasing inventory.
 5. Every successful reviewed intake retains a normalized Edition Source Observation. Exact replay is idempotent; changed normalized evidence appends a new observation.
 6. Work, Edition, Owned Copy, capture, and compatibility media rows must share the same workspace and library.
 7. The runtime can read or write the new records only inside an authorized exact-library database transaction.
@@ -32,9 +34,9 @@ CollectZ must distinguish a creative title from a market release and from the ph
 1. A user starts collection traversal explicitly in the browser companion while already signed in to Blu-ray.com. CollectZ never stores or receives the provider password, cookie, or session token.
 2. One client batch id identifies one exact-library traversal receipt. One provider product key identifies at most one child capture inside that batch, so retrying a batch or page is duplicate-safe.
 3. Traversal is sequential and bounded. Authentication prompts, challenges, forbidden or rate-limited responses, empty result pages, and network failures pause the batch instead of triggering bypass behavior.
-4. An explicit provider row status or a verified provider `My Collection` page may establish `Owned` collection evidence. The ownership basis is retained separately from detail-page edition evidence.
+4. An explicit provider row status establishes its collection-state evidence. A verified provider `My Collection` page may supply the Owned fallback only when the row has no explicit state. The status-evidence basis is retained separately from detail-page edition evidence.
 5. An exact-product detail page must be identity-validated and normalized into Edition Enrichment Evidence before a row can be staged for Include. Failed or partial enrichment remains visible but ineligible for import.
-6. Every enriched owned row begins Pending. Only an explicit reviewer Include decision makes it eligible for apply; missing, unsupported, or ambiguous evidence remains excluded from canonical mutation.
+6. Every enriched importable row begins Pending. Only an explicit reviewer Include decision makes it eligible for apply. Loaned, trade/sell, and unknown states remain visible for review but cannot be included; Rented is skipped automatically.
 7. Page replay may refresh automatic classification evidence, but it cannot overwrite an explicit reviewer Include or Skip decision.
 8. Batch review defaults to review-required items while retaining a full-set view and exposes edition identity, format, label, identifiers, release facts, technical details, source links, and provenance before apply.
 9. Apply processes included rows independently through the reviewed single-title path. A successful row remains committed when another row fails, and the failed row remains retryable with its review evidence.
@@ -48,12 +50,13 @@ CollectZ must distinguish a creative title from a market release and from the ph
 
 ## Review and compatibility behavior
 
-Before import, the Capture Inbox names the Work, Edition, and Owned Copy outcomes in plain language. After import, the API returns their public UUIDs and whether each record was created or reused. The scoped Edition read API and movie drawer expose reviewed current Edition facts, correctly scoped identifiers, Owned Copy counts, and latest provider rating and asking-price evidence without returning raw captures or actor/internal idempotency data. Captured Blu-ray.com used pricing remains immutable Edition evidence, is labeled as an asking price rather than a confirmed sale, and continues to project conservatively into the compatibility valuation floor. Successful reviewed Blu-ray Apply also requests the existing workspace-owned market valuation worker when configured; the queue outcome is additive and cannot invalidate an otherwise successful Apply.
+Before import, the Capture Inbox names the planned Work, Edition, and collection-state outcome in plain language. Every supported Apply returns the Work and Edition result. Owned additionally returns its Owned Copy; Wishlist/Ordered return the exact-Edition Acquisition Intent; Watched returns the positive Work state. The scoped Edition read API and movie drawer expose reviewed current Edition facts, correctly scoped identifiers, Owned Copy counts, and latest provider rating and asking-price evidence without returning raw captures or actor/internal idempotency data. Captured Blu-ray.com used pricing remains immutable Edition evidence, is labeled as an asking price rather than a confirmed sale, and projects into the compatibility valuation floor only for Owned intake. Successful Owned Apply also requests the existing workspace-owned market valuation worker when configured; the queue outcome is additive and cannot invalidate an otherwise successful Apply.
 
 ## Deferred program scope
 
 - Multiple copies of one Edition outside distinct reviewed capture receipts.
-- Wishlist, ordered, loaned, for-sale, and rented status mapping.
+- Borrower-aware Loaned mapping and native trade/sale workflows.
+- Automatic positive watched-state propagation to Plex.
 - Edition editing, upgrade discovery, price/rating history, alerts, and Plex watched-state propagation.
 - Backfill or automatic splitting of existing `media_variants`.
 - Work sharing across libraries or adoption by books, games, audio, comics, or other providers.

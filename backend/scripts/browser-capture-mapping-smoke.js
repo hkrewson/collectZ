@@ -27,6 +27,7 @@ function fixtureMapping() {
       upc: '883929701223'
     },
     page_metadata: {
+      collection_status: 'Owned',
       edition: '4K Ultra HD + Blu-ray + Digital',
       media_format: '4K Ultra HD + Blu-ray + Digital',
       cover_image_url: 'https://images.example.test/dune.jpg',

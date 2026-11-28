@@ -20,6 +20,14 @@ _Avoid_: Work, Owned Copy, format label, Provider Edition Group
 One library-owned instance of an Edition, carrying ownership facts such as status, condition, acquisition, location, loan state, or copy-specific provenance.
 _Avoid_: Edition, format, inventory count
 
+**Acquisition Intent**:
+A user's plan to obtain an exact Edition, such as Wishlist or Ordered, without asserting that the library already owns a copy.
+_Avoid_: Owned Copy, ownership status, purchase history
+
+**Positive Watched State**:
+A user-scoped assertion that a Work has been watched. Its presence is affirmative; missing provider evidence must not be interpreted as an instruction to clear it.
+_Avoid_: Owned Copy, Edition status, negative watched inference
+
 **Canonical UUID**:
 An immutable collectZ-generated public identifier for a Canonical Object, independent of database storage keys and every external provider identity.
 _Avoid_: Provider ID, external ID

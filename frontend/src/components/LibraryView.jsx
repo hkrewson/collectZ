@@ -1116,6 +1116,7 @@ function MediaDetail({
 }) {
   const [variants, setVariants] = useState([]);
   const [reviewedEditions, setReviewedEditions] = useState([]);
+  const [collectionUserState, setCollectionUserState] = useState(null);
   const [variantLoading, setVariantLoading] = useState(false);
   const [mergeDetails, setMergeDetails] = useState(null);
   const [mergeDetailsLoading, setMergeDetailsLoading] = useState(false);
@@ -2098,6 +2099,7 @@ function MediaDetail({
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setVariants([]);
       setReviewedEditions([]);
+      setCollectionUserState(null);
       setVariantLoading(false);
       setMergeDetails(null);
       setMergeDetailsLoading(false);
@@ -2150,13 +2152,20 @@ function MediaDetail({
     if (item.media_type === 'movie') {
       apiCall('get', `/media/${item.id}/editions`)
         .then((payload) => {
-          if (active) setReviewedEditions(Array.isArray(payload?.editions) ? payload.editions : []);
+          if (active) {
+            setReviewedEditions(Array.isArray(payload?.editions) ? payload.editions : []);
+            setCollectionUserState(payload?.user_state || null);
+          }
         })
         .catch(() => {
-          if (active) setReviewedEditions([]);
+          if (active) {
+            setReviewedEditions([]);
+            setCollectionUserState(null);
+          }
         });
     } else {
       setReviewedEditions([]);
+      setCollectionUserState(null);
     }
     return () => {
       active = false;
@@ -2284,6 +2293,7 @@ function MediaDetail({
               </span>
             ))}
             {item.media_type && <span className="badge badge-dim">{mediaTypeLabel(item.media_type)}</span>}
+            {collectionUserState?.watch_state === 'watched' ? <span className="badge badge-dim">Watched</span> : null}
             {item.genre
               ?.split(',')
               .slice(0, 2)

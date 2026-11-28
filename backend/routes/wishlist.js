@@ -135,6 +135,7 @@ function shapeWantedItem(row) {
     booth: row.booth,
     target_price: row.target_price === null || row.target_price === undefined ? null : Number(row.target_price),
     linked_media_id: row.linked_media_id,
+    linked_edition_id: row.linked_edition_id,
     library_id: row.library_id,
     space_id: row.space_id,
     created_by: row.created_by,

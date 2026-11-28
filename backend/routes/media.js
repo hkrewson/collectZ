@@ -17381,22 +17381,32 @@ router.get('/:id/editions', asyncHandler(async (req, res) => {
   if (!Number.isInteger(mediaId) || mediaId <= 0) {
     return res.status(400).json({ error: 'Invalid media id' });
   }
-  const editions = await withAuthorizedScopeTransaction(
+  const readback = await withAuthorizedScopeTransaction(
     pool,
     { spaceId: scopeContext.spaceId, libraryId: scopeContext.libraryId || null },
     req.user.id,
     async (client) => {
       const media = await loadScopedMediaItem(mediaId, scopeContext, client);
       if (!media) return null;
-      return listReviewedEditions(client, {
+      const editions = await listReviewedEditions(client, {
         mediaId,
         spaceId: Number(media.space_id),
         libraryId: Number(media.library_id)
       });
+      const userState = await client.query(
+        `SELECT s.watch_state, s.watched_at, s.source_provider
+           FROM collection_works w
+           JOIN collection_work_user_states s
+             ON s.work_id = w.id AND s.space_id = w.space_id AND s.library_id = w.library_id
+          WHERE w.media_id = $1 AND w.space_id = $2 AND w.library_id = $3 AND s.user_id = $4
+          LIMIT 1`,
+        [mediaId, media.space_id, media.library_id, req.user.id]
+      );
+      return { editions, user_state: userState.rows[0] || null };
     }
   );
-  if (!editions) return res.status(404).json({ error: 'Media item not found' });
-  return res.json({ editions });
+  if (!readback) return res.status(404).json({ error: 'Media item not found' });
+  return res.json(readback);
 }));
 
 router.startPlexWatchStateRefreshScheduler = startPlexWatchStateRefreshScheduler;

@@ -56,7 +56,7 @@ test.describe('import browser regressions', () => {
     await expect(page.getByRole('heading', { name: 'Capture Inbox', exact: true })).toBeVisible();
   });
 
-  test('collection batch review stays conflict-first and requires explicit ownership before include', async ({ page }) => {
+  test('collection batch review stays conflict-first and requires an importable collection state', async ({ page }) => {
     const credentials = await createFreshUserCredentials({ noCache: true });
     const batchId = '11111111-2222-4333-8444-555555555555';
     const batch = {
@@ -95,7 +95,9 @@ test.describe('import browser regressions', () => {
               classification: 'needs_review',
               decision: 'pending',
               candidates: [],
-              reason: 'Only an explicit Owned status can be applied.',
+              disposition: 'unknown',
+              planned_outcome: 'The provider collection status is not recognized and needs review.',
+              reason: 'The provider collection status is not recognized and needs review.',
               source_context: {
                 enrichment_status: 'failed',
                 enrichment_error: 'detail_challenge_detected_after_retry',
@@ -109,6 +111,8 @@ test.describe('import browser regressions', () => {
               source_status: 'Owned',
               status: 'new',
               classification: 'exact_edition',
+              disposition: 'owned',
+              planned_outcome: 'Create or reuse the exact edition, add an owned copy, and refresh valuation.',
               decision: ownedDecision,
               candidates: [],
               source_context: {
@@ -171,14 +175,14 @@ test.describe('import browser regressions', () => {
     await expect(page.getByText('SteelBook')).toBeVisible();
     await expect(page.getByText('012345678905')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Include', exact: true })).toBeEnabled();
-    await expect(page.getByRole('button', { name: 'Apply included editions' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Apply included items' })).toBeDisabled();
     await page.getByRole('button', { name: 'Include', exact: true }).click();
     await expect(page.getByText('Wait for collection traversal to finish before applying.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Apply included editions' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Apply included items' })).toBeDisabled();
     batch.status = 'ready';
     batch.current_page = 2;
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Apply included editions' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Apply included items' })).toBeEnabled();
     const evidenceDir = process.env.COLLECTZ_UI_EVIDENCE_DIR;
     if (evidenceDir) {
       fs.mkdirSync(evidenceDir, { recursive: true });
@@ -192,7 +196,7 @@ test.describe('import browser regressions', () => {
     await expect(page.getByText('B012345678')).toBeVisible();
     await expect(page.getByText('tt1234567')).toBeVisible();
     await page.getByRole('tab', { name: 'Provenance' }).click();
-    await expect(page.getByText(/collection page established ownership/i)).toBeVisible();
+    await expect(page.getByText(/collection page established the provider collection state/i)).toBeVisible();
     if (evidenceDir) {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.getByRole('tab', { name: 'Editions' }).click();

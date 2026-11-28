@@ -129,7 +129,7 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
   const conflictItems = allItems.filter(
     (item) =>
       ['pending', 'needs_choice', 'missing_identity', 'needs_review'].includes(item.decision) ||
-      ['needs_choice', 'missing_identity', 'needs_review'].includes(item.classification)
+      ['needs_choice', 'missing_identity', 'needs_review', 'needs_status_mapping'].includes(item.classification)
   );
   const visibleItems = showFull ? allItems : conflictItems;
   const item = visibleItems.length ? visibleItems[Math.min(cursor, visibleItems.length - 1)] : null;
@@ -263,6 +263,12 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
                     </div>
                   </div>
                   {item.reason ? <p className="mt-3 text-sm text-dim">{item.reason}</p> : null}
+                  {item.planned_outcome ? (
+                    <div className="mt-3 rounded-md border border-edge bg-raised/40 p-3 text-sm text-ink">
+                      <span className="text-xs font-medium uppercase tracking-wide text-ghost">CollectZ outcome</span>
+                      <p className="mt-1">{item.planned_outcome}</p>
+                    </div>
+                  ) : null}
                   {item.candidates?.length ? (
                     <div className="mt-3 text-xs text-ghost">
                       Matches:{' '}
@@ -380,12 +386,12 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
                 <div className="rounded-lg border border-edge p-4">
                   <h3 className="font-medium text-ink">Evidence trail</h3>
                   <p className="mt-2 text-dim">
-                    The collection page established ownership and list position. The exact Blu-ray.com product page supplied edition,
-                    format, identifiers, release details, cover, and technical facts before review.
+                    The collection page established the provider collection state and list position. The exact Blu-ray.com product page
+                    supplied edition, format, identifiers, release details, cover, and technical facts before review.
                   </p>
                 </div>
                 <dl className="grid grid-cols-2 gap-4">
-                  <EvidenceField label="Ownership basis" value={evidence.ownershipBasis?.replaceAll('_', ' ')} />
+                  <EvidenceField label="Status evidence" value={evidence.ownershipBasis?.replaceAll('_', ' ')} />
                   <EvidenceField label="Detail enrichment" value={evidence.enrichmentStatus?.replaceAll('_', ' ')} />
                   <EvidenceField label="Extension version" value={evidence.extensionVersion} mono />
                   <EvidenceField label="Captured at" value={evidence.capturedAt ? dateLabel(evidence.capturedAt) : null} />
@@ -413,7 +419,7 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
               disabled={working || !traversalReady || !hasIncludedItems}
               onClick={onApply}
             >
-              {working ? 'Applying…' : 'Apply included editions'}
+              {working ? 'Applying…' : 'Apply included items'}
             </button>
           </div>
         </div>

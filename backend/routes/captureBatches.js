@@ -10,10 +10,10 @@ const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const { logActivity } = require('../services/audit');
 const { optionalNonNegativeInt, deriveCaptureBatchReviewStatus } = require('../services/captureBatchProgress');
 const captureItemsRouter = require('./captureItems');
+const { collectionStatusPolicy } = require('../services/bluRayCollectionStatus');
 
 const router = express.Router();
 const BATCH_STATUSES = new Set(['collecting', 'paused', 'ready']);
-const OWNED_STATUSES = new Set(['owned', 'in collection']);
 const PROVIDER = 'blu-ray.com';
 
 router.use('/capture-batches', authenticateToken);
@@ -37,14 +37,6 @@ function positiveInt(value) {
 
 function isUuid(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ''));
-}
-
-function isOwnedStatus(value) {
-  return OWNED_STATUSES.has(
-    String(value || '')
-      .trim()
-      .toLowerCase()
-  );
 }
 
 function isEnrichedItem(value) {
@@ -142,6 +134,8 @@ function shapeItem(row) {
     reason: batchReview.reason || null,
     apply_status: batchReview.apply_status || null,
     apply_error: batchReview.apply_error || null,
+    disposition: batchReview.disposition || collectionStatusPolicy(row.capture_batch_source_status).disposition,
+    planned_outcome: batchReview.planned_outcome || collectionStatusPolicy(row.capture_batch_source_status).outcome,
     updated_at: row.updated_at
   };
 }
@@ -166,18 +160,24 @@ async function classifyItem(req, scope, item) {
   const productId = clean(item.product_id ?? item.bluray_product_id, 255);
   const title = clean(item.title, 500);
   const year = positiveInt(item.year);
-  if (!isOwnedStatus(item.status)) {
-    return { classification: 'needs_review', decision: 'skip', reason: 'Only an explicit Owned status can be applied.' };
+  const policy = collectionStatusPolicy(item.status);
+  const policyFields = { disposition: policy.disposition, planned_outcome: policy.outcome };
+  if (policy.automaticSkip) {
+    return { ...policyFields, classification: 'excluded_source_state', decision: 'skip', reason: policy.outcome };
+  }
+  if (policy.reviewOnly) {
+    return { ...policyFields, classification: 'needs_status_mapping', decision: 'pending', reason: policy.outcome };
   }
   if (!isEnrichedItem(item)) {
     return {
+      ...policyFields,
       classification: 'needs_review',
       decision: 'skip',
       reason: 'Edition detail enrichment must complete before this row can be reviewed for import.'
     };
   }
   if (!productId) {
-    return { classification: 'missing_identity', decision: 'pending', reason: 'The provider product ID is missing.' };
+    return { ...policyFields, classification: 'missing_identity', decision: 'pending', reason: 'The provider product ID is missing.' };
   }
 
   const edition = await scopedQuery(
@@ -195,6 +195,7 @@ async function classifyItem(req, scope, item) {
   if (edition.rows[0]) {
     return {
       classification: 'exact_edition',
+      ...policyFields,
       decision: 'pending',
       selected_media_id: edition.rows[0].media_id,
       candidates: edition.rows,
@@ -202,7 +203,7 @@ async function classifyItem(req, scope, item) {
     };
   }
 
-  if (!title) return { classification: 'missing_identity', decision: 'pending', reason: 'The collection row has no title.' };
+  if (!title) return { ...policyFields, classification: 'missing_identity', decision: 'pending', reason: 'The collection row has no title.' };
   const candidates = await scopedQuery(
     req,
     scope,
@@ -218,6 +219,7 @@ async function classifyItem(req, scope, item) {
   if (candidates.rowCount === 1) {
     return {
       classification: 'existing_work',
+      ...policyFields,
       decision: 'pending',
       selected_media_id: candidates.rows[0].media_id,
       candidates: candidates.rows,
@@ -227,6 +229,7 @@ async function classifyItem(req, scope, item) {
   if (candidates.rowCount > 1) {
     return {
       classification: 'needs_choice',
+      ...policyFields,
       decision: 'pending',
       candidates: candidates.rows,
       reason: 'More than one existing movie matches.'
@@ -234,6 +237,7 @@ async function classifyItem(req, scope, item) {
   }
   return {
     classification: 'new_work',
+    ...policyFields,
     decision: 'pending',
     candidates: [],
     reason: 'No existing movie matches; review will create it only after you confirm Include.'
@@ -520,8 +524,9 @@ router.patch(
       [itemId, req.params.id, scope.spaceId, scope.libraryId]
     );
     if (!current.rowCount) return res.status(404).json({ error: 'Batch review item not found.' });
-    if (decision === 'include' && !isOwnedStatus(current.rows[0].capture_batch_source_status)) {
-      return res.status(409).json({ error: 'Only collection rows with an explicit Owned status can be included.' });
+    const statusPolicy = collectionStatusPolicy(current.rows[0].capture_batch_source_status);
+    if (decision === 'include' && !statusPolicy.importable) {
+      return res.status(409).json({ error: 'This collection status needs an explicit mapping before it can be included.' });
     }
     if (decision === 'include' && !isEnrichedSourceContext(current.rows[0].source_context)) {
       return res.status(409).json({ error: 'Edition detail enrichment must complete before this row can be included.' });

@@ -121,6 +121,7 @@ const {
 const { buildEditionFacts, fingerprint: fingerprintEditionFacts } = require('../services/workEditionOwnedCopy');
 const { publicValuationEvidence } = require('../services/editionReadback');
 const { optionalNonNegativeInt, deriveCaptureBatchReviewStatus } = require('../services/captureBatchProgress');
+const { collectionStatusPolicy, normalizeBluRayCollectionStatus } = require('../services/bluRayCollectionStatus');
 const { compareReleaseVersions, parseReleaseMarkdown } = require('../services/releaseNotes');
 const { buildCoreInstanceContract } = require('../services/coreInstance');
 const { shapeOperatorJob } = require('../services/durableJobs');
@@ -836,7 +837,7 @@ results.push(run('workspace ownership contract classifies every schema table, ro
   const contract = buildWorkspaceOwnershipContract();
   const snapshot = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config', 'workspace-ownership-contract.json'), 'utf8'));
   assert.deepStrictEqual(contract, snapshot);
-  assert.strictEqual(contract.tables.length, 88);
+  assert.strictEqual(contract.tables.length, 89);
   assert.ok(contract.tables.filter(t => t.name.startsWith('collectz_scope.')).every(t => t.category === 'authorization_control_plane'));
   assert.ok(contract.routes.length >= 300);
   assert.ok(contract.routes.filter((route) => route.authentication === 'required').length >= 300);
@@ -863,7 +864,7 @@ results.push(run('workspace ownership contract classifies every schema table, ro
     && entry.category === 'library_owned'
     && entry.ownershipKey === 'library_id'
   )));
-  assert.ok(['capture_batches', 'collection_works', 'collection_editions', 'owned_copies', 'edition_source_observations', 'collection_object_identifiers']
+  assert.ok(['capture_batches', 'collection_works', 'collection_editions', 'owned_copies', 'edition_source_observations', 'collection_object_identifiers', 'collection_work_user_states']
     .every((name) => contract.tables.some((entry) => (
       entry.name === name && entry.category === 'library_owned' && entry.ownershipKey === 'library_id'
     ))));
@@ -9976,6 +9977,7 @@ results.push(run('blu-ray browser captures map structured release evidence witho
       upc: '883929701223'
     },
     page_metadata: {
+      collection_status: 'Owned',
       release_title: 'Dune 4K Blu-ray',
       edition: '4K Ultra HD + Blu-ray + Digital',
       media_format: '4K Ultra HD + Blu-ray + Digital',
@@ -10011,6 +10013,7 @@ results.push(run('blu-ray browser captures map structured release evidence witho
   });
 
   assert.strictEqual(mapping.available, true);
+  assert.strictEqual(mapping.collection_disposition, 'owned');
   assert.strictEqual(mapping.import_hints.year, 2021);
   assert.strictEqual(mapping.import_hints.runtime, 155);
   assert.deepStrictEqual(mapping.import_hints.owned_formats, ['bluray', 'uhd', 'digital']);
@@ -10064,6 +10067,11 @@ results.push(run('blu-ray browser captures map structured release evidence witho
     condition: 'used',
     savings_percent: 50
   });
+  assert.strictEqual(normalizeBluRayCollectionStatus('Wish List'), 'wishlist');
+  assert.strictEqual(normalizeBluRayCollectionStatus('Pre-ordered'), 'ordered');
+  assert.strictEqual(collectionStatusPolicy('Rented').automaticSkip, true);
+  assert.strictEqual(collectionStatusPolicy('For Trade').reviewOnly, true);
+  assert.strictEqual(collectionStatusPolicy('Watched').importable, true);
 }));
 
 results.push(run('native mobile auth token contract is scoped to capture inbox', () => {

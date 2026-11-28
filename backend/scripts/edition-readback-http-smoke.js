@@ -45,7 +45,7 @@ class HttpClient {
 function fixtureSourceContext(productId) {
   return {
     contract: 'collectz.browser_capture.v1',
-    extension_version: '0.3.2',
+    extension_version: '0.3.3',
     source: 'browser_extension',
     client_source: 'browser-extension',
     adapter: 'bluray',
@@ -59,6 +59,7 @@ function fixtureSourceContext(productId) {
       upc: '043396439580'
     },
     page_metadata: {
+      collection_status: 'Owned',
       release_title: 'Edition Readback 4K Blu-ray',
       edition: 'SteelBook',
       media_format: '4K Ultra HD + Blu-ray',
