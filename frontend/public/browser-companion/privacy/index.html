@@ -99,7 +99,7 @@
         <img src="/icons/collectz-192.png" alt="CollectZ" />
         <div>
           <h1>Browser Companion Privacy Policy</h1>
-          <p class="effective">Effective November 28, 2026</p>
+          <p class="effective">Effective November 28, 2026 · Public revision 1</p>
         </div>
       </header>
 
@@ -158,12 +158,41 @@
       </section>
 
       <section>
-        <h2>Local storage and retention</h2>
+        <h2>Data storage and retention</h2>
         <p>
-          Chrome local extension storage retains the configured CollectZ server address, extension-scoped access token, settings, and
-          temporary collection-scan progress. You can replace or remove the connection in the extension settings, clear the extension's data
-          in Chrome, or uninstall the extension. Records already submitted to CollectZ follow the retention and deletion controls of the
-          configured CollectZ server.
+          The Browser Companion stores its configured CollectZ server address, extension-scoped access token, settings, and temporary
+          collection-scan progress in Chrome local extension storage. Clearing the extension's local data or uninstalling it removes that
+          browser-local information. Uninstalling the extension does not revoke its CollectZ access token or delete records previously
+          submitted to a CollectZ server.
+        </p>
+        <p>
+          Information submitted to CollectZ may be stored in the configured server's database, uploaded-file storage, operational logs, and
+          backups. This can include account information, captured page URLs and titles, collection metadata, identifiers, user-supplied
+          notes or selected text, processing history, provenance, and security or audit records.
+        </p>
+        <p>
+          CollectZ does not currently enforce one universal retention period across all deployments and data types. Retention for a
+          self-hosted installation is controlled by its operator. Records may remain until removed through an available product or
+          administrative control, or until the operator removes the relevant database, files, logs, or backups.
+        </p>
+      </section>
+
+      <section>
+        <h2>Deletion and current limitations</h2>
+        <p>
+          CollectZ does not currently provide an automated or certified process that guarantees erasure of every record associated with a
+          person.
+        </p>
+        <p>
+          Available actions may remove particular collection records, revoke credentials, end sessions, remove workspace membership, or
+          clear browser-local extension data. These actions do not necessarily remove workspace content, historical provenance, audit or
+          security records, operational logs, or copies retained in backups. Removing an account or workspace membership is not currently
+          equivalent to complete erasure.
+        </p>
+        <p>
+          Data held by third-party websites, external metadata providers, or independently operated CollectZ servers is outside the
+          publisher's direct control. Restoring an older backup may also restore previously removed information because CollectZ does not
+          yet maintain an automated erasure ledger that reapplies deletions after restoration.
         </p>
       </section>
 
@@ -195,9 +224,10 @@
       <section>
         <h2>Contact</h2>
         <p>
-          Privacy questions and deletion requests may be submitted through the
-          <a href="https://github.com/hkrewson/collectZ/issues">CollectZ support tracker</a>. Requests concerning records held by a
-          self-hosted CollectZ server should be directed to that server's operator.
+          Questions about this policy and the deletion controls currently available may be submitted through the
+          <a href="https://github.com/hkrewson/collectZ/issues">CollectZ support tracker</a>. Contacting the publisher does not currently
+          initiate or guarantee comprehensive erasure. For a self-hosted CollectZ installation, questions and requests must be directed to
+          that server's operator. This disclosure does not limit any rights or obligations that may apply under applicable law.
         </p>
       </section>
 

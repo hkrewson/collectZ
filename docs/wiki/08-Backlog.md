@@ -1930,6 +1930,40 @@ These tasks are intentionally ordered so quick hygiene work does not get buried 
 - Core compatibility preserves self-hosted operation, current workspace isolation, scheduled jobs without interactive login, and independently verifiable workspace export/restore.
 - Remaining work is tracked as concrete Core/`cairn` extraction slices, not as a broad public-repository transition.
 
+### Backlog Item: Privacy Data Requests and Verified Data Disposition
+**Type:** Deferred milestone — low priority until public SaaS release planning
+**Tags:** `privacy`, `data-requests`, `export`, `correction`, `erasure`, `retention`, `saas-readiness`
+
+**Goal:** Give a person and the responsible CollectZ operator a truthful, auditable way to identify, export, correct, restrict, and dispose of data associated with that person before CollectZ is offered as a public SaaS product.
+
+**Release-intent boundary:** Pair selection of this backlog item with public SaaS release intent. It is not required for ordinary self-hosted use, and the current public privacy policy must continue to disclose that comprehensive verified erasure is not yet available until this work is complete. Public SaaS launch planning must promote this item into the numbered roadmap rather than treating a support mailbox or manual database work as sufficient implementation.
+
+**Relationship to existing work:** This item owns the end-to-end data-request contract and verification evidence. `Personal Workspace Offboarding, Archive Retention, and Recovery` owns account/workspace lifecycle, recovery windows, and Core/Cairn execution boundaries. Implement them together where deletion or anonymization depends on workspace offboarding, without duplicating lifecycle state or retention workers.
+
+**Scope**
+- Build and maintain a processing inventory covering account/profile fields, authentication and session records, personal API and service credentials, memberships, collection and event content, capture batches, source observations, identifiers, provenance, jobs, activity/audit records, uploads, generated exports, operational logs, metrics labels, support metadata, and backups.
+- Define which system is the controller/operator for hosted Cairn, hosted Core, and independently self-hosted Core data, including where a request must be redirected to an instance operator.
+- Add authenticated request types for access, portable export, correction, restriction, membership removal, account closure, and deletion/anonymization, with identity verification appropriate to the request risk.
+- Provide request receipt, status, cancellation where applicable, operator review, completion, denial/partial-completion reasons, and non-secret audit evidence without copying requested personal data into the request log.
+- Map every inventory category to a supported disposition: delete, anonymize, detach, retain with justification, expire by policy, or declare outside CollectZ control.
+- Revoke sessions, extension-scoped tokens, personal/service credentials, password-reset and verification tokens, and provider secrets when account erasure reaches its irreversible phase.
+- Distinguish removal of membership or account credentials from disposition of workspace content, provenance, audit/security evidence, logs, uploads, and backups.
+- Define backup retention and an erasure ledger or equivalent restore-time mechanism so restoring an older backup does not silently make erased identities active again.
+- Give self-hosted operators documented commands and UI/API controls that produce the same disposition report without requiring Cairn.
+- Keep the public privacy policy, in-product disclosures, request UI, operator runbook, and actual retention configuration generated from or checked against the same reviewed data inventory.
+
+**Acceptance Criteria**
+- A request produces a versioned inventory report showing every in-scope storage category, selected disposition, execution result, retained-data reason, and responsible operator without exposing secrets or unrelated users' data.
+- Access/export returns the requester's supported data in a documented portable format and excludes sibling-workspace data.
+- Correction and restriction requests have explicit supported-field and lifecycle behavior rather than untracked manual edits.
+- Verified deletion/anonymization removes active credentials and personal data eligible for erasure while preserving necessary workspace integrity through reviewed anonymization or detachment rules.
+- Workspace content is never described as erased merely because membership, credentials, or the primary user row was removed.
+- Upload, log, audit/provenance, and backup handling is tested explicitly; retained categories disclose their reason and retention boundary.
+- A restore rehearsal proves erased accounts cannot silently regain active credentials, memberships, or direct identifiers.
+- Self-hosted and hosted responsibility boundaries are visible to the requester before submission.
+- Browser, API, worker, migration/restore, and operator-runbook tests cover request intake, verification, export, correction, cancellation, partial completion, final disposition, and cross-workspace isolation.
+- Only after these checks pass may the public policy replace the current limitation disclosure with a claim of comprehensive verified erasure.
+
 ### Backlog Item: Personal Workspace Offboarding, Archive Retention, and Recovery
 **Type:** Deferred milestone
 **Tags:** `workspace`, `lifecycle`, `retention`, `recovery`

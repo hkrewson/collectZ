@@ -17,7 +17,8 @@
             "Bundles the same ZIP as a manual installation fallback.",
             "Supports `BROWSER_COMPANION_CHROME_STORE_URL` so a published store listing becomes the primary installation/update destination.",
             "Publishes a no-login Browser Companion privacy policy with the Chrome Web Store Limited Use disclosure and a CollectZ EULA.",
-            "Links Privacy and EULA beneath sign-in and from the signed-in account menu."
+            "Links Privacy and EULA beneath sign-in and from the signed-in account menu.",
+            "Marks the privacy policy as public revision 1 and documents current storage, retention, backup, self-hosted-operator, and incomplete-erasure boundaries without promising a comprehensive deletion capability."
           ]
         }
       ]

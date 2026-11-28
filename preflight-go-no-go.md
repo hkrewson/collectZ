@@ -1,7 +1,7 @@
 # Local Release Go/No-Go Preflight
 
 - Version: `3.31.11`
-- Generated: `2026-11-28T21:34:58.420Z`
+- Generated: `2026-11-28T21:46:43.760Z`
 - Base URL: `http://localhost:3201`
 
 ## Gate Results

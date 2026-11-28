@@ -42,7 +42,10 @@ test('web app manifest owns the full CollectZ route scope', async ({ page }) => 
 
   const privacyResponse = await page.request.get('/browser-companion/privacy/');
   expect(privacyResponse.ok()).toBeTruthy();
-  expect(await privacyResponse.text()).toContain('Chrome Web Store Limited Use');
+  const privacyPolicy = await privacyResponse.text();
+  expect(privacyPolicy).toContain('Chrome Web Store Limited Use');
+  expect(privacyPolicy).toContain('Public revision 1');
+  expect(privacyPolicy).toMatch(/not currently\s+equivalent to complete erasure/);
 
   const eulaResponse = await page.request.get('/legal/eula/');
   expect(eulaResponse.ok()).toBeTruthy();
