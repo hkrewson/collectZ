@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>CollectZ Browser Companion Privacy Policy</title>
+    <meta name="description" content="Privacy policy for the CollectZ Browser Companion Chrome extension." />
+    <style>
+      :root {
+        color: #e8edf7;
+        background: #0b111b;
+        font-family:
+          Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(circle at top left, rgba(48, 132, 255, 0.14), transparent 34rem), #0b111b;
+      }
+      main {
+        width: min(760px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 56px 0 80px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin-bottom: 36px;
+      }
+      header img {
+        width: 64px;
+        height: 64px;
+        border: 1px solid #29364a;
+        border-radius: 16px;
+        background: #080d15;
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(1.8rem, 5vw, 2.6rem);
+        line-height: 1.1;
+      }
+      .effective {
+        margin: 8px 0 0;
+        color: #9aabc3;
+      }
+      section {
+        margin-top: 28px;
+        padding-top: 4px;
+      }
+      h2 {
+        margin: 0 0 10px;
+        color: #f5f8ff;
+        font-size: 1.15rem;
+      }
+      p,
+      li {
+        color: #c3cede;
+        font-size: 1rem;
+        line-height: 1.7;
+      }
+      ul {
+        padding-left: 1.4rem;
+      }
+      strong {
+        color: #eef4ff;
+      }
+      a {
+        color: #74a9ff;
+      }
+      .summary {
+        padding: 20px 22px;
+        border: 1px solid #29364a;
+        border-radius: 16px;
+        background: rgba(20, 29, 43, 0.78);
+      }
+      footer {
+        margin-top: 42px;
+        padding-top: 20px;
+        border-top: 1px solid #243145;
+        color: #8190a7;
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="/icons/collectz-192.png" alt="CollectZ" />
+        <div>
+          <h1>Browser Companion Privacy Policy</h1>
+          <p class="effective">Effective November 28, 2026</p>
+        </div>
+      </header>
+
+      <p class="summary">
+        The CollectZ Browser Companion captures supported media, marketplace, and authenticated collection metadata at your request and
+        sends it only to the CollectZ server you configure. It does not sell data, serve advertising, or monitor general browsing activity.
+      </p>
+
+      <section>
+        <h2>Data the extension processes</h2>
+        <ul>
+          <li>
+            <strong>Website content:</strong> supported titles, edition details, identifiers, images, prices, formats, selected text, and
+            notes that you choose to capture.
+          </li>
+          <li>
+            <strong>Web history:</strong> the URL and page title of a page you explicitly capture, plus the source URLs required for a
+            user-initiated collection scan.
+          </li>
+          <li>
+            <strong>Authentication information:</strong> an extension-scoped CollectZ bearer token that you provide. It is stored in Chrome
+            local extension storage and sent only to your configured CollectZ server when making authenticated requests.
+          </li>
+          <li>
+            <strong>Personally identifiable information:</strong> your CollectZ email address may be returned transiently by your configured
+            server when you test the connection. It is shown to confirm which account is connected and is not saved by the extension.
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>How data is used</h2>
+        <p>
+          Data is used only to connect the extension to your CollectZ server, capture supported page metadata when you request it, continue
+          a user-initiated collection scan, and place captured records into CollectZ for review and import. The extension does not use this
+          data for advertising, credit decisions, or purposes unrelated to its single purpose.
+        </p>
+      </section>
+
+      <section>
+        <h2>Chrome Web Store Limited Use</h2>
+        <p>
+          The use of information received from Chrome APIs adheres to the Chrome Web Store User Data Policy, including the Limited Use
+          requirements. The extension limits its use and transfer of user data to providing and maintaining its prominently disclosed
+          capture and collection-scan features.
+        </p>
+      </section>
+
+      <section>
+        <h2>Sharing and transfers</h2>
+        <p>
+          Captured data and authenticated requests are sent only to the CollectZ server address that you configure. The extension developer
+          does not sell user data or transfer it to data brokers, advertisers, or unrelated third parties. If you use a self-hosted CollectZ
+          server, its operator controls the data stored there.
+        </p>
+      </section>
+
+      <section>
+        <h2>Local storage and retention</h2>
+        <p>
+          Chrome local extension storage retains the configured CollectZ server address, extension-scoped access token, settings, and
+          temporary collection-scan progress. You can replace or remove the connection in the extension settings, clear the extension's data
+          in Chrome, or uninstall the extension. Records already submitted to CollectZ follow the retention and deletion controls of the
+          configured CollectZ server.
+        </p>
+      </section>
+
+      <section>
+        <h2>Permissions and page access</h2>
+        <p>
+          Page access is used only for a capture or collection scan you initiate and for the lifecycle bridge on the exact CollectZ origin
+          you configure. The extension does not read Chrome's browsing-history database, log keystrokes, or continuously monitor pages you
+          visit.
+        </p>
+      </section>
+
+      <section>
+        <h2>Security</h2>
+        <p>
+          The lifecycle bridge exposes only extension version and connection health to the configured CollectZ origin; it never exposes the
+          saved bearer token to the page. The extension contains no remotely executed code. Users should configure an HTTPS CollectZ address
+          whenever the server is accessed over a network.
+        </p>
+      </section>
+
+      <section>
+        <h2>Changes to this policy</h2>
+        <p>
+          This page will be updated if the extension's data practices change. The effective date at the top identifies the latest revision.
+        </p>
+      </section>
+
+      <section>
+        <h2>Contact</h2>
+        <p>
+          Privacy questions and deletion requests may be submitted through the
+          <a href="https://github.com/hkrewson/collectZ/issues">CollectZ support tracker</a>. Requests concerning records held by a
+          self-hosted CollectZ server should be directed to that server's operator.
+        </p>
+      </section>
+
+      <footer>
+        CollectZ Browser Companion · <a href="/legal/eula/">End User License Agreement</a> ·
+        <a href="/">Return to CollectZ</a>
+      </footer>
+    </main>
+  </body>
+</html>

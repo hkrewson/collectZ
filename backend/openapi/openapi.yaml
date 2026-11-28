@@ -415,6 +415,23 @@
         },
         "required": ["status", "service", "instance", "version", "frontend", "backend", "build", "runtime_mode", "runtime_contract", "auth_authority", "capabilities", "generated_at"]
       },
+      "BrowserCompanionRelease": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "version": { "type": "string" },
+          "minimum_collectz_version": { "type": "string" },
+          "contract": { "type": "string", "enum": ["collectz.browser_companion.lifecycle.v1"] },
+          "chrome_store_url": { "type": ["string", "null"], "format": "uri" },
+          "download_url": { "type": "string" },
+          "download_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "release_notes": { "type": "array", "items": { "type": "string" } },
+          "install_mode": { "type": "string", "enum": ["chrome_web_store", "download"] },
+          "update_checks": { "type": "string", "enum": ["browser_managed"] }
+        },
+        "required": ["name", "version", "minimum_collectz_version", "contract", "chrome_store_url", "download_url", "download_sha256", "release_notes", "install_mode", "update_checks"]
+      },
       "User": {
         "type": "object",
         "properties": {
@@ -5183,6 +5200,23 @@
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/CoreInstanceContract" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/browser-companion/release": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "Read browser companion release and installation metadata",
+        "description": "Returns non-secret lifecycle metadata used by the CollectZ web app to present installation, compatibility, update, and fallback-download actions.",
+        "responses": {
+          "200": {
+            "description": "Current browser companion release metadata",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BrowserCompanionRelease" }
               }
             }
           }

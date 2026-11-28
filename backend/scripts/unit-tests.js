@@ -124,6 +124,7 @@ const { optionalNonNegativeInt, deriveCaptureBatchReviewStatus } = require('../s
 const { collectionStatusPolicy, normalizeBluRayCollectionStatus } = require('../services/bluRayCollectionStatus');
 const { compareReleaseVersions, parseReleaseMarkdown } = require('../services/releaseNotes');
 const { buildCoreInstanceContract } = require('../services/coreInstance');
+const { buildBrowserCompanionRelease, safeHttpsUrl } = require('../services/browserCompanionRelease');
 const { shapeOperatorJob } = require('../services/durableJobs');
 const { shape: shapeProviderSyncTarget } = require('../services/providerSyncTargets');
 const {
@@ -1725,6 +1726,25 @@ Lowercase release summary.
 results.push(run('releaseNotes.compareReleaseVersions sorts newest versions first', () => {
   const sorted = ['v2.8.6.md', 'v2.9.1.md', 'v2.9.0.md'].sort(compareReleaseVersions);
   assert.deepStrictEqual(sorted, ['v2.9.1.md', 'v2.9.0.md', 'v2.8.6.md']);
+}));
+
+results.push(run('browserCompanionRelease exposes a safe versioned fallback package', () => {
+  const priorStoreUrl = process.env.BROWSER_COMPANION_CHROME_STORE_URL;
+  try {
+    delete process.env.BROWSER_COMPANION_CHROME_STORE_URL;
+    const fallback = buildBrowserCompanionRelease();
+    assert.strictEqual(fallback.version, '0.3.4');
+    assert.strictEqual(fallback.minimum_collectz_version, '3.31.11');
+    assert.strictEqual(fallback.install_mode, 'download');
+    assert.ok(fallback.download_url.endsWith('.zip'));
+    assert.match(fallback.download_sha256, /^[a-f0-9]{64}$/);
+    process.env.BROWSER_COMPANION_CHROME_STORE_URL = 'https://chromewebstore.google.com/detail/collectz/example';
+    assert.strictEqual(buildBrowserCompanionRelease().install_mode, 'chrome_web_store');
+    assert.strictEqual(safeHttpsUrl('javascript:alert(1)'), null);
+  } finally {
+    if (priorStoreUrl === undefined) delete process.env.BROWSER_COMPANION_CHROME_STORE_URL;
+    else process.env.BROWSER_COMPANION_CHROME_STORE_URL = priorStoreUrl;
+  }
 }));
 
 results.push(run('supportAccess derives active expiry windows and expired state', () => {
@@ -4336,7 +4356,7 @@ results.push(run('kavita workspace-owned administration implementation is wired 
   assert.ok(adminIntegrationsViewSource.includes('integrationScope?.sections?.[section]'));
   ['audio', 'barcode', 'bookorbit', 'books', 'cwa', 'comics', 'ebay', 'games', 'kavita', 'plex', 'pricecharting', 'tmdb', 'vision']
     .forEach((section) => assert.ok(dashboardContentSource.includes(`'${section}'`)));
-  assert.ok(dashboardContentSource.includes("['logs', 'metrics']"));
+  assert.ok(dashboardContentSource.includes("['companion', 'logs', 'metrics']"));
   assert.ok(spaceManagerViewSource.includes('title=""'));
   assert.ok(!spaceManagerViewSource.includes('title="Workspace Integrations"'));
   assert.ok(!spaceManagerViewSource.includes('Readable activity entries scoped to the active workspace'));

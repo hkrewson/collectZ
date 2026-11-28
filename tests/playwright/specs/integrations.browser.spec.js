@@ -14,7 +14,11 @@ async function openIntegrationsSection(page, name) {
 
 async function expectPlatformRuntime(page) {
   await expect(page.getByRole('heading', { name: 'Integrations' })).toBeVisible();
-  await expect(page.getByRole('tablist', { name: 'Integration sections' }).getByRole('tab')).toHaveText(['External Logs', 'Metrics']);
+  await expect(page.getByRole('tablist', { name: 'Integration sections' }).getByRole('tab')).toHaveText([
+    'Browser Companion',
+    'External Logs',
+    'Metrics'
+  ]);
 }
 
 async function openLocalIntegrations(page) {
@@ -67,6 +71,19 @@ async function saveSection(page, sectionLabel) {
 }
 
 test.describe('integrations browser regressions', () => {
+  test('browser companion release is available from CollectZ', async ({ page }) => {
+    const adminCredentials = await ensureSavedAdminCredentials();
+    await signInThroughUi(page, adminCredentials);
+    await page.goto('/dashboard?tab=admin-integrations&integration=companion');
+
+    await expect(page.getByRole('heading', { name: 'CollectZ Browser Companion', exact: true })).toBeVisible();
+    await expect(page.getByText('Latest 0.3.4', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Download companion ZIP', exact: true })).toHaveAttribute(
+      'href',
+      '/downloads/collectz-browser-companion-0.3.4-chrome.zip'
+    );
+  });
+
   test('workspace managers can configure multi-instance BookOrbit connections', async ({ page }) => {
     const adminCredentials = await ensureSavedAdminCredentials();
     await signInThroughUi(page, adminCredentials);
@@ -368,10 +385,19 @@ test.describe('integrations browser regressions', () => {
       await openLocalIntegrations(page);
 
       const tabs = page.getByRole('tablist', { name: 'Integration sections' });
+      await expect(tabs.getByRole('tab', { name: 'Browser Companion', exact: true })).toBeVisible();
       await expect(tabs.getByRole('tab', { name: 'Image OCR', exact: true })).toBeVisible();
       await expect(tabs.getByRole('tab', { name: 'BookOrbit', exact: true })).toBeVisible();
       await expect(tabs.getByRole('tab', { name: 'PriceCharting', exact: true })).toBeVisible();
       await expect(tabs.getByRole('tab', { name: 'eBay Browse', exact: true })).toBeVisible();
+
+      await openIntegrationsSection(page, 'Browser Companion');
+      await expect(page.getByRole('heading', { name: 'CollectZ Browser Companion', exact: true })).toBeVisible();
+      await expect(page.getByText('Latest 0.3.4', { exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Download companion ZIP', exact: true })).toHaveAttribute(
+        'href',
+        '/downloads/collectz-browser-companion-0.3.4-chrome.zip'
+      );
 
       await openIntegrationsSection(page, 'Image OCR');
       await expect(page.getByText('Enable workspace image OCR', { exact: true })).toBeVisible();

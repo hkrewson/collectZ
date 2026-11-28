@@ -5,11 +5,13 @@ import { SectionTabs } from './app/AppPrimitives';
 
 function readCookieValue(name) {
   const prefix = `${name}=`;
-  return document.cookie
-    .split(';')
-    .map((entry) => entry.trim())
-    .find((entry) => entry.startsWith(prefix))
-    ?.slice(prefix.length) || '';
+  return (
+    document.cookie
+      .split(';')
+      .map((entry) => entry.trim())
+      .find((entry) => entry.startsWith(prefix))
+      ?.slice(prefix.length) || ''
+  );
 }
 
 export default function AuthPage({ route, onNavigate, onAuth, apiUrl, appVersion, Icons, Spinner, cx }) {
@@ -52,7 +54,9 @@ export default function AuthPage({ route, onNavigate, onAuth, apiUrl, appVersion
     : isReset
       ? 'Choose a new password'
       : isVerify
-        ? (loading ? 'Checking your link' : 'Confirm your email')
+        ? loading
+          ? 'Checking your link'
+          : 'Confirm your email'
         : isRegister
           ? 'Start your account'
           : '';
@@ -61,9 +65,9 @@ export default function AuthPage({ route, onNavigate, onAuth, apiUrl, appVersion
     : isReset
       ? 'Use the reset link from your inbox to choose something new.'
       : isVerify
-        ? (loading
-            ? 'We’re confirming your address and finishing setup now.'
-            : 'Open the link from your inbox to finish setting up your account.')
+        ? loading
+          ? 'We’re confirming your address and finishing setup now.'
+          : 'Open the link from your inbox to finish setting up your account.'
         : isRegister
           ? ''
           : '';
@@ -88,7 +92,8 @@ export default function AuthPage({ route, onNavigate, onAuth, apiUrl, appVersion
 
   useEffect(() => {
     let cancelled = false;
-    axios.get(`${apiUrl}/auth/config`, { withCredentials: true })
+    axios
+      .get(`${apiUrl}/auth/config`, { withCredentials: true })
       .then((response) => {
         if (cancelled) return;
         setAuthConfig((prev) => ({
@@ -127,7 +132,8 @@ export default function AuthPage({ route, onNavigate, onAuth, apiUrl, appVersion
     setNotice('');
     setErrorCode('');
 
-    axios.post(`${apiUrl}/auth/email-verification/consume`, { token: resetToken }, { withCredentials: true })
+    axios
+      .post(`${apiUrl}/auth/email-verification/consume`, { token: resetToken }, { withCredentials: true })
       .then((response) => {
         onAuth(response.data.user);
       })
@@ -221,9 +227,7 @@ export default function AuthPage({ route, onNavigate, onAuth, apiUrl, appVersion
               <span className="text-3xl font-semibold tracking-tight text-ink">collectZ</span>
             </div>
             <div className="space-y-2">
-              <h1 className="page-title text-balance">
-                Build your collection.
-              </h1>
+              <h1 className="page-title text-balance">Build your collection.</h1>
               <p className="max-w-md text-sm leading-6 text-dim sm:text-base">
                 Books, games, movies, and more. Your collection, whenever you need it.
               </p>
@@ -262,32 +266,67 @@ export default function AuthPage({ route, onNavigate, onAuth, apiUrl, appVersion
                 <>
                   {isRegister && !isReset && !isForgot && (
                     <div className="field">
-                      <label className="label" htmlFor="auth-name">Name</label>
-                      <input id="auth-name" className="input input-lg" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} required />
+                      <label className="label" htmlFor="auth-name">
+                        Name
+                      </label>
+                      <input
+                        id="auth-name"
+                        className="input input-lg"
+                        placeholder="Your name"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        required
+                      />
                     </div>
                   )}
-                  {!isReset && <div className="field">
-                    <label className="label" htmlFor="auth-email">Email</label>
-                    <input id="auth-email" className="input input-lg" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
-                  </div>}
-                  {!isForgot && <div className="field">
-                    <label className="label" htmlFor="auth-password">{isReset ? 'New Password' : 'Password'}</label>
-                    <div className="relative">
-                      <input id="auth-password" className="input input-lg pr-10" type={showPw ? 'text' : 'password'} placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required />
-                      <button
-                        type="button"
-                        tabIndex={-1}
-                        onClick={() => setShowPw((p) => !p)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-ghost hover:text-dim transition-colors"
-                        aria-label={showPw ? 'Hide password' : 'Show password'}
-                      >
-                        {showPw ? <Icons.EyeOff /> : <Icons.Eye />}
-                      </button>
+                  {!isReset && (
+                    <div className="field">
+                      <label className="label" htmlFor="auth-email">
+                        Email
+                      </label>
+                      <input
+                        id="auth-email"
+                        className="input input-lg"
+                        type="email"
+                        placeholder="you@example.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                      />
                     </div>
-                  </div>}
+                  )}
+                  {!isForgot && (
+                    <div className="field">
+                      <label className="label" htmlFor="auth-password">
+                        {isReset ? 'New Password' : 'Password'}
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="auth-password"
+                          className="input input-lg pr-10"
+                          type={showPw ? 'text' : 'password'}
+                          placeholder="••••••••"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          required
+                        />
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          onClick={() => setShowPw((p) => !p)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-ghost hover:text-dim transition-colors"
+                          aria-label={showPw ? 'Hide password' : 'Show password'}
+                        >
+                          {showPw ? <Icons.EyeOff /> : <Icons.Eye />}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   {isReset && (
                     <div className="field">
-                      <label className="label" htmlFor="auth-confirm-password">Confirm Password</label>
+                      <label className="label" htmlFor="auth-confirm-password">
+                        Confirm Password
+                      </label>
                       <input
                         id="auth-confirm-password"
                         className="input input-lg"
@@ -295,7 +334,8 @@ export default function AuthPage({ route, onNavigate, onAuth, apiUrl, appVersion
                         placeholder="••••••••"
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
-                        required />
+                        required
+                      />
                     </div>
                   )}
                   {isRegister && !isReset && invite && (
@@ -310,9 +350,18 @@ export default function AuthPage({ route, onNavigate, onAuth, apiUrl, appVersion
               {notice && <p className="rounded-md border border-ok/20 bg-ok/10 px-4 py-3 text-sm leading-6 text-ok">{notice}</p>}
 
               {!isVerify && (
-                <button type="submit" disabled={loading}
-                  className="btn-primary btn-lg mt-2 w-full text-base">
-                  {loading ? <Spinner size={18} /> : isForgot ? 'Send reset email' : isReset ? 'Set password' : isRegister ? 'Create account' : 'Sign in'}
+                <button type="submit" disabled={loading} className="btn-primary btn-lg mt-2 w-full text-base">
+                  {loading ? (
+                    <Spinner size={18} />
+                  ) : isForgot ? (
+                    'Send reset email'
+                  ) : isReset ? (
+                    'Set password'
+                  ) : isRegister ? (
+                    'Create account'
+                  ) : (
+                    'Sign in'
+                  )}
                 </button>
               )}
 
@@ -335,7 +384,15 @@ export default function AuthPage({ route, onNavigate, onAuth, apiUrl, appVersion
               </div>
             </form>
 
-            <div className="flex items-center justify-end border-t border-edge/80 pt-4 text-xs text-ghost">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-edge/80 pt-4 text-xs text-ghost">
+              <nav aria-label="Legal" className="flex items-center gap-3">
+                <a className="transition-colors hover:text-dim" href="/browser-companion/privacy/">
+                  Privacy
+                </a>
+                <a className="transition-colors hover:text-dim" href="/legal/eula/">
+                  EULA
+                </a>
+              </nav>
               <p>v{appVersion}</p>
             </div>
           </div>

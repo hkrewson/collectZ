@@ -1,0 +1,14 @@
+{
+  "name": "CollectZ Browser Companion",
+  "version": "0.3.4",
+  "minimum_collectz_version": "3.31.11",
+  "contract": "collectz.browser_companion.lifecycle.v1",
+  "chrome_store_url": null,
+  "download_url": "/downloads/collectz-browser-companion-0.3.4-chrome.zip",
+  "download_sha256": "5e0007196945353c0d8998af997660e9976ba8e083364df599747e16ac1da940",
+  "release_notes": [
+    "Adds secure installed-version and connection-health detection in CollectZ.",
+    "Supports browser-managed update checks and opening connection settings from CollectZ.",
+    "Adds branded extension icons and a Chrome Web Store-ready package."
+  ]
+}

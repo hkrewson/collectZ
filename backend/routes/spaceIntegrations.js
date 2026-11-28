@@ -48,6 +48,7 @@ const {
   DEFAULT_EBAY_BROWSE_API_URL,
   DEFAULT_EBAY_MARKETPLACE_ID,
   MIN_PRICECHARTING_INTERVAL_MS,
+  deriveEbayTokenUrl,
   getEbayApplicationToken,
   normalizePositiveInteger
 } = require('../services/valuations');
@@ -1732,7 +1733,7 @@ router.post('/spaces/:spaceId/integrations/test-ebay', authenticateToken, requir
 
     try {
       await getEbayApplicationToken(config, { bypassCache: true });
-      const environment = String(config.eBayBrowseApiUrl || '').includes('sandbox.ebay.com')
+      const environment = deriveEbayTokenUrl(config.eBayBrowseApiUrl) === 'https://api.sandbox.ebay.com/identity/v1/oauth2/token'
         ? 'sandbox'
         : 'production';
       return res.json({

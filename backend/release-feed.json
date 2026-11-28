@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.31.11",
+      "version": "3.31.11",
+      "date": "2026-11-28",
+      "status": null,
+      "summary": "Adds a first-class Browser Companion lifecycle screen to CollectZ and produces a branded Chrome Web Store-ready companion package.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Adds Integrations > Browser Companion with installed/latest version, connection health, release notes, install, reconnect, refresh, and update-check actions.",
+            "Adds a secure configured-origin bridge that returns lifecycle status without exposing the companion's saved bearer token.",
+            "Publishes non-secret release and compatibility metadata through the CollectZ API.",
+            "Packages browser companion `0.3.4` with CollectZ icons for Chrome Web Store upload.",
+            "Bundles the same ZIP as a manual installation fallback.",
+            "Supports `BROWSER_COMPANION_CHROME_STORE_URL` so a published store listing becomes the primary installation/update destination.",
+            "Publishes a no-login Browser Companion privacy policy with the Chrome Web Store Limited Use disclosure and a CollectZ EULA.",
+            "Links Privacy and EULA beneath sign-in and from the signed-in account menu."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.31.10",
       "version": "3.31.10",
       "date": "2026-11-28",
@@ -173,26 +195,6 @@
             "Shows honest enriched, partial, and failed states across Editions, Technical, Source, and Provenance review tabs.",
             "Starts every enriched owned edition Pending and requires an explicit reviewer Include decision.",
             "Rejects Apply when no reviewed editions are included instead of reporting an empty success."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.31.1",
-      "version": "3.31.1",
-      "date": "2026-11-26",
-      "status": null,
-      "summary": "Extends reviewed Blu-ray intake from one title at a time to a bounded, resumable collection workflow. The browser companion traverses pages with the user's existing provider session, submits normalized edition evidence without credentials or cookies, and CollectZ presents one conflict-first review batch before any owned records are applied.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Adds exact-library collection batch receipts and duplicate-safe child intake records through additive migration `150`.",
-            "Adds authenticated Blu-ray.com traversal to browser companion `0.2.0`, with sequential page requests, jitter, a 100-page ceiling, and safe pauses for sign-in, challenge, rate-limit, forbidden, empty, or network responses.",
-            "Keeps provider cookies and credentials in the active browser tab; only bounded title, product identity, status, format, year, source URL, and capture timing evidence reaches CollectZ.",
-            "Groups a traversal into one Capture Inbox batch row with conflict-first review, a full-set toggle, keyboard-accessible edition navigation, and explicit Include or Skip decisions.",
-            "Applies only rows with an explicit Owned status. Each included row independently reuses the existing reviewed single-title path and therefore retains Work, Edition, Owned Copy, cover/format compatibility projection, and immutable source provenance behavior.",
-            "Preserves successful rows when a sibling row fails and leaves failed rows available for retry."
           ]
         }
       ]

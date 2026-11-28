@@ -429,6 +429,17 @@ export default function SidebarNav({
               >
                 GitHub
               </AccountMenuItem>
+              <AccountMenuItem
+                icon={<Icons.BookOpen />}
+                href="/browser-companion/privacy/"
+                external
+                onClick={() => setAccountMenuOpen(false)}
+              >
+                Privacy
+              </AccountMenuItem>
+              <AccountMenuItem icon={<Icons.BookOpen />} href="/legal/eula/" external onClick={() => setAccountMenuOpen(false)}>
+                EULA
+              </AccountMenuItem>
               <div className="my-1 border-t border-edge/70" />
               <AccountMenuItem
                 icon={<Icons.LogOut />}

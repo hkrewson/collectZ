@@ -2642,6 +2642,20 @@
       "locality": "core_local"
     },
     {
+      "id": "core.js:router:GET:'/browser-companion/release':2",
+      "module": "core.js",
+      "router": "router",
+      "method": "GET",
+      "routeExpression": "'/browser-companion/release'",
+      "ownership": "public",
+      "permission": null,
+      "scopeSource": "none",
+      "authentication": "public_or_token_authenticated",
+      "csrf": "not_applicable",
+      "reauthentication": "not_required",
+      "locality": "core_local"
+    },
+    {
       "id": "dashboard.js:router:POST:'/dashboard/review-decisions':1",
       "module": "dashboard.js",
       "router": "router",

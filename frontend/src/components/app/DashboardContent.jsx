@@ -530,6 +530,7 @@ export default function DashboardContent({
           visibleSections={
             coreRuntime
               ? [
+                  'companion',
                   'audio',
                   'barcode',
                   'bookorbit',
@@ -544,7 +545,7 @@ export default function DashboardContent({
                   'tmdb',
                   'vision'
                 ]
-              : ['logs', 'metrics']
+              : ['companion', 'logs', 'metrics']
           }
         />
       );

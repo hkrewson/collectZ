@@ -4,7 +4,54 @@ This roadmap converts product direction into implementation milestones with acce
 
 Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file stays focused on numbered milestones and the work that has already been selected for release planning.
 
-The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, and staged row-level security milestones, the `3.29.0` through `3.29.12` reliability and provider-observation milestones, and `3.30.0` BookOrbit edition provenance are complete and hosted-certified. `3.31.0` begins the broader Work/Edition/Owned Copy program, `3.31.1` establishes authenticated collection traversal and batch receipts, `3.31.2` makes those receipts reviewable and actionable with exact-product edition enrichment, `3.31.3` makes partial enrichment honest and recoverable, `3.31.4` closes deterministic format parsing and extension-worker traversal gaps found by live collection intake, `3.31.5` keeps traversal and incremental review lifecycle boundaries honest, `3.31.6` promotes reviewed identifiers onto their correct Work or Edition, `3.31.7` promotes reliable reviewed Blu-ray release facts into native Edition readback, `3.31.8` hardens workspace integration diagnostics and password confirmation, `3.31.9` makes captured Edition price evidence reviewable while automatically requesting configured market enrichment after Apply, and `3.31.10` maps provider collection states without conflating acquisition intent, watched state, and ownership.
+The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, and staged row-level security milestones, the `3.29.0` through `3.29.12` reliability and provider-observation milestones, and `3.30.0` BookOrbit edition provenance are complete and hosted-certified. `3.31.0` begins the broader Work/Edition/Owned Copy program, `3.31.1` establishes authenticated collection traversal and batch receipts, `3.31.2` makes those receipts reviewable and actionable with exact-product edition enrichment, `3.31.3` makes partial enrichment honest and recoverable, `3.31.4` closes deterministic format parsing and extension-worker traversal gaps found by live collection intake, `3.31.5` keeps traversal and incremental review lifecycle boundaries honest, `3.31.6` promotes reviewed identifiers onto their correct Work or Edition, `3.31.7` promotes reliable reviewed Blu-ray release facts into native Edition readback, `3.31.8` hardens workspace integration diagnostics and password confirmation, `3.31.9` makes captured Edition price evidence reviewable while automatically requesting configured market enrichment after Apply, `3.31.10` maps provider collection states without conflating acquisition intent, watched state, and ownership, and `3.31.11` makes the browser companion installable, detectable, and update-aware from CollectZ.
+
+---
+
+## 3.31.11 — Browser Companion Distribution and Lifecycle
+
+**Goal:** Let users install, connect, inspect, and update the Browser Companion from CollectZ while retaining a manual ZIP fallback.
+**Status:** Complete locally; hosted certification and Chrome Web Store publication pending.
+
+### Selected scope
+
+- Publish non-secret browser companion release metadata from CollectZ.
+- Add Integrations > Browser Companion with installed/latest version, connection health, compatibility guidance, install, reconnect, refresh, and browser-managed update checks.
+- Add an origin-bound extension bridge that never exposes the saved bearer token.
+- Package browser companion `0.3.4` with branded icons as a Chrome Web Store-ready ZIP.
+- Bundle the same ZIP with CollectZ as a manual developer-mode fallback.
+- Accept an optional Chrome Web Store listing URL through deployment configuration after publication.
+- Publish no-login Privacy and EULA pages and link them from sign-in and the signed-in account menu.
+- Version CollectZ `3.31.11` and browser companion `0.3.4`.
+
+### Acceptance criteria
+
+- A connected companion reports its installed version and connection state only to its configured CollectZ origin.
+- CollectZ distinguishes not detected, update available, and current states without reading browser extension storage or tokens.
+- Check for updates delegates to the browser update mechanism; the web app never installs extension code directly.
+- Store installation becomes the primary action when a listing URL is configured, while the ZIP fallback remains available.
+- The Web Store archive contains a root manifest, runtime files, and branded 16/32/48/128-pixel icons.
+- The public privacy policy accurately discloses website content, web history, authentication information, transient account email handling, retention, sharing, security, and Chrome Web Store Limited Use.
+- Privacy and EULA links remain available before and after authentication.
+- Release metadata, OpenAPI, UI, extension tests/build, packaged artifact, deployment docs, and relevant release gates agree.
+
+### Milestone boundary
+
+This slice provides distribution and lifecycle UX. Chrome Web Store account ownership, listing approval, and the final store URL remain maintainer-controlled external steps. It does not add silent installation, enterprise browser policy management, or expose extension credentials to CollectZ pages.
+
+### 3.31.11 implementation and version closeout checkpoint
+
+- **Roadmap slice:** `3.31.11 — Browser Companion Distribution and Lifecycle` is complete locally.
+- **Project docs/checklists used:** `AGENTS.md`; `docs/wiki/07-Release-Roadmap.md`; `docs/wiki/10-CI-CD-and-Registry-Deploy.md`; `docs/wiki/17-Release-Go-No-Go-Checklist.md`; `docs/wiki/48-Deployment-Environment-Reference.md`; `docs/releases/v3.31.11.md`; Chrome Web Store Program Policies and User Data FAQ.
+- **Verified facts:** CollectZ publishes non-secret browser companion `0.3.4` release metadata, serves the checksum-verified branded Chrome package as a fallback, and exposes installed/latest version, connection state, settings, and browser-managed update checks without exposing the bearer token. Public no-login Privacy and EULA documents are linked below sign-in and from the account menu. The privacy policy discloses website content, captured URLs, extension-scoped authentication data, transient account email handling, retention, sharing, security, and Chrome Web Store Limited Use.
+- **Inference:** browser-managed Store updates become the lowest-friction path after the listing URL is configured, while retaining the ZIP keeps self-hosted and developer-mode recovery viable. The EULA is a product draft and should receive legal review if CollectZ becomes a commercial or broadly distributed service.
+- **Runtime verification used:** rebuilt and recreated the canonical `collectz-private` backend/frontend in place on port `3201`; verified application/frontend/backend/build `3.31.11`; verified the public release endpoint, exact ZIP MIME type and SHA-256, no-login Privacy and EULA documents, Platform integration placement, workspace ownership certification, Core RBAC, Platform boundary, observability paths, and Help > Releases against the running stack.
+- **CI/checks run:** backend unit (`392` source assertions plus `57` maintained Node tests); frontend unit (`13`); OpenAPI; changed-file ESLint/Prettier; frontend production build; zero-finding backend/frontend production dependency audits; extension typecheck, Chrome/Firefox builds, and `31` extension tests; focused Integrations browser regression (`6` passed, `2` edition-expected skips); focused authentication/legal browser regression (`7` passed); CodeQL (`0` active findings after replacing an unsafe eBay hostname substring classification with parsed endpoint derivation); observability evidence (`9/9` passed); standard local release gate (`14/14` passed); version/release-feed alignment; and diff hygiene.
+- **Blocked/unverified:** the public `collect.krewson.org` host will serve the new Privacy and EULA documents only after an authorized push and deployment. Chrome Web Store review/publication and the final listing URL remain external. Local `gitleaks` and `trivy` are unavailable, and canonical-stack policy excludes the isolated fresh Core runtime project, so hosted `secret-scan`, `image-security-and-sbom`, `compose-smoke`, and fresh Core `runtime-smoke` remain required after push. Existing migration/init/runtime-role/control-plane evidence remains valid through migration `156` because this release has no schema change.
+- **Files changed:** browser companion lifecycle bridge, status/update handlers, branded manifests/icons, packaging script/tests, and `0.3.4` archive; CollectZ release metadata API/OpenAPI; Integrations lifecycle UI; fallback ZIP; deployment configuration/docs; public Privacy and EULA pages; login/account-menu legal links; browser/unit/runtime/release checks; CollectZ `3.31.11` manifests, release note/feed, roadmap, and evidence.
+- **Risks or follow-ups:** manually loaded extensions cannot receive Chrome Web Store updates. The configured Store URL must use HTTPS. The policy and Store dashboard disclosures must remain aligned if captured fields or data destinations change. Legal counsel review is advisable before commercial distribution or material licensing changes.
+- **What remains in the milestone:** no local implementation remains. An authorized push/deployment must make the policy URLs publicly reachable, hosted gates must certify the commit, the maintainer must upload the provided ZIP and complete publisher email verification, and the approved listing URL must be configured as `BROWSER_COMPANION_CHROME_STORE_URL`.
+- **Recommended commit message:** `release: ship v3.31.11 Browser Companion distribution, lifecycle, and public legal surfaces`.
 
 ---
 

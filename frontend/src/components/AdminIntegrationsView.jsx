@@ -2,6 +2,7 @@ import { cloneElement, isValidElement, useCallback, useEffect, useId, useMemo, u
 import { CheckboxControl, FixedPageShell, SectionTabPanel, SectionTabs, UtilityPageHeader } from './app/AppPrimitives';
 import BookOrbitConnectionsPanel from './BookOrbitConnectionsPanel';
 import DurableJobStatusPanel from './DurableJobStatusPanel';
+import BrowserCompanionPanel from './BrowserCompanionPanel';
 
 const BARCODE_PRESETS = {
   upcitemdb: { barcodePreset: 'upcitemdb', barcodeProvider: 'upcitemdb', barcodeApiUrl: 'https://api.upcitemdb.com/prod/trial/lookup' },
@@ -495,6 +496,7 @@ export default function AdminIntegrationsView({
 }) {
   const allIntegrationSections = useMemo(
     () => [
+      { id: 'companion', label: 'Browser Companion' },
       { id: 'audio', label: 'Audio' },
       { id: 'barcode', label: 'Barcode' },
       { id: 'bookorbit', label: 'BookOrbit' },
@@ -1820,12 +1822,13 @@ export default function AdminIntegrationsView({
 
         <SectionTabPanel activeId={section} tabKey={section} idBase="integration-sections" className="min-w-0">
           <div className="space-y-4 min-w-0">
-            <div className="flex items-center justify-end gap-3 pb-1">
+            <div className={section === 'companion' ? 'hidden' : 'flex items-center justify-end gap-3 pb-1'}>
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                 <IntegrationSourceBadge source={activeSectionSource} cx={cx} />
                 <StatusBadge status={activeSectionStatus} cx={cx} />
               </div>
             </div>
+            {section === 'companion' && <BrowserCompanionPanel apiCall={apiCall} onToast={onToast} />}
             {section === 'barcode' && (
               <>
                 <LabeledField label="Preset" cx={cx}>

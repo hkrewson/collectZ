@@ -85,6 +85,13 @@ Configure these in the app under Admin or Integrations when possible:
 
 The compose file no longer advertises provider API keys in `.env` because the app can store integration settings securely. If you specifically need environment-backed provider bootstrap, use a private compose override that adds only the needed backend environment values.
 
+### Browser Companion distribution
+
+- `BROWSER_COMPANION_CHROME_STORE_URL`: optional HTTPS Chrome Web Store listing URL for the CollectZ Browser Companion.
+  - Leave unset before the store listing exists; Integrations > Browser Companion serves the bundled ZIP fallback.
+  - Set it after publication so Install and Update actions open the browser-managed store listing while the ZIP remains available as a manual fallback.
+  - The extension reports only its version and connection health to the configured CollectZ origin. Its saved bearer token is never exposed to the web page.
+
 ## Image Updates
 
 The compose file defaults to:

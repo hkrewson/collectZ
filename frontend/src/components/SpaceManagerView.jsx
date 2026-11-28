@@ -747,6 +747,7 @@ export default function SpaceManagerView({
             includeValuationSections
             allowImports
             visibleSections={[
+              'companion',
               'audio',
               'barcode',
               'bookorbit',

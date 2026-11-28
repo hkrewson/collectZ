@@ -37,6 +37,16 @@ test('web app manifest owns the full CollectZ route scope', async ({ page }) => 
   await page.goto('/login');
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest');
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/icons/apple-touch-icon.png');
+  await expect(page.getByRole('link', { name: 'Privacy', exact: true })).toHaveAttribute('href', '/browser-companion/privacy/');
+  await expect(page.getByRole('link', { name: 'EULA', exact: true })).toHaveAttribute('href', '/legal/eula/');
+
+  const privacyResponse = await page.request.get('/browser-companion/privacy/');
+  expect(privacyResponse.ok()).toBeTruthy();
+  expect(await privacyResponse.text()).toContain('Chrome Web Store Limited Use');
+
+  const eulaResponse = await page.request.get('/legal/eula/');
+  expect(eulaResponse.ok()).toBeTruthy();
+  expect(await eulaResponse.text()).toContain('End User License Agreement');
 });
 
 test('admin can sign in and sign out through the browser UI', async ({ page }) => {
@@ -49,6 +59,8 @@ test('admin can sign in and sign out through the browser UI', async ({ page }) =
 
   await page.getByRole('button', { name: 'Account menu' }).click();
   await expect(page.getByRole('menu', { name: 'Account' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Privacy', exact: true })).toHaveAttribute('href', '/browser-companion/privacy/');
+  await expect(page.getByRole('menuitem', { name: 'EULA', exact: true })).toHaveAttribute('href', '/legal/eula/');
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page.locator('button[type="submit"]')).toHaveText('Sign in');
   await expect(page).toHaveURL(/\/login$/);

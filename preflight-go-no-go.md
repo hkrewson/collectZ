@@ -1,13 +1,13 @@
 # Local Release Go/No-Go Preflight
 
-- Version: `3.31.10`
-- Generated: `2026-11-28T20:36:05.799Z`
-- Base URL: `http://localhost:3000`
+- Version: `3.31.11`
+- Generated: `2026-11-28T21:34:58.420Z`
+- Base URL: `http://localhost:3201`
 
 ## Gate Results
 
-- Version metadata sync: PASS — all manifests aligned on 3.31.10
-- Release note presence: PASS — docs/releases/v3.31.10.md
+- Version metadata sync: PASS — all manifests aligned on 3.31.11
+- Release note presence: PASS — docs/releases/v3.31.11.md
 - Backend dependency audit: PASS — low=0 moderate=0 high=0 critical=0
 - Frontend dependency audit: PASS — low=0 moderate=0 high=0 critical=0
 - Migration authority and rehearsal evidence: PASS — migration chain certified as fresh-install and restored-runtime authority through 156
@@ -16,7 +16,7 @@
 - External identity registry certification evidence: PASS — passed 21 UUID, scope, lifecycle, and RLS checks through migration 156
 - Runtime role certification evidence: PASS — passed 32/32 checks with provisioning contract v1 and migration-built runtime authority through migration 156
 - Control-plane migration-built runtime authority evidence: PASS — passed 5/5 startup and platform-boundary checks through migration 156
-- Observability release evidence: FAIL — observability artifact missing, stale, or contains failed/blocked checks
+- Observability release evidence: PASS — observability artifact present for 3.31.11 with 9/9 checks passed
 - Compose smoke basics: BLOCKED — in-stack /api/health probe failed: getaddrinfo ENOTFOUND frontend
 - Secret scan: BLOCKED — CI-only gitleaks gate
 - Browser regression: BLOCKED — not run by this local preflight helper
@@ -37,7 +37,7 @@
 
 ## Release Note
 
-- `docs/releases/v3.31.10.md`: present
+- `docs/releases/v3.31.11.md`: present
 - Security triage markers: present
 
 ## Blocking Criteria
