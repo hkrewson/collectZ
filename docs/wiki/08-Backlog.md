@@ -632,6 +632,113 @@ These are product-level capability gaps discovered from the current shape of the
 - Health findings can be filtered by library, media type, provider, and severity.
 - Each finding links to a repair, review, or source record where available.
 
+### Backlog Item: Import Workspace, Source Health, and Staged Review
+**Type:** Product workflow and import reliability program
+**Tags:** `imports`, `capture`, `review`, `integrations`, `sync`, `csv`, `health`, `provenance`
+**Status:** Unscheduled. The current Import page exposes BookOrbit, Calibre, generic CSV, Delicious Library, Plex, and Capture Inbox as peer tabs even though they represent different operating models. Capture Inbox leaves the Import route and page shell, BookOrbit is the default because it is the first enabled non-capture tab, and several file-import tabs exist primarily to present an upload action. Plex, BookOrbit, Kavita/CWA, OPDS, provider jobs, Capture Inbox, and CSV import mechanics already exist, but they do not yet form one coherent intake workspace.
+
+**Goal:** Replace the button-oriented Import page with a route-aware workspace that explains intake health and activity, keeps unresolved decisions in one review queue, supports automated connected sources, and stages file imports for safe row-level review before mutation.
+
+**Product model and navigation**
+- Use one shared, left-aligned Import page shell with route-aware tabs so navigating to review work never recenters the page or removes the path back to the other Import surfaces.
+- Make `Overview` the default landing tab instead of selecting the first configured provider.
+- Use these top-level areas:
+  - `Overview` for aggregate intake health, recent activity, running work, failures, and review counts.
+  - `Review Queue` for pending, processing, completed, and batch-level decisions. Preserve `Capture Inbox` as a source/filter label where useful instead of using it as the name for every kind of import review.
+  - `Connected Sources` for operational readback and controls for automated collection sources and enrichment services.
+  - `File Import` for preset and custom mapped file workflows.
+- Preserve deep links, browser history, active-tab state, keyboard/focus behavior, mobile layout, and consistent fixed-header behavior across every area.
+
+**Overview and import health**
+- Show items awaiting review, jobs running, recent successful and failed activity, and bounded counts for created, matched, updated, unchanged, skipped, rejected, and conflicted rows.
+- Begin with explainable states such as `Healthy`, `Attention needed`, `Stale`, `Paused`, and `Never run`; do not introduce one opaque health score until the underlying signals and user value are proven.
+- Derive status from configured expectations such as connection/authentication validity, automation state, last success, failure streak, queue age, expected cadence, webhook receipt where applicable, and unresolved job failures.
+- Show the reason, evidence time, and repair destination for every non-healthy state.
+- Keep collection-quality findings in Dashboard Review/Collection Health; this workspace owns intake pipeline health and import decisions rather than becoming a second general metadata-cleanup dashboard.
+
+**Review Queue**
+- Present durable review work with sub-navigation for `Needs review`, `Processing`, `Completed`, and `Batches`, plus filters for source, media type, status, decision reason, workspace, and library where authorized.
+- Bring browser capture, Blu-ray.com collection batches, scanner/OCR intake, file-import staging, and future provider conflicts into one navigable queue only when their provider-specific decisions remain explicit.
+- Keep compact list/batch readback in the queue and use the standard drawer for detailed comparison, mapping, provenance, and apply decisions.
+- Preserve independent row outcomes, failed-only retry, incremental batch apply, explicit Include/Skip decisions, and the existing rule that unapplied rows do not disappear when another row succeeds.
+- Do not flatten Plex reconciliation conflicts, Dashboard Review findings, or merge/consolidation decisions into a generic row shape merely to place every review task on one page. Link to their owning workflow when their decision contract materially differs.
+
+**Connected Sources**
+- Treat this as an operational status and history surface, not a collection of primary `Import now` buttons.
+- Group sources by role:
+  - `Collection sources` such as Plex, BookOrbit, Kavita/CWA, inbound OPDS connections, and future collection services.
+  - `Enrichment services` such as TMDB, Books, Comic Vine/Metron, games, valuation, OCR/vision, and future metadata providers.
+  - Keep outbound catalogs or distribution endpoints separate from inbound OPDS collection connections so transport direction is clear.
+- For each configured source, show connection/configuration state, automation status, last successful activity, last failure with a safe reason, next expected run, recent outcome counts, pending/failed job counts, and webhook status when the provider supports it.
+- Provide secondary actions such as `View history`, `Configure`, `Sync now`, `Retry`, and `Pause`. Manual sync remains a bootstrap, recovery, or explicit refresh control rather than the purpose of the page.
+- Reuse sanitized durable-job, activity, webhook, and provider-diagnostic evidence. Never expose credentials, private provider URLs, raw payloads, private network details, or filesystem paths.
+- Keep provider-specific cadence, matching, writeback, and mutation semantics explicit even when the cards share visual structure.
+
+**File Import**
+- Replace separate button-only Calibre, generic CSV, and Delicious Library pages with one `New file import` workflow while retaining every supported parser and endpoint.
+- Offer presets for CollectZ CSV, Calibre, Delicious Library, and future known formats, plus a custom mapped-file path.
+- Maintain downloadable templates for supported library/media types and show the expected destination library before upload is committed.
+- Detect file format, encoding, headers, likely field mappings, and row-level validation issues before any canonical mutation.
+- Let users review and adjust column-to-field mapping, default values, media/library destination, identifier interpretation, and duplicate policy.
+
+**Durable staging and preview**
+- Use workspace/library-owned durable staging records rather than database-session temporary tables so review can safely span sessions, devices, retries, and worker restarts.
+- Retain a bounded source upload reference, detected schema, mapping revision, normalized proposed rows, match candidates, reviewer decisions, and sanitized validation evidence according to an explicit retention policy.
+- For each staged row, show source values, normalized proposed values, destination library/type, likely existing Work/Edition/Owned Copy, explainable confidence and match reasons, warnings, and the planned outcome: create, link, update, skip, or conflict.
+- Support row selection, bulk include/exclude for safe rows, per-row editing before import, and re-evaluation after a mapping or row value changes.
+- Preview exact field and relationship effects before commit; a numeric confidence value alone must never authorize mutation.
+- Fingerprint the reviewed plan or otherwise detect stale targets so apply fails safely if relevant records or mappings changed after preview.
+
+**Apply, history, and recovery**
+- Commit only explicitly selected and currently valid rows, with workspace/library authorization, idempotency, and provider/import identity rules enforced in the backend.
+- Preserve row-level outcomes so one invalid row does not erase successful work or make unresolved rows disappear.
+- Provide batch history with actor, source/preset, target library, timing, outcome counts, mapping version, failure reasons, and safe links to affected records.
+- Support retry of failed rows and intentional cancellation of uncommitted staging without pretending applied canonical changes were rolled back.
+- Define staging/upload retention and deletion separately from canonical record deletion, immutable provenance, audit evidence, logs, and backups.
+
+**Relationship to existing backlog and shipped work**
+- `Imports and Sync Cadence Expansion` supplies type-specific CSV templates and non-Plex cadence controls to this workspace; when selected, those capabilities should be promoted as slices of this program rather than creating another import UI.
+- `Durable Workspace-Aware Job and Provider Adapter Contract` owns shared job lifecycle, retry, cancellation, workspace ownership, and sanitized operator evidence.
+- `Draft-First Async Scan Queue` owns scanner lookup execution and should surface its durable receipts and failures through Review Queue.
+- `Native Blu-ray Collection Intake, Edition Review, and Upgrade Discovery` provides the proven batch, enrichment, row-review, incremental apply, and Work/Edition/Owned Copy behavior that Review Queue must preserve.
+- `Collection Health and Audit Dashboard` remains responsible for collection maintenance quality after intake; this program reports the health of intake sources and jobs.
+- `Plex True Sync Workflow` remains the provider-specific source of truth for Plex setup, webhook, reconciliation, readback, and writeback controls.
+
+**Candidate delivery slices**
+1. **Shared shell and route correction:** add the route-aware Import navigation, make Overview the default, move current Capture Inbox into the same left-aligned shell as Review Queue, preserve deep links, and keep every existing import capability reachable without backend behavior changes.
+2. **Overview and source health readback:** aggregate existing sanitized job/activity/provider diagnostics into explainable health states and recent outcome history without adding new scheduled behavior.
+3. **Connected Sources consolidation:** present collection sources and enrichment services by role, move manual sync actions into secondary controls, and link provider-specific configuration/history without duplicating settings ownership.
+4. **File Import consolidation:** place existing generic CSV, Calibre, and Delicious parsers behind one preset-based upload flow while preserving templates, contracts, and CI coverage.
+5. **Durable staged import foundation:** add batch/upload/mapping/row records, schema detection, normalized preview, workspace/library authorization, retention, RLS, and OpenAPI contracts without canonical apply.
+6. **Matching and editable review:** add explainable Work/Edition/Owned Copy candidates, confidence reasons, row selection/editing, mapping revision, target-library preview, and stale-plan detection.
+7. **Selected apply and recovery:** add idempotent selected-row commit, independent outcomes, failed-only retry, activity/history readback, and safe staging cancellation.
+8. **Additional presets and cadence adoption:** promote remaining CSV templates and connected-source cadence controls only after the shared workspace proves the product model.
+
+**Open product decisions for promotion**
+- Whether the user-facing label should remain `Review Queue` after usability testing or use a similarly action-oriented term; do not use `Recent Imports` for unresolved decisions.
+- Which completed/history records remain visible by default and how long staged source files and row data are retained.
+- Which import decisions ordinary members may apply versus library managers, workspace owners, or administrators.
+- Whether custom mapping supports CSV only in the first staged slice or also accepts spreadsheet formats after bounded parser/security review.
+- Which enrichment providers have enough durable activity evidence to show health rather than only `Configured`/`Not configured`.
+
+**Out of scope**
+- Removing existing import parsers or supported source options merely because they are infrequently used.
+- Treating every metadata provider as a collection source or every OPDS endpoint as inbound ingestion.
+- Inventing scheduled imports for providers that do not yet have a safe, workspace-owned cadence contract.
+- Automatically committing low-confidence, ambiguous, stale, or identifier-conflicting rows.
+- Replacing provider-specific conflict resolution, Dashboard Review, or Library Consolidation with one generic decision model.
+- Claiming complete rollback of canonical imports when later edits, provider syncs, audit retention, or immutable observations make that untrue.
+
+**Acceptance Criteria**
+- Import opens on an Overview tab and every top-level area shares one stable, left-aligned, route-aware page shell with a visible path among Overview, Review Queue, Connected Sources, and File Import.
+- Capture/Blu-ray batches and other supported intake decisions remain reachable through Review Queue without losing existing row/batch behavior or making pending rows disappear after partial apply.
+- Connected Sources explains whether configured integrations are healthy, stale, paused, failing, or never run and links each state to safe evidence and an appropriate action.
+- Plex, BookOrbit, OPDS-backed connections, and enrichment providers are presented according to their actual roles and automation capabilities rather than as equivalent import buttons.
+- Generic CSV, Calibre, and Delicious Library remain supported through one preset-based File Import flow.
+- A custom file can be staged, mapped, normalized, matched, edited, filtered, and previewed without changing canonical collection data.
+- Apply affects only selected valid rows, preserves independent outcomes and provenance, detects stale plans, and supports failed-only recovery.
+- API/UI/activity/history readback remains workspace/library scoped and does not disclose credentials, private provider endpoints, raw sensitive payloads, private network details, or filesystem paths.
+
 ### Backlog Item: Plex Playback Readiness and Streamability Assessment
 **Type:** Deferred product and provider-integration milestone
 **Tags:** `plex`, `media`, `playback`, `transcoding`, `bandwidth`, `client-profiles`, `analysis`
@@ -2239,9 +2346,13 @@ Cairn for startup or ordinary self-hosted use.
 ### Backlog Item: Imports and Sync Cadence Expansion
 **Type:** Deferred milestone
 **Tags:** `imports`, `csv`, `calibre`, `kavita`, `metron`, `sync`
-**Status:** Active backlog for non-Plex providers and CSV templates; Plex broad modernization remains closed and new Plex workflow refinements are tracked separately.
+**Status:** Active supporting backlog for non-Plex providers and CSV templates. Its user-facing capabilities should land through `Import Workspace, Source Health, and Staged Review`; Plex broad modernization remains closed and new Plex workflow refinements are tracked separately.
 
 **Goal:** Expand import templates and synchronization cadence controls across the supported non-Plex import sources.
+
+**Parent product workflow**
+- Treat this item as the parser/template/cadence capability track under `Import Workspace, Source Health, and Staged Review`, not as authority for another parallel Import page.
+- Promote selected templates and cadence controls into the roadmap with the corresponding File Import or Connected Sources slice, and remove the promoted scope from this item instead of copying it.
 
 **Current state**
 - Plex import/reconciliation/scheduler/writeback modernization work is closed and should not be reopened under this broad item. New Plex workflow refinements belong in `Plex True Sync Workflow`.
