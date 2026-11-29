@@ -13,7 +13,9 @@ const LIBRARY_SEARCH_PLACEHOLDER = 'Search title, creator, or identifier…';
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe('csv import browser regressions', () => {
-  test('end user can upload a generic CSV, wait for the queued job to finish, and find the imported title in the library', async ({ page }) => {
+  test('end user can upload a generic CSV, wait for the queued job to finish, and find the imported title in the library', async ({
+    page
+  }) => {
     const credentials = await createFreshUserCredentials();
     const requestContext = await createAuthenticatedRequestContext(credentials);
     const title = `Playwright CSV Import ${Date.now()}`;
@@ -29,16 +31,14 @@ test.describe('csv import browser regressions', () => {
 
     try {
       await signInThroughUi(page, credentials);
-      await page.goto('/dashboard?tab=library-import');
-      await expect(page.getByRole('heading', { name: 'Import Media' })).toBeVisible();
-      await page.getByRole('tab', { name: 'CSV', exact: true }).click();
+      await page.goto('/library/import/files');
+      await expect(page.getByRole('heading', { name: 'Import', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Choose CSV File', exact: true })).toBeVisible();
 
-      const importResponsePromise = page.waitForResponse((response) => (
-        response.url().includes('/api/media/import-csv')
-          && response.request().method() === 'POST'
-      ));
-      await page.locator('input[type="file"][accept=".csv,text/csv"]').setInputFiles(csvPath);
+      const importResponsePromise = page.waitForResponse(
+        (response) => response.url().includes('/api/media/import-csv') && response.request().method() === 'POST'
+      );
+      await page.getByRole('region', { name: 'CollectZ CSV' }).locator('input[type="file"]').setInputFiles(csvPath);
       const importResponse = await importResponsePromise;
       expect(importResponse.status()).toBe(202);
       const importPayload = await importResponse.json();

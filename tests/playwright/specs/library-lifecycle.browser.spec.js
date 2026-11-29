@@ -38,8 +38,8 @@ function getReplacementLibrary(libraries, removedLibraryId) {
 
 async function expectImportLibraryContext(page, { libraryName }) {
   await page.goto('/dashboard?tab=library-import');
-  await expect(page.getByRole('heading', { name: 'Import Media' })).toBeVisible();
-  await expect(page.getByRole('tablist', { name: 'Import sources' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Import', exact: true })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Import workspace' })).toBeVisible();
   await expect(page.getByText(`Bring titles into “${libraryName}” from files or connected services.`, { exact: true })).toHaveCount(0);
 }
 

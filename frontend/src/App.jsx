@@ -300,14 +300,6 @@ function CollectZApp() {
   }, [route, authChecked, user, activeSpaceId, loadClientFeatureFlags]);
 
   useEffect(() => {
-    if (activeTab === 'library-import-review') {
-      // The retired standalone import-review route now resolves into the import dashboard tab.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setActiveTab('library-import');
-    }
-  }, [activeTab]);
-
-  useEffect(() => {
     if (featureFlags.collectibles_enabled === false && (activeTab === 'library-collectibles' || activeTab === 'library-art')) {
       // Feature flags can remove dashboard destinations after the URL state has already been read.
       // eslint-disable-next-line react-hooks/set-state-in-effect

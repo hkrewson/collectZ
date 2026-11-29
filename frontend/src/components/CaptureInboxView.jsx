@@ -14,6 +14,7 @@ import {
 } from './app/AppPrimitives';
 import { batchEditionEvidence, canIncludeBatchEdition } from '../lib/batchEditionEvidence';
 import { captureBatchSummary } from '../lib/captureBatchSummary';
+import ImportWorkspaceHeader from './ImportWorkspaceHeader';
 
 const BATCH_REVIEW_TABS = ['Overview', 'Editions', 'Technical', 'Source', 'Provenance'];
 
@@ -965,7 +966,7 @@ function CaptureEditor({
   );
 }
 
-export default function CaptureInboxView({ apiCall, onToast, Icons, Spinner }) {
+export default function CaptureInboxView({ apiCall, onToast, Icons, Spinner, importWorkspace = false, onNavigate }) {
   const editorRef = useRef(null);
   const [items, setItems] = useState([]);
   const [captureBatches, setCaptureBatches] = useState([]);
@@ -1641,74 +1642,91 @@ export default function CaptureInboxView({ apiCall, onToast, Icons, Spinner }) {
     .filter(Boolean)
     .join(' · ');
 
-  const header = (
+  const headerActions = (
+    <>
+      <button type="button" className="btn-icon h-9 w-9" onClick={openNewCapture} aria-label="New capture" title="New capture">
+        {Icons?.Camera ? <Icons.Camera /> : null}
+      </button>
+      <button
+        type="button"
+        className="btn-icon h-9 w-9"
+        onClick={batchMode ? stopBatchScan : startBatchScan}
+        aria-label={batchMode ? 'Stop batch' : 'Batch scan'}
+        title={batchMode ? 'Stop batch' : 'Batch scan'}
+      >
+        {Icons?.Barcode ? <Icons.Barcode /> : null}
+      </button>
+    </>
+  );
+
+  const captureControls = (
+    <div className="space-y-2 border-t border-edge/60 pt-2">
+      <SectionTabs
+        tabs={STATUS_TABS}
+        activeId={status}
+        onChange={(next) => setStatus(next)}
+        showDivider={false}
+        className="min-w-0"
+        listClassName="gap-3"
+        buttonClassName="py-1.5 text-xs"
+        ariaLabel="Review queue status"
+        idBase="review-queue-status-tabs"
+        activeClassName="border-accent text-white"
+        inactiveClassName="border-transparent text-ghost hover:text-white"
+      />
+      <div className="flex min-w-0 items-center gap-2">
+        <input
+          className="input h-9 min-w-0 flex-1"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search title, barcode, OCR, note"
+          aria-label="Search review queue"
+        />
+        <CaptureFilterMenu
+          Icons={Icons}
+          open={filterOpen}
+          onToggle={() => setFilterOpen((current) => !current)}
+          menuRef={filterMenuRef}
+          summary={captureFilterSummary}
+          captureType={captureType}
+          setCaptureType={setCaptureType}
+          sourceFilter={sourceFilter}
+          setSourceFilter={setSourceFilter}
+          reviewTabs={reviewTabs}
+          reviewFilter={reviewFilter}
+          setReviewFilter={setReviewFilter}
+        />
+      </div>
+    </div>
+  );
+
+  const header = importWorkspace ? (
+    <ImportWorkspaceHeader activeSection="review" compact={headerCompact} onNavigate={onNavigate} actions={headerActions}>
+      {captureControls}
+    </ImportWorkspaceHeader>
+  ) : (
     <UtilityPageHeader
       title="Capture Inbox"
       compact={headerCompact}
       titleClassName="whitespace-nowrap max-sm:sr-only"
-      actions={
-        <>
-          <button type="button" className="btn-icon h-9 w-9" onClick={openNewCapture} aria-label="New capture" title="New capture">
-            {Icons?.Camera ? <Icons.Camera /> : null}
-          </button>
-          <button
-            type="button"
-            className="btn-icon h-9 w-9"
-            onClick={batchMode ? stopBatchScan : startBatchScan}
-            aria-label={batchMode ? 'Stop batch' : 'Batch scan'}
-            title={batchMode ? 'Stop batch' : 'Batch scan'}
-          >
-            {Icons?.Barcode ? <Icons.Barcode /> : null}
-          </button>
-        </>
-      }
-      controls={
-        <div className="space-y-2">
-          <SectionTabs
-            tabs={STATUS_TABS}
-            activeId={status}
-            onChange={(next) => setStatus(next)}
-            showDivider={false}
-            className="min-w-0"
-            listClassName="gap-3"
-            buttonClassName="py-1.5 text-xs"
-            ariaLabel="Capture status"
-          />
-          <div className="flex min-w-0 items-center gap-2">
-            <input
-              className="input h-9 min-w-0 flex-1"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search title, barcode, OCR, note"
-            />
-            <CaptureFilterMenu
-              Icons={Icons}
-              open={filterOpen}
-              onToggle={() => setFilterOpen((current) => !current)}
-              menuRef={filterMenuRef}
-              summary={captureFilterSummary}
-              captureType={captureType}
-              setCaptureType={setCaptureType}
-              sourceFilter={sourceFilter}
-              setSourceFilter={setSourceFilter}
-              reviewTabs={reviewTabs}
-              reviewFilter={reviewFilter}
-              setReviewFilter={setReviewFilter}
-            />
-          </div>
-        </div>
-      }
+      actions={headerActions}
+      controls={captureControls}
     />
   );
 
   return (
     <FixedPageShell
       header={header}
-      headerInnerClassName="mx-auto w-full max-w-7xl"
-      bodyInnerClassName="mx-auto w-full max-w-7xl space-y-4 px-4 pb-6 pt-4 sm:px-6"
+      headerInnerClassName={importWorkspace ? 'w-full max-w-7xl' : 'mx-auto w-full max-w-7xl'}
+      bodyInnerClassName={
+        importWorkspace ? 'w-full max-w-7xl space-y-4 px-4 pb-6 pt-4 sm:px-6' : 'mx-auto w-full max-w-7xl space-y-4 px-4 pb-6 pt-4 sm:px-6'
+      }
       onBodyScroll={handleBodyScroll}
       headerTestId="capture-page-header"
       bodyTestId="capture-page-body"
+      bodyInnerId={importWorkspace ? 'import-workspace-tabs-panel-review' : undefined}
+      bodyInnerRole={importWorkspace ? 'tabpanel' : undefined}
+      bodyInnerAriaLabelledBy={importWorkspace ? 'import-workspace-tabs-tab-review' : undefined}
     >
       {captureBatches.length ? (
         <section aria-labelledby="collection-batches-heading" className="border-y border-edge">

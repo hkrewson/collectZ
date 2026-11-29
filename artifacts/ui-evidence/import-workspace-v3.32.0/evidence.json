@@ -1,0 +1,59 @@
+{
+  "contract": "Import workspace v3.32.0: a quiet, left-aligned operations surface for repeated import work. Overview, Review Queue, Connected Sources, and File Import must keep one fixed header and route-backed tab bar; existing review and import actions remain reachable; selected tabs remain readable on the dark header; keyboard activation preserves focus; desktop, tablet, and mobile layouts must not overflow the viewport.",
+  "targetViewports": [
+    "390x844",
+    "768x1024",
+    "1440x900"
+  ],
+  "accessibility": {
+    "status": "pass",
+    "evidence": "Playwright verified named tablists, tab/panel relationships, arrow-key route activation, retained focus on Review Queue, labelled review search, and visible selected-tab contrast after rendered inspection."
+  },
+  "responsive": {
+    "status": "pass",
+    "evidence": "Rendered inspection at 390x844, 768x1024, and 1440x900 confirmed stable left alignment, horizontally scrollable tab rows, readable controls, and no document-width overflow."
+  },
+  "contentStates": {
+    "loading": {
+      "status": "not-applicable",
+      "reason": "The shared shell and route transitions are synchronous; this slice does not introduce a new asynchronous loading operation, and existing provider-specific loading behavior is unchanged."
+    },
+    "empty": {
+      "status": "pass",
+      "evidence": "The 390x844 Review Queue capture shows the empty message, zero counts, search, filters, and capture actions without collapsing the shared navigation."
+    },
+    "error": {
+      "status": "not-applicable",
+      "reason": "This slice adds no request or mutation path; existing provider, file-import, and review error handling remains owned by the unchanged workflows."
+    },
+    "partial": {
+      "status": "pass",
+      "evidence": "The 1440x900 Overview shows a completed-with-errors BookOrbit job and its review count while keeping all destinations actionable."
+    },
+    "success": {
+      "status": "pass",
+      "evidence": "The desktop and tablet captures retain the successful recent-job confirmation while navigation and import controls remain usable."
+    },
+    "permission": {
+      "status": "pass",
+      "evidence": "Browser coverage verified the non-admin BookOrbit state explains that a workspace administrator can add the connection under Integrations."
+    }
+  },
+  "renderedEvidence": [
+    {
+      "viewport": "1440x900",
+      "artifact": "overview-desktop-1440x900.png",
+      "observation": "Overview opens by default with a readable selected tab, one stable left edge, destination rows, and bounded recent-job evidence."
+    },
+    {
+      "viewport": "768x1024",
+      "artifact": "files-tablet-768x1024.png",
+      "observation": "File Import keeps all three existing presets visible in one surface with labels and actions fitting the tablet layout."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "review-mobile-390x844.png",
+      "observation": "Review Queue preserves the Import title, route tabs, review-status tabs, capture actions, filters, counts, and empty state in the narrow viewport."
+    }
+  ]
+}

@@ -60,7 +60,10 @@ export function FixedPageShell({
   onBodyScroll,
   testId,
   headerTestId,
-  bodyTestId
+  bodyTestId,
+  bodyInnerId,
+  bodyInnerRole,
+  bodyInnerAriaLabelledBy
 }) {
   return (
     <div className={cx('flex h-full min-h-0 flex-col', className)} data-testid={testId}>
@@ -68,7 +71,9 @@ export function FixedPageShell({
         <div className={headerInnerClassName}>{header}</div>
       </header>
       <main className={cx('min-h-0 flex-1 overflow-y-auto scroll-area', bodyClassName)} data-testid={bodyTestId} onScroll={onBodyScroll}>
-        <div className={bodyInnerClassName}>{children}</div>
+        <div id={bodyInnerId} role={bodyInnerRole} aria-labelledby={bodyInnerAriaLabelledBy} className={bodyInnerClassName}>
+          {children}
+        </div>
       </main>
     </div>
   );
@@ -294,7 +299,9 @@ export function SectionTabs({
   showDivider = true,
   ariaLabel = 'Sections',
   idBase,
-  semantics = 'tabs'
+  semantics = 'tabs',
+  activeClassName = 'border-gold text-ink',
+  inactiveClassName = 'border-transparent text-ghost hover:text-ink'
 }) {
   const generatedIdBase = useId().replace(/:/g, '');
   const tabsIdBase = idBase || `section-tabs-${generatedIdBase}`;
@@ -370,7 +377,7 @@ export function SectionTabs({
               className={cx(
                 'shrink-0 border-b-2 px-1 py-2 text-sm font-medium transition-colors',
                 stretch && 'flex-1 text-center',
-                active ? 'border-gold text-ink' : 'border-transparent text-ghost hover:text-ink',
+                active ? activeClassName : inactiveClassName,
                 buttonClassName
               )}
             >
@@ -451,7 +458,11 @@ export function PageHeaderSearchToolbar({
     { id: 'list', label: 'List view', Icon: IconSet.ListRows || IconSet.List }
   ];
   const viewMenu = hasViewToggle ? (
-    <div className="inline-flex h-9 shrink-0 items-center gap-0.5 rounded border border-edge bg-void/30 p-0.5" role="group" aria-label={viewAriaLabel}>
+    <div
+      className="inline-flex h-9 shrink-0 items-center gap-0.5 rounded border border-edge bg-void/30 p-0.5"
+      role="group"
+      aria-label={viewAriaLabel}
+    >
       {viewOptions.map((option) => {
         const OptionIcon = option.Icon;
         const selected = option.id === viewMode;
@@ -1630,7 +1641,17 @@ export const Icons = {
   Gauge: () => <Icon d="M12 14l4-4M3.34 19a10 10 0 1 1 17.32 0M6.7 16.3a6 6 0 1 1 10.6 0" />,
   List: () => <Icon d="M4 7h16M4 12h16M4 17h16" />,
   GridCards: () => (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <rect x="3" y="5" width="4" height="5" rx="0.8" />
       <rect x="10" y="5" width="4" height="5" rx="0.8" />
       <rect x="17" y="5" width="4" height="5" rx="0.8" />
@@ -1640,7 +1661,17 @@ export const Icons = {
     </svg>
   ),
   ListRows: () => (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <rect x="4" y="5" width="4" height="4" rx="0.8" />
       <path d="M11 7h9" />
       <rect x="4" y="11" width="4" height="4" rx="0.8" />
@@ -2001,8 +2032,16 @@ export function ObjectPosterCard({
       </div>
       <div className="mt-2 px-0.5">
         <p className={cx('min-w-0 truncate text-sm font-medium text-ink', titleClassName)}>{title}</p>
-        {subtitle ? <p className="truncate text-xs text-ghost" title={subtitle}>{subtitle}</p> : null}
-        {secondaryText ? <p className="truncate text-xs text-dim" title={secondaryText}>{secondaryText}</p> : null}
+        {subtitle ? (
+          <p className="truncate text-xs text-ghost" title={subtitle}>
+            {subtitle}
+          </p>
+        ) : null}
+        {secondaryText ? (
+          <p className="truncate text-xs text-dim" title={secondaryText}>
+            {secondaryText}
+          </p>
+        ) : null}
         {meta ? <div className="mt-1 flex min-w-0 max-w-full flex-wrap gap-2">{meta}</div> : null}
       </div>
     </article>

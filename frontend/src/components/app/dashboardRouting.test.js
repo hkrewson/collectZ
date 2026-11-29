@@ -16,3 +16,31 @@ describe('dashboard integration routing', () => {
     });
   });
 });
+
+describe('import workspace routing', () => {
+  it.each([
+    ['/library/import', 'library-import'],
+    ['/library/import/review', 'library-import-review'],
+    ['/library/import/sources', 'library-import-sources'],
+    ['/library/import/files', 'library-import-files']
+  ])('maps %s to %s', (path, tab) => {
+    expect(readDashboardStateFromLocation(path)).toEqual({
+      tab,
+      integrationSection: 'audio'
+    });
+  });
+
+  it.each(['/library/capture', '/library/import-review'])('routes legacy review entry %s into Review Queue', (path) => {
+    expect(readDashboardStateFromLocation(path)).toEqual({
+      tab: 'library-import-review',
+      integrationSection: 'audio'
+    });
+  });
+
+  it('routes the legacy capture query into Review Queue', () => {
+    expect(readDashboardStateFromLocation('/dashboard', '?tab=library-capture')).toEqual({
+      tab: 'library-import-review',
+      integrationSection: 'audio'
+    });
+  });
+});

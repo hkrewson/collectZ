@@ -359,6 +359,7 @@ const dashboardCommandCenterViewSource = readFrontendSource(path.join('component
 const syncJobDetailDrawerSource = readFrontendSource(path.join('components', 'SyncJobDetailDrawer'));
 const wishlistViewSource = readFrontendSource(path.join('components', 'WishlistView'));
 const importViewSource = readFrontendSource(path.join('components', 'ImportView'));
+const importWorkspaceHeaderSource = readFrontendSource(path.join('components', 'ImportWorkspaceHeader'));
 const captureInboxViewSource = readFrontendSource(path.join('components', 'CaptureInboxView'));
 const adminIntegrationsViewSource = readFrontendSource(path.join('components', 'AdminIntegrationsView'));
 const bookOrbitConnectionsPanelSource = readFrontendSource(path.join('components', 'BookOrbitConnectionsPanel'));
@@ -1635,7 +1636,8 @@ results.push(run('playwright multi-format regressions cover create, edit, and im
   assert.ok(libraryMultiFormatBrowserSpecSource.includes("getByRole('button', { name: 'Show more', exact: true })"));
   assert.ok(libraryMultiFormatBrowserSpecSource.includes("toHaveAttribute('aria-expanded', 'false')"));
   assert.ok(libraryMultiFormatBrowserSpecSource.includes("toHaveAttribute('aria-expanded', 'true')"));
-  assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'Barcode', exact: true })).toHaveCount(0)"));
+  assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'File Import', exact: true })"));
+  assert.ok(importBrowserSpecSource.includes("toHaveURL(/\\/library\\/import\\/files$/)"));
   assert.ok(importCsvBrowserSpecSource.includes("owned_formats).toEqual(['dvd', 'bluray', 'digital'])"));
 }));
 
@@ -1644,7 +1646,7 @@ results.push(run('playwright library lifecycle regressions cover archive and tra
   assert.ok(libraryLifecycleBrowserSpecSource.includes('transferring the active library away from the previous owner falls back the browser shell onto a surviving accessible library'));
   assert.match(libraryLifecycleBrowserSpecSource, /postWithCsrf\(\s*requestContext,\s*`\/api\/libraries\/\$\{archiveTarget\.id\}\/archive`/);
   assert.match(libraryLifecycleBrowserSpecSource, /postWithCsrf\(\s*ownerContext,\s*`\/api\/libraries\/\$\{transferTarget\.id\}\/transfer`/);
-  assert.ok(libraryLifecycleBrowserSpecSource.includes("getByRole('tablist', { name: 'Import sources' })"));
+  assert.ok(libraryLifecycleBrowserSpecSource.includes("getByRole('tablist', { name: 'Import workspace' })"));
   assert.ok(libraryLifecycleBrowserSpecSource.includes("Bring titles into “${libraryName}” from files or connected services."));
   assert.ok(!importViewSource.includes('Bring titles into'));
 }));
@@ -1728,14 +1730,18 @@ results.push(run('releaseNotes.compareReleaseVersions sorts newest versions firs
   assert.deepStrictEqual(sorted, ['v2.9.1.md', 'v2.9.0.md', 'v2.8.6.md']);
 }));
 
-results.push(run('browserCompanionRelease exposes a safe versioned fallback package', () => {
+results.push(run('browserCompanionRelease exposes the published store listing and versioned fallback package', () => {
   const priorStoreUrl = process.env.BROWSER_COMPANION_CHROME_STORE_URL;
   try {
     delete process.env.BROWSER_COMPANION_CHROME_STORE_URL;
     const fallback = buildBrowserCompanionRelease();
     assert.strictEqual(fallback.version, '0.3.4');
     assert.strictEqual(fallback.minimum_collectz_version, '3.31.11');
-    assert.strictEqual(fallback.install_mode, 'download');
+    assert.strictEqual(fallback.install_mode, 'chrome_web_store');
+    assert.strictEqual(
+      fallback.chrome_store_url,
+      'https://chromewebstore.google.com/detail/collectz-browser-companio/amfngkbkggieofbfehpkdkhjnobnmbhj'
+    );
     assert.ok(fallback.download_url.endsWith('.zip'));
     assert.match(fallback.download_sha256, /^[a-f0-9]{64}$/);
     process.env.BROWSER_COMPANION_CHROME_STORE_URL = 'https://chromewebstore.google.com/detail/collectz/example';
@@ -3392,7 +3398,8 @@ results.push(run('edition boundary source includes backend-owned homelab shell a
   assert.ok(homelabHelpBrowserSpecSource.includes("not.toHaveURL(/\\/platform\\/workspaces$/)"));
   assert.ok(homelabSharedBrowserSpecSource.includes('/dashboard?tab=library-movies'));
   assert.ok(homelabSharedBrowserSpecSource.includes('/dashboard?tab=library-import'));
-  assert.ok(homelabSharedBrowserSpecSource.includes("name: 'CSV'"));
+  assert.ok(homelabSharedBrowserSpecSource.includes("name: 'File Import'"));
+  assert.ok(homelabSharedBrowserSpecSource.includes("name: 'Choose CSV File'"));
   assert.ok(homelabSharedBrowserSpecSource.includes("name: 'Download Template'"));
   assert.ok(homelabSharedBrowserSpecSource.includes('/dashboard?tab=profile'));
   assert.ok(homelabSharedBrowserSpecSource.includes('/api/profile'));
@@ -3642,17 +3649,19 @@ results.push(run('repo includes 2.9.4 Playwright browser regression foundation h
   assert.ok(integrationsBrowserSpecSource.includes("saveSection(page, 'LOGS')"));
   assert.ok(integrationsBrowserSpecSource.includes("getByRole('tablist', { name: 'Integration sections' })"));
   assert.ok(integrationsBrowserSpecSource.includes('Metrics Export'));
-  assert.ok(importBrowserSpecSource.includes('/dashboard?tab=library-import'));
-  assert.ok(importBrowserSpecSource.includes("getByRole('tablist', { name: 'Import sources' })"));
-  assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'CSV', exact: true })"));
-  assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'Barcode', exact: true })).toHaveCount(0)"));
+  assert.ok(importBrowserSpecSource.includes("page.goto('/library/import')"));
+  assert.ok(importBrowserSpecSource.includes("getByRole('tablist', { name: 'Import workspace' })"));
+  assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'Overview', exact: true })"));
+  assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'Review Queue', exact: true })"));
+  assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'Connected Sources', exact: true })"));
+  assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'File Import', exact: true })"));
   assert.ok(importBrowserSpecSource.includes('Choose Delicious CSV'));
   assert.ok(importCsvBrowserSpecSource.includes('/api/media/import-csv'));
   assert.ok(importCsvBrowserSpecSource.includes('CSV import queued'));
   assert.ok(importCsvBrowserSpecSource.includes('waitForSyncJob('));
   assert.ok(importCsvBrowserSpecSource.includes('/dashboard?tab=library-movies'));
   assert.ok(libraryLifecycleBrowserSpecSource.includes('/dashboard?tab=library-import'));
-  assert.ok(libraryLifecycleBrowserSpecSource.includes("getByRole('heading', { name: 'Import Media' })"));
+  assert.ok(libraryLifecycleBrowserSpecSource.includes("getByRole('heading', { name: 'Import', exact: true })"));
   assert.ok(libraryLifecycleBrowserSpecSource.includes("toHaveCount(0)"));
   assert.ok(!fs.existsSync(path.resolve(__dirname, '..', '..', 'tests', 'playwright', 'specs', 'space-manager.browser.spec.js')));
   assert.ok(!fs.existsSync(path.resolve(__dirname, '..', '..', 'tests', 'playwright', 'helpers', 'admin.js')));
@@ -9885,10 +9894,12 @@ results.push(run('mobile capture inbox foundation is scoped, routed, and reviewa
   assert.ok(openApiSource.includes('"CaptureItem"'));
   assert.ok(dashboardRoutingSource.includes("'library-capture'"));
   assert.ok(productEditionFrontendSource.includes("'library-capture'"));
-  assert.ok(importViewSource.includes("{ id: 'capture', label: 'Capture Inbox'"));
-  assert.ok(importViewSource.includes("onOpenCaptureInbox?.()"));
-  assert.ok(sidebarNavSource.includes("activeWhen={['library-capture']}"));
+  assert.ok(importWorkspaceHeaderSource.includes("{ id: 'review', label: 'Review Queue', tab: 'library-import-review' }"));
+  assert.ok(importWorkspaceHeaderSource.includes('ariaLabel="Import workspace"'));
+  assert.ok(sidebarNavSource.includes("'library-import-review', 'library-import-sources', 'library-import-files'"));
   assert.ok(dashboardContentSource.includes("case 'library-capture'"));
+  assert.ok(dashboardContentSource.includes("case 'library-import-review'"));
+  assert.ok(dashboardContentSource.includes('importWorkspace'));
   assert.ok(dashboardContentSource.includes('CaptureInboxView'));
   assert.ok(captureInboxViewSource.includes("apiCall('get', `/capture-items?${params.toString()}`)"));
   assert.ok(captureInboxViewSource.includes('const REVIEW_TABS'));

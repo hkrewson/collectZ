@@ -1,6 +1,27 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.32.0",
+      "version": "3.32.0",
+      "date": "2026-11-29",
+      "status": null,
+      "summary": "Makes Import a stable, route-aware workspace for overview, review, connected sources, and file imports, and publishes the approved Chrome Web Store listing as the primary Browser Companion installation path.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Makes Overview the default Import destination.",
+            "Adds persistent routes for Overview, Review Queue, Connected Sources, and File Import.",
+            "Moves existing Capture Inbox review behavior into the shared Import shell while retaining legacy links.",
+            "Groups existing BookOrbit and Plex controls under Connected Sources.",
+            "Groups CollectZ CSV, Calibre, and Delicious Library uploads under File Import without changing their parsers or endpoints.",
+            "Uses one left-aligned page title, responsive tab bar, and maximum content width across the Import workspace.",
+            "Publishes the approved Chrome Web Store listing as the primary Browser Companion destination while retaining the versioned ZIP fallback and deployment override."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.31.11",
       "version": "3.31.11",
       "date": "2026-11-28",
@@ -176,26 +197,6 @@
             "Derives enriched and failed detail totals from batch evidence and displays `Ready with issues` with a concise recovery path.",
             "Lets the browser companion reload the current batch and retry only failed rows, preserving batch identity, ordering, already enriched rows, and reviewer-controlled decisions.",
             "Preserves an unavailable collection count as unknown rather than coercing it to zero."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.31.2",
-      "version": "3.31.2",
-      "date": "2026-11-26",
-      "status": null,
-      "summary": "Turns authenticated Blu-ray collection receipts into an evidence-first review workflow. Browser companion `0.3.0` validates and enriches each collection row from its exact Blu-ray.com product page, while CollectZ exposes edition identity, format, identifiers, technical facts, source links, and provenance before any import can be included or applied.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Traverses numeric pages within the same filtered collection so one collector run remains one batch.",
-            "Treats a verified `My Collection` page as owned-collection evidence and records that ownership basis separately from product detail evidence.",
-            "Fetches product details sequentially with conservative delay, validates exact Blu-ray product identity, and retains bounded release, identifier, format, edition, cover, specification, rating, and source evidence.",
-            "Shows honest enriched, partial, and failed states across Editions, Technical, Source, and Provenance review tabs.",
-            "Starts every enriched owned edition Pending and requires an explicit reviewer Include decision.",
-            "Rejects Apply when no reviewed editions are included instead of reporting an empty success."
           ]
         }
       ]

@@ -78,7 +78,11 @@ test.describe('integrations browser regressions', () => {
 
     await expect(page.getByRole('heading', { name: 'CollectZ Browser Companion', exact: true })).toBeVisible();
     await expect(page.getByText('Latest 0.3.4', { exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Download companion ZIP', exact: true })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: /Chrome Web Store/ })).toHaveAttribute(
+      'href',
+      'https://chromewebstore.google.com/detail/collectz-browser-companio/amfngkbkggieofbfehpkdkhjnobnmbhj'
+    );
+    await expect(page.getByRole('link', { name: 'Download ZIP fallback', exact: true })).toHaveAttribute(
       'href',
       '/downloads/collectz-browser-companion-0.3.4-chrome.zip'
     );

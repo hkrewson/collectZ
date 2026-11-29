@@ -343,7 +343,13 @@ export default function SidebarNav({
             </div>
           )}
           {showWorkspaceNavigation && canUseLibraryShell && isTabAllowed('library-import') && (
-            <NavLink id="library-import" icon={<Icons.Upload />} label="Import" activeWhen={['library-capture']} {...navLinkProps} />
+            <NavLink
+              id="library-import"
+              icon={<Icons.Upload />}
+              label="Import"
+              activeWhen={['library-capture', 'library-import-review', 'library-import-sources', 'library-import-files']}
+              {...navLinkProps}
+            />
           )}
           {showWorkspaceHelp && <NavLink id="help" icon={<Icons.Activity />} label="Help" {...navLinkProps} />}
           {showWorkspaceNavigation && showWorkspaceSettingsLink && (

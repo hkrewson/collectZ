@@ -7,7 +7,9 @@ export const SUPPORT_STAFF_ROLE = ['support', 'admin'].join('_');
 const LEGACY_LOCAL_PRODUCT_EDITION = ['home', 'lab'].join('');
 
 export function normalizeProductEdition(value) {
-  const normalized = String(value || '').trim().toLowerCase();
+  const normalized = String(value || '')
+    .trim()
+    .toLowerCase();
   return normalized === LOCAL_PRODUCT_EDITION || normalized === LEGACY_LOCAL_PRODUCT_EDITION
     ? LOCAL_PRODUCT_EDITION
     : PLATFORM_PRODUCT_EDITION;
@@ -34,7 +36,9 @@ export function getHelpTabDefinitions(productEdition, isSupportStaff) {
 
 export function getSafeHelpTab(productEdition, isSupportStaff, requestedTab) {
   const tabs = getHelpTabDefinitions(productEdition, isSupportStaff);
-  const requested = String(requestedTab || '').trim().toLowerCase();
+  const requested = String(requestedTab || '')
+    .trim()
+    .toLowerCase();
   return tabs.some((tab) => tab.id === requested) ? requested : tabs[0]?.id || 'guidance';
 }
 
@@ -42,13 +46,10 @@ export function isSupportHelpEnabled(productEdition) {
   return !isLocalProductEdition(productEdition);
 }
 
-export function getLocalRuntimeAllowedTabs({
-  userRole,
-  showCollectibles = true,
-  showEvents = true,
-  canManageActiveSpace = false
-} = {}) {
-  const normalizedRole = String(userRole || '').trim().toLowerCase();
+export function getLocalRuntimeAllowedTabs({ userRole, showCollectibles = true, showEvents = true, canManageActiveSpace = false } = {}) {
+  const normalizedRole = String(userRole || '')
+    .trim()
+    .toLowerCase();
   const allowed = new Set([
     'dashboard',
     'help',
@@ -65,7 +66,10 @@ export function getLocalRuntimeAllowedTabs({
     'library-wishlist',
     'library-capture',
     'library-loans',
-    'library-import'
+    'library-import',
+    'library-import-review',
+    'library-import-sources',
+    'library-import-files'
   ]);
 
   if (showCollectibles) {
@@ -88,14 +92,15 @@ export function getLocalRuntimeAllowedTabs({
 }
 
 export function getSupportAdminAllowedTabs() {
-  return new Set([
-    'help',
-    'profile'
-  ]);
+  return new Set(['help', 'profile']);
 }
 
 export function getAllowedDashboardTabs(productEdition, options = {}) {
-  if (String(options?.userRole || '').trim().toLowerCase() === SUPPORT_STAFF_ROLE) {
+  if (
+    String(options?.userRole || '')
+      .trim()
+      .toLowerCase() === SUPPORT_STAFF_ROLE
+  ) {
     return getSupportAdminAllowedTabs();
   }
   if (isLocalProductEdition(productEdition)) return getLocalRuntimeAllowedTabs(options);
@@ -104,7 +109,9 @@ export function getAllowedDashboardTabs(productEdition, options = {}) {
 }
 
 export function getDefaultDashboardTab(productEdition, { userRole } = {}) {
-  const normalizedRole = String(userRole || '').trim().toLowerCase();
+  const normalizedRole = String(userRole || '')
+    .trim()
+    .toLowerCase();
   if (normalizedRole === SUPPORT_STAFF_ROLE) return 'help';
   return DEFAULT_PLATFORM_TAB;
 }
@@ -113,7 +120,5 @@ export function getSafeDashboardTab(productEdition, requestedTab, options = {}) 
   const allowed = getAllowedDashboardTabs(productEdition, options);
   const normalizedRequested = String(requestedTab || '').trim();
   if (!allowed) return normalizedRequested || getDefaultDashboardTab(productEdition, options);
-  return allowed.has(normalizedRequested)
-    ? normalizedRequested
-    : getDefaultDashboardTab(productEdition, options);
+  return allowed.has(normalizedRequested) ? normalizedRequested : getDefaultDashboardTab(productEdition, options);
 }

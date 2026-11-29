@@ -497,15 +497,15 @@ test.describe('admin shell browser regressions', () => {
       },
       {
         route: '/dashboard?tab=library-import',
-        heading: 'Import Media',
+        heading: 'Import',
         mobileTitle: 'Import',
         header: 'import-page-header',
         body: 'import-page-body'
       },
       {
         route: '/dashboard?tab=library-capture',
-        heading: 'Capture Inbox',
-        mobileTitle: 'Capture Inbox',
+        heading: 'Import',
+        mobileTitle: 'Import',
         header: 'capture-page-header',
         body: 'capture-page-body',
         filterButton: /Filter captures/,
@@ -1277,7 +1277,7 @@ test.describe('admin shell browser regressions', () => {
       );
       await page.goto('/dashboard?tab=library-capture');
       expect((await captureResponse).ok()).toBeTruthy();
-      await expect(page.getByRole('heading', { name: 'Capture Inbox', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Import', exact: true })).toBeVisible();
       const captureFilterButton = page.getByRole('button', { name: /Filter captures/ });
       await expect(captureFilterButton).toBeVisible();
       await expect(page.getByRole('button', { name: 'Review scanner captures' })).toBeVisible();

@@ -9,7 +9,7 @@ const { signInThroughUi } = require('../helpers/session');
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe('import browser regressions', () => {
-  test('end user sees the current import surface with file and connected-service tabs but no standalone barcode tab', async ({ page }) => {
+  test('end user moves among route-backed overview, review, source, and file import areas', async ({ page }) => {
     const credentials = await createFreshUserCredentials();
 
     await signInThroughUi(page, credentials);
@@ -28,32 +28,52 @@ test.describe('import browser regressions', () => {
       );
     });
     await page.reload();
-    await page.goto('/dashboard?tab=library-import');
+    await page.goto('/library/import');
 
-    await expect(page.getByRole('heading', { name: 'Import Media' })).toBeVisible();
-    await expect(page.getByRole('tablist', { name: 'Import sources' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Import', exact: true })).toBeVisible();
+    const workspaceTabs = page.getByRole('tablist', { name: 'Import workspace' });
+    await expect(workspaceTabs).toBeVisible();
 
-    await expect(page.getByRole('tab', { name: 'BookOrbit', exact: true })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Calibre', exact: true })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'CSV', exact: true })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Delicious', exact: true })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Capture Inbox', exact: true })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Barcode', exact: true })).toHaveCount(0);
+    await expect(workspaceTabs.getByRole('tab', { name: 'Overview', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(workspaceTabs.getByRole('tab', { name: 'Review Queue', exact: true })).toBeVisible();
+    await expect(workspaceTabs.getByRole('tab', { name: 'Connected Sources', exact: true })).toBeVisible();
+    await expect(workspaceTabs.getByRole('tab', { name: 'File Import', exact: true })).toBeVisible();
     await expect(page.getByText('Job #999999 · bookorbit · completed with errors')).toBeVisible();
     await expect(page.getByText('Review 3 provider records with duplicate or low-confidence metadata')).toBeVisible();
+    const evidenceDir = process.env.COLLECTZ_UI_EVIDENCE_DIR;
+    if (evidenceDir) {
+      fs.mkdirSync(evidenceDir, { recursive: true });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.screenshot({ path: path.join(evidenceDir, 'overview-desktop-1440x900.png'), fullPage: true });
+    }
 
-    await page.getByRole('tab', { name: 'CSV', exact: true }).click();
+    await workspaceTabs.getByRole('tab', { name: 'Overview', exact: true }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page).toHaveURL(/\/library\/import\/review$/);
+    await expect(page.getByRole('tab', { name: 'Review Queue', exact: true })).toBeFocused();
+    await expect(page.getByRole('tablist', { name: 'Review queue status' })).toBeVisible();
+    await expect(page.getByLabel('Search review queue')).toBeVisible();
+
+    await page.getByRole('tablist', { name: 'Import workspace' }).getByRole('tab', { name: 'File Import', exact: true }).click();
+    await expect(page).toHaveURL(/\/library\/import\/files$/);
     await expect(page.getByRole('button', { name: 'Choose CSV File', exact: true })).toBeVisible();
-
-    await page.getByRole('tab', { name: 'Delicious', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Choose Delicious CSV', exact: true })).toBeVisible();
+    if (evidenceDir) {
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await page.screenshot({ path: path.join(evidenceDir, 'files-tablet-768x1024.png'), fullPage: true });
+    }
 
-    await page.getByRole('tab', { name: 'BookOrbit', exact: true }).click();
-    await expect(page.getByText('No active BookOrbit connection is available.')).toBeVisible();
+    await page.getByRole('tablist', { name: 'Import workspace' }).getByRole('tab', { name: 'Connected Sources', exact: true }).click();
+    await expect(page).toHaveURL(/\/library\/import\/sources$/);
+    await expect(page.getByText('A workspace administrator can add a BookOrbit connection under Integrations.')).toBeVisible();
 
-    await page.getByRole('tab', { name: 'Capture Inbox', exact: true }).click();
-    await expect(page).toHaveURL(/\/library\/capture$/);
-    await expect(page.getByRole('heading', { name: 'Capture Inbox', exact: true })).toBeVisible();
+    await page.getByRole('tablist', { name: 'Import workspace' }).getByRole('tab', { name: 'Review Queue', exact: true }).click();
+    await expect(page).toHaveURL(/\/library\/import\/review$/);
+    await expect(page.getByRole('heading', { name: 'Import', exact: true })).toBeVisible();
+    if (evidenceDir) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.screenshot({ path: path.join(evidenceDir, 'review-mobile-390x844.png'), fullPage: true });
+    }
   });
 
   test('collection batch review stays conflict-first and requires an importable collection state', async ({ page }) => {
@@ -164,7 +184,8 @@ test.describe('import browser regressions', () => {
     await page.getByRole('button', { name: /Blu-ray collection/ }).click();
 
     await expect(page.getByRole('heading', { name: 'Blu-ray edition review' })).toBeVisible();
-    await expect(page.getByTestId('capture-batch-review-drawer').getByText(/Ready with issues/)).toBeVisible();
+    const reviewDrawer = page.getByTestId('capture-batch-review-drawer');
+    await expect(reviewDrawer.getByText(/Ready with issues/)).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Unconfirmed collection row', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Include', exact: true })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Next edition' })).toBeEnabled();
@@ -189,17 +210,20 @@ test.describe('import browser regressions', () => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.screenshot({ path: path.join(evidenceDir, 'desktop-1440x900.png'), fullPage: true });
     }
-    await page.getByRole('tab', { name: 'Technical' }).click();
+    await reviewDrawer.getByRole('tab', { name: 'Technical' }).click();
     await expect(page.getByText('2160p HDR')).toBeVisible();
     await expect(page.getByText('Dolby Atmos')).toBeVisible();
-    await page.getByRole('tab', { name: 'Source' }).click();
+    await reviewDrawer.getByRole('tab', { name: 'Source', exact: true }).click();
     await expect(page.getByText('B012345678')).toBeVisible();
     await expect(page.getByText('tt1234567')).toBeVisible();
-    await page.getByRole('tab', { name: 'Provenance' }).click();
+    await reviewDrawer.getByRole('tab', { name: 'Provenance' }).click();
     await expect(page.getByText(/collection page established the provider collection state/i)).toBeVisible();
     if (evidenceDir) {
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await reviewDrawer.getByRole('tab', { name: 'Overview' }).click();
+      await page.screenshot({ path: path.join(evidenceDir, 'tablet-768x1024.png'), fullPage: true });
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.getByRole('tab', { name: 'Editions' }).click();
+      await reviewDrawer.getByRole('tab', { name: 'Editions' }).click();
       await expect(page.getByText('4K Ultra HD + Blu-ray')).toBeVisible();
       await page.screenshot({ path: path.join(evidenceDir, 'mobile-390x844.png'), fullPage: true });
     }

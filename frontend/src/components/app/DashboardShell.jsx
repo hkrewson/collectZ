@@ -25,6 +25,8 @@ const MOBILE_HEADER_TITLES = {
   'library-events': 'Events',
   'library-import': 'Import',
   'library-import-review': 'Import',
+  'library-import-sources': 'Import',
+  'library-import-files': 'Import',
   profile: 'Profile',
   'space-manage': 'Workspace',
   'admin-merge-review': 'Merge Review',
@@ -51,6 +53,8 @@ const MOBILE_HEADER_ICONS = {
   'library-events': Icons.Calendar,
   'library-import': Icons.Upload,
   'library-import-review': Icons.Upload,
+  'library-import-sources': Icons.Upload,
+  'library-import-files': Icons.Upload,
   help: Icons.Library,
   profile: Icons.Profile,
   'space-manage': Icons.Users,
@@ -137,24 +141,22 @@ export default function DashboardShell({
         user={user}
         activeTab={activeTab}
         onSelect={async (nextTab) => {
-          if (
-            nextTab === 'space-manage'
-            && !supportStaffInEdition
-            && !canManageActiveSpace
-          ) {
+          if (nextTab === 'space-manage' && !supportStaffInEdition && !canManageActiveSpace) {
             const fallbackManageableSpace = spaces.find((space) => ['owner', 'admin'].includes(String(space?.membership_role || '')));
             if (fallbackManageableSpace && Number(fallbackManageableSpace.id) !== Number(activeSpaceId || 0)) {
               await handleSpaceSelect(fallbackManageableSpace.id, { silent: true });
             }
           }
           setLibraryReviewFilter?.(null);
-          setActiveTab(getSafeDashboardTab(productEdition, nextTab, {
-            userRole: user?.role,
-            canManageActiveSpace,
-            showCollectibles: featureFlags.collectibles_enabled,
-            showEvents: featureFlags.events_enabled,
-            platformBridgeEnabled
-          }));
+          setActiveTab(
+            getSafeDashboardTab(productEdition, nextTab, {
+              userRole: user?.role,
+              canManageActiveSpace,
+              showCollectibles: featureFlags.collectibles_enabled,
+              showEvents: featureFlags.events_enabled,
+              platformBridgeEnabled
+            })
+          );
           if (nextTab !== 'admin-integrations') setActiveIntegrationSection(DEFAULT_INTEGRATION_SECTION);
         }}
         onLogout={logout}
@@ -192,7 +194,9 @@ export default function DashboardShell({
             {mobileHeaderIcon}
           </button>
           <div id="mobile-shell-toolbar-slot" className="min-w-0 flex-1" />
-          <p className="sr-only" data-testid="mobile-app-title">{mobileHeaderTitle}</p>
+          <p className="sr-only" data-testid="mobile-app-title">
+            {mobileHeaderTitle}
+          </p>
         </div>
 
         <div className="min-h-0 flex-1 overflow-hidden">

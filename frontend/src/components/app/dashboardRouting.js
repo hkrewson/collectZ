@@ -17,6 +17,9 @@ export const VALID_DASHBOARD_TABS = new Set([
   'library-events',
   'library-other',
   'library-import',
+  'library-import-review',
+  'library-import-sources',
+  'library-import-files',
   'space-manage',
   'profile',
   'admin-merges',
@@ -48,7 +51,7 @@ export const DEFAULT_INTEGRATION_SECTION = 'audio';
 
 function normalizeDashboardTab(tab) {
   if (tab === 'library-other') return 'library-comics';
-  if (tab === 'library-import-review') return 'library-import';
+  if (tab === 'library-capture') return 'library-import-review';
   if (tab === 'admin-feature-flags') return 'admin-flags';
   return tab;
 }
@@ -71,6 +74,9 @@ const CANONICAL_TAB_ROUTES = {
   'library-collectibles': '/library/collectibles',
   'library-events': '/library/events',
   'library-import': '/library/import',
+  'library-import-review': '/library/import/review',
+  'library-import-sources': '/library/import/sources',
+  'library-import-files': '/library/import/files',
   profile: '/profile',
   'space-manage': '/workspace/settings',
   'admin-merges': '/workspace/review',
@@ -160,10 +166,20 @@ export function readDashboardStateFromLocation(pathname, search = '') {
         slug === 'import'
           ? 'library-import'
           : slug === 'import-review'
-            ? 'library-import'
-            : slug === 'other'
-              ? 'library-comics'
-              : `library-${slug}`,
+            ? 'library-import-review'
+            : slug === 'capture'
+              ? 'library-import-review'
+              : slug === 'other'
+                ? 'library-comics'
+                : `library-${slug}`,
+      integrationSection: DEFAULT_INTEGRATION_SECTION
+    };
+  }
+
+  const importMatch = path.match(/^\/library\/import\/(review|sources|files)$/);
+  if (importMatch) {
+    return {
+      tab: `library-import-${importMatch[1]}`,
       integrationSection: DEFAULT_INTEGRATION_SECTION
     };
   }
@@ -201,6 +217,7 @@ export function isDashboardRoutePath(pathname) {
     )
   )
     return true;
+  if (/^\/library\/import\/(review|sources|files)$/.test(path)) return true;
   if (/^\/(?:admin\/integrations|integrations|platform\/runtime)\/?([^/]+)?$/.test(path)) return true;
   return false;
 }

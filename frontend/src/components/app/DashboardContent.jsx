@@ -288,7 +288,6 @@ export default function DashboardContent({
     case 'library-comics':
     case 'library-saved-views':
     case 'library-wishlist':
-    case 'library-capture':
     case 'library-loans':
     case 'library-art':
     case 'library-collectibles':
@@ -346,18 +345,6 @@ export default function DashboardContent({
         return (
           <WishlistView
             key={`library-wishlist:${scopeKey}`}
-            apiCall={apiCall}
-            onToast={showToast}
-            activeLibrary={activeLibrary}
-            Icons={Icons}
-            Spinner={Spinner}
-          />
-        );
-      }
-      if (activeTab === 'library-capture') {
-        return (
-          <CaptureInboxView
-            key={`library-capture:${scopeKey}`}
             apiCall={apiCall}
             onToast={showToast}
             activeLibrary={activeLibrary}
@@ -433,13 +420,28 @@ export default function DashboardContent({
           Spinner={Spinner}
           cx={cx}
           activeLibrary={activeLibrary}
-          onOpenCaptureInbox={() => setActiveTab('library-capture')}
+          section="overview"
+          onNavigate={setActiveTab}
         />
       );
+    case 'library-capture':
     case 'library-import-review':
       return (
+        <CaptureInboxView
+          key={`import:${scopeKey}:review`}
+          apiCall={apiCall}
+          onToast={showToast}
+          Icons={Icons}
+          Spinner={Spinner}
+          importWorkspace
+          onNavigate={setActiveTab}
+        />
+      );
+    case 'library-import-sources':
+    case 'library-import-files':
+      return (
         <ImportViewComponent
-          key={`import:${scopeKey}:legacy-review`}
+          key={`import:${scopeKey}:${activeTab}`}
           apiCall={apiCall}
           onToast={showToast}
           onImported={() => loadMedia()}
@@ -451,7 +453,8 @@ export default function DashboardContent({
           Spinner={Spinner}
           cx={cx}
           activeLibrary={activeLibrary}
-          onOpenCaptureInbox={() => setActiveTab('library-capture')}
+          section={activeTab === 'library-import-sources' ? 'sources' : 'files'}
+          onNavigate={setActiveTab}
         />
       );
     case 'profile':
