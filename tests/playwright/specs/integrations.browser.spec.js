@@ -51,6 +51,19 @@ function activeSectionRoot(page) {
   return page.locator('.space-y-4.min-w-0');
 }
 
+async function expectBrowserCompanionRelease(page) {
+  await expect(page.getByRole('heading', { name: 'CollectZ Browser Companion', exact: true })).toBeVisible();
+  await expect(page.getByText('Latest 0.3.4', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Chrome Web Store/ })).toHaveAttribute(
+    'href',
+    'https://chromewebstore.google.com/detail/collectz-browser-companio/amfngkbkggieofbfehpkdkhjnobnmbhj'
+  );
+  await expect(page.getByRole('link', { name: 'Download ZIP fallback', exact: true })).toHaveAttribute(
+    'href',
+    '/downloads/collectz-browser-companion-0.3.4-chrome.zip'
+  );
+}
+
 async function openDisclosureSection(page, title) {
   const details = activeSectionRoot(page).locator('details').filter({ hasText: title }).first();
   await expect(details).toBeVisible();
@@ -75,17 +88,7 @@ test.describe('integrations browser regressions', () => {
     const adminCredentials = await ensureSavedAdminCredentials();
     await signInThroughUi(page, adminCredentials);
     await page.goto('/dashboard?tab=admin-integrations&integration=companion');
-
-    await expect(page.getByRole('heading', { name: 'CollectZ Browser Companion', exact: true })).toBeVisible();
-    await expect(page.getByText('Latest 0.3.4', { exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Chrome Web Store/ })).toHaveAttribute(
-      'href',
-      'https://chromewebstore.google.com/detail/collectz-browser-companio/amfngkbkggieofbfehpkdkhjnobnmbhj'
-    );
-    await expect(page.getByRole('link', { name: 'Download ZIP fallback', exact: true })).toHaveAttribute(
-      'href',
-      '/downloads/collectz-browser-companion-0.3.4-chrome.zip'
-    );
+    await expectBrowserCompanionRelease(page);
   });
 
   test('workspace managers can configure multi-instance BookOrbit connections', async ({ page }) => {
@@ -396,12 +399,7 @@ test.describe('integrations browser regressions', () => {
       await expect(tabs.getByRole('tab', { name: 'eBay Browse', exact: true })).toBeVisible();
 
       await openIntegrationsSection(page, 'Browser Companion');
-      await expect(page.getByRole('heading', { name: 'CollectZ Browser Companion', exact: true })).toBeVisible();
-      await expect(page.getByText('Latest 0.3.4', { exact: true })).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Download companion ZIP', exact: true })).toHaveAttribute(
-        'href',
-        '/downloads/collectz-browser-companion-0.3.4-chrome.zip'
-      );
+      await expectBrowserCompanionRelease(page);
 
       await openIntegrationsSection(page, 'Image OCR');
       await expect(page.getByText('Enable workspace image OCR', { exact: true })).toBeVisible();
