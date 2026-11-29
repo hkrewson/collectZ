@@ -52,6 +52,10 @@ _Avoid_: Source observation, mutable audit field
 A reversible consolidation of one Canonical Object into another that moves the exact External Identity set as part of the same transaction while retaining immutable identity evidence.
 _Avoid_: Row delete, metadata merge
 
+**Library Consolidation**:
+A reviewer-led Library workflow that determines whether records represent the same Work, the same Edition, or distinct Editions of one Work, then preserves or invokes the appropriate reversible identity operation without losing Owned Copies or provenance.
+_Avoid_: Automatic deduplication, row merge, edition flattening
+
 **Compatibility Projection**:
 A temporary legacy representation derived from an authoritative External Identity for callers that have not yet migrated to the identity registry.
 _Avoid_: Provider identity, source observation
