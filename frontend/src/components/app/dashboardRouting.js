@@ -30,6 +30,7 @@ export const VALID_INTEGRATION_SECTIONS = new Set([
   'barcode',
   'bookorbit',
   'books',
+  'companion',
   'cwa',
   'comics',
   'ebay',
