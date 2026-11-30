@@ -244,7 +244,7 @@ export default function ImportView({
       const response = await apiCall('delete', `/media/import-staging/${batchId}`);
       adoptStagedBatch(response?.batch || null);
       setStagedBatches((current) => current.map((batch) => (batch.id === batchId ? response.batch : batch)));
-      setResult('Staged rows were removed. Sanitized batch history remains available.');
+      setResult('Remaining staged rows were removed. Apply history and previously created or linked library records were preserved.');
       onToast('Staged import cancelled');
     } catch (error) {
       const message = error?.response?.data?.error || 'Could not cancel staged import';
@@ -321,6 +321,53 @@ export default function ImportView({
       const message = error?.response?.data?.error || 'Could not refresh matching evidence';
       onToast(message, 'error');
       setResult(message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const applyStagedRows = async ({ failedOnly = false } = {}) => {
+    if (!activeStagedBatch?.id) return;
+    const rows = (activeStagedBatch.rows || []).filter(
+      (row) =>
+        row.included &&
+        row.status === 'valid' &&
+        row.selectedCandidateKey &&
+        !row.matchStale &&
+        row.applyStatus !== 'applied' &&
+        (!failedOnly || row.applyStatus === 'failed')
+    );
+    if (!rows.length) {
+      const message = failedOnly ? 'There are no reviewed failed rows to retry.' : 'Choose and review at least one ready row before Apply.';
+      setResult(message);
+      onToast(message, 'error');
+      return;
+    }
+    setBusy(failedOnly ? 'staging-retry' : 'staging-apply');
+    try {
+      const response = await apiCall('post', `/media/import-staging/${activeStagedBatch.id}/apply`, {
+        idempotencyKey: globalThis.crypto.randomUUID(),
+        expectedMappingRevision: activeStagedBatch.mappingRevision,
+        rows: rows.map((row) => ({ id: row.id, expectedRowRevision: row.rowRevision }))
+      });
+      const refreshed = await apiCall('get', `/media/import-staging/${activeStagedBatch.id}`);
+      adoptStagedBatch(refreshed?.batch || null);
+      setStagedBatches((current) =>
+        current.map((batch) => (batch.id === activeStagedBatch.id ? { ...batch, ...refreshed.batch, rows: undefined } : batch))
+      );
+      const run = response?.run;
+      setResult(
+        `${run?.createdCount || 0} created · ${run?.updatedCount || 0} updated · ${run?.linkedCount || 0} linked · ${run?.unchangedCount || 0} unchanged · ${run?.failedCount || 0} failed.`
+      );
+      onToast(
+        run?.failedCount ? 'Apply completed with rows needing attention' : 'Selected rows applied',
+        run?.failedCount ? 'error' : undefined
+      );
+      onImported?.();
+    } catch (error) {
+      const message = error?.response?.data?.error || 'Could not Apply the selected staged rows';
+      setResult(message);
+      onToast(message, 'error');
     } finally {
       setBusy('');
     }
@@ -1090,10 +1137,10 @@ export default function ImportView({
                 accept=".csv,text/csv"
                 className="hidden"
                 aria-label={`${selectedFilePreset.label} file`}
-                onChange={(event) => {
+                onChange={async (event) => {
                   const file = event.target.files?.[0];
+                  await runCsvImport(file, selectedFilePreset);
                   event.target.value = '';
-                  runCsvImport(file, selectedFilePreset);
                 }}
               />
             </section>
@@ -1102,8 +1149,8 @@ export default function ImportView({
               <p className="text-sm font-medium text-ink">Editable review plan</p>
               <p className="mt-1 max-w-3xl text-xs text-dim">
                 Original file bytes are discarded after parsing. Normalized staged rows expire after 14 days; sanitized batch history
-                remains. Review matching evidence, edit proposed values, and choose which rows to include. This still does not Apply changes
-                to your library.
+                remains. Review matching evidence, edit proposed values, choose which rows to include, then Apply only the reviewed rows.
+                Each row records its own outcome so failures remain available for correction and retry.
               </p>
             </section>
 
@@ -1122,14 +1169,29 @@ export default function ImportView({
                     </p>
                   </div>
                   {activeStagedBatch.status === 'ready' ? (
-                    <button
-                      type="button"
-                      className="btn-secondary btn-sm"
-                      disabled={busy === 'cancel-staging'}
-                      onClick={() => cancelStagedImport(activeStagedBatch.id)}
-                    >
-                      {busy === 'cancel-staging' ? 'Cancelling…' : 'Cancel staging'}
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      {(activeStagedBatch.rows || []).some((row) => row.applyStatus === 'failed') ? (
+                        <button
+                          type="button"
+                          className="btn-secondary btn-sm"
+                          disabled={Boolean(busy)}
+                          onClick={() => applyStagedRows({ failedOnly: true })}
+                        >
+                          {busy === 'staging-retry' ? 'Retrying…' : 'Retry failed rows'}
+                        </button>
+                      ) : null}
+                      <button type="button" className="btn-primary btn-sm" disabled={Boolean(busy)} onClick={() => applyStagedRows()}>
+                        {busy === 'staging-apply' ? 'Applying…' : 'Apply reviewed rows'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary btn-sm"
+                        disabled={Boolean(busy)}
+                        onClick={() => cancelStagedImport(activeStagedBatch.id)}
+                      >
+                        {busy === 'cancel-staging' ? 'Cancelling…' : 'Cancel remaining staging'}
+                      </button>
+                    </div>
                   ) : (
                     <span className="rounded-full border border-edge px-2 py-1 text-xs text-dim">{activeStagedBatch.status}</span>
                   )}
@@ -1156,7 +1218,11 @@ export default function ImportView({
                   <div className="mt-5 grid gap-5 border-y border-edge/70 py-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
                     <div>
                       <h4 className="text-sm font-semibold text-ink">Column mapping</h4>
-                      <p className="mt-1 text-xs text-ghost">Changing a mapping rebuilds every proposal from its preserved source row.</p>
+                      <p className="mt-1 text-xs text-ghost">
+                        {activeStagedBatch.appliedRowCount > 0
+                          ? 'Mapping is locked because this batch already has applied rows.'
+                          : 'Changing a mapping rebuilds every proposal from its preserved source row.'}
+                      </p>
                       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         {['title', 'media_type', 'year', 'format', 'creator', 'isbn', 'upc', 'asin', 'edition', 'notes'].map((field) => (
                           <label key={field} className="text-xs text-dim">
@@ -1164,6 +1230,7 @@ export default function ImportView({
                             <select
                               className="input w-full"
                               value={mappingDraft[field] || ''}
+                              disabled={activeStagedBatch.appliedRowCount > 0}
                               onChange={(event) => setMappingDraft((current) => ({ ...current, [field]: event.target.value || null }))}
                             >
                               <option value="">Not mapped</option>
@@ -1181,7 +1248,12 @@ export default function ImportView({
                       </div>
                     </div>
                     <div className="flex gap-2 lg:flex-col">
-                      <button type="button" className="btn-secondary btn-sm" onClick={saveStagingMapping} disabled={Boolean(busy)}>
+                      <button
+                        type="button"
+                        className="btn-secondary btn-sm"
+                        onClick={saveStagingMapping}
+                        disabled={Boolean(busy) || activeStagedBatch.appliedRowCount > 0}
+                      >
                         {busy === 'staging-mapping' ? 'Saving…' : `Save mapping r${activeStagedBatch.mappingRevision}`}
                       </button>
                       <button type="button" className="btn-secondary btn-sm" onClick={refreshStagedMatches} disabled={Boolean(busy)}>
@@ -1201,6 +1273,7 @@ export default function ImportView({
                           <th className="py-2 pr-3">Type</th>
                           <th className="py-2 pr-3">Year</th>
                           <th className="py-2 pr-3">Identifiers</th>
+                          <th className="py-2 pr-3">Apply status</th>
                           <th className="py-2">Review plan</th>
                         </tr>
                       </thead>
@@ -1214,7 +1287,7 @@ export default function ImportView({
                                   type="checkbox"
                                   aria-label={`Include row ${row.rowNumber}`}
                                   checked={row.included}
-                                  disabled={row.status !== 'valid' || Boolean(busy)}
+                                  disabled={row.status !== 'valid' || row.applyStatus === 'applied' || Boolean(busy)}
                                   onChange={(event) => saveStagedRow(row, { included: event.target.checked })}
                                 />
                               </td>
@@ -1234,6 +1307,13 @@ export default function ImportView({
                               <td className="py-3 pr-3 text-dim">{row.proposed?.media_type || 'Unknown'}</td>
                               <td className="py-3 pr-3 text-dim">{row.proposed?.year || '—'}</td>
                               <td className="py-3 pr-3 text-dim">{identifiers.join(', ') || 'None found'}</td>
+                              <td className={`py-3 pr-3 ${row.applyStatus === 'failed' ? 'text-warn' : 'text-dim'}`}>
+                                {row.applyStatus === 'applied'
+                                  ? `Applied${row.appliedMediaId ? ` · record ${row.appliedMediaId}` : ''}`
+                                  : row.applyStatus === 'failed'
+                                    ? row.lastApplyErrorMessage || 'Needs attention'
+                                    : 'Pending'}
+                              </td>
                               <td className={`py-3 ${row.status === 'valid' && !row.matchStale ? 'text-dim' : 'text-warn'}`}>
                                 {row.matchStale
                                   ? 'Matching is stale'
@@ -1248,7 +1328,7 @@ export default function ImportView({
                 ) : (
                   <p className="mt-4 text-xs text-ghost">Row details are no longer retained for this batch.</p>
                 )}
-                {stagedRowDraft && activeStagedBatch.status === 'ready' ? (
+                {stagedRowDraft && activeStagedBatch.status === 'ready' && stagedRowDraft.applyStatus !== 'applied' ? (
                   <div className="mt-5 border-t border-edge/70 pt-5" aria-labelledby="staged-row-review-heading">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
@@ -1386,6 +1466,38 @@ export default function ImportView({
                       >
                         {busy === `staged-row:${stagedRowDraft.id}` ? 'Saving…' : 'Save row review'}
                       </button>
+                    </div>
+                  </div>
+                ) : null}
+                {(activeStagedBatch.applyRuns || []).length ? (
+                  <div className="mt-5 border-t border-edge/70 pt-5" aria-labelledby="apply-history-heading">
+                    <h4 id="apply-history-heading" className="text-sm font-semibold text-ink">
+                      Apply history
+                    </h4>
+                    <p className="mt-1 text-xs text-ghost">Cancelling staging does not remove these outcomes or undo library records.</p>
+                    <div className="mt-3 divide-y divide-edge/60 border-y border-edge/60">
+                      {activeStagedBatch.applyRuns.map((run) => (
+                        <div key={run.id} className="py-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="font-medium text-ink">{formatEvidenceTime(run.completedAt || run.startedAt)}</span>
+                            <span className={run.failedCount ? 'text-warn' : 'text-dim'}>
+                              {run.createdCount} created · {run.updatedCount} updated · {run.linkedCount} linked · {run.unchangedCount}{' '}
+                              unchanged · {run.failedCount} failed
+                            </span>
+                          </div>
+                          <ul className="mt-2 space-y-1 text-xs text-dim">
+                            {(run.outcomes || []).map((outcome) => (
+                              <li key={outcome.id} className="flex flex-wrap justify-between gap-2">
+                                <span>
+                                  Row {outcome.rowNumber} · {outcome.outcome}
+                                  {outcome.errorMessage ? ` · ${outcome.errorMessage}` : ''}
+                                </span>
+                                {outcome.mediaId ? <span className="text-ghost">Library record {outcome.mediaId}</span> : null}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 ) : null}

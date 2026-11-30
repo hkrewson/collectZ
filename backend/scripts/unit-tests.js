@@ -840,7 +840,7 @@ results.push(run('workspace ownership contract classifies every schema table, ro
   const contract = buildWorkspaceOwnershipContract();
   const snapshot = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config', 'workspace-ownership-contract.json'), 'utf8'));
   assert.deepStrictEqual(contract, snapshot);
-  assert.strictEqual(contract.tables.length, 91);
+  assert.strictEqual(contract.tables.length, 93);
   assert.ok(contract.tables.filter(t => t.name.startsWith('collectz_scope.')).every(t => t.category === 'authorization_control_plane'));
   assert.ok(contract.routes.length >= 300);
   assert.ok(contract.routes.filter((route) => route.authentication === 'required').length >= 300);
@@ -868,6 +868,10 @@ results.push(run('workspace ownership contract classifies every schema table, ro
     && entry.ownershipKey === 'library_id'
   )));
   assert.ok(['capture_batches', 'collection_works', 'collection_editions', 'owned_copies', 'edition_source_observations', 'collection_object_identifiers', 'collection_work_user_states']
+    .every((name) => contract.tables.some((entry) => (
+      entry.name === name && entry.category === 'library_owned' && entry.ownershipKey === 'library_id'
+    ))));
+  assert.ok(['import_staging_apply_runs', 'import_staging_apply_outcomes']
     .every((name) => contract.tables.some((entry) => (
       entry.name === name && entry.category === 'library_owned' && entry.ownershipKey === 'library_id'
     ))));
@@ -1657,10 +1661,11 @@ results.push(run('playwright multi-format regressions cover create, edit, and im
   assert.ok(libraryMultiFormatBrowserSpecSource.includes("toHaveAttribute('aria-expanded', 'true')"));
   assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'File Import', exact: true })"));
   assert.ok(importBrowserSpecSource.includes("toHaveURL(/\\/library\\/import\\/files$/)"));
-  assert.ok(importCsvBrowserSpecSource.includes('edit and match a staged CSV row, then cancel without changing the library'));
+  assert.ok(importCsvBrowserSpecSource.includes('edit, match, and idempotently Apply a staged CSV row'));
+  assert.ok(importCsvBrowserSpecSource.includes('successful staged rows stay committed while a failed row remains retryable'));
   assert.ok(importCsvBrowserSpecSource.includes("getByLabel('Include row 2').click()"));
   assert.ok(importCsvBrowserSpecSource.includes("getByRole('button', { name: 'Save mapping r1' })"));
-  assert.ok(importCsvBrowserSpecSource.includes('expect(stored).toBeNull()'));
+  assert.ok(importCsvBrowserSpecSource.includes('expect(stored).not.toBeNull()'));
 }));
 
 results.push(run('playwright library lifecycle regressions cover archive and transfer fallback in browser-visible shell state', () => {
@@ -3680,8 +3685,9 @@ results.push(run('repo includes 2.9.4 Playwright browser regression foundation h
   assert.ok(importBrowserSpecSource.includes('Choose Delicious Library CSV file'));
   assert.ok(importCsvBrowserSpecSource.includes('/api/media/import-staging'));
   assert.ok(importCsvBrowserSpecSource.includes('originalUploadRetained'));
-  assert.ok(importCsvBrowserSpecSource.includes('Cancel staging'));
-  assert.ok(importCsvBrowserSpecSource.includes('expect(stored).toBeNull()'));
+  assert.ok(importCsvBrowserSpecSource.includes('Apply reviewed rows'));
+  assert.ok(importCsvBrowserSpecSource.includes('postDataJSON'));
+  assert.ok(importCsvBrowserSpecSource.includes("expect(history.batch.status).toBe('completed')"));
   assert.ok(libraryLifecycleBrowserSpecSource.includes('/dashboard?tab=library-import'));
   assert.ok(libraryLifecycleBrowserSpecSource.includes("getByRole('heading', { name: 'Import', exact: true })"));
   assert.ok(libraryLifecycleBrowserSpecSource.includes("toHaveCount(0)"));

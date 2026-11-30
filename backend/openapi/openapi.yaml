@@ -10154,6 +10154,79 @@
         }
       }
     },
+    "/api/media/import-staging/{id}/apply": {
+      "post": {
+        "tags": ["Media"],
+        "summary": "Apply explicitly reviewed staged rows with independent outcomes",
+        "description": "Requires an idempotency key and optimistic mapping/row revisions. Every row revalidates its selected target and match fingerprint immediately before an exact-library canonical mutation. Successful rows remain committed when another row fails.",
+        "security": [
+          { "cookieSession": [], "csrfHeader": [] },
+          { "bearerAuth": [] }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["idempotencyKey", "expectedMappingRevision", "rows"],
+                "properties": {
+                  "idempotencyKey": { "type": "string", "format": "uuid" },
+                  "expectedMappingRevision": { "type": "integer", "minimum": 1 },
+                  "rows": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "required": ["id", "expectedRowRevision"],
+                      "properties": {
+                        "id": { "type": "string", "format": "uuid" },
+                        "expectedRowRevision": { "type": "integer", "minimum": 1 }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "All selected rows applied or replayed idempotently",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "additionalProperties": true }
+              }
+            }
+          },
+          "207": {
+            "description": "Apply completed with independent failed row outcomes",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "additionalProperties": true }
+              }
+            }
+          },
+          "409": {
+            "description": "Idempotency, mapping, row, or target evidence conflict",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/media/import-barcode": {
       "post": {
         "tags": ["Media"],

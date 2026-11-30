@@ -80,6 +80,14 @@ _Avoid_: Imported row, successful row
 The versioned combination of source mapping, normalized row values, inclusion choice, selected candidate, and match evidence used to preview a future import. It is stale when any relevant revision or target evidence no longer matches.
 _Avoid_: Import transaction, canonical state
 
+**Staged Apply Run**:
+One idempotent request to commit an explicit set of reviewed Staged Import Rows against one mapping revision. It records independent row outcomes and does not imply that every selected row succeeded.
+_Avoid_: Batch transaction, all-or-nothing import, rollback boundary
+
+**Staged Apply Outcome**:
+The durable result of attempting one Staged Import Row within a Staged Apply Run, including its selected target, safe failure reason, and affected library record when available. It survives staging cancellation and never claims that a committed canonical mutation was rolled back.
+_Avoid_: Temporary status, import log line, rollback record
+
 **Canonical Field Control**:
 A per-field decision stating whose value is authoritative, whether provider refresh is permitted, and whether the current canonical value is locked.
 _Avoid_: Source observation, provider metadata

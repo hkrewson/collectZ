@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.32.6",
+      "version": "3.32.6",
+      "date": "2026-11-30",
+      "status": null,
+      "summary": "Applies only explicitly reviewed staged CSV rows, keeps successful rows committed when another row fails, and exposes durable per-row history with safe failed-row retry.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Adds exact-library Staged Apply Runs and per-row Apply Outcomes with idempotency, actor attribution, selected target, mapping revision, timestamps, safe failure evidence, and affected library record references.",
+            "Revalidates row revisions, mapping revision, selected candidates, and match fingerprints immediately before each canonical mutation.",
+            "Commits each selected row independently so a stale or conflicting row remains reviewable without erasing successful work.",
+            "Lets reviewers retry only failed rows and treats repeated completed requests as idempotent readback rather than duplicate creation.",
+            "Creates or reuses native Work, Edition, and Owned Copy targets only from reviewed evidence, and promotes reviewed ISBN, UPC, and ASIN values to Edition identifiers when an Edition exists.",
+            "Shows pending, applied, and failed state plus bounded Apply history in File Import, with explicit language that cancellation removes staging but does not undo library records."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.32.5",
       "version": "3.32.5",
       "date": "2026-11-30",
@@ -179,26 +199,6 @@
             "Automatically queues the existing authorized valuation worker after reviewed Blu-ray Apply when the workspace has a usable valuation integration.",
             "Returns and audits the queue outcome without allowing disabled configuration or enqueue failure to invalidate a successful import.",
             "Keeps the existing compatibility valuation floor and overwrite protections intact."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.31.8",
-      "version": "3.31.8",
-      "date": "2026-11-28",
-      "status": null,
-      "summary": "Repairs the workspace eBay credential test and replaces clear-text browser password prompts with a shared masked confirmation dialog for sensitive operations.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Adds the missing workspace-authorized eBay Browse diagnostic endpoint used by the Integrations screen.",
-            "Performs a fresh OAuth application-token exchange so rotated or incorrect credentials cannot pass because of a cached token.",
-            "Reports only redacted authentication status, selected eBay environment, and marketplace.",
-            "Replaces the browser-native prompt with an accessible password dialog using a masked current-password field.",
-            "Preserves the existing recent-reauthentication contract: the original sensitive request retries only after password confirmation succeeds.",
-            "Adds route, cache-bypass, workspace-ownership, and browser-visible password masking regression coverage."
           ]
         }
       ]

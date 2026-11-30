@@ -90,12 +90,52 @@ async function main() {
     assert(Number((await scoped(first, 'SELECT count(*)::int n FROM media', [])).rows[0].n) === canonicalCountBeforeReview,
       'Staged review created an unexpected canonical record');
 
+    const applyRun = (await scoped(first, `
+      INSERT INTO import_staging_apply_runs
+        (batch_id,space_id,library_id,actor_user_id,idempotency_key,request_hash,mapping_revision,selected_count)
+      VALUES ($1,$2,$3,$4,$5,$6,1,1)
+      RETURNING id`, [batch.id, first.spaceId, first.libraryId, first.actorId, crypto.randomUUID(), 'b'.repeat(64)])).rows[0];
+    await scoped(first, `UPDATE import_staging_rows
+      SET included=true,apply_status='applied',apply_attempt_count=1,applied_media_id=$2,
+          applied_by=$3,applied_at=CURRENT_TIMESTAMP
+      WHERE id=$1`, [stagedRow.id, target.id, first.actorId]);
+    await scoped(first, `INSERT INTO import_staging_apply_outcomes
+      (run_id,batch_id,row_id,space_id,library_id,row_number,selected_candidate_key,
+       planned_action,outcome,media_id,review_snapshot_hash)
+      VALUES ($1,$2,$3,$4,$5,2,'media:fixture','link_media','linked',$6,$7)`,
+    [applyRun.id, batch.id, stagedRow.id, first.spaceId, first.libraryId, target.id, initialMatch.planHash]);
+    await scoped(first, `UPDATE import_staging_apply_runs
+      SET status='completed',linked_count=1,completed_at=CURRENT_TIMESTAMP WHERE id=$1`, [applyRun.id]);
+    await scoped(first, `UPDATE import_staging_batches
+      SET applied_row_count=1,last_applied_at=CURRENT_TIMESTAMP WHERE id=$1`, [batch.id]);
+    assert(Number((await scoped(first, 'SELECT count(*)::int n FROM import_staging_apply_outcomes WHERE run_id=$1', [applyRun.id])).rows[0].n) === 1,
+      'Authorized library could not read its Apply outcome');
+    assert(Number((await scoped(sibling, 'SELECT count(*)::int n FROM import_staging_apply_runs WHERE id=$1', [applyRun.id])).rows[0].n) === 0,
+      'Sibling workspace read an Apply run');
+    assert(Number((await pool.query('SELECT count(*)::int n FROM import_staging_apply_outcomes WHERE run_id=$1', [applyRun.id])).rows[0].n) === 0,
+      'Unscoped runtime SQL read an Apply outcome');
+    await denied('Apply ownership move', () => scoped(first,
+      'UPDATE import_staging_apply_runs SET space_id=$1,library_id=$2 WHERE id=$3',
+      [sibling.spaceId, sibling.libraryId, applyRun.id]));
+    await scoped(first, 'DELETE FROM media WHERE id=$1', [target.id]);
+    const deletedTargetHistory = await scoped(first, `SELECT r.applied_media_id,o.media_id
+      FROM import_staging_rows r JOIN import_staging_apply_outcomes o ON o.row_id=r.id
+      WHERE r.id=$1`, [stagedRow.id]);
+    assert(deletedTargetHistory.rows[0]?.applied_media_id === null && deletedTargetHistory.rows[0]?.media_id === null,
+      'Canonical deletion did not preserve Apply history with cleared record references');
+
     await scoped(first, 'DELETE FROM import_staging_rows WHERE batch_id=$1', [batch.id]);
     await scoped(first, `UPDATE import_staging_batches SET status='cancelled',cancelled_at=CURRENT_TIMESTAMP WHERE id=$1`, [batch.id]);
     const retained = await scoped(first, `SELECT status,(SELECT count(*) FROM import_staging_rows r WHERE r.batch_id=b.id)::int rows FROM import_staging_batches b WHERE id=$1`, [batch.id]);
     assert(retained.rows[0]?.status === 'cancelled' && Number(retained.rows[0]?.rows) === 0,
       'Cancellation did not preserve batch history while removing staged rows');
-    console.log(JSON.stringify({ status: 'passed', checks: ['exact-library visibility', 'sibling-workspace denial', 'unscoped denial', 'immutable ownership', 'review state retention', 'sibling review write denial', 'explainable compatibility candidate', 'stale target fingerprint', 'no canonical review mutation', 'cancel cleanup with retained history'] }));
+    const retainedApply = await scoped(first, `SELECT r.status,o.row_id,o.media_id
+      FROM import_staging_apply_runs r JOIN import_staging_apply_outcomes o ON o.run_id=r.id
+      WHERE r.id=$1`, [applyRun.id]);
+    assert(retainedApply.rows[0]?.status === 'completed' && retainedApply.rows[0]?.row_id === null
+      && retainedApply.rows[0]?.media_id === null,
+    'Cancellation did not preserve sanitized Apply history independently of staging rows');
+    console.log(JSON.stringify({ status: 'passed', checks: ['exact-library visibility', 'sibling-workspace denial', 'unscoped denial', 'immutable ownership', 'review state retention', 'sibling review write denial', 'explainable compatibility candidate', 'stale target fingerprint', 'no canonical review mutation', 'apply history visibility', 'apply sibling denial', 'apply unscoped denial', 'apply immutable ownership', 'deleted target history retention', 'cancel cleanup with retained history', 'cancelled row history retention'] }));
   } finally {
     for (const scope of created) {
       await scoped(scope, 'DELETE FROM import_staging_batches').catch(() => {});

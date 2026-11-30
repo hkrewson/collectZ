@@ -786,6 +786,102 @@
       "sameWorkspaceForeignKeys": []
     },
     {
+      "name": "import_staging_apply_outcomes",
+      "category": "library_owned",
+      "ownershipKey": "library_id",
+      "rationale": "Direct library ownership; the library supplies the workspace boundary.",
+      "sameWorkspaceForeignKeys": [
+        {
+          "column": "run_id",
+          "referencesTable": "import_staging_apply_runs",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "space_id",
+          "referencesTable": "import_staging_apply_runs",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "library_id",
+          "referencesTable": "import_staging_apply_runs",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "batch_id",
+          "referencesTable": "import_staging_batches",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "space_id",
+          "referencesTable": "import_staging_batches",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "library_id",
+          "referencesTable": "import_staging_batches",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "row_id",
+          "referencesTable": "import_staging_rows",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "batch_id",
+          "referencesTable": "import_staging_rows",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "space_id",
+          "referencesTable": "import_staging_rows",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "library_id",
+          "referencesTable": "import_staging_rows",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "media_id",
+          "referencesTable": "media",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "space_id",
+          "referencesTable": "media",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "library_id",
+          "referencesTable": "media",
+          "expectation": "same_workspace"
+        }
+      ]
+    },
+    {
+      "name": "import_staging_apply_runs",
+      "category": "library_owned",
+      "ownershipKey": "library_id",
+      "rationale": "Direct library ownership; the library supplies the workspace boundary.",
+      "sameWorkspaceForeignKeys": [
+        {
+          "column": "batch_id",
+          "referencesTable": "import_staging_batches",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "space_id",
+          "referencesTable": "import_staging_batches",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "library_id",
+          "referencesTable": "import_staging_batches",
+          "expectation": "same_workspace"
+        }
+      ]
+    },
+    {
       "name": "import_staging_batches",
       "category": "library_owned",
       "ownershipKey": "library_id",
@@ -5208,7 +5304,21 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:DELETE:'/import-staging/:id':81",
+      "id": "media.js:router:POST:'/import-staging/:id/apply':81",
+      "module": "media.js",
+      "router": "router",
+      "method": "POST",
+      "routeExpression": "'/import-staging/:id/apply'",
+      "ownership": "workspace",
+      "permission": "workspace.content.manage",
+      "scopeSource": "active_workspace_library",
+      "authentication": "required",
+      "csrf": "global_cookie_policy",
+      "reauthentication": "not_required",
+      "locality": "core_local"
+    },
+    {
+      "id": "media.js:router:DELETE:'/import-staging/:id':82",
       "module": "media.js",
       "router": "router",
       "method": "DELETE",
@@ -5222,7 +5332,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:GET:'/import/template-csv':82",
+      "id": "media.js:router:GET:'/import/template-csv':83",
       "module": "media.js",
       "router": "router",
       "method": "GET",
@@ -5236,7 +5346,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/import-csv':83",
+      "id": "media.js:router:POST:'/import-csv':84",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5250,7 +5360,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/import-csv/calibre':84",
+      "id": "media.js:router:POST:'/import-csv/calibre':85",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5264,7 +5374,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/import-bookorbit':85",
+      "id": "media.js:router:POST:'/import-bookorbit':86",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5278,7 +5388,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/import-cwa':86",
+      "id": "media.js:router:POST:'/import-cwa':87",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5292,7 +5402,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/import-kavita':87",
+      "id": "media.js:router:POST:'/import-kavita':88",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5306,7 +5416,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/import-csv/delicious':88",
+      "id": "media.js:router:POST:'/import-csv/delicious':89",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5320,7 +5430,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/import-plex':89",
+      "id": "media.js:router:POST:'/import-plex':90",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5334,7 +5444,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/plex-reconciliation-preview':90",
+      "id": "media.js:router:POST:'/plex-reconciliation-preview':91",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5348,7 +5458,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/plex-reconciliation-preview/run':91",
+      "id": "media.js:router:POST:'/plex-reconciliation-preview/run':92",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5362,7 +5472,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/plex-reconciliation-sync/run':92",
+      "id": "media.js:router:POST:'/plex-reconciliation-sync/run':93",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5376,7 +5486,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:GET:'/plex-reconciliation-conflicts':93",
+      "id": "media.js:router:GET:'/plex-reconciliation-conflicts':94",
       "module": "media.js",
       "router": "router",
       "method": "GET",
@@ -5390,7 +5500,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/plex-reconciliation-conflicts/:id/resolve':94",
+      "id": "media.js:router:POST:'/plex-reconciliation-conflicts/:id/resolve':95",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5404,7 +5514,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:GET:'/plex-reconciliation-sync/scheduler':95",
+      "id": "media.js:router:GET:'/plex-reconciliation-sync/scheduler':96",
       "module": "media.js",
       "router": "router",
       "method": "GET",
@@ -5418,7 +5528,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/plex-reconciliation-sync/scheduler/run':96",
+      "id": "media.js:router:POST:'/plex-reconciliation-sync/scheduler/run':97",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5432,7 +5542,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/process-plex-webhook-import-hints':97",
+      "id": "media.js:router:POST:'/process-plex-webhook-import-hints':98",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5446,7 +5556,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/apply-plex-watch-state':98",
+      "id": "media.js:router:POST:'/apply-plex-watch-state':99",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5460,7 +5570,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/write-plex-watch-state':99",
+      "id": "media.js:router:POST:'/write-plex-watch-state':100",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5474,7 +5584,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/write-plex-rating':100",
+      "id": "media.js:router:POST:'/write-plex-rating':101",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5488,7 +5598,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/apply-plex-ratings':101",
+      "id": "media.js:router:POST:'/apply-plex-ratings':102",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5502,7 +5612,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:GET:'/plex-watch-state/refresh-scheduler':102",
+      "id": "media.js:router:GET:'/plex-watch-state/refresh-scheduler':103",
       "module": "media.js",
       "router": "router",
       "method": "GET",
@@ -5516,7 +5626,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/plex-watch-state/refresh-scheduler/run':103",
+      "id": "media.js:router:POST:'/plex-watch-state/refresh-scheduler/run':104",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5530,7 +5640,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:GET:'/plex-webhook-import-hints/auto-processor':104",
+      "id": "media.js:router:GET:'/plex-webhook-import-hints/auto-processor':105",
       "module": "media.js",
       "router": "router",
       "method": "GET",
@@ -5544,7 +5654,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/plex-webhook-import-hints/auto-processor/run':105",
+      "id": "media.js:router:POST:'/plex-webhook-import-hints/auto-processor/run':106",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5558,7 +5668,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/import-comics':106",
+      "id": "media.js:router:POST:'/import-comics':107",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5572,7 +5682,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:GET:'/sync-jobs':107",
+      "id": "media.js:router:GET:'/sync-jobs':108",
       "module": "media.js",
       "router": "router",
       "method": "GET",
@@ -5586,7 +5696,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:GET:'/sync-jobs/:id':108",
+      "id": "media.js:router:GET:'/sync-jobs/:id':109",
       "module": "media.js",
       "router": "router",
       "method": "GET",
@@ -5600,7 +5710,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:GET:'/sync-jobs/:id/result':109",
+      "id": "media.js:router:GET:'/sync-jobs/:id/result':110",
       "module": "media.js",
       "router": "router",
       "method": "GET",
@@ -5614,7 +5724,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:GET:'/collections':110",
+      "id": "media.js:router:GET:'/collections':111",
       "module": "media.js",
       "router": "router",
       "method": "GET",
@@ -5628,7 +5738,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:GET:'/collections/:id':111",
+      "id": "media.js:router:GET:'/collections/:id':112",
       "module": "media.js",
       "router": "router",
       "method": "GET",
@@ -5642,7 +5752,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:PATCH:'/collections/:id':112",
+      "id": "media.js:router:PATCH:'/collections/:id':113",
       "module": "media.js",
       "router": "router",
       "method": "PATCH",
@@ -5656,7 +5766,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/collections/:id/items':113",
+      "id": "media.js:router:POST:'/collections/:id/items':114",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5670,7 +5780,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:PATCH:'/collections/:id/items/:itemId':114",
+      "id": "media.js:router:PATCH:'/collections/:id/items/:itemId':115",
       "module": "media.js",
       "router": "router",
       "method": "PATCH",
@@ -5684,7 +5794,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:DELETE:'/collections/:id/items/:itemId':115",
+      "id": "media.js:router:DELETE:'/collections/:id/items/:itemId':116",
       "module": "media.js",
       "router": "router",
       "method": "DELETE",
@@ -5698,7 +5808,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/:id/convert-to-collection':116",
+      "id": "media.js:router:POST:'/:id/convert-to-collection':117",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5712,7 +5822,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/collections/:id/convert-to-individual':117",
+      "id": "media.js:router:POST:'/collections/:id/convert-to-individual':118",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5726,7 +5836,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/':118",
+      "id": "media.js:router:POST:'/':119",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5740,7 +5850,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:PATCH:'/:id':119",
+      "id": "media.js:router:PATCH:'/:id':120",
       "module": "media.js",
       "router": "router",
       "method": "PATCH",
@@ -5754,7 +5864,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:POST:'/bulk-delete':120",
+      "id": "media.js:router:POST:'/bulk-delete':121",
       "module": "media.js",
       "router": "router",
       "method": "POST",
@@ -5768,7 +5878,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:DELETE:'/:id':121",
+      "id": "media.js:router:DELETE:'/:id':122",
       "module": "media.js",
       "router": "router",
       "method": "DELETE",
@@ -5782,7 +5892,7 @@
       "locality": "core_local"
     },
     {
-      "id": "media.js:router:GET:'/:id/editions':122",
+      "id": "media.js:router:GET:'/:id/editions':123",
       "module": "media.js",
       "router": "router",
       "method": "GET",

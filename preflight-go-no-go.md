@@ -1,16 +1,16 @@
 # Local Release Go/No-Go Preflight
 
-- Version: `3.32.5`
-- Generated: `2026-11-30T07:41:50.681Z`
+- Version: `3.32.6`
+- Generated: `2026-11-30T17:33:06.247Z`
 - Base URL: `http://localhost:3201`
 
 ## Gate Results
 
-- Version metadata sync: PASS — all manifests aligned on 3.32.5
-- Release note presence: PASS — docs/releases/v3.32.5.md
+- Version metadata sync: PASS — all manifests aligned on 3.32.6
+- Release note presence: PASS — docs/releases/v3.32.6.md
 - Backend dependency audit: PASS — low=0 moderate=0 high=0 critical=0
 - Frontend dependency audit: PASS — low=0 moderate=0 high=0 critical=0
-- Migration authority and rehearsal evidence: PASS — migration chain certified as fresh-install and restored-runtime authority through 159
+- Migration authority and rehearsal evidence: FAIL — fresh-install or restored-runtime authority evidence is missing, stale, failed, or drifted
 - Identity upgrade certification evidence: PASS — passed for migration chain through 159
 - Saved-view RLS certification evidence: PASS — passed 17 live isolation and restore checks
 - External identity registry certification evidence: PASS — passed 21 UUID, scope, lifecycle, and RLS checks through migration 159
@@ -37,7 +37,7 @@
 
 ## Release Note
 
-- `docs/releases/v3.32.5.md`: present
+- `docs/releases/v3.32.6.md`: present
 - Security triage markers: present
 
 ## Blocking Criteria

@@ -64,6 +64,7 @@ function main() {
     '/api/media/import-staging/{id}/rows/{rowId}': ['patch'],
     '/api/media/import-staging/{id}/mapping': ['patch'],
     '/api/media/import-staging/{id}/refresh-matches': ['post'],
+    '/api/media/import-staging/{id}/apply': ['post'],
     '/api/media/import-plex': ['post'],
     '/api/media/sync-jobs': ['get'],
     '/api/media/sync-jobs/{id}': ['get'],

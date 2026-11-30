@@ -1,0 +1,26 @@
+{
+  "contract": "File Import applies only explicitly reviewed staged rows, preserves independent outcomes, and exposes safe failed-row retry plus durable history without claiming canonical rollback.",
+  "targetViewports": ["1440x900", "390x844"],
+  "accessibility": {
+    "status": "pass",
+    "evidence": "The rendered workflow uses semantic headings, a native review table, labeled inclusion and target controls, explicit Apply status text, and named Apply, retry, refresh, and cancellation controls. Browser coverage uses accessible names for the complete workflow."
+  },
+  "responsive": {
+    "status": "pass",
+    "evidence": "Desktop and mobile captures preserve destination context, row status, Apply controls, and durable outcome history. Detailed review data remains contained by the table scroller on the mobile viewport."
+  },
+  "contentStates": {
+    "loading": { "status": "pass", "evidence": "Apply, retry, refresh, save, and cancellation actions expose disabled progress labels while requests are active." },
+    "empty": { "status": "pass", "evidence": "The existing staged-history empty state remains explicit before any file is staged." },
+    "error": { "status": "pass", "evidence": "Each failed row displays only its bounded safe reason and stays available for correction and retry; request failures also use the existing result region and toast path." },
+    "partial": { "status": "pass", "evidence": "A live two-row request committed one successful row, retained one failed row, and then completed after retrying only the failed row." },
+    "success": { "status": "pass", "evidence": "The live browser workflow edited and applied a row, showed its affected library record in Apply history, and replayed the same request idempotently without creating a duplicate." },
+    "permission": { "status": "pass", "evidence": "Exact-library RLS smoke proves authorized Apply-run and outcome visibility plus sibling-workspace and unscoped denial, immutable ownership, target-deletion-safe history, and retained history after staging cancellation." }
+  },
+  "renderedEvidence": [
+    { "viewport": "1440x900", "artifact": "staged-preview-desktop-1440x900.png", "observation": "Desktop shows editable row review, mapping revision, explicit selection, and the Apply boundary before canonical mutation." },
+    { "viewport": "390x844", "artifact": "staged-preview-mobile-390x844.png", "observation": "Mobile keeps row review and Apply controls readable without moving the Import shell or widening the page." },
+    { "viewport": "1440x900", "artifact": "apply-history-desktop-1440x900.png", "observation": "Desktop shows completed row state, bounded run totals, the per-row outcome, and the affected library record reference." },
+    { "viewport": "390x844", "artifact": "apply-history-mobile-390x844.png", "observation": "Mobile retains the completed Apply summary and per-row history directly beneath the review table." }
+  ]
+}

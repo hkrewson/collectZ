@@ -74,6 +74,7 @@ const { searchComicsByTitle, fetchMetronCollectionIssues, fetchMetronIssueDetail
 const { parseCsvText } = require('../services/csv');
 const { prepareStaging, safeFilename, normalizeRow, validateNormalized } = require('../services/importStaging');
 const { buildStagedMatchSnapshot, candidateKeys } = require('../services/importStagingReview');
+const { buildStagedImportItem, ensureStagedNativeTargets, findSelectedCandidate, plannedActionFromKey, safeApplyFailure } = require('../services/importStagingApply');
 const { fetchCwaOpdsItems } = require('../services/cwa');
 const {
   buildBookOrbitEndpoint,
@@ -1214,7 +1215,13 @@ async function loadScopedDuplicateDiscoveryCandidates({ scopeContext = null, lim
     (await loadScopedManualMergeRecommendations({ scopeContext, limit: 500, mediaType: normalizedMediaType, db })).items.map((item) => item.pair_key).filter(Boolean)
   );
   const comicCandidatePairs = new Set();
-  const comicDuplicateGroups = await loadScopedComicDuplicateCandidates({ scopeContext, limit: 500, search: '', mediaType: normalizedMediaType, db });
+  const comicDuplicateGroups = await loadScopedComicDuplicateCandidates({
+    scopeContext,
+    limit: 500,
+    search: '',
+    mediaType: normalizedMediaType,
+    db
+  });
   for (const group of comicDuplicateGroups.items || []) {
     for (const duplicate of group.duplicates || []) {
       const pairKey = buildRecommendationPairKey(group?.canonical?.id, duplicate?.id);
@@ -4597,7 +4604,8 @@ async function upsertImportedMedia({
   authoritativeProviderMode = false,
   authoritativeProviderConnectionId = null,
   preferredMediaId = null,
-  preferredMatchedBy = null
+  preferredMatchedBy = null,
+  forceCreate = false
 }) {
   const title = String(item.title || '').trim();
   if (!title) {
@@ -4624,7 +4632,7 @@ async function upsertImportedMedia({
     let identifierConflict = false;
     let normalizationReviewCandidates = [];
     let normalizationIdentity = null;
-    let forceDistinctCanonical = false;
+    let forceDistinctCanonical = Boolean(forceCreate);
 
     const preferredId = Number(preferredMediaId);
     if (Number.isInteger(preferredId) && preferredId > 0) {
@@ -4654,7 +4662,7 @@ async function upsertImportedMedia({
       mediaType: normalizedMediaType,
       importSource
     });
-    for (const identifierType of identifierPriority) {
+    for (const identifierType of forceDistinctCanonical ? [] : identifierPriority) {
       if (existingRow) break;
       let identifierValue = '';
       if (identifierType === 'isbn') identifierValue = resolvedIdentifiers.isbn;
@@ -4915,7 +4923,12 @@ async function upsertImportedMedia({
         );
       }
       const refreshed = await client.query('SELECT id, genre, director, cast_members AS cast FROM media WHERE id = $1', [existingRow.id]);
-      const updatedRow = refreshed.rows[0] || { id: existingRow.id, genre: item.genre || null, director: item.director || null, cast: item.cast || null };
+      const updatedRow = refreshed.rows[0] || {
+        id: existingRow.id,
+        genre: item.genre || null,
+        director: item.director || null,
+        cast: item.cast || null
+      };
       await syncNormalizedMetadataForMedia({
         mediaId: updatedRow.id,
         genre: updatedRow.genre,
@@ -8041,7 +8054,14 @@ async function processPlexWebhookImportHintJob({ jobId = null, ratingKey = null,
       detail: error.message || processingLabel,
       autoProcessorTarget: target?.source || 'unresolved_scope'
     });
-    return { processed: true, ok: false, status: 'failed', ratingKey: normalizedRatingKey, error: error.message || processingLabel, job: failed };
+    return {
+      processed: true,
+      ok: false,
+      status: 'failed',
+      ratingKey: normalizedRatingKey,
+      error: error.message || processingLabel,
+      job: failed
+    };
   }
 }
 
@@ -14021,7 +14041,36 @@ function requireExactImportScope(scopeContext) {
   return { spaceId, libraryId };
 }
 
-function formatImportStagingBatch(row, rows = undefined) {
+function formatImportApplyRun(row, outcomes = []) {
+  return {
+    id: row.id,
+    idempotencyKey: row.idempotency_key,
+    mappingRevision: Number(row.mapping_revision),
+    status: row.status,
+    selectedCount: Number(row.selected_count),
+    createdCount: Number(row.created_count),
+    updatedCount: Number(row.updated_count),
+    linkedCount: Number(row.linked_count),
+    unchangedCount: Number(row.unchanged_count),
+    failedCount: Number(row.failed_count),
+    startedAt: row.started_at,
+    completedAt: row.completed_at,
+    outcomes: outcomes.map((outcome) => ({
+      id: outcome.id,
+      rowId: outcome.row_id,
+      rowNumber: Number(outcome.row_number),
+      selectedCandidateKey: outcome.selected_candidate_key,
+      plannedAction: outcome.planned_action,
+      outcome: outcome.outcome,
+      mediaId: outcome.media_id ? Number(outcome.media_id) : null,
+      errorCode: outcome.error_code,
+      errorMessage: outcome.error_message,
+      createdAt: outcome.created_at
+    }))
+  };
+}
+
+function formatImportStagingBatch(row, rows = undefined, applyRuns = undefined) {
   const result = {
     id: row.id,
     preset: row.source_preset,
@@ -14038,6 +14087,9 @@ function formatImportStagingBatch(row, rows = undefined) {
     rowCount: Number(row.row_count || 0),
     validRowCount: Number(row.valid_row_count || 0),
     invalidRowCount: Number(row.invalid_row_count || 0),
+    appliedRowCount: Number(row.applied_row_count || 0),
+    failedRowCount: Number(row.failed_row_count || 0),
+    lastAppliedAt: row.last_applied_at,
     expiresAt: row.expires_at,
     cancelledAt: row.cancelled_at,
     expiredAt: row.expired_at,
@@ -14058,18 +14110,29 @@ function formatImportStagingBatch(row, rows = undefined) {
     match: entry.current_match || entry.match_snapshot || {},
     matchStale: Boolean(entry.match_stale),
     matchEvaluatedAt: entry.match_evaluated_at,
-    reviewedAt: entry.reviewed_at
+      reviewedAt: entry.reviewed_at,
+      applyStatus: entry.apply_status || 'pending',
+      applyAttemptCount: Number(entry.apply_attempt_count || 0),
+      appliedMediaId: entry.applied_media_id ? Number(entry.applied_media_id) : null,
+      appliedAt: entry.applied_at,
+      lastApplyErrorCode: entry.last_apply_error_code,
+      lastApplyErrorMessage: entry.last_apply_error_message
   }));
     result.includedRowCount = result.rows.filter((entry) => entry.included).length;
     result.staleRowCount = result.rows.filter((entry) => entry.matchStale).length;
     result.unresolvedRowCount = result.rows.filter((entry) => entry.included && !entry.selectedCandidateKey).length;
   }
+  if (applyRuns) result.applyRuns = applyRuns;
   return result;
 }
 
 async function evaluateImportStagingRows(client, rows, { persist = false, reviewerId = null } = {}) {
   const evaluated = [];
   for (const row of rows) {
+    if (row.apply_status === 'applied') {
+      evaluated.push({ ...row, current_match: row.match_snapshot || {}, match_stale: false });
+      continue;
+    }
     const current = await buildStagedMatchSnapshot(client, row.normalized_data);
     const stale = !row.match_snapshot_hash || row.match_snapshot_hash !== current.planHash;
     if (persist) {
@@ -14091,6 +14154,30 @@ async function evaluateImportStagingRows(client, rows, { persist = false, review
     }
   }
   return evaluated;
+}
+
+async function loadImportApplyRuns(client, batchId, limit = 10) {
+  const runs = await client.query(
+    `
+    SELECT * FROM import_staging_apply_runs
+     WHERE batch_id=$1
+     ORDER BY started_at DESC
+     LIMIT $2`,
+    [batchId, limit]
+  );
+  if (!runs.rowCount) return [];
+  const outcomes = await client.query(
+    `
+    SELECT * FROM import_staging_apply_outcomes
+     WHERE run_id=ANY($1::uuid[])
+     ORDER BY created_at,row_number`,
+    [runs.rows.map((row) => row.id)]
+  );
+  const byRun = new Map();
+  for (const outcome of outcomes.rows) {
+    byRun.set(outcome.run_id, [...(byRun.get(outcome.run_id) || []), outcome]);
+  }
+  return runs.rows.map((run) => formatImportApplyRun(run, byRun.get(run.id) || []));
 }
 
 function validateStagingMapping(headers, mapping) {
@@ -14203,7 +14290,8 @@ router.get('/import-staging/:id', asyncHandler(async (req, res) => {
       'SELECT * FROM import_staging_rows WHERE batch_id = $1 ORDER BY row_number LIMIT 500', [req.params.id]
     );
     const reviewedRows = await evaluateImportStagingRows(client, stagedRows.rows);
-    return formatImportStagingBatch(found.rows[0], reviewedRows);
+    const applyRuns = await loadImportApplyRuns(client, req.params.id);
+    return formatImportStagingBatch(found.rows[0], reviewedRows, applyRuns);
   });
   if (!batch) return res.status(404).json({ error: 'Staged import not found' });
   res.json({ batch });
@@ -14222,6 +14310,7 @@ router.patch('/import-staging/:id/rows/:rowId', asyncHandler(async (req, res) =>
     if (Number(batch.rows[0].mapping_revision) !== expectedMappingRevision) return { conflict: 'mapping' };
     const found = await client.query('SELECT * FROM import_staging_rows WHERE id = $1 AND batch_id = $2 FOR UPDATE', [req.params.rowId, req.params.id]);
     if (!found.rowCount) return { missing: true };
+    if (found.rows[0].apply_status === 'applied') return { applied: true };
     if (Number(found.rows[0].row_revision) !== expectedRowRevision) return { conflict: 'row' };
     const validated = validateNormalized(req.body?.proposed || found.rows[0].normalized_data);
     const match = await buildStagedMatchSnapshot(client, validated.normalizedData);
@@ -14235,7 +14324,8 @@ router.patch('/import-staging/:id/rows/:rowId', asyncHandler(async (req, res) =>
          SET normalized_data = $3::jsonb, validation_errors = $4::jsonb, validation_warnings = $5::jsonb,
              status = $6, included = $7, selected_candidate_key = $8,
              match_snapshot = $9::jsonb, match_snapshot_hash = $10, match_evaluated_at = CURRENT_TIMESTAMP,
-             row_revision = row_revision + 1, reviewed_by = $11, reviewed_at = CURRENT_TIMESTAMP
+             row_revision = row_revision + 1, reviewed_by = $11, reviewed_at = CURRENT_TIMESTAMP,
+             apply_status = 'pending', last_apply_error_code = NULL, last_apply_error_message = NULL
        WHERE id = $1 AND batch_id = $2
        RETURNING *
     `, [req.params.rowId, req.params.id, JSON.stringify(validated.normalizedData), JSON.stringify(validated.errors),
@@ -14243,6 +14333,7 @@ router.patch('/import-staging/:id/rows/:rowId', asyncHandler(async (req, res) =>
     return { row: { ...updated.rows[0], current_match: match, match_stale: false }, mappingRevision: expectedMappingRevision };
   });
   if (result.missing) return res.status(404).json({ error: 'Ready staged row not found' });
+  if (result.applied) return res.status(409).json({ error: 'Applied rows are immutable; review the import history instead' });
   if (result.conflict) return res.status(409).json({ error: `Staged ${result.conflict} revision changed; reload before saving` });
   if (result.invalidCandidate) return res.status(409).json({ error: 'Selected match is no longer a current candidate; refresh matching' });
   res.json({ ok: true, mappingRevision: result.mappingRevision, row: formatImportStagingBatch({ library_id: scope.libraryId }, [result.row]).rows[0] });
@@ -14258,6 +14349,7 @@ router.patch('/import-staging/:id/mapping', asyncHandler(async (req, res) => {
       WHERE b.id = $1 AND b.status = 'ready' FOR UPDATE OF b`, [req.params.id]);
     if (!found.rowCount) return { missing: true };
     if (Number(found.rows[0].mapping_revision) !== expectedMappingRevision) return { conflict: true };
+    if (Number(found.rows[0].applied_row_count || 0) > 0) return { locked: true };
     let mapping;
     try { mapping = validateStagingMapping(found.rows[0].source_headers, req.body?.mapping); }
     catch (error) { return { validationError: error.message }; }
@@ -14283,24 +14375,306 @@ router.patch('/import-staging/:id/mapping', asyncHandler(async (req, res) => {
   });
   if (result.missing) return res.status(404).json({ error: 'Ready staged import not found' });
   if (result.conflict) return res.status(409).json({ error: 'Staged mapping revision changed; reload before saving' });
+  if (result.locked) return res.status(409).json({ error: 'Column mapping is locked after the first successful Apply' });
   if (result.validationError) return res.status(400).json({ error: result.validationError });
   res.json({ ok: true, batch: result.batch });
 }));
 
-router.post('/import-staging/:id/refresh-matches', asyncHandler(async (req, res) => {
-  const scope = requireExactImportScope(resolveScopeContext(req));
-  const batch = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
-    const found = await client.query(`SELECT b.*, l.name AS library_name
+router.post(
+  '/import-staging/:id/refresh-matches',
+  asyncHandler(async (req, res) => {
+    const scope = requireExactImportScope(resolveScopeContext(req));
+    const batch = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
+      const found = await client.query(
+        `SELECT b.*, l.name AS library_name
       FROM import_staging_batches b JOIN libraries l ON l.id=b.library_id AND l.space_id=b.space_id
-      WHERE b.id=$1 AND b.status='ready'`, [req.params.id]);
-    if (!found.rowCount) return null;
-    const rows = await client.query('SELECT * FROM import_staging_rows WHERE batch_id=$1 ORDER BY row_number LIMIT 500', [req.params.id]);
-    const refreshed = await evaluateImportStagingRows(client, rows.rows, { persist: true, reviewerId: req.user.id });
-    return formatImportStagingBatch(found.rows[0], refreshed);
+      WHERE b.id=$1 AND b.status='ready'`,
+        [req.params.id]
+      );
+      if (!found.rowCount) return null;
+      const rows = await client.query(
+        `SELECT * FROM import_staging_rows
+      WHERE batch_id=$1 AND apply_status<>'applied' ORDER BY row_number LIMIT 500`,
+        [req.params.id]
+      );
+      await evaluateImportStagingRows(client, rows.rows, { persist: true, reviewerId: req.user.id });
+      const currentRows = await client.query('SELECT * FROM import_staging_rows WHERE batch_id=$1 ORDER BY row_number LIMIT 500', [req.params.id]);
+      return formatImportStagingBatch(found.rows[0], currentRows.rows);
+    });
+    if (!batch) return res.status(404).json({ error: 'Ready staged import not found' });
+    res.json({ ok: true, batch });
+  })
+);
+
+async function recordStagedApplyFailure({ scope, actorId, batchId, runId, rowInput, rowNumber, selectedCandidateKey, error }) {
+  const failure = safeApplyFailure(error);
+  return withAuthorizedScopeTransaction(pool, scope, actorId, async (client) => {
+    const existing = await client.query('SELECT * FROM import_staging_apply_outcomes WHERE run_id=$1 AND row_id=$2', [runId, rowInput.id]);
+    if (existing.rowCount) return existing.rows[0];
+    const row = await client.query('SELECT * FROM import_staging_rows WHERE id=$1 AND batch_id=$2 FOR UPDATE', [rowInput.id, batchId]);
+    if (row.rows[0]?.apply_status === 'applied') {
+      const unchanged = await client.query(
+        `
+        INSERT INTO import_staging_apply_outcomes
+          (run_id,batch_id,row_id,space_id,library_id,row_number,selected_candidate_key,
+           planned_action,outcome,media_id,review_snapshot_hash)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'unchanged',$9,$10)
+        RETURNING *`,
+        [runId, batchId, rowInput.id, scope.spaceId, scope.libraryId, row.rows[0].row_number, row.rows[0].selected_candidate_key, plannedActionFromKey(row.rows[0].selected_candidate_key), row.rows[0].applied_media_id, row.rows[0].match_snapshot_hash]
+      );
+      return unchanged.rows[0];
+    }
+    if (row.rowCount) {
+      await client.query(
+        `
+        UPDATE import_staging_rows
+           SET apply_status='failed',apply_attempt_count=apply_attempt_count+1,
+               last_apply_error_code=$3,last_apply_error_message=$4
+         WHERE id=$1 AND batch_id=$2`,
+        [rowInput.id, batchId, failure.code, failure.message]
+      );
+    }
+    const outcome = await client.query(
+      `
+      INSERT INTO import_staging_apply_outcomes
+        (run_id,batch_id,row_id,space_id,library_id,row_number,selected_candidate_key,
+         planned_action,outcome,error_code,error_message,review_snapshot_hash)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'failed',$9,$10,$11)
+      RETURNING *`,
+      [runId, batchId, row.rowCount ? rowInput.id : null, scope.spaceId, scope.libraryId, row.rows[0]?.row_number || rowNumber, row.rows[0]?.selected_candidate_key || selectedCandidateKey || null, plannedActionFromKey(row.rows[0]?.selected_candidate_key || selectedCandidateKey), failure.code, failure.message, row.rows[0]?.match_snapshot_hash || null]
+    );
+    return outcome.rows[0];
   });
-  if (!batch) return res.status(404).json({ error: 'Ready staged import not found' });
-  res.json({ ok: true, batch });
-}));
+}
+
+router.post(
+  '/import-staging/:id/apply',
+  asyncHandler(async (req, res) => {
+    const scope = requireExactImportScope(resolveScopeContext(req));
+    const idempotencyKey = String(req.body?.idempotencyKey || '')
+      .trim()
+      .toLowerCase();
+    const expectedMappingRevision = Number(req.body?.expectedMappingRevision);
+    const requestedRows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(idempotencyKey)) {
+      return res.status(400).json({ error: 'A valid Apply idempotency key is required' });
+    }
+    if (!Number.isInteger(expectedMappingRevision)) {
+      return res.status(400).json({ error: 'Expected mapping revision is required' });
+    }
+    if (!requestedRows.length || requestedRows.length > 200) {
+      return res.status(400).json({ error: 'Choose between 1 and 200 reviewed rows to Apply' });
+    }
+    const normalizedRows = requestedRows.map((row) => ({
+      id: String(row?.id || ''),
+      expectedRowRevision: Number(row?.expectedRowRevision)
+    }));
+    if (new Set(normalizedRows.map((row) => row.id)).size !== normalizedRows.length || normalizedRows.some((row) => !/^[0-9a-f-]{36}$/i.test(row.id) || !Number.isInteger(row.expectedRowRevision))) {
+      return res.status(400).json({ error: 'Every selected row requires a unique id and expected revision' });
+    }
+    const requestHash = crypto
+      .createHash('sha256')
+      .update(
+        JSON.stringify({
+          mappingRevision: expectedMappingRevision,
+          rows: [...normalizedRows].sort((a, b) => a.id.localeCompare(b.id))
+        })
+      )
+      .digest('hex');
+
+    const start = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
+      const previous = await client.query('SELECT * FROM import_staging_apply_runs WHERE batch_id=$1 AND idempotency_key=$2', [req.params.id, idempotencyKey]);
+      if (previous.rowCount) {
+        if (previous.rows[0].request_hash !== requestHash) return { idempotencyConflict: true };
+        const outcomes = await client.query('SELECT * FROM import_staging_apply_outcomes WHERE run_id=$1 ORDER BY row_number', [previous.rows[0].id]);
+        if (previous.rows[0].status !== 'running') {
+          return { replay: formatImportApplyRun(previous.rows[0], outcomes.rows) };
+        }
+      }
+      const batch = await client.query("SELECT * FROM import_staging_batches WHERE id=$1 AND status='ready' FOR UPDATE", [req.params.id]);
+      if (!batch.rowCount) return { missing: true };
+      if (Number(batch.rows[0].mapping_revision) !== expectedMappingRevision) return { mappingConflict: true };
+      const rows = await client.query('SELECT * FROM import_staging_rows WHERE batch_id=$1 AND id=ANY($2::uuid[]) ORDER BY row_number', [req.params.id, normalizedRows.map((row) => row.id)]);
+      if (rows.rowCount !== normalizedRows.length) return { rowsMissing: true };
+      const run =
+        previous.rows[0] ||
+        (
+          await client.query(
+            `
+      INSERT INTO import_staging_apply_runs
+        (batch_id,space_id,library_id,actor_user_id,idempotency_key,request_hash,mapping_revision,selected_count)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+      RETURNING *`,
+            [req.params.id, scope.spaceId, scope.libraryId, req.user.id, idempotencyKey, requestHash, expectedMappingRevision, normalizedRows.length]
+          )
+        ).rows[0];
+      return { run, batch: batch.rows[0], rows: rows.rows };
+    });
+    if (start.idempotencyConflict) return res.status(409).json({ error: 'This idempotency key belongs to a different Apply request' });
+    if (start.missing) return res.status(404).json({ error: 'Ready staged import not found' });
+    if (start.mappingConflict) return res.status(409).json({ error: 'Staged mapping revision changed; reload before Apply' });
+    if (start.rowsMissing) return res.status(409).json({ error: 'One or more selected rows are no longer available' });
+    if (start.replay) return res.json({ ok: true, replayed: true, run: start.replay });
+
+    const inputById = new Map(normalizedRows.map((row) => [row.id, row]));
+    for (const initialRow of start.rows) {
+      const rowInput = inputById.get(initialRow.id);
+      try {
+        const applied = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
+          const prior = await client.query('SELECT * FROM import_staging_apply_outcomes WHERE run_id=$1 AND row_id=$2', [start.run.id, rowInput.id]);
+          if (prior.rowCount) return prior.rows[0];
+          const batch = await client.query("SELECT * FROM import_staging_batches WHERE id=$1 AND status='ready' FOR UPDATE", [req.params.id]);
+          if (!batch.rowCount || Number(batch.rows[0].mapping_revision) !== expectedMappingRevision) {
+            throw Object.assign(new Error('The batch mapping changed before this row could Apply.'), { code: 'STALE_TARGET' });
+          }
+          const found = await client.query('SELECT * FROM import_staging_rows WHERE id=$1 AND batch_id=$2 FOR UPDATE', [rowInput.id, req.params.id]);
+          const row = found.rows[0];
+          if (!row) throw Object.assign(new Error('The staged row is no longer available.'), { code: 'STALE_TARGET' });
+          if (row.apply_status === 'applied') {
+            return (
+              await client.query(
+                `
+            INSERT INTO import_staging_apply_outcomes
+              (run_id,batch_id,row_id,space_id,library_id,row_number,selected_candidate_key,
+               planned_action,outcome,media_id,review_snapshot_hash)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'unchanged',$9,$10)
+            RETURNING *`,
+                [start.run.id, req.params.id, row.id, scope.spaceId, scope.libraryId, row.row_number, row.selected_candidate_key, plannedActionFromKey(row.selected_candidate_key), row.applied_media_id, row.match_snapshot_hash]
+              )
+            ).rows[0];
+          }
+          if (Number(row.row_revision) !== rowInput.expectedRowRevision) {
+            throw Object.assign(new Error('The row review changed before Apply.'), { code: 'STALE_TARGET' });
+          }
+          if (!row.included || row.status !== 'valid' || !row.selected_candidate_key) {
+            throw Object.assign(new Error('The row is not ready to Apply.'), { code: 'TARGET_CONFLICT' });
+          }
+          const currentMatch = await buildStagedMatchSnapshot(client, row.normalized_data);
+          if (!row.match_snapshot_hash || row.match_snapshot_hash !== currentMatch.planHash) {
+            throw Object.assign(new Error('The row match evidence is stale.'), { code: 'STALE_TARGET' });
+          }
+          const selected = findSelectedCandidate(currentMatch, row.selected_candidate_key);
+          if (!selected) throw Object.assign(new Error('The selected target is no longer available.'), { code: 'STALE_TARGET' });
+          const item = buildStagedImportItem(row.normalized_data, scope);
+          const imported = await upsertImportedMedia({
+            userId: req.user.id,
+            item,
+            importSource: `csv_${start.batch.source_preset}`,
+            scopeContext: scope,
+            identifiers: {
+              isbn: row.normalized_data?.identifiers?.isbn,
+              eanUpc: row.normalized_data?.identifiers?.upc,
+              asin: row.normalized_data?.identifiers?.asin
+            },
+            client,
+            preferredMediaId: selected.mediaId,
+            preferredMatchedBy: `staged_${selected.targetKind}`,
+            forceCreate: selected.targetKind === 'create'
+          });
+          if (!imported?.mediaId) throw new Error('The canonical record was not created or linked.');
+          await ensureStagedNativeTargets(client, {
+            scope,
+            actorUserId: req.user.id,
+            batchId: req.params.id,
+            rowId: row.id,
+            mediaId: imported.mediaId,
+            normalized: row.normalized_data,
+            selected
+          });
+          const outcomeName = selected.targetKind === 'create'
+            ? (imported.type === 'created' ? 'created' : 'unchanged')
+            : (imported.type === 'updated' ? 'updated' : 'linked');
+          await client.query(
+            `
+          UPDATE import_staging_rows
+             SET apply_status='applied',apply_attempt_count=apply_attempt_count+1,
+                 applied_media_id=$3,applied_by=$4,applied_at=CURRENT_TIMESTAMP,
+                 last_apply_error_code=NULL,last_apply_error_message=NULL
+           WHERE id=$1 AND batch_id=$2`,
+            [row.id, req.params.id, imported.mediaId, req.user.id]
+          );
+          return (
+            await client.query(
+              `
+          INSERT INTO import_staging_apply_outcomes
+            (run_id,batch_id,row_id,space_id,library_id,row_number,selected_candidate_key,
+             planned_action,outcome,media_id,review_snapshot_hash)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+          RETURNING *`,
+              [start.run.id, req.params.id, row.id, scope.spaceId, scope.libraryId, row.row_number, row.selected_candidate_key, selected.plannedAction, outcomeName, imported.mediaId, row.match_snapshot_hash]
+            )
+          ).rows[0];
+        });
+        if (!applied) throw new Error('The row Apply outcome was not recorded.');
+      } catch (error) {
+        await recordStagedApplyFailure({
+          scope,
+          actorId: req.user.id,
+          batchId: req.params.id,
+          runId: start.run.id,
+          rowInput,
+          rowNumber: initialRow.row_number,
+          selectedCandidateKey: initialRow.selected_candidate_key,
+          error
+        });
+      }
+    }
+
+    const completed = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
+      const counts = await client.query(
+        `
+      SELECT outcome,count(*)::int AS count
+        FROM import_staging_apply_outcomes WHERE run_id=$1 GROUP BY outcome`,
+        [start.run.id]
+      );
+      const byOutcome = Object.fromEntries(counts.rows.map((row) => [row.outcome, Number(row.count)]));
+      const failed = byOutcome.failed || 0;
+      const run =
+        (
+          await client.query(
+            `
+      UPDATE import_staging_apply_runs SET
+        status=$2,created_count=$3,updated_count=$4,linked_count=$5,
+        unchanged_count=$6,failed_count=$7,completed_at=CURRENT_TIMESTAMP
+      WHERE id=$1 AND status='running' RETURNING *`,
+            [start.run.id, failed ? 'completed_with_failures' : 'completed', byOutcome.created || 0, byOutcome.updated || 0, byOutcome.linked || 0, byOutcome.unchanged || 0, failed]
+          )
+        ).rows[0] || (await client.query('SELECT * FROM import_staging_apply_runs WHERE id=$1', [start.run.id])).rows[0];
+      const rowCounts = (
+        await client.query(
+          `
+      SELECT count(*) FILTER (WHERE apply_status='applied')::int AS applied,
+             count(*) FILTER (WHERE apply_status='failed')::int AS failed,
+             count(*) FILTER (WHERE apply_status<>'applied')::int AS remaining
+        FROM import_staging_rows WHERE batch_id=$1`,
+          [req.params.id]
+        )
+      ).rows[0];
+      await client.query(
+        `
+      UPDATE import_staging_batches SET
+        applied_row_count=$2,failed_row_count=$3,last_applied_at=CURRENT_TIMESTAMP,
+        status=CASE WHEN $4=0 THEN 'completed' ELSE 'ready' END
+      WHERE id=$1`,
+        [req.params.id, rowCounts.applied, rowCounts.failed, rowCounts.remaining]
+      );
+      const outcomes = await client.query('SELECT * FROM import_staging_apply_outcomes WHERE run_id=$1 ORDER BY row_number', [start.run.id]);
+      return formatImportApplyRun(run, outcomes.rows);
+    });
+    await logActivity(req, 'media.import.staging.applied', 'import_staging_batch', null, {
+      batchId: req.params.id,
+      runId: completed.id,
+      selected: completed.selectedCount,
+      created: completed.createdCount,
+      updated: completed.updatedCount,
+      linked: completed.linkedCount,
+      unchanged: completed.unchangedCount,
+      failed: completed.failedCount
+    });
+    res.status(completed.failedCount ? 207 : 200).json({ ok: completed.failedCount === 0, replayed: false, run: completed });
+  })
+);
+
 
 router.delete('/import-staging/:id', asyncHandler(async (req, res) => {
   const scope = requireExactImportScope(resolveScopeContext(req));
