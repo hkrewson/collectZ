@@ -4,7 +4,74 @@ This roadmap converts product direction into implementation milestones with acce
 
 Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file stays focused on numbered milestones and the work that has already been selected for release planning.
 
-The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, and staged row-level security milestones, the `3.29.0` through `3.29.12` reliability and provider-observation milestones, and `3.30.0` BookOrbit edition provenance are complete and hosted-certified. `3.31.0` begins the broader Work/Edition/Owned Copy program, `3.31.1` establishes authenticated collection traversal and batch receipts, `3.31.2` makes those receipts reviewable and actionable with exact-product edition enrichment, `3.31.3` makes partial enrichment honest and recoverable, `3.31.4` closes deterministic format parsing and extension-worker traversal gaps found by live collection intake, `3.31.5` keeps traversal and incremental review lifecycle boundaries honest, `3.31.6` promotes reviewed identifiers onto their correct Work or Edition, `3.31.7` promotes reliable reviewed Blu-ray release facts into native Edition readback, `3.31.8` hardens workspace integration diagnostics and password confirmation, `3.31.9` makes captured Edition price evidence reviewable while automatically requesting configured market enrichment after Apply, `3.31.10` maps provider collection states without conflating acquisition intent, watched state, and ownership, and `3.31.11` makes the browser companion installable, detectable, and update-aware from CollectZ. `3.32.0` begins the Import Workspace program with a shared route-aware shell and completes discovery of the published Browser Companion. `3.32.1` adds explainable Overview and source-health readback from existing scoped evidence without introducing new schedulers or mutations. `3.32.2` consolidates Connected Sources into role-aware operational readback while keeping configuration and provider-specific actions in their owning workflows. `3.32.3` consolidates the existing CollectZ, Calibre, and Delicious Library CSV paths behind one preset-driven file-import surface without changing parser or mutation behavior. `3.32.4` adds a durable, exact-library staging boundary with schema detection and normalized preview before any canonical mutation. `3.32.5` adds explainable matching, editable staged rows and mappings, explicit inclusion, and stale-review detection while still stopping before Apply. `3.32.6` adds idempotent selected-row Apply, independent outcomes, failed-row recovery, and durable import history.
+The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, and staged row-level security milestones, the `3.29.0` through `3.29.12` reliability and provider-observation milestones, and `3.30.0` BookOrbit edition provenance are complete and hosted-certified. `3.31.0` begins the broader Work/Edition/Owned Copy program, `3.31.1` establishes authenticated collection traversal and batch receipts, `3.31.2` makes those receipts reviewable and actionable with exact-product edition enrichment, `3.31.3` makes partial enrichment honest and recoverable, `3.31.4` closes deterministic format parsing and extension-worker traversal gaps found by live collection intake, `3.31.5` keeps traversal and incremental review lifecycle boundaries honest, `3.31.6` promotes reviewed identifiers onto their correct Work or Edition, `3.31.7` promotes reliable reviewed Blu-ray release facts into native Edition readback, `3.31.8` hardens workspace integration diagnostics and password confirmation, `3.31.9` makes captured Edition price evidence reviewable while automatically requesting configured market enrichment after Apply, `3.31.10` maps provider collection states without conflating acquisition intent, watched state, and ownership, and `3.31.11` makes the browser companion installable, detectable, and update-aware from CollectZ. `3.32.0` begins the Import Workspace program with a shared route-aware shell and completes discovery of the published Browser Companion. `3.32.1` adds explainable Overview and source-health readback from existing scoped evidence without introducing new schedulers or mutations. `3.32.2` consolidates Connected Sources into role-aware operational readback while keeping configuration and provider-specific actions in their owning workflows. `3.32.3` consolidates the existing CollectZ, Calibre, and Delicious Library CSV paths behind one preset-driven file-import surface without changing parser or mutation behavior. `3.32.4` adds a durable, exact-library staging boundary with schema detection and normalized preview before any canonical mutation. `3.32.5` adds explainable matching, editable staged rows and mappings, explicit inclusion, and stale-review detection while still stopping before Apply. `3.32.6` adds idempotent selected-row Apply, independent outcomes, failed-row recovery, and durable import history. `3.33.0` begins the CollectZ MCP program with an authenticated, exact-library, read-only Streamable HTTP surface.
+
+---
+
+## 3.33.0 — Read-Only CollectZ MCP Foundation
+
+**Goal:** Let approved external assistants and automation clients discover and inspect CollectZ through a versioned MCP contract without browser cookies, mutation authority, raw database access, or cross-library leakage.
+**Status:** Complete locally; hosted certification is pending an authorized push.
+
+### Selected scope
+
+- Add a stateless Streamable HTTP MCP endpoint at `/api/mcp` using the maintained official TypeScript SDK and a fresh server instance per request.
+- Require a revocable personal access token or service-account key with the dedicated `mcp:read` scope; reject sessions, mobile tokens, missing/revoked credentials, disallowed service-account prefixes, untrusted browser origins, and ambiguous scopes.
+- Resolve the credential owner's active workspace and library server-side and retain existing membership plus database transaction-scope enforcement for every collection read.
+- Expose four bounded tools: connection/scope context, authorized library discovery, active-library search, and exact item detail with canonical Work/Edition/Owned Copy, identifiers, provider identities, and safe provenance summaries.
+- Publish protected-resource metadata, maintained OpenAPI behavior, client/setup guidance, bounded audit events, rate limiting, and MCP-specific metrics.
+- Prove the contract through both the official remote HTTP client and a raw automation request while exercising anonymous, insufficient-scope, revoked-token, active-library, sibling-library, identifier-tampering, and audit boundaries.
+
+### Explicit boundary
+
+- This milestone is read-only. It does not expose metadata proposals, review creation, Apply, merge, import execution, durable-job controls, schedules, credential administration, arbitrary HTTP, SQL, filesystem access, or an STDIO process.
+- A personal token's active library follows the credential owner's server-side active-library selection. The MCP client can discover other authorized libraries but cannot switch scope through tool arguments.
+- Tool output excludes provider credentials, raw provider payloads, encrypted configuration, internal filesystem/network details, and stack traces.
+
+### Acceptance criteria
+
+- MCP capability discovery returns only the four documented read-only tools with bounded schemas and read-only annotations.
+- Search and detail return canonical UUIDs plus relevant Work/Edition/Owned Copy, identifier, safe provider-identity, and provenance context only from the exact active library.
+- Anonymous, cookie-session, mobile-token, insufficient-scope, revoked-token, sibling-library, sibling-workspace, malformed-id, and disallowed Origin/Host requests fail safely without changing canonical data.
+- Every tool call records a bounded success/failure audit event and MCP metrics without arguments, titles, provider payloads, or credential values.
+- The OpenAPI contract, `docs/wiki/55-CollectZ-MCP-Server.md`, personal-access-token guidance, observability docs, release notes, and in-app release feed match the runtime contract.
+- Canonical-container unit, OpenAPI, MCP contract, RBAC, runtime, release, dependency, secret, image/SBOM, and Help > Releases gates are run or explicitly accounted for before closeout.
+
+### Checklist
+
+**Auth/API**
+
+- [x] Add `mcp:read` to personal and service-account credentials plus `/api/mcp` to the service-account prefix allowlist.
+- [x] Require bearer credentials and exact active scope; reject browser-cookie and mobile authorization.
+- [x] Publish RFC 9728 protected-resource metadata and safe `WWW-Authenticate` challenges.
+- [x] Validate Host/Origin, cap request bodies, rate limit the endpoint, and keep the transport stateless.
+
+**Tools/data**
+
+- [x] Add context, library discovery, active-library search, and exact item detail tools.
+- [x] Reuse the authorized transaction broker, library membership service, and Edition readback service.
+- [x] Return bounded canonical and provenance projections without raw provider facts or secrets.
+
+**Evidence/docs**
+
+- [x] Add official-client plus raw-request contract coverage and scope-tampering denial.
+- [x] Add bounded audit and Prometheus evidence.
+- [x] Synchronize OpenAPI, setup/security docs, release note/feed, and version metadata.
+- [x] Complete the executable local release checklist and running-stack readback; record hosted-only blockers explicitly.
+
+### 3.33.0 implementation and version closeout checkpoint
+
+- **Roadmap slice:** `3.33.0 — Read-Only CollectZ MCP Foundation` is complete locally at version `3.33.0`; hosted certification is pending an authorized push.
+- **Project docs/checklists used:** `AGENTS.md`; `docs/wiki/07-Release-Roadmap.md`; `docs/wiki/08-Backlog.md`; `docs/wiki/10-CI-CD-and-Registry-Deploy.md`; `docs/wiki/17-Release-Go-No-Go-Checklist.md`; `docs/wiki/25-Personal-Access-Tokens.md`; `docs/wiki/29-Metrics-and-Alerts.md`; `docs/wiki/48-Deployment-Environment-Reference.md`; `docs/wiki/50-Local-CI-CD-Release-Gate.md`; `docs/wiki/55-CollectZ-MCP-Server.md`; `docs/releases/v3.33.0.md`.
+- **Verified facts:** the public CollectZ origin now serves RFC 9728 protected-resource metadata and stateless Streamable HTTP at `/api/mcp`. Only a revocable personal token or service-account key with `mcp:read` can connect. The service-account path also requires `/api/mcp`; cookie sessions, mobile tokens, missing/revoked credentials, insufficient scopes, disallowed prefixes, and untrusted Host/Origin values fail safely. Capability discovery returns exactly four read-only tools. Collection reads use the credential owner's exact active library through the authorized transaction broker and return bounded canonical Work, reviewed Edition, Owned Copy, identifier, provider-identity, and provenance projections without raw provider payloads or credentials. Each tool call emits bounded audit and metrics evidence.
+- **Inference:** this read-only, closed-world contract is a sufficiently narrow foundation for approved assistant and automation clients. Proposal, reviewed Apply, and operational controls still require separate roadmap promotion and security review.
+- **Runtime verification used:** rebuilt and recreated only the canonical `collectz-private` Platform stack on port `3201`; the retained database remained current at migration `161`; backend and frontend report `3.33.0`; public health and protected-resource metadata passed through the frontend proxy; official SDK and raw automation contract calls passed; Platform runtime boundaries passed; Help > Releases serves `3.33.0` first.
+- **CI/checks run:** canonical-container backend suite (`397` assertions plus `64` maintained Node tests), OpenAPI, workspace ownership (`93` tables, `380` routes, `13` execution paths), MCP read contract, migration-chain fresh-install parity through `161`, runtime-role certification (`32/32`), full Core RBAC, Platform runtime boundary, Help > Releases, frontend unit/build/changed-file ESLint and Prettier, zero-finding backend/frontend production dependency audits, CodeQL (`0` active findings), and the maintained browser regression (`62` passed, `6` edition-expected skips) passed. `git diff --check` also passed.
+- **Blocked/unverified:** the local aggregate preflight remains NO-GO because its committed migration rehearsal and control-plane authority artifacts are stale and its observability artifact predates `3.33.0`; refreshing observability or the scripted Core runtime locally would create separate Compose projects/volumes, which the canonical-stack policy prohibits. The retained development stack intentionally lacks CI secure-cookie settings. Local Gitleaks and Trivy/SBOM tooling are unavailable. Hosted CI must therefore rerun and pass `compose-smoke`, Core and control-plane `runtime-smoke`, `rbac-regression`, `browser-regression`, `dependency-scan`, `secret-scan`, `image-security-and-sbom`, migration/release preflight, and CodeQL after an authorized push.
+- **Files changed:** MCP route, server/tool services and contract smoke; token/service-account scope maps; OpenAPI, ownership inventory, rate limit, audit metrics, and frontend well-known proxy; exact SDK dependencies; synchronized `3.33.0` metadata, release note/feed, roadmap, backlog, and operator/setup/observability documentation.
+- **Risks or follow-ups:** active library selection remains a CollectZ-side action; the client cannot switch scope. Search is capped at 50 and provenance at 25 observations. Static bearer credentials must stay in client secret storage. No OAuth authorization server, STDIO launcher, proposal, Apply, merge, import, schedule, job-control, credential-administration, arbitrary HTTP, SQL, or filesystem tool is included.
+- **What remains in the milestone:** hosted certification after an authorized push. Later MCP proposal, reviewed-mutation, and operational-automation phases remain unscheduled in `docs/wiki/08-Backlog.md` and must be promoted separately.
+- **Recommended commit message:** `feat(release): ship 3.33.0 read-only CollectZ MCP foundation`.
 
 ---
 

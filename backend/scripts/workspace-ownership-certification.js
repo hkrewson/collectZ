@@ -75,6 +75,7 @@ const ROUTE_MODULE_POLICIES = Object.freeze({
   'integrations.js': ['platform', PERMISSIONS.PLATFORM_READ, PERMISSIONS.PLATFORM_MANAGE, 'installation_or_token_resolved_workspace'],
   'libraries.js': ['workspace', PERMISSIONS.WORKSPACE_CONTENT_READ, PERMISSIONS.WORKSPACE_CONTENT_MANAGE, 'explicit_or_active_workspace_library'],
   'media.js': ['workspace', PERMISSIONS.WORKSPACE_CONTENT_READ, PERMISSIONS.WORKSPACE_CONTENT_MANAGE, 'active_workspace_library'],
+  'mcp.js': ['workspace', PERMISSIONS.WORKSPACE_CONTENT_READ, null, 'credential_active_workspace_library'],
   'tvAuth.js': ['identity', PERMISSIONS.ACCOUNT_READ, PERMISSIONS.ACCOUNT_MANAGE, 'identity'],
   'tvArtwork.js': ['workspace', PERMISSIONS.WORKSPACE_CONTENT_READ, PERMISSIONS.WORKSPACE_CONTENT_MANAGE, 'explicit_or_active_workspace_library'],
   'mobileAuth.js': ['identity', PERMISSIONS.ACCOUNT_READ, PERMISSIONS.ACCOUNT_MANAGE, 'identity'],
@@ -100,6 +101,7 @@ const EXECUTION_PATHS = Object.freeze([
   ['valuation_refresh', 'routes/media.js', /loadWorkspaceValuationIntegrationConfig/, 'target_record_workspace'],
   ['workspace_export', 'routes/spaceIntegrations.js', /spaceId|space_id/, 'explicit_workspace'],
   ['media_search', 'routes/media.js', /scopeContext|space_id|library_id/, 'authenticated_scope_context'],
+  ['mcp_read', 'routes/mcp.js', /scopeContext|spaceId|libraryId/, 'credential_active_workspace_library'],
   ['activity_audit', 'services/audit.js', /entityType|entity_id|userId/, 'actor_and_target_metadata'],
   ['comic_poster_repair', 'scripts/repair-comic-posters.js', /--space-id[\s\S]*loadWorkspace/, 'required_workspace_argument'],
   ['comic_identity_repair', 'scripts/repair-comic-issue-mismatches.js', /--space-id[\s\S]*loadWorkspace/, 'required_workspace_argument']

@@ -8,6 +8,7 @@ const PERSONAL_ACCESS_TOKEN_SCOPES = [
   'libraries:write',
   'media:read',
   'media:write',
+  'mcp:read',
   'events:read',
   'events:write',
   'collectibles:read',
@@ -147,6 +148,7 @@ const getRequiredPatScopesForRequest = (req) => {
     return [isRead ? 'profile:read' : 'profile:write'];
   }
   if (path.startsWith('/api/dashboard')) return [isRead ? 'media:read' : 'media:write'];
+  if (path === '/api/mcp') return ['mcp:read'];
   if (path.startsWith('/api/wishlist')) return [isRead ? 'media:read' : 'media:write'];
   if (path.startsWith('/api/capture-items') || path.startsWith('/api/capture-batches')) {
     return [isRead ? 'media:read' : 'media:write'];

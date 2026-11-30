@@ -7105,7 +7105,7 @@ results.push(run('syncJobs.formatSyncJob returns compact summary by default and 
   assert.strictEqual(workerProjection.finished_at, '2026-11-18T10:00:01.000Z');
 }));
 
-results.push(run('metrics service records normalized http and auth/import counters', () => {
+results.push(run('metrics service records normalized http, auth/import, and MCP counters', async () => {
   metricsModule.recordHttpRequestMetric({
     method: 'GET',
     baseUrl: '/api/media',
@@ -7150,6 +7150,14 @@ results.push(run('metrics service records normalized http and auth/import counte
     metricsModule.getMetricCounterValue('adminActions', { method: 'PATCH', route: '/api/admin/users/:id/role', outcome: 'succeeded' }),
     1
   );
+  metricsModule.recordMcpToolCall('collectz_get_item', 'success', 42);
+  assert.strictEqual(
+    metricsModule.getMetricCounterValue('mcpToolCalls', { tool: 'collectz_get_item', outcome: 'success' }),
+    1
+  );
+  const renderedMetrics = await metricsModule.renderMetrics();
+  assert.match(renderedMetrics, /collectz_mcp_tool_calls_total\{tool="collectz_get_item",outcome="success"\} 1/);
+  assert.match(renderedMetrics, /collectz_mcp_tool_duration_ms_count\{tool="collectz_get_item"\} 1/);
 }));
 
 results.push(run('media route source stores tmdb poster miss samples in async job summaries', () => {
@@ -7622,7 +7630,21 @@ results.push(run('pat.hasPersonalAccessTokenScope matches exact scopes and admin
   assert.strictEqual(hasPersonalAccessTokenScope(['admin:*'], ['media:read']), true);
 }));
 
-results.push(run('pat.getRequiredPatScopesForRequest maps media and import routes', () => {
+results.push(run('frontend proxy publishes MCP protected-resource discovery', () => {
+  const nginxSource = fs.readFileSync(require.resolve('../../frontend/nginx.conf'), 'utf8');
+  assert.ok(nginxSource.includes('location = /.well-known/oauth-protected-resource/api/mcp'));
+  assert.ok(nginxSource.includes('proxy_pass http://backend:3001/.well-known/oauth-protected-resource/api/mcp'));
+}));
+
+results.push(run('server caps MCP JSON before the global body parser', () => {
+  assert.ok(serverSource.includes("app.use('/api/mcp', express.json({ limit: '64kb' }))"));
+  assert.ok(
+    serverSource.indexOf("app.use('/api/mcp', express.json({ limit: '64kb' }))")
+      < serverSource.indexOf('app.use(express.json())')
+  );
+}));
+
+results.push(run('pat.getRequiredPatScopesForRequest maps media, import, and MCP routes', () => {
   assert.deepStrictEqual(
     getRequiredPatScopesForRequest({ originalUrl: '/api/auth/me?verbose=1', method: 'GET' }),
     ['profile:read']
@@ -7651,6 +7673,10 @@ results.push(run('pat.getRequiredPatScopesForRequest maps media and import route
     getRequiredPatScopesForRequest({ originalUrl: '/api/art/14', method: 'PATCH' }),
     ['collectibles:write']
   );
+  assert.deepStrictEqual(
+    getRequiredPatScopesForRequest({ originalUrl: '/api/mcp', method: 'POST' }),
+    ['mcp:read']
+  );
 }));
 
 results.push(run('serviceAccount.isServiceAccountPrefixAllowed matches explicit route prefixes', () => {
@@ -7664,6 +7690,14 @@ results.push(run('serviceAccount.isServiceAccountPrefixAllowed matches explicit 
   );
   assert.strictEqual(
     isServiceAccountPrefixAllowed(['/api/media'], { originalUrl: '/api/admin/users', path: '/api/admin/users' }),
+    false
+  );
+  assert.strictEqual(
+    isServiceAccountPrefixAllowed(['/api/mcp'], { originalUrl: '/api/mcp', path: '/api/mcp' }),
+    true
+  );
+  assert.strictEqual(
+    isServiceAccountPrefixAllowed(['/api/media'], { originalUrl: '/api/mcp', path: '/api/mcp' }),
     false
   );
 }));

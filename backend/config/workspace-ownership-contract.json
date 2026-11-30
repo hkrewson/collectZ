@@ -4184,6 +4184,34 @@
       "locality": "core_local"
     },
     {
+      "id": "mcp.js:router:GET:'/.well-known/oauth-protected-resource/api/mcp':1",
+      "module": "mcp.js",
+      "router": "router",
+      "method": "GET",
+      "routeExpression": "'/.well-known/oauth-protected-resource/api/mcp'",
+      "ownership": "workspace",
+      "permission": null,
+      "scopeSource": "credential_active_workspace_library",
+      "authentication": "public_or_token_authenticated",
+      "csrf": "not_applicable",
+      "reauthentication": "not_required",
+      "locality": "core_local"
+    },
+    {
+      "id": "mcp.js:router:POST:'/api/mcp':2",
+      "module": "mcp.js",
+      "router": "router",
+      "method": "POST",
+      "routeExpression": "'/api/mcp'",
+      "ownership": "workspace",
+      "permission": null,
+      "scopeSource": "credential_active_workspace_library",
+      "authentication": "required",
+      "csrf": "global_cookie_policy",
+      "reauthentication": "not_required",
+      "locality": "core_local"
+    },
+    {
       "id": "media.js:router:POST:'/lookup/barcode':1",
       "module": "media.js",
       "router": "router",
@@ -7051,6 +7079,12 @@
       "id": "media_search",
       "path": "routes/media.js",
       "scopeSource": "authenticated_scope_context",
+      "status": "certified"
+    },
+    {
+      "id": "mcp_read",
+      "path": "routes/mcp.js",
+      "scopeSource": "credential_active_workspace_library",
       "status": "certified"
     },
     {

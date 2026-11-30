@@ -50,6 +50,7 @@ const eventsRouter = require('./routes/events');
 const collectiblesRouter = require('./routes/collectibles');
 const collectibleTraitsRouter = require('./routes/collectibleTraits');
 const objectRelationshipsRouter = require('./routes/objectRelationships');
+const mcpRouter = require('./routes/mcp');
 const { supportSharedRouter } = require('./routes/support');
 const { cleanupExpiredSessions, SESSION_MAX_PER_USER, SESSION_TTL_DAYS } = require('./services/sessions');
 const { startAutomaticLoanReminderScheduler, getAutomaticLoanReminderRuntimeConfig } = require('./services/loanReminders');
@@ -80,6 +81,7 @@ const RATE_LIMIT_MEDIA_WRITE_MAX = Math.max(20, Number(process.env.RATE_LIMIT_ME
 const RATE_LIMIT_IMPORT_START_MAX = Math.max(5, Number(process.env.RATE_LIMIT_IMPORT_START_MAX || 60));
 const RATE_LIMIT_SYNC_POLL_MAX = Math.max(30, Number(process.env.RATE_LIMIT_SYNC_POLL_MAX || 600));
 const RATE_LIMIT_EXTERNAL_API_MAX = Math.max(5, Number(process.env.RATE_LIMIT_EXTERNAL_API_MAX || 30));
+const RATE_LIMIT_MCP_MAX = Math.max(30, Number(process.env.RATE_LIMIT_MCP_MAX || (IS_PRODUCTION ? 240 : 2000)));
 const PLAYWRIGHT_E2E_BYPASS_TOKEN = String(process.env.PLAYWRIGHT_E2E_BYPASS_TOKEN || '').trim();
 const PLAYWRIGHT_E2E_BYPASS_COOKIE = 'playwright_e2e_bypass';
 const AUTO_LOAN_REMINDER_RUNTIME = getAutomaticLoanReminderRuntimeConfig();
@@ -254,6 +256,7 @@ app.use(cors({
   credentials: true  // Required for httpOnly cookie auth
 }));
 
+app.use('/api/mcp', express.json({ limit: '64kb' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
@@ -324,6 +327,10 @@ const externalApiLimiter = makeLimiter({
   max: RATE_LIMIT_EXTERNAL_API_MAX,
   message: { error: 'Too many external provider requests, please slow down' }
 });
+const mcpLimiter = makeLimiter({
+  max: RATE_LIMIT_MCP_MAX,
+  message: { error: 'Too many MCP requests, please slow down' }
+});
 
 app.use('/api/', globalLimiter);
 app.use('/api/auth/login', authLimiter);
@@ -345,6 +352,7 @@ app.use('/api/media/sync-jobs', syncPollLimiter);
 app.use('/api/media/search-tmdb', externalApiLimiter);
 app.use('/api/media/lookup/barcode', externalApiLimiter);
 app.use('/api/media/lookup-upc', externalApiLimiter);
+app.use('/api/mcp', mcpLimiter);
 
 // ── Static file serving (cover uploads) ──────────────────────────────────────
 app.use('/uploads', express.static('uploads'));
@@ -363,6 +371,7 @@ app.get('/health', (_req, res) => res.json(healthPayload()));
 app.get('/api/health', (_req, res) => res.json(healthPayload()));
 
 // ── Routes ────────────────────────────────────────────────────────────────────
+app.use(mcpRouter);
 app.use('/api', coreRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/mobile', require('./routes/tvAuth'));

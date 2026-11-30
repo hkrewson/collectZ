@@ -21,6 +21,7 @@
     { "name": "Media" },
     { "name": "Wishlist" },
     { "name": "Capture" },
+    { "name": "MCP" },
     { "name": "Observability" }
   ],
   "components": {
@@ -4861,6 +4862,61 @@
     }
   },
   "paths": {
+    "/.well-known/oauth-protected-resource/api/mcp": {
+      "get": {
+        "tags": ["MCP"],
+        "summary": "Discover CollectZ MCP protected-resource metadata",
+        "description": "Publishes the canonical MCP resource URL and the pre-provisioned bearer scope supported by CollectZ. CollectZ does not issue credentials from this endpoint.",
+        "responses": {
+          "200": {
+            "description": "RFC 9728 protected-resource metadata for the CollectZ MCP endpoint",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "resource": { "type": "string", "format": "uri" },
+                    "scopes_supported": { "type": "array", "items": { "type": "string", "enum": ["mcp:read"] } },
+                    "bearer_methods_supported": { "type": "array", "items": { "type": "string", "enum": ["header"] } },
+                    "resource_name": { "type": "string" }
+                  },
+                  "required": ["resource", "scopes_supported", "bearer_methods_supported", "resource_name"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mcp": {
+      "post": {
+        "tags": ["MCP"],
+        "summary": "Call the read-only CollectZ MCP server",
+        "description": "Stateless Streamable HTTP MCP endpoint. Requires a personal access token or service-account key carrying mcp:read. Browser session cookies and mobile tokens are rejected. Collection tools are fixed to the credential owner's exact active workspace and library.",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "additionalProperties": true }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "MCP JSON-RPC response",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "additionalProperties": true }
+              }
+            }
+          },
+          "401": { "description": "Missing, invalid, expired, or revoked bearer credential" },
+          "403": { "description": "Insufficient mcp:read scope, unsupported credential type, invalid origin/host, or unavailable exact library scope" },
+          "429": { "description": "MCP request rate limit exceeded" }
+        }
+      }
+    },
   "/api/mobile/tv/capabilities": {
     "get": {
       "summary": "Discover native TV capabilities (supported in both deployment modes)",

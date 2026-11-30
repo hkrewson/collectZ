@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.33.0",
+      "version": "3.33.0",
+      "date": "2026-11-30",
+      "status": null,
+      "summary": "Adds an optional, authenticated Model Context Protocol endpoint so approved assistants and automation clients can inspect the active CollectZ library through four tightly bounded read-only tools.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Adds stateless Streamable HTTP MCP at `/api/mcp` with a fresh official SDK server instance per request.",
+            "Adds the dedicated `mcp:read` personal-token and service-account scope plus `/api/mcp` service-account prefix permission.",
+            "Exposes context, authorized-library discovery, active-library search, and exact item detail with canonical Work, reviewed Edition, Owned Copy, identifier, provider-identity, and bounded provenance readback.",
+            "Keeps workspace/library scope server-selected and enforces existing membership, transaction-scope, and row-level security boundaries rather than accepting scope arguments from a client.",
+            "Publishes protected-resource metadata, OpenAPI documentation, client setup guidance, bounded activity evidence, endpoint rate limiting, and MCP-specific metrics.",
+            "Adds official-client and raw-request contract coverage for credential, Origin, exact-scope, malformed-id, audit, and revocation boundaries."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.32.6",
       "version": "3.32.6",
       "date": "2026-11-30",
@@ -180,25 +200,6 @@
             "Records a positive, user-scoped Watched state on the Work without clearing existing state from absent provider evidence.",
             "Keeps Loaned and trade/sell states visible for review, excludes Rented, and requires explicit resolution for unknown states.",
             "Shows the planned CollectZ outcome before Include and Apply."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.31.9",
-      "version": "3.31.9",
-      "date": "2026-11-28",
-      "status": null,
-      "summary": "Makes captured Blu-ray.com used-price evidence visible on the exact reviewed Edition and automatically requests configured market valuation after successful Apply.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Preserves the captured amount, currency, display price, seller, condition, and asking-price type in the immutable Edition source observation.",
-            "Shows captured price evidence in the Edition Source tab with its observation time and a clear warning that it is not a confirmed sale or authoritative market value.",
-            "Automatically queues the existing authorized valuation worker after reviewed Blu-ray Apply when the workspace has a usable valuation integration.",
-            "Returns and audits the queue outcome without allowing disabled configuration or enqueue failure to invalidate a successful import.",
-            "Keeps the existing compatibility valuation floor and overwrite protections intact."
           ]
         }
       ]

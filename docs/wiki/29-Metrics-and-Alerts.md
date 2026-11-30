@@ -45,6 +45,8 @@ Exposure boundary reminder:
 - `collectz_import_enrichment_total`
 - `collectz_provider_requests_total`
 - `collectz_provider_identity_compatibility_total`
+- `collectz_mcp_tool_calls_total`
+- `collectz_mcp_tool_duration_ms`
 - `collectz_admin_actions_total`
 - `collectz_sync_jobs`
 
@@ -61,6 +63,7 @@ The first rollout focuses on:
 - provider error detail for non-success TMDB, Plex, and Metron outcomes
 - provider-identity migration evidence for legacy match reads/writes and authoritative compatibility projections
 - provider request outcomes for TMDB, Plex, and Metron
+- bounded read-only MCP tool call outcomes and duration without arguments, titles, identifiers, or credentials
 - admin mutation success/failure counts
 - live sync-job status counts from the database
 
@@ -84,6 +87,10 @@ Run `npm --prefix backend run test:provider-identity-cutover-diagnostics` to ver
 decision contract. The evaluator consumes only bounded counts; it never accepts or returns external ids,
 titles, endpoints, or credentials. Passing this diagnostic makes a provider eligible for a separately
 reviewed cutover proposal. It does not remove compatibility fields.
+
+`collectz_mcp_tool_calls_total` and `collectz_mcp_tool_duration_ms` use only the maintained bounded tool
+name. The call counter adds `success` or `failure`; neither metric includes tool arguments, search text,
+record identifiers, titles, provider payloads, workspace/library ids, or credential values.
 
 ## Initial Alert Thresholds
 

@@ -6,6 +6,7 @@ const SERVICE_ACCOUNT_KEY_SCOPES = [
   'libraries:write',
   'media:read',
   'media:write',
+  'mcp:read',
   'events:read',
   'events:write',
   'collectibles:read',
@@ -17,6 +18,7 @@ const SERVICE_ACCOUNT_ALLOWED_PREFIXES = [
   '/api/libraries',
   '/api/media',
   '/api/media/import-',
+  '/api/mcp',
   '/api/events',
   '/api/collectibles'
 ];

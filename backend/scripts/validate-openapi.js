@@ -36,6 +36,8 @@ function main() {
   assert(spec.components.securitySchemes && typeof spec.components.securitySchemes === 'object', 'OpenAPI components.securitySchemes block is required');
 
   const requiredPaths = {
+    '/.well-known/oauth-protected-resource/api/mcp': ['get'],
+    '/api/mcp': ['post'],
     '/api/health': ['get'],
     '/api/core/instance': ['get'],
     '/api/auth/login': ['post'],

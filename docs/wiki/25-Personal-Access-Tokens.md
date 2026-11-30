@@ -14,6 +14,7 @@ Current supported scopes:
 - `libraries:write`
 - `media:read`
 - `media:write`
+- `mcp:read` — connect to the read-only CollectZ MCP endpoint and use its bounded discovery/search/detail tools
 - `events:read`
 - `events:write`
 - `collectibles:read`

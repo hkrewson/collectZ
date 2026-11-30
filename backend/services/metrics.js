@@ -14,11 +14,13 @@ const counters = {
   importEnrichment: new Map(),
   providerRequests: new Map(),
   providerIdentityCompatibility: new Map(),
+  mcpToolCalls: new Map(),
   adminActions: new Map()
 };
 
 const histograms = {
-  httpRequestDurationMs: new Map()
+  httpRequestDurationMs: new Map(),
+  mcpToolDurationMs: new Map()
 };
 
 const HTTP_DURATION_BUCKETS_MS = [50, 100, 250, 500, 1000, 2500, 5000];
@@ -159,6 +161,17 @@ const recordProviderRequestEvent = (provider, operation, outcome, amount = 1) =>
   }, Number(amount || 1));
 };
 
+const recordMcpToolCall = (tool, outcome, durationMs = null) => {
+  const labels = {
+    tool: String(tool || 'unknown').replace(/[^a-z0-9_.:-]/gi, '_').slice(0, 80),
+    outcome: outcome === 'success' ? 'success' : 'failure'
+  };
+  incrementCounter(counters.mcpToolCalls, labels);
+  if (durationMs !== null && durationMs !== undefined) {
+    observeHistogram(histograms.mcpToolDurationMs, { tool: labels.tool }, Number(durationMs || 0), HTTP_DURATION_BUCKETS_MS);
+  }
+};
+
 const PROVIDER_IDENTITY_OPERATIONS = new Set([
   'legacy_read_provider_item',
   'legacy_read_provider_issue',
@@ -243,6 +256,11 @@ const renderMetrics = async () => {
     counters.providerIdentityCompatibility
   ));
   lines.push(...formatCounterLines(
+    'collectz_mcp_tool_calls_total',
+    'Read-only MCP tool calls by bounded tool name and outcome.',
+    counters.mcpToolCalls
+  ));
+  lines.push(...formatCounterLines(
     'collectz_admin_actions_total',
     'Admin mutating API actions by method, normalized route, and outcome.',
     counters.adminActions
@@ -251,6 +269,11 @@ const renderMetrics = async () => {
     'collectz_http_request_duration_ms',
     'HTTP API request duration by method and normalized route.',
     histograms.httpRequestDurationMs
+  ));
+  lines.push(...formatHistogramLines(
+    'collectz_mcp_tool_duration_ms',
+    'Read-only MCP tool duration by bounded tool name.',
+    histograms.mcpToolDurationMs
   ));
   lines.push(...formatGaugeLines(
     'collectz_sync_jobs',
@@ -274,6 +297,7 @@ module.exports = {
   recordImportEnrichmentEvent,
   recordProviderRequestEvent,
   recordProviderIdentityCompatibilityEvent,
+  recordMcpToolCall,
   renderMetrics,
   getMetricCounterValue
 };

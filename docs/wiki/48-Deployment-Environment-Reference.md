@@ -32,6 +32,7 @@ Only change the database name or user when attaching collectZ to an existing Pos
 ## Browser and Proxy
 
 - `ALLOWED_ORIGINS`: comma-separated browser origins allowed to call the API.
+- `RATE_LIMIT_MCP_MAX`: optional maximum `/api/mcp` requests per standard rate-limit window; defaults to `240` in production and `2000` in development.
   - Local default: `http://localhost:3000,http://127.0.0.1:3000`
   - Public example: `https://collect.example.com`
 - `SESSION_COOKIE_SECURE` default: `true`

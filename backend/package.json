@@ -1,6 +1,6 @@
 {
   "name": "collectz-backend",
-  "version": "3.32.6",
+  "version": "3.33.0",
   "description": "collectZ Backend API",
   "main": "server.js",
   "engines": {
@@ -33,6 +33,7 @@
     "test:external-identity-merge-revert-smoke": "node scripts/external-identity-merge-revert-smoke.js",
     "test:scoped-transaction-smoke": "node scripts/scoped-transaction-smoke.js",
     "test:openapi": "node scripts/validate-openapi.js",
+    "test:mcp-read-contract": "node scripts/mcp-read-contract-smoke.js",
     "test:integration-smoke": "node scripts/api-integration-smoke.js",
     "test:browser-capture-mapping-smoke": "node scripts/browser-capture-mapping-smoke.js",
     "test:work-edition-owned-copy-smoke": "node scripts/work-edition-owned-copy-smoke.js",
@@ -167,6 +168,9 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1162.0",
+    "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/node": "2.1.2",
+    "@modelcontextprotocol/server": "2.4.0",
     "axios": "^1.21.0",
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.6",
