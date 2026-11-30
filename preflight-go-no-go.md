@@ -1,7 +1,7 @@
 # Local Release Go/No-Go Preflight
 
 - Version: `3.32.6`
-- Generated: `2026-11-30T17:33:06.247Z`
+- Generated: `2026-11-30T18:20:53.517Z`
 - Base URL: `http://localhost:3201`
 
 ## Gate Results
@@ -15,7 +15,7 @@
 - Saved-view RLS certification evidence: PASS — passed 17 live isolation and restore checks
 - External identity registry certification evidence: PASS — passed 21 UUID, scope, lifecycle, and RLS checks through migration 159
 - Runtime role certification evidence: PASS — passed 32/32 checks with provisioning contract v1 and migration-built runtime authority through migration 159
-- Control-plane migration-built runtime authority evidence: PASS — passed 5/5 startup and platform-boundary checks through migration 159
+- Control-plane migration-built runtime authority evidence: FAIL — control-plane runtime authority evidence is missing, stale, failed, over-privileged, or not migration-built
 - Observability release evidence: FAIL — observability artifact missing, stale, or contains failed/blocked checks
 - Compose smoke basics: BLOCKED — current local stack is not running with CI secure-cookie settings (SESSION_COOKIE_SECURE=false, NODE_ENV=development)
 - Secret scan: BLOCKED — CI-only gitleaks gate

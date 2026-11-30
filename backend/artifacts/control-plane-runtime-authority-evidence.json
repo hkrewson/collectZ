@@ -1,17 +1,17 @@
 {
-  "generatedAt": "2026-11-30T07:39:14.297Z",
+  "generatedAt": "2026-11-30T18:19:49.996Z",
   "status": "passed",
   "certificationMode": "migration_built_control_plane_runtime_authority",
   "authority": {
-    "generatedAt": "2026-11-30T07:39:15.011Z",
+    "generatedAt": "2026-11-30T18:19:51.046Z",
     "status": "passed",
     "certificationMode": "migration_built_runtime_authority",
     "authority": {
       "source": "append_only_migration_chain",
       "databaseOrigin": "empty_database",
-      "expectedMigrationVersion": 159,
-      "appliedMigrationVersion": 159,
-      "appliedMigrationCount": 159,
+      "expectedMigrationVersion": 161,
+      "appliedMigrationVersion": 161,
+      "appliedMigrationCount": 161,
       "everyMigrationApplied": true
     },
     "runtime": {
@@ -39,14 +39,14 @@
       {
         "id": "migration_chain_reaches_expected_version",
         "pass": true,
-        "expected": 159,
-        "actual": 159
+        "expected": 161,
+        "actual": 161
       },
       {
         "id": "migration_chain_contains_every_version",
         "pass": true,
-        "expected": 159,
-        "actual": 159
+        "expected": 161,
+        "actual": 161
       },
       {
         "id": "required_bootstrap_rows_present",
@@ -80,7 +80,7 @@
       "id": "migration_authority_passed",
       "pass": true,
       "detail": {
-        "migrationVersion": 159
+        "migrationVersion": 161
       }
     },
     {
