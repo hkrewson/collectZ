@@ -1141,6 +1141,56 @@ These are product-level capability gaps discovered from the current shape of the
 - A later pilot, if selected, provides authorized review/apply, replay safety, audit history, workspace isolation, and visible cost/failure behavior without overwriting locked fields.
 - Runtime selection, provider-data limitations, deployment requirements, evaluation results, and follow-up scope are documented before promotion.
 
+### Backlog Item: CollectZ MCP Server and Reviewed Agent Tools
+**Type:** Platform capability and external-agent integration
+**Tags:** `mcp`, `agents`, `api`, `openapi`, `automation`, `auth`, `workspaces`, `review`, `audit`
+**Status:** Unscheduled; promote a read-only foundation as a numbered roadmap milestone before implementation.
+
+**Goal:** Let approved MCP clients such as Claude, ChatGPT, n8n, and local agent tools inspect CollectZ safely and submit reviewable, idempotent changes without direct database access or cross-workspace leakage.
+
+**Current state and foundations**
+- CollectZ does not currently ship an MCP transport, server entry point, tool registry, or Model Context Protocol SDK dependency.
+- Maintained OpenAPI contracts, personal access tokens, service-account keys, exact workspace/library authorization, durable job mechanics, staged review/Apply, immutable source observations, and activity history provide reusable foundations.
+- The Nod-assisted enrichment item may consume narrow API or MCP tools later, but it does not own or substitute for this first-class CollectZ server.
+
+**Primary product uses**
+- Let a user work with their collection directly from Codex, Claude, ChatGPT, n8n, or another approved MCP client without manually assembling one-off HTTP nodes for every operation.
+- Let maintainers and support assistants inspect safe runtime facts, import/capture outcomes, source provenance, identity relationships, and failed work while preserving workspace authorization and credential redaction.
+- Support conversational collection research such as finding editions, comparing owned copies, identifying missing metadata, and assembling a proposed update plan before the user approves any mutation.
+- Give development and QA workflows stable tools for representative searches, exact-record readback, review-queue inspection, and bounded diagnostic evidence instead of ad hoc database access.
+
+**Recommended delivery order**
+1. **Read-only discovery foundation:** expose server capabilities plus scoped tools for library/workspace discovery, collection search, item detail, Work/Edition/Owned Copy readback, identifiers, source provenance, import history, pending review rows, and safe job status.
+2. **Proposal and planning tools:** let clients submit bounded metadata, identity, edition, valuation, or import proposals with evidence, explanation, uncertainty, and expected revisions; proposals must not mutate canonical records.
+3. **Reviewed mutation tools:** expose explicit Apply operations only where CollectZ already owns validation, authorization, optimistic concurrency, idempotency, independent outcomes, safe retry, audit history, and human review.
+4. **Operational automation:** add narrowly scoped durable-job controls only after read/proposal/Apply boundaries are proven; keep schedules, provider credentials, and cost-bearing execution governed by CollectZ.
+
+**Protocol and deployment direction**
+- Support authenticated remote HTTP transport for hosted/self-hosted clients and an optional STDIO entry point for local use, with one shared tool contract and authorization layer.
+- Derive tools from maintained application services and OpenAPI contracts instead of duplicating business rules inside an MCP-only implementation.
+- Publish server version, protocol capabilities, tool schemas, compatibility expectations, and actionable safe errors; do not expose internal SQL, filesystem paths, private network details, credentials, raw provider payloads, or stack traces.
+- Keep MCP optional. Ordinary CollectZ operation, imports, provider syncs, and review workflows must continue without an agent or model dependency.
+
+**Authorization and safety requirements**
+- Authenticate remote clients with revocable service-account or personal credentials carrying explicit MCP/tool scopes; never reuse browser cookies as unattended agent credentials.
+- Resolve workspace and library scope server-side for every call, enforce existing RLS and field locks, and deny ambiguous, sibling, unscoped, or unsupported targets.
+- Separate read, propose, Apply, and operations permissions so a discovery client cannot mutate data and an Apply-capable client cannot administer credentials or platform state.
+- Require expected revisions and idempotency keys for mutations, retain bounded per-tool audit evidence, rate-limit calls, and redact credentials and sensitive provider content from responses and logs.
+- Treat tool arguments, retrieved provider content, and model-authored explanations as untrusted input. Numeric confidence alone must never authorize mutation.
+
+**First milestone boundary**
+- Start with read-only tools and representative Claude/ChatGPT/n8n/local-client contract tests.
+- Do not expose generic SQL, arbitrary HTTP fetching, filesystem access, credential management, user/session administration, unrestricted batch mutation, automatic merge, or autonomous metadata replacement.
+- Do not add a second identity, proposal, queue, or job model solely for MCP; reuse CollectZ-owned Work/Edition/Owned Copy, provenance, staged review, and durable job contracts.
+
+**Acceptance Criteria**
+- A client can discover supported tools and search/read only the exact workspace and library authorized by its credential; anonymous, revoked, insufficient-scope, sibling-workspace, sibling-library, and identifier-tampering requests fail safely.
+- Tool schemas and responses are versioned, bounded, documented, and covered by contract tests against at least one remote HTTP client and one local/automation client path.
+- Read tools return canonical UUIDs, relevant provider identities, Work/Edition/Owned Copy context, provenance, and review/job state without leaking credentials, internal paths, raw payloads, or unauthorized records.
+- Proposal tools, when promoted, create reviewable evidence without canonical mutation. Apply tools, when promoted separately, prove human authorization, revision checks, idempotent replay, independent row outcomes, failed-only retry, and durable audit readback.
+- OpenAPI/service behavior, MCP schemas, authorization inventory, security documentation, metrics, release evidence, and client examples remain synchronized before each promoted slice closes.
+- Threat modeling covers prompt/tool injection, confused-deputy scope changes, credential theft, excessive data extraction, replay, denial of service, malicious provider content, and unsafe mutation before remote write tools are enabled.
+
 ### Backlog Item: Saved Views and Smart Collections
 **Type:** Deferred milestone
 **Tags:** `product`, `saved-views`, `smart-collections`, `filters`
