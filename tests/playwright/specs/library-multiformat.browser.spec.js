@@ -1034,7 +1034,7 @@ test.describe('library multi-format browser regressions', () => {
   });
 
   test('end user can create and edit a movie with multiple owned formats', async ({ page }) => {
-    const credentials = await createFreshUserCredentials();
+    const credentials = await createFreshUserCredentials({ noCache: true });
     const requestContext = await createAuthenticatedRequestContext(credentials);
     const title = `Playwright Multi-Format ${Date.now()}`;
 
@@ -1390,7 +1390,7 @@ test.describe('library multi-format browser regressions', () => {
   });
 
   test('add drawer combines title and identifier search results into one picker', async ({ page }) => {
-    const credentials = await createFreshUserCredentials();
+    const credentials = await createFreshUserCredentials({ noCache: true });
     const requestContext = await createAuthenticatedRequestContext(credentials);
     const title = `Playwright Dual Search ${Date.now()}`;
     const alternateTitle = `${title} Alternate`;
@@ -1468,7 +1468,7 @@ test.describe('library multi-format browser regressions', () => {
       const storageState = await requestContext.storageState();
       await page.context().addCookies(storageState.cookies || []);
       await page.goto('/dashboard?tab=library-movies');
-      const addMediaButton = page.getByRole('button', { name: 'Add media' }).first();
+      const addMediaButton = page.getByRole('button', { name: 'Add Media', exact: true });
       await expect(addMediaButton).toBeVisible();
       await expect(addMediaButton).toBeEnabled();
       await addMediaButton.click();

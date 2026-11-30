@@ -1,6 +1,27 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.32.1",
+      "version": "3.32.1",
+      "date": "2026-11-29",
+      "status": null,
+      "summary": "Turns Import Overview into a scoped operational snapshot that explains open review work, running and recent jobs, bounded outcomes, and the latest trustworthy BookOrbit and Plex evidence.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Reads recent durable import jobs instead of relying only on one browser's local job cache.",
+            "Shows open Capture Inbox work and active authenticated collection batches before the user opens Review Queue.",
+            "Summarizes running, completed, and failed jobs plus bounded created, updated, skipped, and error outcomes.",
+            "Derives explainable `Healthy`, `Attention needed`, `Running`, `Never run`, and `Not configured` source states.",
+            "Shows safe reasons and evidence times without rendering credentials, provider endpoints, raw payloads, filesystem paths, or network details.",
+            "Preserves partial evidence when one readback fails and provides an explicit retry action.",
+            "Reuses the same source-health explanation in Connected Sources while keeping its existing sync controls unchanged."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.32.0",
       "version": "3.32.0",
       "date": "2026-11-29",
@@ -177,26 +198,6 @@
             "Retains bounded retry only for provider challenges, network failures, throttling, forbidden responses, and server failures.",
             "Saves each page before scheduling the next traversal alarm and reschedules persisted collection work after browser startup or extension update.",
             "Preserves duplicate-safe batch page delivery if a worker stops after server delivery but before local progress is saved."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.31.3",
-      "version": "3.31.3",
-      "date": "2026-11-26",
-      "status": null,
-      "summary": "Makes authenticated Blu-ray collection intake honest and recoverable when exact-product detail pages are throttled, challenged, or incomplete. Browser companion `0.3.1` applies bounded adaptive retry and can retry only failed editions in the existing batch, while CollectZ distinguishes a fully ready batch from one that is ready with issues.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Detects soft authentication and provider challenge pages returned with HTTP `200` instead of collapsing them into a generic parse failure.",
-            "Retries transient detail failures up to three times with increasing delay and slower inter-item pacing.",
-            "Preserves specific bounded detail failure reasons without storing raw private HTML, cookies, credentials, or authorization headers.",
-            "Derives enriched and failed detail totals from batch evidence and displays `Ready with issues` with a concise recovery path.",
-            "Lets the browser companion reload the current batch and retry only failed rows, preserving batch identity, ordering, already enriched rows, and reviewer-controlled decisions.",
-            "Preserves an unavailable collection count as unknown rather than coercing it to zero."
           ]
         }
       ]

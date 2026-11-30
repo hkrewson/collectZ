@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FixedPageShell } from './app/AppPrimitives';
 import ImportWorkspaceHeader from './ImportWorkspaceHeader';
+import { buildImportSourceHealth, importJobOutcomes, mergeImportJobs, summarizeImportJobs } from './importHealth';
 
 function importJobStatusLabel(job) {
   const status = String(job?.status || 'unknown');
@@ -12,6 +13,13 @@ function importJobStatusLabel(job) {
     return 'completed with skips';
   }
   return 'succeeded';
+}
+
+function formatEvidenceTime(value) {
+  if (!value) return 'No activity recorded';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return 'Evidence time unavailable';
+  return parsed.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
 export default function ImportView({
@@ -35,6 +43,13 @@ export default function ImportView({
   const [bookOrbitConnections, setBookOrbitConnections] = useState([]);
   const [bookOrbitConnectionId, setBookOrbitConnectionId] = useState('');
   const [bookOrbitLoading, setBookOrbitLoading] = useState(() => Boolean(activeLibrary?.space_id));
+  const [durableJobs, setDurableJobs] = useState([]);
+  const [dashboardProviders, setDashboardProviders] = useState([]);
+  const [captureCounts, setCaptureCounts] = useState(null);
+  const [activeBatchCount, setActiveBatchCount] = useState(0);
+  const [healthLoading, setHealthLoading] = useState(() => Boolean(activeLibrary?.id) && ['overview', 'sources'].includes(section));
+  const [healthReadbackErrors, setHealthReadbackErrors] = useState([]);
+  const [healthRefreshVersion, setHealthRefreshVersion] = useState(0);
   const csvInputRef = useRef(null);
   const calibreInputRef = useRef(null);
   const deliciousInputRef = useRef(null);
@@ -229,17 +244,55 @@ export default function ImportView({
     };
   }, [activeSpaceId, apiCall]);
 
-  const recentJobs = useMemo(
+  useEffect(() => {
+    if (!hasActiveLibrary || !['overview', 'sources'].includes(section)) return () => {};
+    let active = true;
+
+    Promise.allSettled([
+      apiCall('get', '/media/sync-jobs?limit=50'),
+      apiCall('get', '/dashboard/summary'),
+      apiCall('get', '/capture-items?status=new&limit=1'),
+      apiCall('get', '/capture-batches?status=active')
+    ]).then((results) => {
+      if (!active) return;
+      const errors = [];
+      const [jobsResult, dashboardResult, capturesResult, batchesResult] = results;
+
+      if (jobsResult.status === 'fulfilled' && Array.isArray(jobsResult.value)) setDurableJobs(jobsResult.value);
+      else errors.push('recent import jobs');
+
+      if (dashboardResult.status === 'fulfilled') {
+        setDashboardProviders(Array.isArray(dashboardResult.value?.providers) ? dashboardResult.value.providers : []);
+      } else errors.push('provider configuration');
+
+      if (capturesResult.status === 'fulfilled') setCaptureCounts(capturesResult.value?.review_counts || null);
+      else errors.push('Capture Inbox counts');
+
+      if (batchesResult.status === 'fulfilled') {
+        setActiveBatchCount(Array.isArray(batchesResult.value?.batches) ? batchesResult.value.batches.length : 0);
+      } else errors.push('collection batches');
+
+      setHealthReadbackErrors(errors);
+      setHealthLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [activeLibrary?.id, apiCall, hasActiveLibrary, healthRefreshVersion, section]);
+
+  const trackedJobs = useMemo(
     () =>
       importJobs
         .filter((job) => ['bookorbit', 'plex', 'csv_generic', 'csv_calibre', 'csv_delicious'].includes(job.provider))
         .sort((a, b) => Number(b?.id || 0) - Number(a?.id || 0))
-        .slice(0, 5),
+        .slice(0, 30),
     [importJobs]
   );
+  const recentJobs = useMemo(() => mergeImportJobs(trackedJobs, durableJobs, 12), [durableJobs, trackedJobs]);
 
   useEffect(() => {
-    const newlyCompleted = recentJobs.filter((job) => {
+    const newlyCompleted = trackedJobs.filter((job) => {
       if (job.status !== 'succeeded') return false;
       const id = Number(job.id);
       return id > 0 && !completedJobIdsRef.current.has(id);
@@ -262,16 +315,46 @@ export default function ImportView({
     return () => {
       active = false;
     };
-  }, [apiCall, recentJobs, onImported]);
+  }, [apiCall, trackedJobs, onImported]);
 
   const [headerCompact, setHeaderCompact] = useState(false);
   const handleBodyScroll = useCallback((event) => {
     setHeaderCompact(event.currentTarget.scrollTop > 24);
   }, []);
+  const refreshHealth = useCallback(() => {
+    setHealthLoading(true);
+    setHealthReadbackErrors([]);
+    setHealthRefreshVersion((value) => value + 1);
+  }, []);
   const latestBookOrbitJob = recentJobs.find((job) => job.provider === 'bookorbit') || null;
   const latestPlexJob = recentJobs.find((job) => job.provider === 'plex') || null;
+  const importSummary = useMemo(() => summarizeImportJobs(recentJobs), [recentJobs]);
+  const plexConfigured = Boolean(dashboardProviders.find((provider) => provider?.id === 'plex')?.configured);
+  const sourceHealth = useMemo(
+    () => [
+      buildImportSourceHealth({ id: 'bookorbit', label: 'BookOrbit', configured: bookOrbitConnections.length > 0, jobs: recentJobs }),
+      buildImportSourceHealth({ id: 'plex', label: 'Plex', configured: plexConfigured, jobs: recentJobs })
+    ],
+    [bookOrbitConnections.length, plexConfigured, recentJobs]
+  );
+  const sourceHealthById = useMemo(() => Object.fromEntries(sourceHealth.map((source) => [source.id, source])), [sourceHealth]);
+  const openCaptureCount = Number(captureCounts?.all || 0);
 
-  const header = <ImportWorkspaceHeader activeSection={section} compact={headerCompact} onNavigate={onNavigate} />;
+  const header = (
+    <ImportWorkspaceHeader
+      activeSection={section}
+      compact={headerCompact}
+      onNavigate={onNavigate}
+      actions={
+        ['overview', 'sources'].includes(section) && hasActiveLibrary ? (
+          <button type="button" className="btn-secondary btn-sm" onClick={refreshHealth} disabled={healthLoading}>
+            {healthLoading ? <Spinner size={14} /> : null}
+            Refresh
+          </button>
+        ) : null
+      }
+    />
+  );
 
   return (
     <FixedPageShell
@@ -295,41 +378,221 @@ export default function ImportView({
                 Import overview
               </h2>
               <p className="max-w-2xl text-sm text-dim">
-                Review incoming captures, inspect connected collection sources, or start a file import without leaving this workspace.
+                Intake health and recent outcomes for the active library. Counts below are a bounded operational snapshot, not all-time
+                totals.
               </p>
             </section>
-            <div className="divide-y divide-edge/70 border-y border-edge/70" aria-label="Import destinations">
-              {[
-                {
-                  tab: 'library-import-review',
-                  title: 'Review Queue',
-                  detail: 'Review captures and authenticated collection batches before they change your library.'
-                },
-                {
-                  tab: 'library-import-sources',
-                  title: 'Connected Sources',
-                  detail: 'Check BookOrbit and Plex availability, recent activity, and manual sync controls.'
-                },
-                {
-                  tab: 'library-import-files',
-                  title: 'File Import',
-                  detail: 'Import CollectZ CSV, Calibre, or Delicious Library exports.'
-                }
-              ].map((destination) => (
-                <button
-                  key={destination.tab}
-                  type="button"
-                  className="grid w-full gap-1 py-4 text-left transition-colors hover:bg-panel/40 sm:grid-cols-[11rem_1fr_auto] sm:items-center sm:gap-4"
-                  onClick={() => onNavigate?.(destination.tab)}
-                >
-                  <span className="text-sm font-medium text-ink">{destination.title}</span>
-                  <span className="text-sm text-dim">{destination.detail}</span>
-                  <span className="text-xs font-medium text-accent" aria-hidden="true">
-                    Open →
-                  </span>
-                </button>
-              ))}
-            </div>
+
+            {!hasActiveLibrary ? (
+              <section className="border-y border-edge/70 py-5" aria-label="Import overview unavailable">
+                <p className="text-sm font-medium text-ink">Choose a library to inspect import health.</p>
+                <p className="mt-1 text-sm text-dim">Import evidence is scoped to the active workspace and library.</p>
+              </section>
+            ) : (
+              <>
+                {healthReadbackErrors.length > 0 ? (
+                  <section className="border-y border-warn/40 bg-warn/10 px-3 py-3" aria-label="Partial import health evidence">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-medium text-warn">Some import health evidence is unavailable.</p>
+                        <p className="mt-1 text-xs text-dim">
+                          Could not load {healthReadbackErrors.join(', ')}. Available evidence remains visible.
+                        </p>
+                      </div>
+                      <button type="button" className="btn-secondary btn-sm" onClick={refreshHealth}>
+                        Retry
+                      </button>
+                    </div>
+                  </section>
+                ) : null}
+
+                <section aria-labelledby="import-health-summary-heading">
+                  <div className="mb-3 flex items-baseline justify-between gap-3">
+                    <h3 id="import-health-summary-heading" className="text-sm font-semibold text-ink">
+                      Current intake
+                    </h3>
+                    {healthLoading ? (
+                      <span className="flex items-center gap-2 text-xs text-ghost">
+                        <Spinner size={12} /> Updating
+                      </span>
+                    ) : null}
+                  </div>
+                  <div
+                    className="grid grid-cols-1 border-y border-edge/70 sm:grid-cols-2 lg:grid-cols-4"
+                    role="region"
+                    aria-label="Import health summary"
+                  >
+                    <button
+                      type="button"
+                      className="border-b border-edge/70 px-3 py-4 text-left transition hover:bg-panel/40 sm:border-r lg:border-b-0"
+                      onClick={() => onNavigate?.('library-import-review')}
+                    >
+                      <span className="block text-2xl font-semibold tabular-nums text-ink">{openCaptureCount + activeBatchCount}</span>
+                      <span className="mt-1 block text-xs text-ghost">Open review work</span>
+                      <span className="mt-1 block text-[11px] text-dim">
+                        {openCaptureCount} captures · {activeBatchCount} {activeBatchCount === 1 ? 'batch' : 'batches'}
+                      </span>
+                    </button>
+                    <div className="border-b border-edge/70 px-3 py-4 lg:border-b-0 lg:border-r">
+                      <span className="block text-2xl font-semibold tabular-nums text-ink">{importSummary.running}</span>
+                      <span className="mt-1 block text-xs text-ghost">Running or queued</span>
+                    </div>
+                    <div className="border-b border-edge/70 px-3 py-4 sm:border-b-0 sm:border-r">
+                      <span className="block text-2xl font-semibold tabular-nums text-ok">{importSummary.completed}</span>
+                      <span className="mt-1 block text-xs text-ghost">Recently completed</span>
+                    </div>
+                    <div className="px-3 py-4">
+                      <span className={`block text-2xl font-semibold tabular-nums ${importSummary.failed ? 'text-err' : 'text-ink'}`}>
+                        {importSummary.failed}
+                      </span>
+                      <span className="mt-1 block text-xs text-ghost">Recent failures</span>
+                    </div>
+                  </div>
+                </section>
+
+                <section aria-labelledby="import-source-health-heading">
+                  <div className="mb-3 flex items-baseline justify-between gap-3">
+                    <h3 id="import-source-health-heading" className="text-sm font-semibold text-ink">
+                      Collection source health
+                    </h3>
+                    <button
+                      type="button"
+                      className="text-xs font-medium text-accent hover:underline"
+                      onClick={() => onNavigate?.('library-import-sources')}
+                    >
+                      Connected Sources →
+                    </button>
+                  </div>
+                  <div className="divide-y divide-edge/70 border-y border-edge/70">
+                    {sourceHealth.map((source) => (
+                      <button
+                        key={source.id}
+                        type="button"
+                        className="grid w-full gap-2 py-4 text-left transition hover:bg-panel/40 sm:grid-cols-[9rem_10rem_1fr_auto] sm:items-center sm:gap-4"
+                        onClick={() => onNavigate?.('library-import-sources')}
+                      >
+                        <span className="text-sm font-medium text-ink">{source.label}</span>
+                        <span className={`w-fit rounded-full border px-2 py-0.5 text-xs font-medium ${source.tone}`}>
+                          {source.stateLabel}
+                        </span>
+                        <span className="text-xs text-dim">{source.reason}</span>
+                        <span className="text-[11px] text-ghost">{formatEvidenceTime(source.evidenceAt)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
+                <section aria-labelledby="recent-import-outcomes-heading">
+                  <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
+                    <div>
+                      <h3 id="recent-import-outcomes-heading" className="text-sm font-semibold text-ink">
+                        Recent outcomes
+                      </h3>
+                      <p className="mt-1 text-xs text-ghost">
+                        Across the {recentJobs.length} most recent import job{recentJobs.length === 1 ? '' : 's'} available in this scope.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums text-dim" aria-label="Recent outcome totals">
+                      <span>
+                        <strong className="text-ink">{importSummary.created}</strong> created
+                      </span>
+                      <span>
+                        <strong className="text-ink">{importSummary.updated}</strong> updated
+                      </span>
+                      <span>
+                        <strong className="text-ink">{importSummary.skipped}</strong> skipped
+                      </span>
+                      <span>
+                        <strong className={importSummary.errors ? 'text-err' : 'text-ink'}>{importSummary.errors}</strong> errors
+                      </span>
+                    </div>
+                  </div>
+                  {recentJobs.length > 0 ? (
+                    <div className="divide-y divide-edge/70 border-y border-edge/70" aria-label="Recent import jobs">
+                      {recentJobs.slice(0, 6).map((job) => {
+                        const outcomes = importJobOutcomes(job);
+                        const reviewCount = Number(
+                          job?.summary?.duplicateTitleReviewRows ||
+                            (job?.provider === 'bookorbit' ? 0 : job?.summary?.diagnosticsFlagged) ||
+                            0
+                        );
+                        const typeTransitionReviewCount = Number(job?.summary?.typeTransitionReviewRows || 0);
+                        return (
+                          <div key={job.id} className="grid gap-1 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-ink">
+                                {job.provider} · Job #{job.id}
+                              </p>
+                              <p className="mt-1 text-xs text-ghost">
+                                {formatEvidenceTime(job.updated_at || job.created_at)} · {importJobStatusLabel(job)}
+                              </p>
+                              {reviewCount > 0 ? (
+                                <p className="mt-1 text-xs text-warn">
+                                  {reviewCount} provider record{reviewCount === 1 ? '' : 's'} need audit review.
+                                </p>
+                              ) : null}
+                              {typeTransitionReviewCount > 0 ? (
+                                <p className="mt-1 text-xs text-warn">
+                                  {typeTransitionReviewCount} BookOrbit type change{typeTransitionReviewCount === 1 ? '' : 's'} need audit
+                                  review.
+                                </p>
+                              ) : null}
+                            </div>
+                            <p className="text-xs tabular-nums text-dim">
+                              {outcomes.created} created · {outcomes.updated} updated · {outcomes.skipped} skipped · {outcomes.errors}{' '}
+                              errors
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="border-y border-edge/70 py-5">
+                      <p className="text-sm font-medium text-ink">No recent import jobs</p>
+                      <p className="mt-1 text-sm text-dim">Run a connected-source sync or choose a file import when you are ready.</p>
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
+
+            <section aria-labelledby="import-destinations-heading">
+              <h3 id="import-destinations-heading" className="mb-2 text-sm font-semibold text-ink">
+                Import workspace
+              </h3>
+              <div className="divide-y divide-edge/70 border-y border-edge/70" aria-label="Import destinations">
+                {[
+                  {
+                    tab: 'library-import-review',
+                    title: 'Review Queue',
+                    detail: 'Review captures and authenticated collection batches before they change your library.'
+                  },
+                  {
+                    tab: 'library-import-sources',
+                    title: 'Connected Sources',
+                    detail: 'Check BookOrbit and Plex availability, recent activity, and manual sync controls.'
+                  },
+                  {
+                    tab: 'library-import-files',
+                    title: 'File Import',
+                    detail: 'Import CollectZ CSV, Calibre, or Delicious Library exports.'
+                  }
+                ].map((destination) => (
+                  <button
+                    key={destination.tab}
+                    type="button"
+                    className="grid w-full gap-1 py-4 text-left transition-colors hover:bg-panel/40 sm:grid-cols-[11rem_1fr_auto] sm:items-center sm:gap-4"
+                    onClick={() => onNavigate?.(destination.tab)}
+                  >
+                    <span className="text-sm font-medium text-ink">{destination.title}</span>
+                    <span className="text-sm text-dim">{destination.detail}</span>
+                    <span className="text-xs font-medium text-accent" aria-hidden="true">
+                      Open →
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
           </div>
         ) : null}
 
@@ -348,15 +611,17 @@ export default function ImportView({
                         ? `${bookOrbitConnections.length} active connection${bookOrbitConnections.length === 1 ? '' : 's'}`
                         : 'Not connected'}
                   </span>
+                  {!bookOrbitLoading ? (
+                    <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${sourceHealthById.bookorbit.tone}`}>
+                      {sourceHealthById.bookorbit.stateLabel}
+                    </span>
+                  ) : null}
                 </div>
                 <p className="mt-2 text-sm text-dim">Books and comics imported with stable provider identities.</p>
+                <p className="mt-2 text-xs text-ghost">{sourceHealthById.bookorbit.reason}</p>
                 {latestBookOrbitJob ? (
-                  <p className="mt-2 text-xs text-ghost">
-                    Latest job #{latestBookOrbitJob.id} · {importJobStatusLabel(latestBookOrbitJob)}
-                  </p>
-                ) : (
-                  <p className="mt-2 text-xs text-ghost">No recent BookOrbit job is available in this session.</p>
-                )}
+                  <p className="mt-1 text-[11px] text-ghost">Evidence {formatEvidenceTime(sourceHealthById.bookorbit.evidenceAt)}</p>
+                ) : null}
               </div>
               {bookOrbitLoading ? (
                 <div className="flex items-center gap-2 text-sm text-ghost">
@@ -401,16 +666,18 @@ export default function ImportView({
                   <h2 id="plex-source-heading" className="text-sm font-semibold text-ink">
                     Plex
                   </h2>
-                  <span className="text-xs text-ghost">{canImportPlex ? 'Available' : 'Administrator access required'}</span>
+                  <span className="text-xs text-ghost">
+                    {canImportPlex ? 'Sync controls available' : 'Administrator access required for sync'}
+                  </span>
+                  <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${sourceHealthById.plex.tone}`}>
+                    {sourceHealthById.plex.stateLabel}
+                  </span>
                 </div>
                 <p className="mt-2 text-sm text-dim">Connected libraries can receive webhook updates and scheduled reconciliation.</p>
+                <p className="mt-2 text-xs text-ghost">{sourceHealthById.plex.reason}</p>
                 {latestPlexJob ? (
-                  <p className="mt-2 text-xs text-ghost">
-                    Latest job #{latestPlexJob.id} · {importJobStatusLabel(latestPlexJob)}
-                  </p>
-                ) : (
-                  <p className="mt-2 text-xs text-ghost">No recent Plex job is available in this session.</p>
-                )}
+                  <p className="mt-1 text-[11px] text-ghost">Evidence {formatEvidenceTime(sourceHealthById.plex.evidenceAt)}</p>
+                ) : null}
               </div>
               {canImportPlex ? (
                 <button type="button" onClick={runPlexImport} className="btn-secondary" disabled={busy === 'plex' || !hasActiveLibrary}>
@@ -513,44 +780,6 @@ export default function ImportView({
             </section>
           </div>
         ) : null}
-
-        {section === 'overview' && recentJobs.length > 0 && (
-          <section className="space-y-2 border-t border-edge/60 pt-4" aria-label="Recent import jobs">
-            <p className="text-xs font-medium text-ghost">Recent jobs</p>
-            <div className="space-y-2">
-              {recentJobs.map((job) => {
-                const reviewCount = Number(
-                  job?.summary?.duplicateTitleReviewRows || (job?.provider === 'bookorbit' ? 0 : job?.summary?.diagnosticsFlagged) || 0
-                );
-                const typeTransitionReviewCount = Number(job?.summary?.typeTransitionReviewRows || 0);
-                return (
-                  <div key={job.id} className="border-t border-edge/60 px-1 pt-2 text-xs text-dim first:border-t-0 first:px-0 first:pt-0">
-                    <div className="font-mono text-[11px] text-ghost">
-                      Job #{job.id} · {job.provider} · {importJobStatusLabel(job)}
-                    </div>
-                    {job.progress ? (
-                      <div className="mt-1 text-xs text-dim">
-                        Processed {job.progress.processed || 0} / {job.progress.total || 0} · Created {job.progress.created || 0} · Updated{' '}
-                        {job.progress.updated || 0} · Skipped {job.progress.skipped || 0} · Errors {job.progress.errorCount || 0}
-                      </div>
-                    ) : null}
-                    {reviewCount > 0 ? (
-                      <p className="mt-1 text-xs text-warn">
-                        Review {reviewCount} provider records with duplicate or low-confidence metadata in the audit report.
-                      </p>
-                    ) : null}
-                    {typeTransitionReviewCount > 0 ? (
-                      <p className="mt-1 text-xs text-warn">
-                        Review {typeTransitionReviewCount} BookOrbit book/comic type change{typeTransitionReviewCount === 1 ? '' : 's'} in
-                        the audit report.
-                      </p>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
 
         <div className="space-y-1 border-t border-edge/60 pt-4 text-xs text-ghost">
           <p>Imports match identifier-first, then provider IDs, then title and year fallback.</p>

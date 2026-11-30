@@ -13,6 +13,9 @@ For milestone, release, runtime, monitoring, auth, migration, or deployment work
 2. Use project documentation/checklists/policies from the repo as the source of truth instead of memory.
 3. Use Docker-first runtime verification whenever containers are available.
    - HINT: In our local development environment, docker containers are always available.
+3a. Run database-, auth-, migration-, runtime-, RBAC-, release-readback-, and backend-dependent checks inside the canonical `collectz-private` development containers on the first attempt.
+   - Do not run these scripts on the host merely to discover that container-only database credentials, service names, or runtime configuration are unavailable.
+   - Use host execution only for tooling that is not installed in the canonical runtime images, such as the Playwright driver or frontend-only lint/unit tooling. In those cases, keep the application under test on the canonical container stack and identify the host-tooling exception before running it.
 4. Prefer evidence from running containers, in-stack HTTP checks, logs, and live DB/container state over local inference.
 5. Distinguish explicitly between:
    - verified facts

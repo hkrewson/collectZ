@@ -1,0 +1,55 @@
+{
+  "contract": "Import Overview and Connected Sources must explain current review work, recent bounded outcomes, and collection-source health without exposing private provider configuration. The hierarchy is Current intake, collection source health, recent outcomes, then workspace destinations. The tone is quiet, operational, and scannable within the existing CollectZ design system. Every source status pairs a compact state chip with a plain-language reason and evidence time. Existing route shell, keyboard tabs, authenticated scoped APIs, and the no-new-scheduler-or-mutation boundary remain constraints.",
+  "targetViewports": ["1440x900", "768x1024", "390x844"],
+  "accessibility": {
+    "status": "pass",
+    "evidence": "Browser regression verified named tablists, keyboard route activation with preserved focus, named health and partial-evidence regions, actionable buttons, visible focus behavior, and readable state labels that do not rely on color alone."
+  },
+  "responsive": {
+    "status": "pass",
+    "evidence": "Rendered review confirmed the operational grid uses four columns on desktop, two on tablet, and one on mobile; source rows and outcome text wrap without horizontal page overflow while the route tab strip remains horizontally scrollable."
+  },
+  "contentStates": {
+    "loading": {
+      "status": "pass",
+      "evidence": "Browser regression retried a delayed readback and verified the header Refresh action remains disabled with updating feedback until the request settles."
+    },
+    "empty": {
+      "status": "pass",
+      "evidence": "Browser regression verified the explicit No recent import jobs state while configured source evidence and review counts remained available."
+    },
+    "error": {
+      "status": "pass",
+      "evidence": "A failed durable-job readback produced a specific partial-evidence message naming recent import jobs and an explicit Retry action."
+    },
+    "partial": {
+      "status": "pass",
+      "evidence": "With durable jobs unavailable, the UI retained provider configuration, Capture Inbox counts, active batch counts, and source status readback."
+    },
+    "success": {
+      "status": "pass",
+      "evidence": "Desktop and mobile evidence show bounded intake counts, two explainable source states, merged durable/browser job outcomes, and navigation destinations."
+    },
+    "permission": {
+      "status": "not-applicable",
+      "reason": "The authenticated browser fixture always bootstraps an active library; the surface includes a dedicated choose-a-library fallback, but no safe no-library runtime fixture is available in this retained development stack."
+    }
+  },
+  "renderedEvidence": [
+    {
+      "viewport": "1440x900",
+      "artifact": "overview-desktop-1440x900.png",
+      "observation": "Desktop Overview keeps the four intake totals, source reasons and evidence times, recent outcomes, and workspace destinations aligned on one scan path."
+    },
+    {
+      "viewport": "768x1024",
+      "artifact": "files-tablet-768x1024.png",
+      "observation": "Tablet evidence confirms the shared Import header and route navigation remain stable after moving from Overview to File Import."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "overview-mobile-390x844.png",
+      "observation": "Mobile Overview collapses intake totals to one column, keeps the Refresh action reachable, and preserves the horizontally scrollable route navigation without clipping page content."
+    }
+  ]
+}

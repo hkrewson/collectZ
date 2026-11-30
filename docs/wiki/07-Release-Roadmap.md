@@ -4,7 +4,49 @@ This roadmap converts product direction into implementation milestones with acce
 
 Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file stays focused on numbered milestones and the work that has already been selected for release planning.
 
-The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, and staged row-level security milestones, the `3.29.0` through `3.29.12` reliability and provider-observation milestones, and `3.30.0` BookOrbit edition provenance are complete and hosted-certified. `3.31.0` begins the broader Work/Edition/Owned Copy program, `3.31.1` establishes authenticated collection traversal and batch receipts, `3.31.2` makes those receipts reviewable and actionable with exact-product edition enrichment, `3.31.3` makes partial enrichment honest and recoverable, `3.31.4` closes deterministic format parsing and extension-worker traversal gaps found by live collection intake, `3.31.5` keeps traversal and incremental review lifecycle boundaries honest, `3.31.6` promotes reviewed identifiers onto their correct Work or Edition, `3.31.7` promotes reliable reviewed Blu-ray release facts into native Edition readback, `3.31.8` hardens workspace integration diagnostics and password confirmation, `3.31.9` makes captured Edition price evidence reviewable while automatically requesting configured market enrichment after Apply, `3.31.10` maps provider collection states without conflating acquisition intent, watched state, and ownership, and `3.31.11` makes the browser companion installable, detectable, and update-aware from CollectZ. `3.32.0` begins the Import Workspace program with a shared route-aware shell and completes discovery of the published Browser Companion.
+The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, and staged row-level security milestones, the `3.29.0` through `3.29.12` reliability and provider-observation milestones, and `3.30.0` BookOrbit edition provenance are complete and hosted-certified. `3.31.0` begins the broader Work/Edition/Owned Copy program, `3.31.1` establishes authenticated collection traversal and batch receipts, `3.31.2` makes those receipts reviewable and actionable with exact-product edition enrichment, `3.31.3` makes partial enrichment honest and recoverable, `3.31.4` closes deterministic format parsing and extension-worker traversal gaps found by live collection intake, `3.31.5` keeps traversal and incremental review lifecycle boundaries honest, `3.31.6` promotes reviewed identifiers onto their correct Work or Edition, `3.31.7` promotes reliable reviewed Blu-ray release facts into native Edition readback, `3.31.8` hardens workspace integration diagnostics and password confirmation, `3.31.9` makes captured Edition price evidence reviewable while automatically requesting configured market enrichment after Apply, `3.31.10` maps provider collection states without conflating acquisition intent, watched state, and ownership, and `3.31.11` makes the browser companion installable, detectable, and update-aware from CollectZ. `3.32.0` begins the Import Workspace program with a shared route-aware shell and completes discovery of the published Browser Companion. `3.32.1` adds explainable Overview and source-health readback from existing scoped evidence without introducing new schedulers or mutations.
+
+---
+
+## 3.32.1 — Import Overview and Source Health Readback
+
+**Goal:** Make Import Overview answer what needs attention, what is running, what recently happened, and whether configured collection sources have trustworthy recent evidence.
+**Status:** Complete locally; hosted certification pending an authorized push.
+
+### Selected scope
+
+- Aggregate existing workspace/library-scoped sync jobs, Capture Inbox counts, active collection batches, provider configuration state, and BookOrbit connection state.
+- Present bounded review, running, completed, and failed counts plus recent created, updated, skipped, and error outcomes.
+- Derive explainable source states from visible evidence: `Healthy`, `Attention needed`, `Running`, `Never run`, and `Not configured`.
+- Show the reason and evidence time for every source state, with safe navigation to Review Queue or Connected Sources.
+- Preserve loading, empty, partial-error, permission, and success states across desktop and mobile layouts.
+
+### Acceptance criteria
+
+- Import Overview reads durable scoped jobs rather than relying only on one browser's local import-job cache.
+- Pending capture work and active collection batches are visible without opening Review Queue.
+- BookOrbit and Plex source states explain the latest relevant evidence and never display credentials, private provider URLs, raw payloads, filesystem paths, or network details.
+- Recent outcome counts are explicitly bounded to the jobs returned by the current readback window and do not claim to be all-time totals.
+- A failed readback preserves any evidence that did load and provides a retry action.
+- Existing Import routes, review behavior, connected-source controls, and file imports remain unchanged.
+
+### Milestone boundary
+
+This slice is read-only operational presentation over existing endpoints. It does not add a health score, provider scheduler, webhook behavior, pause/resume mutation, durable file staging, custom mapping, row editing, selected apply, or new canonical import behavior. Connected Sources consolidation remains the next separate slice.
+
+### 3.32.1 implementation and version closeout checkpoint
+
+- **Roadmap slice:** `3.32.1 — Import Overview and Source Health Readback` is complete locally.
+- **Project docs/checklists used:** `AGENTS.md`; `docs/wiki/07-Release-Roadmap.md`; `docs/wiki/08-Backlog.md`; `docs/wiki/10-CI-CD-and-Registry-Deploy.md`; `docs/wiki/17-Release-Go-No-Go-Checklist.md`; `docs/releases/v3.32.1.md`.
+- **Verified facts:** Import Overview now merges durable scoped sync-job evidence with browser-local receipts, displays pending capture and active collection-batch counts, summarizes bounded running/completed/failed and created/updated/skipped/error outcomes, and derives explainable BookOrbit and Plex states with safe reasons and evidence times. Partial readback failures preserve available evidence and expose Retry. Connected Sources reuses the same state explanations without changing provider controls. The desktop, tablet, and mobile layouts retain the shared Import shell and responsive alignment.
+- **Inference:** this read-only operational summary gives users enough evidence to recognize healthy, running, never-run, unconfigured, and attention-needed source states without inventing a health score or expanding provider mutation authority.
+- **Runtime verification used:** rebuilt and recreated the canonical `collectz-private` backend/frontend in place on port `3201`; verified healthy application/frontend/backend/build `3.32.1`; verified runtime configuration inside the backend container; passed Help > Releases readback with `3.32.1` first, Core RBAC, and the Platform edition boundary from the running backend container.
+- **CI/checks run:** backend unit (`393` source assertions plus `57` maintained Node tests) and OpenAPI inside the canonical backend container; frontend unit (`25`); changed-file ESLint/Prettier; frontend production build; zero-finding backend/frontend production dependency audits; focused Import browser coverage; full maintained Core browser regression (`60` passed, `6` edition-expected skips); isolated-user repair for two empty-library add-flow browser tests; responsive rendered evidence and evidence checker at `390x844`, `768x1024`, and `1440x900`; version/release-feed alignment; local release gate implementation checks; diff hygiene; and runtime Help, RBAC, and Platform boundary scripts inside the backend container.
+- **Blocked/unverified:** the standard local release gate remains NO-GO because the observability artifact is stale; refreshing it creates and resets separate monitoring/logging Compose projects outside the authorized canonical-stack boundary. The canonical development stack intentionally uses development cookie settings, so the CI-secure Compose probe is blocked. Init-parity execution from the canonical backend reached PostgreSQL but its non-owner runtime role correctly cannot create the scratch certification database; the privileged migration authority is available only to the completed one-shot migration service. Local `gitleaks` and `trivy` remain unavailable. Hosted `migration-check`, `compose-smoke`, fresh Core and control-plane `runtime-smoke`, `secret-scan`, and `image-security-and-sbom` must rerun after push.
+- **Files changed:** repository execution policy; Import health derivation and tests; Import Overview and Connected Sources presentation; Import and empty-library browser regressions; responsive UI evidence; CollectZ `3.32.1` metadata, release note, release feed, roadmap, backlog, and local preflight evidence.
+- **Risks or follow-ups:** source state is limited to evidence already returned by the current scoped endpoints and does not claim cadence-aware stale/paused status. Outcome totals are intentionally bounded to the readback window. The browser driver remains host tooling but now explicitly targets the canonical Compose project; backend-, database-, auth-, migration-, RBAC-, and runtime-dependent scripts are required to run inside the canonical containers first.
+- **What remains in the milestone:** no local implementation remains. An authorized push must run the hosted release gates. Connected Sources consolidation/history is the recommended next Import Workspace slice; durable file staging, mapping, editable review, selected apply/recovery, additional presets, and cadence adoption remain in the backlog.
+- **Recommended commit message:** `release: ship v3.32.1 Import Overview and explainable source health`.
 
 ---
 
