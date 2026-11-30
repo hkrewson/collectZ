@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.32.4",
+      "version": "3.32.4",
+      "date": "2026-11-30",
+      "status": null,
+      "summary": "Adds a durable, exact-library review boundary for CollectZ, Calibre, and Delicious Library CSV files before any canonical collection mutation.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Stages bounded UTF-8 CSV uploads into library-owned batch and row records protected by row-level security.",
+            "Discards original file bytes after parsing and retains only a digest, sanitized file facts, detected headers, inferred field mapping, and normalized row evidence.",
+            "Shows valid and invalid rows, identifiers, detected schema, retention, and safe cancellation in File Import.",
+            "Retains sanitized batch history while deleting staged rows on cancellation or after the 14-day retention window.",
+            "Documents list, create, read, and cancel contracts in OpenAPI while preserving the legacy immediate CSV endpoints for compatibility."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.32.3",
       "version": "3.32.3",
       "date": "2026-11-29",
@@ -180,25 +199,6 @@
             "Adds a workspace-scoped Edition read API that omits raw capture payloads, actors, and internal idempotency data.",
             "Replaces the limited movie-variant card with Edition, Technical, and Source readback backed by the native model.",
             "Keeps media and capture cleanup actor-authorized while allowing Edition observations and identifiers to cascade through their documented lifecycle."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.31.6",
-      "version": "3.31.6",
-      "date": "2026-11-28",
-      "status": null,
-      "summary": "Promotes reviewed title and product identifiers into a normalized registry attached to the Work or Edition they actually identify, while preserving immutable capture evidence.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Adds a typed, exact-library Object Identifier registry with source-observation provenance.",
-            "Stores IMDb title IDs on Works and Blu-ray product, content/group, UPC/EAN, and ASIN values on Editions.",
-            "Makes repeat Apply identifier-idempotent and rejects strong cross-target collisions for review.",
-            "Backfills unambiguous identifiers from existing reviewed Blu-ray editions and observations.",
-            "Keeps category IDs as classification evidence instead of misrepresenting them as object identity."
           ]
         }
       ]

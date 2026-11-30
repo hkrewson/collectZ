@@ -1,0 +1,24 @@
+{
+  "contract": "File Import stages bounded CSV evidence in the active library and exposes detected schema, normalized rows, validation, retention, and cancellation without canonical mutation.",
+  "targetViewports": ["1440x900", "390x844"],
+  "accessibility": {
+    "status": "pass",
+    "evidence": "The rendered workflow uses semantic headings, a native table, labeled file input, explicit status text, and a named cancellation control; browser coverage locates the normalized row and lifecycle actions by role and accessible name."
+  },
+  "responsive": {
+    "status": "pass",
+    "evidence": "Desktop and mobile captures preserve the selected preset, review-only boundary, batch facts, row preview, and history. The row table scrolls within its own container rather than widening the mobile page."
+  },
+  "contentStates": {
+    "loading": { "status": "pass", "evidence": "Staging and cancellation expose disabled progress labels while requests are active." },
+    "empty": { "status": "pass", "evidence": "A library with no staged history shows an explicit empty-history message." },
+    "error": { "status": "pass", "evidence": "Upload and cancellation failures use the existing polite result region and toast path." },
+    "partial": { "status": "pass", "evidence": "Valid and invalid row counts are independent and each row retains bounded errors and warnings." },
+    "success": { "status": "pass", "evidence": "The live browser test stages a row, reloads across the durable boundary, opens its preview, verifies no media record exists, cancels it, and confirms retained sanitized history." },
+    "permission": { "status": "pass", "evidence": "Exact-library RLS smoke proves authorized visibility plus sibling-workspace and unscoped denial." }
+  },
+  "renderedEvidence": [
+    { "viewport": "1440x900", "artifact": "staged-preview-desktop-1440x900.png", "observation": "Desktop shows the full review-only workflow and normalized row evidence in one left-aligned operator surface." },
+    { "viewport": "390x844", "artifact": "staged-preview-mobile-390x844.png", "observation": "Mobile keeps the lifecycle facts and controls readable while containing the detailed row table." }
+  ]
+}

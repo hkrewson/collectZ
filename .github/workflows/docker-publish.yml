@@ -658,6 +658,7 @@ jobs:
           docker compose -p "${CI_PROJECT}" --env-file .env.ci exec -T backend node scripts/event-exclusive-sources-rls-smoke.js
           docker compose -p "${CI_PROJECT}" --env-file .env.ci exec -T -e BASE_URL=http://frontend:3000 backend node scripts/event-exclusive-sources-http-smoke.js
           docker compose -p "${CI_PROJECT}" --env-file .env.ci exec -T backend node scripts/object-relationships-rls-smoke.js
+          docker compose -p "${CI_PROJECT}" --env-file .env.ci exec -T backend node scripts/import-staging-rls-smoke.js
           docker compose -p "${CI_PROJECT}" --env-file .env.ci exec -T -e BASE_URL=http://frontend:3000 backend node scripts/object-relationships-http-smoke.js
           docker compose -p "${CI_PROJECT}" --env-file .env.ci exec -T -e WORKER_SCOPE_BROKER_OUTPUT=/tmp/worker-scope-broker-evidence.json backend node scripts/worker-scope-broker-smoke.js
           docker cp "${BACKEND_CID}:/tmp/worker-scope-broker-evidence.json" artifacts/worker-scope-broker-evidence.json

@@ -257,11 +257,11 @@ test.describe('import browser regressions', () => {
     await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeDisabled();
   });
 
-  test('file preset keeps one upload action and reports a rejected import without changing contracts', async ({ page }) => {
+  test('file preset keeps one staging action and reports a rejected file without canonical mutation', async ({ page }) => {
     const credentials = await createFreshUserCredentials({ noCache: true });
     await signInThroughUi(page, credentials);
     let requestedPath = '';
-    await page.route('**/api/media/import-csv/calibre?async=true', async (route) => {
+    await page.route('**/api/media/import-staging', async (route) => {
       requestedPath = new URL(route.request().url()).pathname;
       await new Promise((resolve) => setTimeout(resolve, 250));
       await route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ error: 'Calibre file rejected' }) });
@@ -275,9 +275,9 @@ test.describe('import browser regressions', () => {
       mimeType: 'text/csv',
       buffer: Buffer.from('title,authors\nExample,Author')
     });
-    await expect(page.getByRole('button', { name: 'Importing Calibre…', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Staging Calibre…', exact: true })).toBeDisabled();
     await expect(page.locator('pre[aria-live="polite"]')).toHaveText('Calibre file rejected');
-    expect(requestedPath).toBe('/api/media/import-csv/calibre');
+    expect(requestedPath).toBe('/api/media/import-staging');
     await expect(page.getByRole('button', { name: 'Choose Calibre CSV file', exact: true })).toBeEnabled();
   });
 

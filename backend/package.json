@@ -1,6 +1,6 @@
 {
   "name": "collectz-backend",
-  "version": "3.32.3",
+  "version": "3.32.4",
   "description": "collectZ Backend API",
   "main": "server.js",
   "engines": {
@@ -16,6 +16,7 @@
     "test:event-exclusive-sources-rls-smoke": "node scripts/event-exclusive-sources-rls-smoke.js",
     "test:event-exclusive-sources-http-smoke": "node scripts/event-exclusive-sources-http-smoke.js",
     "test:object-relationships-rls-smoke": "node scripts/object-relationships-rls-smoke.js",
+    "test:import-staging-rls-smoke": "node scripts/import-staging-rls-smoke.js",
     "test:object-relationships-http-smoke": "node scripts/object-relationships-http-smoke.js",
     "test:worker-scope-broker-smoke": "node scripts/worker-scope-broker-smoke.js",
     "test:saved-view-rls-certification": "node scripts/saved-view-rls-certification.js",

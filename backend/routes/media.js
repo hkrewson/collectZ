@@ -72,6 +72,7 @@ const { searchAudioByTitle } = require('../services/audio');
 const { searchGamesByTitle } = require('../services/games');
 const { searchComicsByTitle, fetchMetronCollectionIssues, fetchMetronIssueDetails, pushMetronCollectionIssue } = require('../services/comics');
 const { parseCsvText } = require('../services/csv');
+const { prepareStaging, safeFilename } = require('../services/importStaging');
 const { fetchCwaOpdsItems } = require('../services/cwa');
 const {
   buildBookOrbitEndpoint,
@@ -14007,6 +14008,164 @@ router.post('/import-barcode', validate(barcodeImportSchema), asyncHandler(async
 }));
 
 // ── CSV import ────────────────────────────────────────────────────────────────
+
+function requireExactImportScope(scopeContext) {
+  const spaceId = Number(scopeContext?.spaceId || 0);
+  const libraryId = Number(scopeContext?.libraryId || 0);
+  if (!Number.isInteger(spaceId) || spaceId <= 0 || !Number.isInteger(libraryId) || libraryId <= 0) {
+    const error = new Error('Choose a library before staging an import');
+    error.status = 400;
+    throw error;
+  }
+  return { spaceId, libraryId };
+}
+
+function formatImportStagingBatch(row, rows = undefined) {
+  const result = {
+    id: row.id,
+    preset: row.source_preset,
+    filename: row.source_filename,
+    contentType: row.source_content_type,
+    byteSize: Number(row.source_byte_size || 0),
+    encoding: row.detected_encoding,
+    delimiter: row.detected_delimiter,
+    headers: row.source_headers || [],
+    mapping: row.field_mapping || {},
+    mappingRevision: Number(row.mapping_revision || 1),
+    status: row.status,
+    rowCount: Number(row.row_count || 0),
+    validRowCount: Number(row.valid_row_count || 0),
+    invalidRowCount: Number(row.invalid_row_count || 0),
+    expiresAt: row.expires_at,
+    cancelledAt: row.cancelled_at,
+    expiredAt: row.expired_at,
+    createdAt: row.created_at
+  };
+  if (rows) result.rows = rows.map((entry) => ({
+    id: entry.id,
+    rowNumber: Number(entry.row_number),
+    source: entry.source_data,
+    proposed: entry.normalized_data,
+    errors: entry.validation_errors || [],
+    warnings: entry.validation_warnings || [],
+    status: entry.status
+  }));
+  return result;
+}
+
+async function expireImportStaging(client) {
+  const expired = await client.query(`
+    UPDATE import_staging_batches
+       SET status = 'expired', expired_at = CURRENT_TIMESTAMP
+     WHERE status = 'ready' AND expires_at <= CURRENT_TIMESTAMP
+     RETURNING id
+  `);
+  if (expired.rowCount) {
+    await client.query('DELETE FROM import_staging_rows WHERE batch_id = ANY($1::uuid[])', [expired.rows.map((row) => row.id)]);
+  }
+}
+
+router.post('/import-staging', tempUpload.single('file'), asyncHandler(async (req, res) => {
+  const scope = requireExactImportScope(resolveScopeContext(req));
+  if (!req.file) return res.status(400).json({ error: 'CSV file is required (multipart field: file)' });
+  const preset = String(req.body?.preset || '').trim().toLowerCase();
+  let prepared;
+  try {
+    prepared = prepareStaging(req.file.buffer, preset);
+  } catch (error) {
+    return res.status(400).json({ error: error.message || 'CSV could not be staged' });
+  }
+  const digest = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
+  const batch = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
+    await expireImportStaging(client);
+    const inserted = await client.query(`
+      INSERT INTO import_staging_batches
+        (space_id, library_id, created_by, source_preset, source_filename, source_content_type,
+         source_byte_size, source_sha256, detected_encoding, detected_delimiter, source_headers,
+         field_mapping, row_count, valid_row_count, invalid_row_count)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12::jsonb,$13,$14,$15)
+      RETURNING *
+    `, [scope.spaceId, scope.libraryId, req.user.id, preset, safeFilename(req.file.originalname),
+      String(req.file.mimetype || 'text/csv').slice(0, 120), req.file.size, digest, prepared.encoding,
+      prepared.delimiter, JSON.stringify(prepared.headers), JSON.stringify(prepared.mapping), prepared.rows.length,
+      prepared.validCount, prepared.invalidCount]);
+    const rowPayload = prepared.rows.map((row) => ({
+      row_number: row.rowNumber,
+      source_data: row.sourceData,
+      normalized_data: row.normalizedData,
+      validation_errors: row.errors,
+      validation_warnings: row.warnings,
+      status: row.status
+    }));
+    if (rowPayload.length) {
+      await client.query(`
+        INSERT INTO import_staging_rows
+          (batch_id, space_id, library_id, row_number, source_data, normalized_data,
+           validation_errors, validation_warnings, status)
+        SELECT $1, $2, $3, row_number, source_data, normalized_data,
+               validation_errors, validation_warnings, status
+          FROM jsonb_to_recordset($4::jsonb) AS x(
+            row_number integer, source_data jsonb, normalized_data jsonb,
+            validation_errors jsonb, validation_warnings jsonb, status varchar)
+      `, [inserted.rows[0].id, scope.spaceId, scope.libraryId, JSON.stringify(rowPayload)]);
+    }
+    const stagedRows = await client.query(
+      'SELECT * FROM import_staging_rows WHERE batch_id = $1 ORDER BY row_number LIMIT 200',
+      [inserted.rows[0].id]
+    );
+    return formatImportStagingBatch(inserted.rows[0], stagedRows.rows);
+  });
+  await logActivity(req, 'media.import.staged', 'import_staging_batch', null, {
+    batchId: batch.id, preset, rowCount: batch.rowCount, validRowCount: batch.validRowCount, invalidRowCount: batch.invalidRowCount
+  });
+  res.status(201).json({ ok: true, batch, originalUploadRetained: false, retentionDays: 14 });
+}));
+
+router.get('/import-staging', asyncHandler(async (req, res) => {
+  const scope = requireExactImportScope(resolveScopeContext(req));
+  const limit = Math.max(1, Math.min(50, Number(req.query.limit || 20) || 20));
+  const batches = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
+    await expireImportStaging(client);
+    const result = await client.query(
+      'SELECT * FROM import_staging_batches ORDER BY created_at DESC LIMIT $1', [limit]
+    );
+    return result.rows.map((row) => formatImportStagingBatch(row));
+  });
+  res.json({ batches });
+}));
+
+router.get('/import-staging/:id', asyncHandler(async (req, res) => {
+  const scope = requireExactImportScope(resolveScopeContext(req));
+  const batch = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
+    await expireImportStaging(client);
+    const found = await client.query('SELECT * FROM import_staging_batches WHERE id = $1', [req.params.id]);
+    if (!found.rowCount) return null;
+    const stagedRows = await client.query(
+      'SELECT * FROM import_staging_rows WHERE batch_id = $1 ORDER BY row_number LIMIT 500', [req.params.id]
+    );
+    return formatImportStagingBatch(found.rows[0], stagedRows.rows);
+  });
+  if (!batch) return res.status(404).json({ error: 'Staged import not found' });
+  res.json({ batch });
+}));
+
+router.delete('/import-staging/:id', asyncHandler(async (req, res) => {
+  const scope = requireExactImportScope(resolveScopeContext(req));
+  const batch = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
+    const updated = await client.query(`
+      UPDATE import_staging_batches
+         SET status = 'cancelled', cancelled_at = CURRENT_TIMESTAMP
+       WHERE id = $1 AND status = 'ready'
+       RETURNING *
+    `, [req.params.id]);
+    if (!updated.rowCount) return null;
+    await client.query('DELETE FROM import_staging_rows WHERE batch_id = $1', [req.params.id]);
+    return formatImportStagingBatch(updated.rows[0]);
+  });
+  if (!batch) return res.status(404).json({ error: 'Ready staged import not found' });
+  await logActivity(req, 'media.import.staging.cancelled', 'import_staging_batch', null, { batchId: batch.id });
+  res.json({ ok: true, batch });
+}));
 
 router.get('/import/template-csv', asyncHandler(async (_req, res) => {
   const template = [

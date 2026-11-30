@@ -339,6 +339,7 @@ app.use('/api/media', mediaReadLimiter);
 app.use('/api/media', mediaWriteLimiter);
 app.use('/api/media/import-plex', importStartLimiter);
 app.use('/api/media/import-barcode', importStartLimiter);
+app.use('/api/media/import-staging', importStartLimiter);
 app.use('/api/media/import-csv', importStartLimiter);
 app.use('/api/media/sync-jobs', syncPollLimiter);
 app.use('/api/media/search-tmdb', externalApiLimiter);

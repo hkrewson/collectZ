@@ -5,17 +5,12 @@ const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { createFreshUserCredentials, createAuthenticatedRequestContext } = require('../helpers/auth');
 const { deleteMediaByExactTitle, findExactMediaByTitle } = require('../helpers/media');
-const { waitForSyncJob } = require('../helpers/importJobs');
 const { signInThroughUi } = require('../helpers/session');
-
-const LIBRARY_SEARCH_PLACEHOLDER = 'Search title, creator, or identifier…';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe('csv import browser regressions', () => {
-  test('end user can upload a generic CSV, wait for the queued job to finish, and find the imported title in the library', async ({
-    page
-  }) => {
+  test('end user can stage a generic CSV, inspect normalized rows, and cancel without changing the library', async ({ page }) => {
     const credentials = await createFreshUserCredentials();
     const requestContext = await createAuthenticatedRequestContext(credentials);
     const title = `Playwright CSV Import ${Date.now()}`;
@@ -36,41 +31,46 @@ test.describe('csv import browser regressions', () => {
       await expect(page.getByRole('button', { name: 'Choose CollectZ CSV file', exact: true })).toBeVisible();
 
       const importResponsePromise = page.waitForResponse(
-        (response) => response.url().includes('/api/media/import-csv') && response.request().method() === 'POST'
+        (response) => response.url().includes('/api/media/import-staging') && response.request().method() === 'POST'
       );
       await page.getByLabel('CollectZ CSV file', { exact: true }).setInputFiles(csvPath);
       const importResponse = await importResponsePromise;
-      expect(importResponse.status()).toBe(202);
+      expect(importResponse.status()).toBe(201);
       const importPayload = await importResponse.json();
-      const jobId = Number(importPayload?.job?.id || 0);
-      expect(jobId).toBeGreaterThan(0);
-
-      await expect(page.locator('.fixed.bottom-6.left-6')).toContainText(
-        new RegExp(`CSV Import #${jobId}.*(queued|running|succeeded)`, 'i')
-      );
-
-      const completedJob = await waitForSyncJob(requestContext, jobId, { timeoutMs: 30000, pollIntervalMs: 500 });
-      expect(completedJob.status).toBe('succeeded');
-
-      const jobListResponse = await requestContext.get('/api/media/sync-jobs?limit=50');
-      expect(jobListResponse.status()).toBe(200);
-      const jobs = await jobListResponse.json();
-      expect(jobs.some((job) => Number(job?.id) === jobId)).toBe(true);
-
-      const resultResponse = await requestContext.get(`/api/media/sync-jobs/${jobId}/result`);
-      expect(resultResponse.status()).toBe(200);
-      const completedResult = await resultResponse.json();
-      expect(Number(completedResult?.id)).toBe(jobId);
-      expect(completedResult?.status).toBe('succeeded');
-
-      await page.goto('/dashboard?tab=library-movies');
-      const searchInput = page.getByPlaceholder(LIBRARY_SEARCH_PLACEHOLDER);
-      await searchInput.fill(title);
-      await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
+      expect(importPayload?.batch?.id).toBeTruthy();
+      expect(importPayload?.originalUploadRetained).toBe(false);
+      await page.reload();
+      await page.getByRole('button', { name: new RegExp(path.basename(csvPath)) }).click();
+      const previewHeading = page.getByRole('heading', { name: path.basename(csvPath) });
+      await expect(previewHeading).toBeVisible();
+      await expect(page.getByRole('cell', { name: title, exact: true })).toBeVisible();
+      await expect(page.getByText('1 rows · 1 valid · 0 need attention')).toBeVisible();
+      const evidenceDir = path.resolve(__dirname, '..', '..', '..', 'artifacts', 'ui-evidence', 'file-import-staging-v3.32.4');
+      await fs.mkdir(evidenceDir, { recursive: true });
+      await previewHeading.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(evidenceDir, 'staged-preview-desktop-1440x900.png') });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.reload();
+      await page.getByRole('button', { name: new RegExp(path.basename(csvPath)) }).click();
+      const mobilePreviewHeading = page.getByRole('heading', { name: path.basename(csvPath) });
+      await expect(mobilePreviewHeading).toBeVisible();
+      await mobilePreviewHeading.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(evidenceDir, 'staged-preview-mobile-390x844.png') });
       const stored = await findExactMediaByTitle(requestContext, title);
-      expect(stored).not.toBeNull();
-      expect(stored.owned_formats).toEqual(['dvd', 'bluray', 'digital']);
-      expect(stored.format).toBe('Blu-ray');
+      expect(stored).toBeNull();
+
+      const cancelResponsePromise = page.waitForResponse(
+        (response) =>
+          response.url().includes(`/api/media/import-staging/${importPayload.batch.id}`) && response.request().method() === 'DELETE'
+      );
+      await page.getByRole('button', { name: 'Cancel staging' }).click();
+      expect((await cancelResponsePromise).status()).toBe(200);
+      await expect(page.getByText('cancelled', { exact: true }).first()).toBeVisible();
+
+      const historyResponse = await requestContext.get('/api/media/import-staging?limit=10');
+      expect(historyResponse.status()).toBe(200);
+      const history = await historyResponse.json();
+      expect(history.batches.some((batch) => batch.id === importPayload.batch.id && batch.status === 'cancelled')).toBe(true);
     } finally {
       await deleteMediaByExactTitle(requestContext, title).catch(() => {});
       await fs.unlink(csvPath).catch(() => {});

@@ -60,6 +60,9 @@ export default function ImportView({
   const [healthReadbackErrors, setHealthReadbackErrors] = useState([]);
   const [healthRefreshVersion, setHealthRefreshVersion] = useState(0);
   const [filePresetId, setFilePresetId] = useState('collectz');
+  const [stagedBatches, setStagedBatches] = useState([]);
+  const [activeStagedBatch, setActiveStagedBatch] = useState(null);
+  const [stagingLoading, setStagingLoading] = useState(false);
   const fileInputRef = useRef(null);
   const completedJobIdsRef = useRef(new Set());
 
@@ -195,26 +198,22 @@ export default function ImportView({
   const runCsvImport = async (file, preset) => {
     if (!file) return;
     const selectedPreset = preset || fileImportPresetById(filePresetId);
-    setBusy(selectedPreset.jobLabel);
+    setBusy('staging');
     setResult('');
     setAuditRows([]);
     setAuditName('');
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const res = await apiCall('post', `${selectedPreset.endpoint}?async=true`, formData, {
+      formData.append('preset', selectedPreset.id);
+      const res = await apiCall('post', '/media/import-staging', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
-      const jobId = res?.job?.id;
-      if (!jobId) throw new Error('Missing import job id');
-      onQueueJob?.({
-        id: jobId,
-        provider: selectedPreset.provider,
-        status: res?.job?.status || 'queued',
-        progress: res?.job?.progress || null
-      });
-      setResult(`${selectedPreset.label} import queued (job #${jobId})`);
-      onToast(`${selectedPreset.label} import started`);
+      if (!res?.batch?.id) throw new Error('Missing staged import receipt');
+      setActiveStagedBatch(res.batch);
+      setStagedBatches((current) => [res.batch, ...current.filter((batch) => batch.id !== res.batch.id)]);
+      setResult(`${selectedPreset.label} staged for review. No library records were changed.`);
+      onToast(`${selectedPreset.label} staged for review`);
     } catch (err) {
       const msg = err.response?.data?.error || `${selectedPreset.label} import failed`;
       setResult(msg);
@@ -224,9 +223,46 @@ export default function ImportView({
     }
   };
 
+  const cancelStagedImport = async (batchId) => {
+    setBusy('cancel-staging');
+    try {
+      const response = await apiCall('delete', `/media/import-staging/${batchId}`);
+      setActiveStagedBatch(response?.batch || null);
+      setStagedBatches((current) => current.map((batch) => (batch.id === batchId ? response.batch : batch)));
+      setResult('Staged rows were removed. Sanitized batch history remains available.');
+      onToast('Staged import cancelled');
+    } catch (error) {
+      const message = error?.response?.data?.error || 'Could not cancel staged import';
+      setResult(message);
+      onToast(message, 'error');
+    } finally {
+      setBusy('');
+    }
+  };
+
   const hasActiveLibrary = Boolean(activeLibrary?.id);
   const activeSpaceId = Number(activeLibrary?.space_id || 0) || null;
   const selectedFilePreset = useMemo(() => fileImportPresetById(filePresetId), [filePresetId]);
+
+  useEffect(() => {
+    if (section !== 'files' || !hasActiveLibrary) return () => {};
+    let active = true;
+    apiCall('get', '/media/import-staging?limit=10')
+      .then((payload) => {
+        if (!active) return;
+        const batches = Array.isArray(payload?.batches) ? payload.batches : [];
+        setStagedBatches(batches);
+      })
+      .catch(() => {
+        if (active) setStagedBatches([]);
+      })
+      .finally(() => {
+        if (active) setStagingLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [apiCall, hasActiveLibrary, section]);
 
   useEffect(() => {
     if (!activeSpaceId) return () => {};
@@ -877,8 +913,8 @@ export default function ImportView({
                 New file import
               </h2>
               <p className="max-w-2xl text-sm text-dim">
-                Choose the export format before selecting a file. The selected preset controls parsing and matching; the destination stays
-                on the active library.
+                Choose the export format before selecting a file. CollectZ detects the schema and stores a review-only preview in the active
+                library; no collection records change during this step.
               </p>
             </section>
 
@@ -951,8 +987,8 @@ export default function ImportView({
                     className="btn-primary w-full"
                     disabled={Boolean(busy) || !hasActiveLibrary}
                   >
-                    {busy === selectedFilePreset.jobLabel ? <Spinner size={14} /> : <Icons.Upload />}
-                    {busy === selectedFilePreset.jobLabel ? `Importing ${selectedFilePreset.label}…` : selectedFilePreset.chooseLabel}
+                    {busy === 'staging' ? <Spinner size={14} /> : <Icons.Upload />}
+                    {busy === 'staging' ? `Staging ${selectedFilePreset.label}…` : selectedFilePreset.chooseLabel}
                   </button>
                   {selectedFilePreset.templatePath ? (
                     <a href={`${apiUrl}${selectedFilePreset.templatePath}`} className="btn-secondary w-full justify-center">
@@ -976,12 +1012,121 @@ export default function ImportView({
               />
             </section>
 
-            <section className="border-l-2 border-warn/50 pl-3" aria-label="Current file import behavior">
-              <p className="text-sm font-medium text-ink">Import starts after file selection</p>
+            <section className="border-l-2 border-accent/50 pl-3" aria-label="Current file import behavior">
+              <p className="text-sm font-medium text-ink">Review only</p>
               <p className="mt-1 max-w-3xl text-xs text-dim">
-                These existing import paths queue work immediately. Durable staging, column mapping, row editing, and selected-row apply are
-                planned separately and are not part of this step.
+                Original file bytes are discarded after parsing. Normalized staged rows expire after 14 days; sanitized batch history
+                remains. Matching, row editing, and Apply are planned next and are not available here.
               </p>
+            </section>
+
+            {activeStagedBatch ? (
+              <section className="border-y border-edge/70 py-5" aria-labelledby="staged-preview-heading">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wide text-ghost">Staged preview</p>
+                    <h3 id="staged-preview-heading" className="mt-1 text-base font-semibold text-ink">
+                      {activeStagedBatch.filename}
+                    </h3>
+                    <p className="mt-1 text-xs text-dim">
+                      {activeStagedBatch.rowCount} rows · {activeStagedBatch.validRowCount} valid · {activeStagedBatch.invalidRowCount} need
+                      attention
+                    </p>
+                  </div>
+                  {activeStagedBatch.status === 'ready' ? (
+                    <button
+                      type="button"
+                      className="btn-secondary btn-sm"
+                      disabled={busy === 'cancel-staging'}
+                      onClick={() => cancelStagedImport(activeStagedBatch.id)}
+                    >
+                      {busy === 'cancel-staging' ? 'Cancelling…' : 'Cancel staging'}
+                    </button>
+                  ) : (
+                    <span className="rounded-full border border-edge px-2 py-1 text-xs text-dim">{activeStagedBatch.status}</span>
+                  )}
+                </div>
+                <dl className="mt-4 grid gap-3 text-xs sm:grid-cols-4">
+                  <div>
+                    <dt className="text-ghost">Preset</dt>
+                    <dd className="mt-1 text-dim">{activeStagedBatch.preset}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-ghost">Encoding</dt>
+                    <dd className="mt-1 text-dim">{activeStagedBatch.encoding}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-ghost">Columns</dt>
+                    <dd className="mt-1 text-dim">{activeStagedBatch.headers?.length || 0}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-ghost">Expires</dt>
+                    <dd className="mt-1 text-dim">{formatEvidenceTime(activeStagedBatch.expiresAt)}</dd>
+                  </div>
+                </dl>
+                {Array.isArray(activeStagedBatch.rows) && activeStagedBatch.rows.length > 0 ? (
+                  <div className="mt-5 overflow-x-auto">
+                    <table className="w-full min-w-[44rem] text-left text-xs">
+                      <thead className="border-b border-edge text-ghost">
+                        <tr>
+                          <th className="py-2 pr-3">Row</th>
+                          <th className="py-2 pr-3">Title</th>
+                          <th className="py-2 pr-3">Type</th>
+                          <th className="py-2 pr-3">Year</th>
+                          <th className="py-2 pr-3">Identifiers</th>
+                          <th className="py-2">Validation</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-edge/60">
+                        {activeStagedBatch.rows.slice(0, 50).map((row) => {
+                          const identifiers = Object.values(row.proposed?.identifiers || {}).filter(Boolean);
+                          return (
+                            <tr key={row.id}>
+                              <td className="py-3 pr-3 text-ghost">{row.rowNumber}</td>
+                              <td className="py-3 pr-3 font-medium text-ink">{row.proposed?.title || 'Missing title'}</td>
+                              <td className="py-3 pr-3 text-dim">{row.proposed?.media_type || 'Unknown'}</td>
+                              <td className="py-3 pr-3 text-dim">{row.proposed?.year || '—'}</td>
+                              <td className="py-3 pr-3 text-dim">{identifiers.join(', ') || 'None found'}</td>
+                              <td className={`py-3 ${row.status === 'valid' ? 'text-dim' : 'text-warn'}`}>
+                                {row.errors?.[0]?.message || row.warnings?.[0]?.message || 'Ready for matching'}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="mt-4 text-xs text-ghost">Row details are no longer retained for this batch.</p>
+                )}
+              </section>
+            ) : null}
+
+            <section aria-labelledby="staged-history-heading">
+              <h3 id="staged-history-heading" className="text-sm font-semibold text-ink">
+                Recent staged files
+              </h3>
+              {stagingLoading ? <p className="mt-2 text-xs text-ghost">Loading staged history…</p> : null}
+              {!stagingLoading && stagedBatches.length === 0 ? (
+                <p className="mt-2 text-xs text-ghost">No staged files in this library yet.</p>
+              ) : null}
+              <div className="mt-2 divide-y divide-edge/60 border-y border-edge/70">
+                {stagedBatches.map((batch) => (
+                  <button
+                    key={batch.id}
+                    type="button"
+                    className="grid w-full gap-1 py-3 text-left sm:grid-cols-[1fr_auto_auto] sm:items-center sm:gap-4"
+                    onClick={async () => {
+                      const response = await apiCall('get', `/media/import-staging/${batch.id}`);
+                      setActiveStagedBatch(response?.batch || null);
+                    }}
+                  >
+                    <span className="text-sm text-ink">{batch.filename}</span>
+                    <span className="text-xs text-dim">{batch.rowCount} rows</span>
+                    <span className="text-xs capitalize text-ghost">{batch.status}</span>
+                  </button>
+                ))}
+              </div>
             </section>
           </div>
         ) : null}

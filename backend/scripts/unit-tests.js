@@ -7,6 +7,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const { parseCsvText } = require('../services/csv');
+const { prepareStaging, safeFilename } = require('../services/importStaging');
 const { normalizeBarcodeMatches } = require('../services/barcode');
 const {
   buildCaptureOcrCandidates
@@ -839,7 +840,7 @@ results.push(run('workspace ownership contract classifies every schema table, ro
   const contract = buildWorkspaceOwnershipContract();
   const snapshot = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config', 'workspace-ownership-contract.json'), 'utf8'));
   assert.deepStrictEqual(contract, snapshot);
-  assert.strictEqual(contract.tables.length, 89);
+  assert.strictEqual(contract.tables.length, 91);
   assert.ok(contract.tables.filter(t => t.name.startsWith('collectz_scope.')).every(t => t.category === 'authorization_control_plane'));
   assert.ok(contract.routes.length >= 300);
   assert.ok(contract.routes.filter((route) => route.authentication === 'required').length >= 300);
@@ -897,6 +898,24 @@ results.push(run('csv.parseCsvText handles BOM + empty lines', () => {
   assert.deepStrictEqual(parsed.headers, ['title', 'year']);
   assert.strictEqual(parsed.rows.length, 1);
   assert.strictEqual(parsed.rows[0].title, 'Dune');
+}));
+
+results.push(run('import staging normalizes known presets without retaining upload bytes', () => {
+  const prepared = prepareStaging(Buffer.from('title,media_type,year,upc\nExample,movie,2024,012345678905\nMissing,,unknown,'), 'collectz');
+  assert.deepStrictEqual(prepared.headers, ['title', 'media_type', 'year', 'upc']);
+  assert.strictEqual(prepared.rows.length, 2);
+  assert.strictEqual(prepared.validCount, 1);
+  assert.strictEqual(prepared.invalidCount, 1);
+  assert.strictEqual(prepared.rows[0].normalizedData.identifiers.upc, '012345678905');
+  assert.strictEqual(prepared.rows[1].errors[0].code, 'media_type_invalid');
+  assert.strictEqual(safeFilename('../unsafe/<export>.csv'), '_export_.csv');
+}));
+
+results.push(run('import staging infers Calibre book and comic rows', () => {
+  const prepared = prepareStaging(Buffer.from('title,authors,tags,formats,isbn\nNovel,Writer,Fiction,EPUB,9780000000001\nIssue,Artist,Comics,CBZ,'), 'calibre');
+  assert.strictEqual(prepared.rows[0].normalizedData.media_type, 'book');
+  assert.strictEqual(prepared.rows[1].normalizedData.media_type, 'comic_book');
+  assert.strictEqual(prepared.mapping.media_type, '$inferred:calibre');
 }));
 
 results.push(run('barcode.normalizeBarcodeMatches parses book-shaped titles into structured metadata', () => {
@@ -1638,7 +1657,8 @@ results.push(run('playwright multi-format regressions cover create, edit, and im
   assert.ok(libraryMultiFormatBrowserSpecSource.includes("toHaveAttribute('aria-expanded', 'true')"));
   assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'File Import', exact: true })"));
   assert.ok(importBrowserSpecSource.includes("toHaveURL(/\\/library\\/import\\/files$/)"));
-  assert.ok(importCsvBrowserSpecSource.includes("owned_formats).toEqual(['dvd', 'bluray', 'digital'])"));
+  assert.ok(importCsvBrowserSpecSource.includes('inspect normalized rows, and cancel without changing the library'));
+  assert.ok(importCsvBrowserSpecSource.includes('expect(stored).toBeNull()'));
 }));
 
 results.push(run('playwright library lifecycle regressions cover archive and transfer fallback in browser-visible shell state', () => {
@@ -3656,10 +3676,10 @@ results.push(run('repo includes 2.9.4 Playwright browser regression foundation h
   assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'Connected Sources', exact: true })"));
   assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'File Import', exact: true })"));
   assert.ok(importBrowserSpecSource.includes('Choose Delicious Library CSV file'));
-  assert.ok(importCsvBrowserSpecSource.includes('/api/media/import-csv'));
-  assert.ok(importCsvBrowserSpecSource.includes('CSV Import #${jobId}'));
-  assert.ok(importCsvBrowserSpecSource.includes('waitForSyncJob('));
-  assert.ok(importCsvBrowserSpecSource.includes('/dashboard?tab=library-movies'));
+  assert.ok(importCsvBrowserSpecSource.includes('/api/media/import-staging'));
+  assert.ok(importCsvBrowserSpecSource.includes('originalUploadRetained'));
+  assert.ok(importCsvBrowserSpecSource.includes('Cancel staging'));
+  assert.ok(importCsvBrowserSpecSource.includes('expect(stored).toBeNull()'));
   assert.ok(libraryLifecycleBrowserSpecSource.includes('/dashboard?tab=library-import'));
   assert.ok(libraryLifecycleBrowserSpecSource.includes("getByRole('heading', { name: 'Import', exact: true })"));
   assert.ok(libraryLifecycleBrowserSpecSource.includes("toHaveCount(0)"));
