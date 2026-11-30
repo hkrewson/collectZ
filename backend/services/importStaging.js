@@ -82,44 +82,82 @@ function mappingFor(headers, preset) {
   return map;
 }
 
-function normalizeRow(row, preset, rowNumber) {
-  const title = clean(value(row, 'title', 'name'), 500);
-  const mediaType = inferMediaType(row, preset);
-  const yearText = clean(value(row, 'year', 'pubdate', 'date'), 40);
-  const yearMatch = yearText.match(/\b(18|19|20)\d{2}\b/);
-  const normalized = {
+function mappedValue(row, mapping, field, ...fallbackNames) {
+  const source = mapping?.[field];
+  if (source && !String(source).startsWith('$inferred:')) return row?.[source] ?? '';
+  return value(row, ...fallbackNames);
+}
+
+function validateNormalized(normalized) {
+  const title = clean(normalized?.title, 500);
+  const mediaType = clean(normalized?.media_type, 40);
+  const year = normalized?.year === null || normalized?.year === '' || normalized?.year === undefined
+    ? null
+    : Number(normalized.year);
+  const result = {
     title,
     media_type: mediaType,
-    year: yearMatch ? Number(yearMatch[0]) : null,
-    format: clean(value(row, 'format', 'formats'), 120) || null,
-    creator: clean(value(row, 'authors', 'author', 'director', 'artist'), 500) || null,
-    edition: clean(value(row, 'edition'), 255) || null,
+    year: Number.isInteger(year) && year >= 1800 && year <= 2100 ? year : null,
+    format: clean(normalized?.format, 120) || null,
+    creator: clean(normalized?.creator, 500) || null,
+    edition: clean(normalized?.edition, 255) || null,
     identifiers: {
-      isbn: clean(value(row, 'isbn', 'isbn13'), 80) || null,
-      upc: clean(value(row, 'upc', 'ean', 'ean_upc'), 80) || null,
-      asin: clean(value(row, 'asin'), 80) || null
+      isbn: clean(normalized?.identifiers?.isbn, 80) || null,
+      upc: clean(normalized?.identifiers?.upc, 80) || null,
+      asin: clean(normalized?.identifiers?.asin, 80) || null
     },
-    notes: clean(value(row, 'notes', 'comments'), 2000) || null
+    notes: clean(normalized?.notes, 2000) || null
   };
   const errors = [];
   const warnings = [];
   if (!title) errors.push({ code: 'title_required', field: 'title', message: 'A title is required.' });
   if (!MEDIA_TYPES.has(mediaType))
     errors.push({ code: 'media_type_invalid', field: 'media_type', message: 'A supported media type is required.' });
-  if (yearText && !yearMatch) warnings.push({ code: 'year_unrecognized', field: 'year', message: 'The year could not be recognized.' });
-  if (!normalized.identifiers.isbn && !normalized.identifiers.upc && !normalized.identifiers.asin) {
+  if (year !== null && result.year === null)
+    warnings.push({ code: 'year_unrecognized', field: 'year', message: 'The year must be between 1800 and 2100.' });
+  if (!result.identifiers.isbn && !result.identifiers.upc && !result.identifiers.asin) {
     warnings.push({ code: 'identifier_missing', field: 'identifiers', message: 'No ISBN, UPC/EAN, or ASIN was found.' });
   }
-  return { rowNumber, sourceData: row, normalizedData: normalized, errors, warnings, status: errors.length ? 'invalid' : 'valid' };
+  return { normalizedData: result, errors, warnings, status: errors.length ? 'invalid' : 'valid' };
+}
+
+function normalizeRow(row, preset, rowNumber, mapping = mappingFor(Object.keys(row || {}), preset)) {
+  const title = clean(mappedValue(row, mapping, 'title', 'title', 'name'), 500);
+  const inferredType = inferMediaType(row, preset);
+  const mappedType = clean(mappedValue(row, mapping, 'media_type', 'media_type', 'media type', 'type', 'item type'));
+  const mediaType = mapping?.media_type === '$inferred:calibre' ? inferredType : (mappedType || inferredType);
+  const yearText = clean(mappedValue(row, mapping, 'year', 'year', 'pubdate', 'date'), 40);
+  const yearMatch = yearText.match(/\b(18|19|20)\d{2}\b/);
+  const normalized = {
+    title,
+    media_type: mediaType,
+    year: yearMatch ? Number(yearMatch[0]) : null,
+    format: clean(mappedValue(row, mapping, 'format', 'format', 'formats'), 120) || null,
+    creator: clean(mappedValue(row, mapping, 'creator', 'authors', 'author', 'director', 'artist'), 500) || null,
+    edition: clean(mappedValue(row, mapping, 'edition', 'edition'), 255) || null,
+    identifiers: {
+      isbn: clean(mappedValue(row, mapping, 'isbn', 'isbn', 'isbn13'), 80) || null,
+      upc: clean(mappedValue(row, mapping, 'upc', 'upc', 'ean', 'ean_upc'), 80) || null,
+      asin: clean(mappedValue(row, mapping, 'asin', 'asin'), 80) || null
+    },
+    notes: clean(mappedValue(row, mapping, 'notes', 'notes', 'comments'), 2000) || null
+  };
+  const validated = validateNormalized(normalized);
+  if (yearText && !yearMatch) {
+    validated.warnings = validated.warnings.filter((warning) => warning.code !== 'year_unrecognized');
+    validated.warnings.push({ code: 'year_unrecognized', field: 'year', message: 'The year could not be recognized.' });
+  }
+  return { rowNumber, sourceData: row, ...validated };
 }
 
 function prepareStaging(buffer, preset) {
   if (!PRESETS.has(preset)) throw new Error('Unknown file import preset');
   const parsed = detectAndParse(buffer);
-  const rows = parsed.rows.map((row, index) => normalizeRow(row, preset, index + 2));
+  const mapping = mappingFor(parsed.headers, preset);
+  const rows = parsed.rows.map((row, index) => normalizeRow(row, preset, index + 2, mapping));
   return {
     headers: parsed.headers.map((header) => clean(header, 160)),
-    mapping: mappingFor(parsed.headers, preset),
+    mapping,
     encoding: parsed.encoding,
     delimiter: parsed.delimiter,
     rows,
@@ -128,4 +166,4 @@ function prepareStaging(buffer, preset) {
   };
 }
 
-module.exports = { MAX_ROWS, PRESETS, safeFilename, prepareStaging };
+module.exports = { MAX_ROWS, MEDIA_TYPES, PRESETS, safeFilename, mappingFor, normalizeRow, validateNormalized, prepareStaging };

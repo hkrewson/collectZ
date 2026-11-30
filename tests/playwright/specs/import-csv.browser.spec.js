@@ -10,7 +10,7 @@ const { signInThroughUi } = require('../helpers/session');
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe('csv import browser regressions', () => {
-  test('end user can stage a generic CSV, inspect normalized rows, and cancel without changing the library', async ({ page }) => {
+  test('end user can edit and match a staged CSV row, then cancel without changing the library', async ({ page }) => {
     const credentials = await createFreshUserCredentials();
     const requestContext = await createAuthenticatedRequestContext(credentials);
     const title = `Playwright CSV Import ${Date.now()}`;
@@ -44,8 +44,41 @@ test.describe('csv import browser regressions', () => {
       const previewHeading = page.getByRole('heading', { name: path.basename(csvPath) });
       await expect(previewHeading).toBeVisible();
       await expect(page.getByRole('cell', { name: title, exact: true })).toBeVisible();
-      await expect(page.getByText('1 rows · 1 valid · 0 need attention')).toBeVisible();
-      const evidenceDir = path.resolve(__dirname, '..', '..', '..', 'artifacts', 'ui-evidence', 'file-import-staging-v3.32.4');
+      await expect(page.getByText(/1 rows · 1 valid · 0 need attention/)).toBeVisible();
+      await page.getByRole('button', { name: title, exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Review proposed record' })).toBeVisible();
+      const includeSaveResponse = page.waitForResponse(
+        (response) =>
+          response.url().includes('/api/media/import-staging/') &&
+          response.url().includes('/rows/') &&
+          response.request().method() === 'PATCH'
+      );
+      await page.getByLabel('Include row 2').click();
+      expect((await includeSaveResponse).status()).toBe(200);
+      await expect(page.getByLabel('Include row 2')).toBeChecked();
+      await page.getByRole('radio', { name: 'Create a new Work during a future Apply' }).check();
+      const notesTitle = `${title} Reviewed`;
+      await page.getByLabel('Proposed Title', { exact: true }).fill(notesTitle);
+      const rowSaveResponse = page.waitForResponse(
+        (response) =>
+          response.url().includes('/api/media/import-staging/') &&
+          response.url().includes('/rows/') &&
+          response.request().method() === 'PATCH'
+      );
+      await page.getByRole('button', { name: 'Save row review' }).click();
+      expect((await rowSaveResponse).status()).toBe(200);
+      await expect(page.getByRole('button', { name: notesTitle, exact: true })).toBeVisible();
+      await expect(page.getByText('Row revision 3')).toBeVisible();
+
+      const mappingResponse = page.waitForResponse(
+        (response) =>
+          response.url().endsWith(`/api/media/import-staging/${importPayload.batch.id}/mapping`) && response.request().method() === 'PATCH'
+      );
+      await page.getByRole('button', { name: 'Save mapping r1' }).click();
+      expect((await mappingResponse).status()).toBe(200);
+      await expect(page.getByRole('button', { name: 'Save mapping r2' })).toBeVisible();
+
+      const evidenceDir = path.resolve(__dirname, '..', '..', '..', 'artifacts', 'ui-evidence', 'file-import-review-v3.32.5');
       await fs.mkdir(evidenceDir, { recursive: true });
       await previewHeading.scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(evidenceDir, 'staged-preview-desktop-1440x900.png') });

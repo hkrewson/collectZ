@@ -10,14 +10,12 @@ const AUTHORITY_SOURCE = 'append_only_migration_chain';
 
 async function collectRuntimeAuthorityFacts(client) {
   const expectedMigrationVersion = getExpectedMigrationVersion();
-  const migrationResult = await client.query(
-    'SELECT version FROM schema_migrations ORDER BY version'
-  );
+  const migrationResult = await client.query('SELECT version FROM schema_migrations ORDER BY version');
   const versions = migrationResult.rows.map((row) => Number(row.version));
   const appliedMigrationVersion = versions.length > 0 ? versions[versions.length - 1] : 0;
   const expectedVersions = Array.from({ length: expectedMigrationVersion }, (_value, index) => index + 1);
-  const everyMigrationApplied = versions.length === expectedVersions.length
-    && versions.every((version, index) => version === expectedVersions[index]);
+  const everyMigrationApplied =
+    versions.length === expectedVersions.length && versions.every((version, index) => version === expectedVersions[index]);
 
   const bootstrapResult = await client.query(
     `SELECT
@@ -61,10 +59,11 @@ function commonChecks(facts, migrationsMode) {
     },
     {
       id: 'required_bootstrap_rows_present',
-      pass: Number(facts.bootstrap.feature_flags) === 8
-        && Number(facts.bootstrap.collectible_categories) === 8
-        && Number(facts.bootstrap.app_integrations) === 1
-        && Number(facts.bootstrap.app_settings) === 1,
+      pass:
+        Number(facts.bootstrap.feature_flags) === 8 &&
+        Number(facts.bootstrap.collectible_categories) === 8 &&
+        Number(facts.bootstrap.app_integrations) === 1 &&
+        Number(facts.bootstrap.app_settings) === 1,
       counts: facts.bootstrap
     },
     {
@@ -87,7 +86,12 @@ function bootstrapEvidence(bootstrap) {
 async function certifyMigrationBuiltRuntime(client, options = {}) {
   const facts = await collectRuntimeAuthorityFacts(client);
   const emptyDatabaseBeforeMigrate = options.emptyDatabaseBeforeMigrate === true;
-  const migrationsMode = String(options.migrationsMode || '').trim().toLowerCase();
+  const migrationsMode = String(options.migrationsMode || '')
+    .trim()
+    .toLowerCase();
+  const edition = String(options.edition || getProductEdition())
+    .trim()
+    .toLowerCase();
 
   const checks = [
     {
@@ -113,7 +117,7 @@ async function certifyMigrationBuiltRuntime(client, options = {}) {
       role: 'ephemeral_or_runtime_credential_redacted',
       nonOwner: facts.runtimeEvaluation.ok,
       migrationsMode,
-      edition: getProductEdition()
+      edition
     },
     bootstrap: bootstrapEvidence(facts.bootstrap),
     checks
@@ -122,9 +126,18 @@ async function certifyMigrationBuiltRuntime(client, options = {}) {
 
 async function certifyRestoredMigrationBuiltRuntime(client, options = {}) {
   const facts = await collectRuntimeAuthorityFacts(client);
-  const migrationsMode = String(options.migrationsMode || '').trim().toLowerCase();
-  const restoreMethod = String(options.restoreMethod || '').trim().toLowerCase();
-  const sourceDatabaseOrigin = String(options.sourceDatabaseOrigin || '').trim().toLowerCase();
+  const migrationsMode = String(options.migrationsMode || '')
+    .trim()
+    .toLowerCase();
+  const edition = String(options.edition || getProductEdition())
+    .trim()
+    .toLowerCase();
+  const restoreMethod = String(options.restoreMethod || '')
+    .trim()
+    .toLowerCase();
+  const sourceDatabaseOrigin = String(options.sourceDatabaseOrigin || '')
+    .trim()
+    .toLowerCase();
   const restoredFromMigrationBuiltSnapshot = options.restoredFromMigrationBuiltSnapshot === true;
 
   const checks = [
@@ -163,7 +176,7 @@ async function certifyRestoredMigrationBuiltRuntime(client, options = {}) {
       role: 'ephemeral_or_runtime_credential_redacted',
       nonOwner: facts.runtimeEvaluation.ok,
       migrationsMode,
-      edition: getProductEdition()
+      edition
     },
     bootstrap: bootstrapEvidence(facts.bootstrap),
     checks

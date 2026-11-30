@@ -1,6 +1,6 @@
 {
   "name": "collectz-backend",
-  "version": "3.32.4",
+  "version": "3.32.5",
   "description": "collectZ Backend API",
   "main": "server.js",
   "engines": {
@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test:unit": "node scripts/unit-tests.js && node --test scripts/transaction-executor-tests.js scripts/scoped-transaction-tests.js scripts/external-identity-tests.js scripts/durable-job-worker-tests.js",
+    "test:unit": "node scripts/unit-tests.js && node --test scripts/transaction-executor-tests.js scripts/scoped-transaction-tests.js scripts/external-identity-tests.js scripts/durable-job-worker-tests.js scripts/import-staging-review-tests.js",
     "test:saved-view-rls-http-smoke": "node scripts/saved-view-rls-http-smoke.js",
     "test:media-review-decision-rls-smoke": "node scripts/media-review-decision-rls-smoke.js",
     "test:media-merge-feedback-rls-smoke": "node scripts/media-merge-feedback-rls-smoke.js",

@@ -63,8 +63,23 @@ export default function ImportView({
   const [stagedBatches, setStagedBatches] = useState([]);
   const [activeStagedBatch, setActiveStagedBatch] = useState(null);
   const [stagingLoading, setStagingLoading] = useState(false);
+  const [activeStagedRowId, setActiveStagedRowId] = useState(null);
+  const [stagedRowDraft, setStagedRowDraft] = useState(null);
+  const [mappingDraft, setMappingDraft] = useState({});
   const fileInputRef = useRef(null);
   const completedJobIdsRef = useRef(new Set());
+
+  const adoptStagedBatch = useCallback(
+    (batch) => {
+      setActiveStagedBatch(batch || null);
+      setMappingDraft(batch?.mapping || {});
+      const rows = batch?.rows || [];
+      const selected = rows.find((row) => row.id === activeStagedRowId) || rows[0] || null;
+      setActiveStagedRowId(selected?.id || null);
+      setStagedRowDraft(selected);
+    },
+    [activeStagedRowId]
+  );
 
   const downloadAudit = () => {
     if (!auditRows.length) return;
@@ -210,7 +225,7 @@ export default function ImportView({
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       if (!res?.batch?.id) throw new Error('Missing staged import receipt');
-      setActiveStagedBatch(res.batch);
+      adoptStagedBatch(res.batch);
       setStagedBatches((current) => [res.batch, ...current.filter((batch) => batch.id !== res.batch.id)]);
       setResult(`${selectedPreset.label} staged for review. No library records were changed.`);
       onToast(`${selectedPreset.label} staged for review`);
@@ -227,7 +242,7 @@ export default function ImportView({
     setBusy('cancel-staging');
     try {
       const response = await apiCall('delete', `/media/import-staging/${batchId}`);
-      setActiveStagedBatch(response?.batch || null);
+      adoptStagedBatch(response?.batch || null);
       setStagedBatches((current) => current.map((batch) => (batch.id === batchId ? response.batch : batch)));
       setResult('Staged rows were removed. Sanitized batch history remains available.');
       onToast('Staged import cancelled');
@@ -235,6 +250,77 @@ export default function ImportView({
       const message = error?.response?.data?.error || 'Could not cancel staged import';
       setResult(message);
       onToast(message, 'error');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const replaceStagedRow = (row) => {
+    setActiveStagedBatch((batch) => {
+      const rows = (batch?.rows || []).map((entry) => (entry.id === row.id ? row : entry));
+      return {
+        ...batch,
+        rows,
+        includedRowCount: rows.filter((entry) => entry.included).length,
+        unresolvedRowCount: rows.filter((entry) => entry.included && !entry.selectedCandidateKey).length,
+        staleRowCount: rows.filter((entry) => entry.matchStale).length
+      };
+    });
+    setStagedRowDraft(row);
+  };
+
+  const saveStagedRow = async (row, changes = {}) => {
+    if (!activeStagedBatch?.id || !row?.id) return;
+    setBusy(`staged-row:${row.id}`);
+    try {
+      const response = await apiCall('patch', `/media/import-staging/${activeStagedBatch.id}/rows/${row.id}`, {
+        expectedRowRevision: row.rowRevision,
+        expectedMappingRevision: activeStagedBatch.mappingRevision,
+        proposed: changes.proposed || row.proposed,
+        included: changes.included ?? row.included,
+        selectedCandidateKey: changes.selectedCandidateKey === undefined ? row.selectedCandidateKey : changes.selectedCandidateKey
+      });
+      replaceStagedRow(response.row);
+      onToast('Staged row review saved');
+    } catch (error) {
+      const message = error?.response?.data?.error || 'Could not save staged row review';
+      onToast(message, 'error');
+      setResult(message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const saveStagingMapping = async () => {
+    if (!activeStagedBatch?.id) return;
+    setBusy('staging-mapping');
+    try {
+      const response = await apiCall('patch', `/media/import-staging/${activeStagedBatch.id}/mapping`, {
+        expectedMappingRevision: activeStagedBatch.mappingRevision,
+        mapping: mappingDraft
+      });
+      adoptStagedBatch(response.batch);
+      onToast('Column mapping updated');
+    } catch (error) {
+      const message = error?.response?.data?.error || 'Could not update column mapping';
+      onToast(message, 'error');
+      setResult(message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const refreshStagedMatches = async () => {
+    if (!activeStagedBatch?.id) return;
+    setBusy('staging-matches');
+    try {
+      const response = await apiCall('post', `/media/import-staging/${activeStagedBatch.id}/refresh-matches`, {});
+      adoptStagedBatch(response.batch);
+      onToast('Matching evidence refreshed');
+    } catch (error) {
+      const message = error?.response?.data?.error || 'Could not refresh matching evidence';
+      onToast(message, 'error');
+      setResult(message);
     } finally {
       setBusy('');
     }
@@ -1013,10 +1099,11 @@ export default function ImportView({
             </section>
 
             <section className="border-l-2 border-accent/50 pl-3" aria-label="Current file import behavior">
-              <p className="text-sm font-medium text-ink">Review only</p>
+              <p className="text-sm font-medium text-ink">Editable review plan</p>
               <p className="mt-1 max-w-3xl text-xs text-dim">
                 Original file bytes are discarded after parsing. Normalized staged rows expire after 14 days; sanitized batch history
-                remains. Matching, row editing, and Apply are planned next and are not available here.
+                remains. Review matching evidence, edit proposed values, and choose which rows to include. This still does not Apply changes
+                to your library.
               </p>
             </section>
 
@@ -1030,7 +1117,8 @@ export default function ImportView({
                     </h3>
                     <p className="mt-1 text-xs text-dim">
                       {activeStagedBatch.rowCount} rows · {activeStagedBatch.validRowCount} valid · {activeStagedBatch.invalidRowCount} need
-                      attention
+                      attention · {activeStagedBatch.includedRowCount || 0} included · {activeStagedBatch.unresolvedRowCount || 0}{' '}
+                      unresolved
                     </p>
                   </div>
                   {activeStagedBatch.status === 'ready' ? (
@@ -1064,17 +1152,56 @@ export default function ImportView({
                     <dd className="mt-1 text-dim">{formatEvidenceTime(activeStagedBatch.expiresAt)}</dd>
                   </div>
                 </dl>
+                {activeStagedBatch.status === 'ready' ? (
+                  <div className="mt-5 grid gap-5 border-y border-edge/70 py-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+                    <div>
+                      <h4 className="text-sm font-semibold text-ink">Column mapping</h4>
+                      <p className="mt-1 text-xs text-ghost">Changing a mapping rebuilds every proposal from its preserved source row.</p>
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {['title', 'media_type', 'year', 'format', 'creator', 'isbn', 'upc', 'asin', 'edition', 'notes'].map((field) => (
+                          <label key={field} className="text-xs text-dim">
+                            <span className="mb-1 block capitalize text-ghost">{field.replace('_', ' ')}</span>
+                            <select
+                              className="input w-full"
+                              value={mappingDraft[field] || ''}
+                              onChange={(event) => setMappingDraft((current) => ({ ...current, [field]: event.target.value || null }))}
+                            >
+                              <option value="">Not mapped</option>
+                              {field === 'media_type' && activeStagedBatch.preset === 'calibre' ? (
+                                <option value="$inferred:calibre">Infer for Calibre</option>
+                              ) : null}
+                              {(activeStagedBatch.headers || []).map((headerName) => (
+                                <option key={headerName} value={headerName}>
+                                  {headerName}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex gap-2 lg:flex-col">
+                      <button type="button" className="btn-secondary btn-sm" onClick={saveStagingMapping} disabled={Boolean(busy)}>
+                        {busy === 'staging-mapping' ? 'Saving…' : `Save mapping r${activeStagedBatch.mappingRevision}`}
+                      </button>
+                      <button type="button" className="btn-secondary btn-sm" onClick={refreshStagedMatches} disabled={Boolean(busy)}>
+                        {busy === 'staging-matches' ? 'Refreshing…' : 'Refresh matching'}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
                 {Array.isArray(activeStagedBatch.rows) && activeStagedBatch.rows.length > 0 ? (
-                  <div className="mt-5 overflow-x-auto">
+                  <div className="mt-5 overflow-x-auto" aria-label="Staged rows">
                     <table className="w-full min-w-[44rem] text-left text-xs">
                       <thead className="border-b border-edge text-ghost">
                         <tr>
+                          <th className="py-2 pr-3">Include</th>
                           <th className="py-2 pr-3">Row</th>
                           <th className="py-2 pr-3">Title</th>
                           <th className="py-2 pr-3">Type</th>
                           <th className="py-2 pr-3">Year</th>
                           <th className="py-2 pr-3">Identifiers</th>
-                          <th className="py-2">Validation</th>
+                          <th className="py-2">Review plan</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-edge/60">
@@ -1082,13 +1209,35 @@ export default function ImportView({
                           const identifiers = Object.values(row.proposed?.identifiers || {}).filter(Boolean);
                           return (
                             <tr key={row.id}>
+                              <td className="py-3 pr-3">
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Include row ${row.rowNumber}`}
+                                  checked={row.included}
+                                  disabled={row.status !== 'valid' || Boolean(busy)}
+                                  onChange={(event) => saveStagedRow(row, { included: event.target.checked })}
+                                />
+                              </td>
                               <td className="py-3 pr-3 text-ghost">{row.rowNumber}</td>
-                              <td className="py-3 pr-3 font-medium text-ink">{row.proposed?.title || 'Missing title'}</td>
+                              <td className="py-3 pr-3 font-medium text-ink">
+                                <button
+                                  type="button"
+                                  className="text-left underline decoration-edge underline-offset-4 hover:decoration-accent"
+                                  onClick={() => {
+                                    setActiveStagedRowId(row.id);
+                                    setStagedRowDraft(row);
+                                  }}
+                                >
+                                  {row.proposed?.title || 'Missing title'}
+                                </button>
+                              </td>
                               <td className="py-3 pr-3 text-dim">{row.proposed?.media_type || 'Unknown'}</td>
                               <td className="py-3 pr-3 text-dim">{row.proposed?.year || '—'}</td>
                               <td className="py-3 pr-3 text-dim">{identifiers.join(', ') || 'None found'}</td>
-                              <td className={`py-3 ${row.status === 'valid' ? 'text-dim' : 'text-warn'}`}>
-                                {row.errors?.[0]?.message || row.warnings?.[0]?.message || 'Ready for matching'}
+                              <td className={`py-3 ${row.status === 'valid' && !row.matchStale ? 'text-dim' : 'text-warn'}`}>
+                                {row.matchStale
+                                  ? 'Matching is stale'
+                                  : row.errors?.[0]?.message || row.warnings?.[0]?.message || row.match?.suggestedOutcome || 'Needs review'}
                               </td>
                             </tr>
                           );
@@ -1099,6 +1248,147 @@ export default function ImportView({
                 ) : (
                   <p className="mt-4 text-xs text-ghost">Row details are no longer retained for this batch.</p>
                 )}
+                {stagedRowDraft && activeStagedBatch.status === 'ready' ? (
+                  <div className="mt-5 border-t border-edge/70 pt-5" aria-labelledby="staged-row-review-heading">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-medium uppercase tracking-wide text-ghost">Row {stagedRowDraft.rowNumber}</p>
+                        <h4 id="staged-row-review-heading" className="mt-1 text-base font-semibold text-ink">
+                          Review proposed record
+                        </h4>
+                      </div>
+                      <span className="rounded-full border border-edge px-2 py-1 text-xs text-ghost">
+                        Row revision {stagedRowDraft.rowRevision}
+                      </span>
+                    </div>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      {[
+                        ['title', 'Title'],
+                        ['media_type', 'Media type'],
+                        ['year', 'Year'],
+                        ['format', 'Format'],
+                        ['creator', 'Creator'],
+                        ['edition', 'Edition']
+                      ].map(([field, label]) => (
+                        <label key={field} className="text-xs text-dim">
+                          <span className="mb-1 block text-ghost">{label}</span>
+                          <input
+                            className="input w-full"
+                            aria-label={`Proposed ${label}`}
+                            value={stagedRowDraft.proposed?.[field] ?? ''}
+                            onChange={(event) =>
+                              setStagedRowDraft((current) => ({
+                                ...current,
+                                proposed: { ...current.proposed, [field]: field === 'year' ? event.target.value : event.target.value }
+                              }))
+                            }
+                          />
+                        </label>
+                      ))}
+                      {['isbn', 'upc', 'asin'].map((field) => (
+                        <label key={field} className="text-xs text-dim">
+                          <span className="mb-1 block uppercase text-ghost">{field}</span>
+                          <input
+                            className="input w-full"
+                            aria-label={`Proposed ${field.toUpperCase()}`}
+                            value={stagedRowDraft.proposed?.identifiers?.[field] ?? ''}
+                            onChange={(event) =>
+                              setStagedRowDraft((current) => ({
+                                ...current,
+                                proposed: {
+                                  ...current.proposed,
+                                  identifiers: { ...current.proposed?.identifiers, [field]: event.target.value }
+                                }
+                              }))
+                            }
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto]">
+                      <fieldset disabled={stagedRowDraft.matchStale}>
+                        <legend className="text-sm font-semibold text-ink">Planned target</legend>
+                        {stagedRowDraft.matchStale ? (
+                          <p className="mt-1 text-xs text-warn">Refresh matching before choosing a target.</p>
+                        ) : null}
+                        <label className="mt-3 flex gap-2 text-sm text-dim">
+                          <input
+                            type="radio"
+                            name={`candidate-${stagedRowDraft.id}`}
+                            checked={stagedRowDraft.selectedCandidateKey === 'create:new'}
+                            onChange={() => setStagedRowDraft((current) => ({ ...current, selectedCandidateKey: 'create:new' }))}
+                          />
+                          Create a new Work during a future Apply
+                        </label>
+                        {(stagedRowDraft.match?.candidates || []).map((candidate) => (
+                          <div key={candidate.candidateKey} className="mt-3 border-l border-edge pl-3">
+                            <label className="flex gap-2 text-sm text-ink">
+                              <input
+                                type="radio"
+                                name={`candidate-${stagedRowDraft.id}`}
+                                checked={stagedRowDraft.selectedCandidateKey === candidate.candidateKey}
+                                onChange={() =>
+                                  setStagedRowDraft((current) => ({ ...current, selectedCandidateKey: candidate.candidateKey }))
+                                }
+                              />
+                              Link to {candidate.title} {candidate.year ? `(${candidate.year})` : ''}
+                            </label>
+                            <p className="ml-5 mt-1 text-xs text-ghost">
+                              {candidate.nativeWork ? 'Native Work' : 'Compatibility record'} · {candidate.confidence} confidence ·{' '}
+                              {(candidate.reasons || []).map((reason) => reason.label).join(', ')}
+                            </p>
+                            {(candidate.editions || []).map((edition) => (
+                              <div key={edition.candidateKey} className="ml-5 mt-2">
+                                <label className="flex gap-2 text-xs text-dim">
+                                  <input
+                                    type="radio"
+                                    name={`candidate-${stagedRowDraft.id}`}
+                                    checked={stagedRowDraft.selectedCandidateKey === edition.candidateKey}
+                                    onChange={() =>
+                                      setStagedRowDraft((current) => ({ ...current, selectedCandidateKey: edition.candidateKey }))
+                                    }
+                                  />
+                                  Existing Edition: {edition.name || edition.format || edition.providerItemId} ·{' '}
+                                  {edition.ownedCopies?.length || 0} owned copies
+                                </label>
+                                {(edition.ownedCopies || []).map((copy, index) => (
+                                  <label key={copy.candidateKey} className="ml-5 mt-1 flex gap-2 text-xs text-ghost">
+                                    <input
+                                      type="radio"
+                                      name={`candidate-${stagedRowDraft.id}`}
+                                      checked={stagedRowDraft.selectedCandidateKey === copy.candidateKey}
+                                      onChange={() =>
+                                        setStagedRowDraft((current) => ({ ...current, selectedCandidateKey: copy.candidateKey }))
+                                      }
+                                    />
+                                    Owned Copy {index + 1}
+                                    {copy.status ? ` · ${copy.status}` : ''}
+                                    {copy.condition ? ` · ${copy.condition}` : ''}
+                                    {copy.location ? ` · ${copy.location}` : ''}
+                                  </label>
+                                ))}
+                              </div>
+                            ))}
+                          </div>
+                        ))}
+                      </fieldset>
+                      <button
+                        type="button"
+                        className="btn-primary self-end"
+                        disabled={Boolean(busy)}
+                        onClick={() =>
+                          saveStagedRow(stagedRowDraft, {
+                            proposed: stagedRowDraft.proposed,
+                            included: stagedRowDraft.included,
+                            selectedCandidateKey: stagedRowDraft.selectedCandidateKey
+                          })
+                        }
+                      >
+                        {busy === `staged-row:${stagedRowDraft.id}` ? 'Saving…' : 'Save row review'}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
               </section>
             ) : null}
 
@@ -1118,7 +1408,7 @@ export default function ImportView({
                     className="grid w-full gap-1 py-3 text-left sm:grid-cols-[1fr_auto_auto] sm:items-center sm:gap-4"
                     onClick={async () => {
                       const response = await apiCall('get', `/media/import-staging/${batch.id}`);
-                      setActiveStagedBatch(response?.batch || null);
+                      adoptStagedBatch(response?.batch || null);
                     }}
                   >
                     <span className="text-sm text-ink">{batch.filename}</span>

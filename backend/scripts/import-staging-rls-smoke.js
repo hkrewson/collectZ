@@ -4,6 +4,7 @@
 const crypto = require('crypto');
 const pool = require('../db/pool');
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
+const { buildStagedMatchSnapshot } = require('../services/importStagingReview');
 
 function assert(value, message) { if (!value) throw new Error(message); }
 async function scoped(scope, text, params = []) {
@@ -41,17 +42,23 @@ async function main() {
   try {
     const first = await fixture(1, suffix, created);
     const sibling = await fixture(2, suffix, created);
+    const target = (await scoped(first, `INSERT INTO media
+      (title,year,media_type,format,space_id,library_id,added_by)
+      VALUES ('Fixture',2024,'movie','Blu-ray',$1,$2,$3) RETURNING id`,
+    [first.spaceId, first.libraryId, first.actorId])).rows[0];
+    const canonicalCountBeforeReview = Number((await scoped(first, 'SELECT count(*)::int n FROM media')).rows[0].n);
     const batch = (await scoped(first, `
       INSERT INTO import_staging_batches
         (space_id,library_id,created_by,source_preset,source_filename,source_byte_size,source_sha256,
          source_headers,field_mapping,row_count,valid_row_count,invalid_row_count)
       VALUES ($1,$2,$3,'collectz','fixture.csv',20,$4,'["title"]','{"title":"title"}',1,1,0)
       RETURNING id`, [first.spaceId, first.libraryId, first.actorId, 'a'.repeat(64)])).rows[0];
-    await scoped(first, `
+    const stagedRow = (await scoped(first, `
       INSERT INTO import_staging_rows
-        (batch_id,space_id,library_id,row_number,source_data,normalized_data,status)
-      VALUES ($1,$2,$3,2,'{"title":"Fixture"}','{"title":"Fixture","media_type":"movie"}','valid')`,
-    [batch.id, first.spaceId, first.libraryId]);
+        (batch_id,space_id,library_id,row_number,source_data,normalized_data,status,included)
+      VALUES ($1,$2,$3,2,'{"title":"Fixture"}','{"title":"Fixture","media_type":"movie"}','valid',true)
+      RETURNING id`,
+    [batch.id, first.spaceId, first.libraryId])).rows[0];
 
     assert(Number((await scoped(first, 'SELECT count(*)::int n FROM import_staging_rows WHERE batch_id=$1', [batch.id])).rows[0].n) === 1,
       'Authorized library could not read its staged row');
@@ -62,16 +69,37 @@ async function main() {
     await denied('Ownership move', () => scoped(first,
       'UPDATE import_staging_batches SET space_id=$1,library_id=$2 WHERE id=$3',
       [sibling.spaceId, sibling.libraryId, batch.id]));
+    await scoped(first, `UPDATE import_staging_rows
+      SET included=false,row_revision=row_revision+1,selected_candidate_key='create:new',reviewed_by=$2,reviewed_at=CURRENT_TIMESTAMP
+      WHERE id=$1`, [stagedRow.id, first.actorId]);
+    const reviewed = await scoped(first, 'SELECT included,row_revision,selected_candidate_key FROM import_staging_rows WHERE id=$1', [stagedRow.id]);
+    assert(reviewed.rows[0]?.included === false && Number(reviewed.rows[0]?.row_revision) === 2
+      && reviewed.rows[0]?.selected_candidate_key === 'create:new', 'Authorized staged review state was not retained');
+    const siblingWrite = await scoped(sibling,
+      'UPDATE import_staging_rows SET included=true WHERE id=$1', [stagedRow.id]);
+    assert(siblingWrite.rowCount === 0, 'Sibling staged review write reached another library row');
+    const initialMatch = await withAuthorizedScopeTransaction(pool, first, first.actorId, (client) =>
+      buildStagedMatchSnapshot(client, { title: 'Fixture', media_type: 'movie', year: 2024, identifiers: {} }));
+    assert(initialMatch.candidates.length === 1 && initialMatch.candidates[0].mediaId === Number(target.id),
+      'Scoped compatibility candidate was not found');
+    await scoped(first, `UPDATE media SET title='Fixture target changed' WHERE id=$1`, [target.id]);
+    const changedMatch = await withAuthorizedScopeTransaction(pool, first, first.actorId, (client) =>
+      buildStagedMatchSnapshot(client, { title: 'Fixture', media_type: 'movie', year: 2024, identifiers: {} }));
+    assert(initialMatch.planHash !== changedMatch.planHash && changedMatch.candidates.length === 0,
+      'Relevant target change did not stale the staged match fingerprint');
+    assert(Number((await scoped(first, 'SELECT count(*)::int n FROM media', [])).rows[0].n) === canonicalCountBeforeReview,
+      'Staged review created an unexpected canonical record');
 
     await scoped(first, 'DELETE FROM import_staging_rows WHERE batch_id=$1', [batch.id]);
     await scoped(first, `UPDATE import_staging_batches SET status='cancelled',cancelled_at=CURRENT_TIMESTAMP WHERE id=$1`, [batch.id]);
     const retained = await scoped(first, `SELECT status,(SELECT count(*) FROM import_staging_rows r WHERE r.batch_id=b.id)::int rows FROM import_staging_batches b WHERE id=$1`, [batch.id]);
     assert(retained.rows[0]?.status === 'cancelled' && Number(retained.rows[0]?.rows) === 0,
       'Cancellation did not preserve batch history while removing staged rows');
-    console.log(JSON.stringify({ status: 'passed', checks: ['exact-library visibility', 'sibling-workspace denial', 'unscoped denial', 'immutable ownership', 'cancel cleanup with retained history'] }));
+    console.log(JSON.stringify({ status: 'passed', checks: ['exact-library visibility', 'sibling-workspace denial', 'unscoped denial', 'immutable ownership', 'review state retention', 'sibling review write denial', 'explainable compatibility candidate', 'stale target fingerprint', 'no canonical review mutation', 'cancel cleanup with retained history'] }));
   } finally {
     for (const scope of created) {
       await scoped(scope, 'DELETE FROM import_staging_batches').catch(() => {});
+      await scoped(scope, 'DELETE FROM media').catch(() => {});
       await pool.query('DELETE FROM library_memberships WHERE library_id=$1', [scope.libraryId]).catch(() => {});
       await pool.query('DELETE FROM libraries WHERE id=$1', [scope.libraryId]).catch(() => {});
       await pool.query('DELETE FROM space_memberships WHERE space_id=$1', [scope.spaceId]).catch(() => {});

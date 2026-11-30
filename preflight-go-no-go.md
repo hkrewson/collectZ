@@ -1,23 +1,23 @@
 # Local Release Go/No-Go Preflight
 
-- Version: `3.32.4`
-- Generated: `2026-11-30T06:40:41.741Z`
-- Base URL: `http://localhost:3000`
+- Version: `3.32.5`
+- Generated: `2026-11-30T07:41:50.681Z`
+- Base URL: `http://localhost:3201`
 
 ## Gate Results
 
-- Version metadata sync: PASS — all manifests aligned on 3.32.4
-- Release note presence: PASS — docs/releases/v3.32.4.md
+- Version metadata sync: PASS — all manifests aligned on 3.32.5
+- Release note presence: PASS — docs/releases/v3.32.5.md
 - Backend dependency audit: PASS — low=0 moderate=0 high=0 critical=0
 - Frontend dependency audit: PASS — low=0 moderate=0 high=0 critical=0
-- Migration authority and rehearsal evidence: FAIL — fresh-install or restored-runtime authority evidence is missing, stale, failed, or drifted
-- Identity upgrade certification evidence: PASS — passed for migration chain through 156
+- Migration authority and rehearsal evidence: PASS — migration chain certified as fresh-install and restored-runtime authority through 159
+- Identity upgrade certification evidence: PASS — passed for migration chain through 159
 - Saved-view RLS certification evidence: PASS — passed 17 live isolation and restore checks
-- External identity registry certification evidence: PASS — passed 21 UUID, scope, lifecycle, and RLS checks through migration 156
-- Runtime role certification evidence: PASS — passed 32/32 checks with provisioning contract v1 and migration-built runtime authority through migration 156
-- Control-plane migration-built runtime authority evidence: PASS — passed 5/5 startup and platform-boundary checks through migration 156
+- External identity registry certification evidence: PASS — passed 21 UUID, scope, lifecycle, and RLS checks through migration 159
+- Runtime role certification evidence: PASS — passed 32/32 checks with provisioning contract v1 and migration-built runtime authority through migration 159
+- Control-plane migration-built runtime authority evidence: PASS — passed 5/5 startup and platform-boundary checks through migration 159
 - Observability release evidence: FAIL — observability artifact missing, stale, or contains failed/blocked checks
-- Compose smoke basics: BLOCKED — in-stack /api/health probe failed: getaddrinfo ENOTFOUND frontend
+- Compose smoke basics: BLOCKED — current local stack is not running with CI secure-cookie settings (SESSION_COOKIE_SECURE=false, NODE_ENV=development)
 - Secret scan: BLOCKED — CI-only gitleaks gate
 - Browser regression: BLOCKED — not run by this local preflight helper
 - Image security and SBOM: BLOCKED — CI-only Trivy/SBOM gate
@@ -37,7 +37,7 @@
 
 ## Release Note
 
-- `docs/releases/v3.32.4.md`: present
+- `docs/releases/v3.32.5.md`: present
 - Security triage markers: present
 
 ## Blocking Criteria

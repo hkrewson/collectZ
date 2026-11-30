@@ -61,6 +61,8 @@ The standard profile writes:
 
 These reports intentionally avoid writing environment variables and redact common secret-bearing output patterns.
 
+The local preflight portion defaults to the existing canonical `collectz-private` Compose project and host port `3201`. `RELEASE_COMPOSE_PROJECT` and `RELEASE_PREFLIGHT_BASE_URL` remain explicit overrides for hosted or maintainer-authorized environments; ordinary local checks must not silently fall back to a second Compose project.
+
 ## Full Profile
 
 The full profile includes the standard profile plus heavier local checks when the machine has the tools and runtime state available:
@@ -79,7 +81,7 @@ Some full-profile gates depend on optional local tools or runtime state:
 
 - CodeQL requires the GitHub CLI with CodeQL support.
 - Secret scanning requires `gitleaks`.
-- Runtime smoke requires Docker. The local runner creates separate throwaway core and control-plane compose projects with generated ephemeral secrets, then tears them down.
+- Runtime smoke requires Docker. The current full-profile runner creates separate throwaway Core and control-plane Compose projects; under the retained-development-stack policy, leave that gate blocked locally unless the user explicitly authorizes that isolated environment. Use the canonical-container boundary checks and hosted runtime smoke otherwise.
 - Browser regression requires `PLAYWRIGHT_E2E_BYPASS_TOKEN`.
 - Image security/SBOM currently remains CI follow-through unless local Trivy wiring is promoted in a later slice.
 

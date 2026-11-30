@@ -72,7 +72,8 @@ const { searchAudioByTitle } = require('../services/audio');
 const { searchGamesByTitle } = require('../services/games');
 const { searchComicsByTitle, fetchMetronCollectionIssues, fetchMetronIssueDetails, pushMetronCollectionIssue } = require('../services/comics');
 const { parseCsvText } = require('../services/csv');
-const { prepareStaging, safeFilename } = require('../services/importStaging');
+const { prepareStaging, safeFilename, normalizeRow, validateNormalized } = require('../services/importStaging');
+const { buildStagedMatchSnapshot, candidateKeys } = require('../services/importStagingReview');
 const { fetchCwaOpdsItems } = require('../services/cwa');
 const {
   buildBookOrbitEndpoint,
@@ -14032,6 +14033,7 @@ function formatImportStagingBatch(row, rows = undefined) {
     headers: row.source_headers || [],
     mapping: row.field_mapping || {},
     mappingRevision: Number(row.mapping_revision || 1),
+    targetLibrary: row.library_name ? { id: Number(row.library_id), name: row.library_name } : { id: Number(row.library_id) },
     status: row.status,
     rowCount: Number(row.row_count || 0),
     validRowCount: Number(row.valid_row_count || 0),
@@ -14041,15 +14043,67 @@ function formatImportStagingBatch(row, rows = undefined) {
     expiredAt: row.expired_at,
     createdAt: row.created_at
   };
-  if (rows) result.rows = rows.map((entry) => ({
+  if (rows) {
+    result.rows = rows.map((entry) => ({
     id: entry.id,
     rowNumber: Number(entry.row_number),
     source: entry.source_data,
     proposed: entry.normalized_data,
     errors: entry.validation_errors || [],
     warnings: entry.validation_warnings || [],
-    status: entry.status
+    status: entry.status,
+    included: Boolean(entry.included),
+    rowRevision: Number(entry.row_revision || 1),
+    selectedCandidateKey: entry.selected_candidate_key || null,
+    match: entry.current_match || entry.match_snapshot || {},
+    matchStale: Boolean(entry.match_stale),
+    matchEvaluatedAt: entry.match_evaluated_at,
+    reviewedAt: entry.reviewed_at
   }));
+    result.includedRowCount = result.rows.filter((entry) => entry.included).length;
+    result.staleRowCount = result.rows.filter((entry) => entry.matchStale).length;
+    result.unresolvedRowCount = result.rows.filter((entry) => entry.included && !entry.selectedCandidateKey).length;
+  }
+  return result;
+}
+
+async function evaluateImportStagingRows(client, rows, { persist = false, reviewerId = null } = {}) {
+  const evaluated = [];
+  for (const row of rows) {
+    const current = await buildStagedMatchSnapshot(client, row.normalized_data);
+    const stale = !row.match_snapshot_hash || row.match_snapshot_hash !== current.planHash;
+    if (persist) {
+      const selected = row.selected_candidate_key && candidateKeys(current).has(row.selected_candidate_key)
+        ? row.selected_candidate_key
+        : null;
+      const updated = await client.query(`
+        UPDATE import_staging_rows
+           SET match_snapshot = $2::jsonb, match_snapshot_hash = $3,
+               match_evaluated_at = CURRENT_TIMESTAMP, selected_candidate_key = $4,
+               reviewed_by = COALESCE($5, reviewed_by),
+               reviewed_at = CASE WHEN $5 IS NULL THEN reviewed_at ELSE COALESCE(reviewed_at, CURRENT_TIMESTAMP) END
+         WHERE id = $1
+         RETURNING *
+      `, [row.id, JSON.stringify(current), current.planHash, selected, reviewerId]);
+      evaluated.push({ ...updated.rows[0], current_match: current, match_stale: false });
+    } else {
+      evaluated.push({ ...row, current_match: current, match_stale: stale });
+    }
+  }
+  return evaluated;
+}
+
+function validateStagingMapping(headers, mapping) {
+  const allowedFields = new Set(['title', 'media_type', 'year', 'format', 'creator', 'isbn', 'upc', 'asin', 'edition', 'notes']);
+  const sourceHeaders = new Set(headers || []);
+  const result = {};
+  for (const [field, source] of Object.entries(mapping || {})) {
+    if (!allowedFields.has(field)) throw new Error(`Unknown mapped field: ${field}`);
+    if (source === null || source === '') continue;
+    if (source === '$inferred:calibre' && field === 'media_type') result[field] = source;
+    else if (sourceHeaders.has(source)) result[field] = source;
+    else throw new Error(`Mapped column is not present in this file: ${source}`);
+  }
   return result;
 }
 
@@ -14079,12 +14133,12 @@ router.post('/import-staging', tempUpload.single('file'), asyncHandler(async (re
   const batch = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
     await expireImportStaging(client);
     const inserted = await client.query(`
-      INSERT INTO import_staging_batches
+      INSERT INTO import_staging_batches AS b
         (space_id, library_id, created_by, source_preset, source_filename, source_content_type,
          source_byte_size, source_sha256, detected_encoding, detected_delimiter, source_headers,
          field_mapping, row_count, valid_row_count, invalid_row_count)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12::jsonb,$13,$14,$15)
-      RETURNING *
+      RETURNING b.*
     `, [scope.spaceId, scope.libraryId, req.user.id, preset, safeFilename(req.file.originalname),
       String(req.file.mimetype || 'text/csv').slice(0, 120), req.file.size, digest, prepared.encoding,
       prepared.delimiter, JSON.stringify(prepared.headers), JSON.stringify(prepared.mapping), prepared.rows.length,
@@ -14101,9 +14155,9 @@ router.post('/import-staging', tempUpload.single('file'), asyncHandler(async (re
       await client.query(`
         INSERT INTO import_staging_rows
           (batch_id, space_id, library_id, row_number, source_data, normalized_data,
-           validation_errors, validation_warnings, status)
+           validation_errors, validation_warnings, status, included)
         SELECT $1, $2, $3, row_number, source_data, normalized_data,
-               validation_errors, validation_warnings, status
+               validation_errors, validation_warnings, status, false
           FROM jsonb_to_recordset($4::jsonb) AS x(
             row_number integer, source_data jsonb, normalized_data jsonb,
             validation_errors jsonb, validation_warnings jsonb, status varchar)
@@ -14113,7 +14167,9 @@ router.post('/import-staging', tempUpload.single('file'), asyncHandler(async (re
       'SELECT * FROM import_staging_rows WHERE batch_id = $1 ORDER BY row_number LIMIT 200',
       [inserted.rows[0].id]
     );
-    return formatImportStagingBatch(inserted.rows[0], stagedRows.rows);
+    const reviewedRows = await evaluateImportStagingRows(client, stagedRows.rows, { persist: true });
+    const library = await client.query('SELECT name FROM libraries WHERE id = $1', [scope.libraryId]);
+    return formatImportStagingBatch({ ...inserted.rows[0], library_name: library.rows[0]?.name }, reviewedRows);
   });
   await logActivity(req, 'media.import.staged', 'import_staging_batch', null, {
     batchId: batch.id, preset, rowCount: batch.rowCount, validRowCount: batch.validRowCount, invalidRowCount: batch.invalidRowCount
@@ -14127,7 +14183,9 @@ router.get('/import-staging', asyncHandler(async (req, res) => {
   const batches = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
     await expireImportStaging(client);
     const result = await client.query(
-      'SELECT * FROM import_staging_batches ORDER BY created_at DESC LIMIT $1', [limit]
+      `SELECT b.*, l.name AS library_name
+         FROM import_staging_batches b JOIN libraries l ON l.id = b.library_id AND l.space_id = b.space_id
+        ORDER BY b.created_at DESC LIMIT $1`, [limit]
     );
     return result.rows.map((row) => formatImportStagingBatch(row));
   });
@@ -14138,15 +14196,110 @@ router.get('/import-staging/:id', asyncHandler(async (req, res) => {
   const scope = requireExactImportScope(resolveScopeContext(req));
   const batch = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
     await expireImportStaging(client);
-    const found = await client.query('SELECT * FROM import_staging_batches WHERE id = $1', [req.params.id]);
+    const found = await client.query(`SELECT b.*, l.name AS library_name
+      FROM import_staging_batches b JOIN libraries l ON l.id = b.library_id AND l.space_id = b.space_id WHERE b.id = $1`, [req.params.id]);
     if (!found.rowCount) return null;
     const stagedRows = await client.query(
       'SELECT * FROM import_staging_rows WHERE batch_id = $1 ORDER BY row_number LIMIT 500', [req.params.id]
     );
-    return formatImportStagingBatch(found.rows[0], stagedRows.rows);
+    const reviewedRows = await evaluateImportStagingRows(client, stagedRows.rows);
+    return formatImportStagingBatch(found.rows[0], reviewedRows);
   });
   if (!batch) return res.status(404).json({ error: 'Staged import not found' });
   res.json({ batch });
+}));
+
+router.patch('/import-staging/:id/rows/:rowId', asyncHandler(async (req, res) => {
+  const scope = requireExactImportScope(resolveScopeContext(req));
+  const expectedRowRevision = Number(req.body?.expectedRowRevision);
+  const expectedMappingRevision = Number(req.body?.expectedMappingRevision);
+  if (!Number.isInteger(expectedRowRevision) || !Number.isInteger(expectedMappingRevision)) {
+    return res.status(400).json({ error: 'Expected row and mapping revisions are required' });
+  }
+  const result = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
+    const batch = await client.query('SELECT * FROM import_staging_batches WHERE id = $1 AND status = \'ready\' FOR UPDATE', [req.params.id]);
+    if (!batch.rowCount) return { missing: true };
+    if (Number(batch.rows[0].mapping_revision) !== expectedMappingRevision) return { conflict: 'mapping' };
+    const found = await client.query('SELECT * FROM import_staging_rows WHERE id = $1 AND batch_id = $2 FOR UPDATE', [req.params.rowId, req.params.id]);
+    if (!found.rowCount) return { missing: true };
+    if (Number(found.rows[0].row_revision) !== expectedRowRevision) return { conflict: 'row' };
+    const validated = validateNormalized(req.body?.proposed || found.rows[0].normalized_data);
+    const match = await buildStagedMatchSnapshot(client, validated.normalizedData);
+    const requestedSelection = req.body?.selectedCandidateKey === undefined
+      ? found.rows[0].selected_candidate_key
+      : (req.body.selectedCandidateKey || null);
+    if (requestedSelection && !candidateKeys(match).has(requestedSelection)) return { invalidCandidate: true };
+    const included = validated.status === 'valid' && req.body?.included !== false;
+    const updated = await client.query(`
+      UPDATE import_staging_rows
+         SET normalized_data = $3::jsonb, validation_errors = $4::jsonb, validation_warnings = $5::jsonb,
+             status = $6, included = $7, selected_candidate_key = $8,
+             match_snapshot = $9::jsonb, match_snapshot_hash = $10, match_evaluated_at = CURRENT_TIMESTAMP,
+             row_revision = row_revision + 1, reviewed_by = $11, reviewed_at = CURRENT_TIMESTAMP
+       WHERE id = $1 AND batch_id = $2
+       RETURNING *
+    `, [req.params.rowId, req.params.id, JSON.stringify(validated.normalizedData), JSON.stringify(validated.errors),
+      JSON.stringify(validated.warnings), validated.status, included, requestedSelection, JSON.stringify(match), match.planHash, req.user.id]);
+    return { row: { ...updated.rows[0], current_match: match, match_stale: false }, mappingRevision: expectedMappingRevision };
+  });
+  if (result.missing) return res.status(404).json({ error: 'Ready staged row not found' });
+  if (result.conflict) return res.status(409).json({ error: `Staged ${result.conflict} revision changed; reload before saving` });
+  if (result.invalidCandidate) return res.status(409).json({ error: 'Selected match is no longer a current candidate; refresh matching' });
+  res.json({ ok: true, mappingRevision: result.mappingRevision, row: formatImportStagingBatch({ library_id: scope.libraryId }, [result.row]).rows[0] });
+}));
+
+router.patch('/import-staging/:id/mapping', asyncHandler(async (req, res) => {
+  const scope = requireExactImportScope(resolveScopeContext(req));
+  const expectedMappingRevision = Number(req.body?.expectedMappingRevision);
+  if (!Number.isInteger(expectedMappingRevision)) return res.status(400).json({ error: 'Expected mapping revision is required' });
+  const result = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
+    const found = await client.query(`SELECT b.*, l.name AS library_name
+      FROM import_staging_batches b JOIN libraries l ON l.id = b.library_id AND l.space_id = b.space_id
+      WHERE b.id = $1 AND b.status = 'ready' FOR UPDATE OF b`, [req.params.id]);
+    if (!found.rowCount) return { missing: true };
+    if (Number(found.rows[0].mapping_revision) !== expectedMappingRevision) return { conflict: true };
+    let mapping;
+    try { mapping = validateStagingMapping(found.rows[0].source_headers, req.body?.mapping); }
+    catch (error) { return { validationError: error.message }; }
+    const rows = await client.query('SELECT * FROM import_staging_rows WHERE batch_id = $1 ORDER BY row_number FOR UPDATE', [req.params.id]);
+    let validCount = 0;
+    for (const row of rows.rows) {
+      const normalized = normalizeRow(row.source_data, found.rows[0].source_preset, row.row_number, mapping);
+      const match = await buildStagedMatchSnapshot(client, normalized.normalizedData);
+      const selected = row.selected_candidate_key && candidateKeys(match).has(row.selected_candidate_key) ? row.selected_candidate_key : null;
+      if (normalized.status === 'valid') validCount += 1;
+      await client.query(`UPDATE import_staging_rows SET normalized_data=$2::jsonb, validation_errors=$3::jsonb,
+        validation_warnings=$4::jsonb, status=$5, included=$6, selected_candidate_key=$7,
+        match_snapshot=$8::jsonb, match_snapshot_hash=$9, match_evaluated_at=CURRENT_TIMESTAMP,
+        row_revision=row_revision+1, reviewed_by=$10, reviewed_at=CURRENT_TIMESTAMP WHERE id=$1`,
+      [row.id, JSON.stringify(normalized.normalizedData), JSON.stringify(normalized.errors), JSON.stringify(normalized.warnings),
+        normalized.status, normalized.status === 'valid' && row.included, selected, JSON.stringify(match), match.planHash, req.user.id]);
+    }
+    const updated = await client.query(`UPDATE import_staging_batches SET field_mapping=$2::jsonb,
+      mapping_revision=mapping_revision+1, valid_row_count=$3, invalid_row_count=row_count-$3 WHERE id=$1 RETURNING *`,
+    [req.params.id, JSON.stringify(mapping), validCount]);
+    const refreshedRows = await client.query('SELECT * FROM import_staging_rows WHERE batch_id=$1 ORDER BY row_number LIMIT 500', [req.params.id]);
+    return { batch: formatImportStagingBatch({ ...updated.rows[0], library_name: found.rows[0].library_name }, refreshedRows.rows) };
+  });
+  if (result.missing) return res.status(404).json({ error: 'Ready staged import not found' });
+  if (result.conflict) return res.status(409).json({ error: 'Staged mapping revision changed; reload before saving' });
+  if (result.validationError) return res.status(400).json({ error: result.validationError });
+  res.json({ ok: true, batch: result.batch });
+}));
+
+router.post('/import-staging/:id/refresh-matches', asyncHandler(async (req, res) => {
+  const scope = requireExactImportScope(resolveScopeContext(req));
+  const batch = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
+    const found = await client.query(`SELECT b.*, l.name AS library_name
+      FROM import_staging_batches b JOIN libraries l ON l.id=b.library_id AND l.space_id=b.space_id
+      WHERE b.id=$1 AND b.status='ready'`, [req.params.id]);
+    if (!found.rowCount) return null;
+    const rows = await client.query('SELECT * FROM import_staging_rows WHERE batch_id=$1 ORDER BY row_number LIMIT 500', [req.params.id]);
+    const refreshed = await evaluateImportStagingRows(client, rows.rows, { persist: true, reviewerId: req.user.id });
+    return formatImportStagingBatch(found.rows[0], refreshed);
+  });
+  if (!batch) return res.status(404).json({ error: 'Ready staged import not found' });
+  res.json({ ok: true, batch });
 }));
 
 router.delete('/import-staging/:id', asyncHandler(async (req, res) => {

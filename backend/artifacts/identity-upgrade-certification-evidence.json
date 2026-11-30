@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-11-28T19:56:34.910Z",
+  "generatedAt": "2026-11-30T07:39:21.692Z",
   "status": "passed",
   "manifestSchemaVersion": 1,
   "baselineVersion": 127,
-  "latestVersion": 156,
+  "latestVersion": 159,
   "certifiedMigrationVersions": [
     128,
     129,
@@ -33,7 +33,10 @@
     153,
     154,
     155,
-    156
+    156,
+    157,
+    158,
+    159
   ],
   "selectorMatches": [
     {
@@ -127,6 +130,18 @@
     {
       "version": 156,
       "description": "Add reviewed Blu-ray collection status mapping"
+    },
+    {
+      "version": 157,
+      "description": "Add durable staged import foundation"
+    },
+    {
+      "version": 158,
+      "description": "Separate staged import ownership triggers"
+    },
+    {
+      "version": 159,
+      "description": "Add editable staged import review state"
     }
   ],
   "fixturePolicy": {
@@ -203,13 +218,13 @@
       {
         "id": 1,
         "user_id": 1,
-        "expires_at": "2026-12-05T19:56:35.658Z",
+        "expires_at": "2026-12-07T07:39:22.392Z",
         "storedCredentialPresent": true
       },
       {
         "id": 2,
         "user_id": 1,
-        "expires_at": "2026-12-05T19:56:35.659Z",
+        "expires_at": "2026-12-07T07:39:22.393Z",
         "storedCredentialPresent": true
       }
     ],
@@ -265,7 +280,7 @@
             "libraries:read"
           ],
           "revoked_at": null,
-          "expires_at": "2026-12-05T19:56:35.661Z",
+          "expires_at": "2026-12-07T07:39:22.396Z",
           "storedCredentialPresent": true
         }
       ],
@@ -281,7 +296,7 @@
             "/api/libraries"
           ],
           "revoked_at": null,
-          "expires_at": "2026-12-05T19:56:35.662Z",
+          "expires_at": "2026-12-07T07:39:22.396Z",
           "storedCredentialPresent": true
         }
       ]

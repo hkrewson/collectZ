@@ -635,7 +635,7 @@ These are product-level capability gaps discovered from the current shape of the
 ### Backlog Item: Import Workspace, Source Health, and Staged Review
 **Type:** Product workflow and import reliability program
 **Tags:** `imports`, `capture`, `review`, `integrations`, `sync`, `csv`, `health`, `provenance`
-**Status:** Active program. Milestones `3.32.0` through `3.32.3` completed the shared shell, Overview, Connected Sources, and preset consolidation. Durable staging is now active roadmap milestone `3.32.4`; custom mapping, editable row review, selected apply/recovery, additional presets, and cadence adoption remain unscheduled here.
+**Status:** Active program. Milestones `3.32.0` through `3.32.5` completed the shared shell, Overview, Connected Sources, preset consolidation, durable staging, and editable explainable review. Selected apply/recovery, additional presets, and cadence adoption remain unscheduled here.
 
 **Goal:** Replace the button-oriented Import page with a route-aware workspace that explains intake health and activity, keeps unresolved decisions in one review queue, supports automated connected sources, and stages file imports for safe row-level review before mutation.
 
@@ -710,7 +710,7 @@ These are product-level capability gaps discovered from the current shape of the
 3. **Completed locally as `3.32.2`: Connected Sources consolidation.** The roadmap owns the completed role-aware status, history, and safe configuration-navigation scope; keep new schedulers and mutations outside this slice.
 4. **Completed locally as `3.32.3`: File Import preset consolidation.** The roadmap owns the one-preset/one-action presentation over the existing generic CSV, Calibre, and Delicious parsers; durable staging and custom mapping remain outside this slice. Hosted certification remains pending an authorized push.
 5. **Promoted to roadmap milestone `3.32.4`: Durable staged import foundation.** The roadmap owns its acceptance criteria and implementation status; this backlog retains only the remaining later slices below.
-6. **Matching and editable review:** add explainable Work/Edition/Owned Copy candidates, confidence reasons, row selection/editing, mapping revision, target-library preview, and stale-plan detection.
+6. **Promoted to roadmap milestone `3.32.5`: Matching and editable staged review.** The roadmap owns explainable Work/Edition/Owned Copy candidates, confidence reasons, row selection/editing, mapping revision, target-library preview, and stale-plan detection; this backlog retains only the later slices below.
 7. **Selected apply and recovery:** add idempotent selected-row commit, independent outcomes, failed-only retry, activity/history readback, and safe staging cancellation.
 8. **Additional presets and cadence adoption:** promote remaining CSV templates and connected-source cadence controls only after the shared workspace proves the product model.
 

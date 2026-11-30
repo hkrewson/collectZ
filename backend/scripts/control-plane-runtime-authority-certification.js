@@ -14,14 +14,11 @@ const { brokerCredentials } = require('../db/scopeBroker');
 const { provisionRuntimeRole } = require('../db/runtimeRole');
 const { certifyMigrationBuiltRuntime } = require('../db/migrationAuthority');
 
-const ssl = ['true', '1'].includes(process.env.DATABASE_SSL)
-  ? { rejectUnauthorized: false }
-  : false;
+const ssl = ['true', '1'].includes(process.env.DATABASE_SSL) ? { rejectUnauthorized: false } : false;
 
 function adminConnectionString() {
-  const explicit = process.env.CONTROL_PLANE_AUTHORITY_ADMIN_URL
-    || process.env.MIGRATION_REHEARSAL_ADMIN_URL
-    || process.env.DATABASE_MIGRATION_URL;
+  const explicit =
+    process.env.CONTROL_PLANE_AUTHORITY_ADMIN_URL || process.env.MIGRATION_REHEARSAL_ADMIN_URL || process.env.DATABASE_MIGRATION_URL;
   if (explicit) return explicit;
   const base = process.env.DATABASE_URL;
   if (base) {
@@ -74,7 +71,7 @@ async function reservePort() {
   });
   const address = probe.address();
   const port = typeof address === 'object' && address ? address.port : null;
-  await new Promise((resolve, reject) => probe.close((error) => error ? reject(error) : resolve()));
+  await new Promise((resolve, reject) => probe.close((error) => (error ? reject(error) : resolve())));
   if (!Number.isInteger(port)) throw new Error('Could not reserve a certification port');
   return port;
 }
@@ -117,8 +114,7 @@ async function main() {
   const runtimePassword = crypto.randomBytes(32).toString('hex');
   const brokerRole = brokerCredentials(runtimeRole, runtimePassword).role;
   const outputPath = path.resolve(
-    process.env.CONTROL_PLANE_AUTHORITY_OUTPUT
-      || path.join('artifacts', 'control-plane-runtime-authority-evidence.json')
+    process.env.CONTROL_PLANE_AUTHORITY_OUTPUT || path.join('artifacts', 'control-plane-runtime-authority-evidence.json')
   );
   const adminUrl = adminConnectionString();
   const admin = await connect(adminUrl);
@@ -166,12 +162,12 @@ async function main() {
     runtime = await connect(runtimeUrl);
     evidence.authority = await certifyMigrationBuiltRuntime(runtime, {
       emptyDatabaseBeforeMigrate: true,
-      migrationsMode: 'external'
+      migrationsMode: 'external',
+      edition: 'platform'
     });
     record(
       'migration_authority_passed',
-      evidence.authority.status === 'passed'
-        && evidence.authority.checks.every((check) => check.pass === true),
+      evidence.authority.status === 'passed' && evidence.authority.checks.every((check) => check.pass === true),
       { migrationVersion: evidence.authority.authority.appliedMigrationVersion }
     );
     await runtime.end();
@@ -205,24 +201,20 @@ async function main() {
     const authConfig = await authConfigResponse.json();
     record(
       'platform_edition_contract_loaded',
-      authConfigResponse.ok
-        && authConfig?.product_edition === 'platform'
-        && authConfig?.edition_contract?.workspace_surface === true
-        && authConfig?.edition_contract?.library_model === 'multi_workspace_platform'
+      authConfigResponse.ok &&
+        authConfig?.product_edition === 'platform' &&
+        authConfig?.edition_contract?.workspace_surface === true &&
+        authConfig?.edition_contract?.library_model === 'multi_workspace_platform'
     );
 
     phase = 'platform_boundary_smoke';
-    const smoke = spawnSync(
-      process.execPath,
-      [path.resolve(__dirname, 'platform-edition-boundary-smoke.js')],
-      {
-        cwd: path.resolve(__dirname, '..'),
-        env: { ...childEnv, BASE_URL: baseUrl },
-        encoding: 'utf8',
-        timeout: 120000,
-        maxBuffer: 10 * 1024 * 1024
-      }
-    );
+    const smoke = spawnSync(process.execPath, [path.resolve(__dirname, 'platform-edition-boundary-smoke.js')], {
+      cwd: path.resolve(__dirname, '..'),
+      env: { ...childEnv, BASE_URL: baseUrl },
+      encoding: 'utf8',
+      timeout: 120000,
+      maxBuffer: 10 * 1024 * 1024
+    });
     if (smoke.stdout) process.stdout.write(smoke.stdout);
     if (smoke.stderr) process.stderr.write(smoke.stderr);
     record('platform_boundary_smoke_passed', smoke.status === 0);
@@ -247,8 +239,7 @@ async function main() {
   fs.writeFileSync(outputPath, `${JSON.stringify(evidence, null, 2)}\n`, { mode: 0o644 });
   const passed = evidence.checks.filter((check) => check.pass).length;
   console.log(
-    `Control-plane runtime authority ${evidence.status}: ${passed}/${evidence.checks.length} checks. `
-    + `Evidence written to ${outputPath}`
+    `Control-plane runtime authority ${evidence.status}: ${passed}/${evidence.checks.length} checks. ` + `Evidence written to ${outputPath}`
   );
   if (failure || evidence.status !== 'passed') {
     throw new Error(`Control-plane runtime authority failed during ${evidence.failedPhase || 'validation'}`);

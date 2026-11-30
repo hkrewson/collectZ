@@ -10087,6 +10087,73 @@
         }
       }
     },
+    "/api/media/import-staging/{id}/rows/{rowId}": {
+      "patch": {
+        "tags": ["Media"],
+        "summary": "Edit and review one staged import row",
+        "description": "Uses optimistic row and mapping revisions, revalidates the proposal, and refreshes advisory match evidence without canonical mutation.",
+        "security": [{ "cookieSession": [], "csrfHeader": [] }, { "bearerAuth": [] }],
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "in": "path", "name": "rowId", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object",
+            "required": ["expectedRowRevision", "expectedMappingRevision"],
+            "properties": {
+              "expectedRowRevision": { "type": "integer", "minimum": 1 },
+              "expectedMappingRevision": { "type": "integer", "minimum": 1 },
+              "included": { "type": "boolean" },
+              "selectedCandidateKey": { "type": ["string", "null"], "maxLength": 200 },
+              "proposed": { "type": "object", "additionalProperties": true }
+            }
+          } } }
+        },
+        "responses": {
+          "200": { "description": "Staged row review saved", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } },
+          "409": { "description": "Row, mapping, or selected candidate is stale", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/media/import-staging/{id}/mapping": {
+      "patch": {
+        "tags": ["Media"],
+        "summary": "Revise a staged import column mapping",
+        "description": "Rebuilds proposals and match evidence from retained source rows, increments mapping and row revisions, and performs no canonical mutation.",
+        "security": [{ "cookieSession": [], "csrfHeader": [] }, { "bearerAuth": [] }],
+        "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object",
+            "required": ["expectedMappingRevision", "mapping"],
+            "properties": {
+              "expectedMappingRevision": { "type": "integer", "minimum": 1 },
+              "mapping": { "type": "object", "additionalProperties": { "type": ["string", "null"] } }
+            }
+          } } }
+        },
+        "responses": {
+          "200": { "description": "Mapping and staged proposals revised", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } },
+          "409": { "description": "Mapping revision is stale", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/media/import-staging/{id}/refresh-matches": {
+      "post": {
+        "tags": ["Media"],
+        "summary": "Refresh advisory matches for a staged import",
+        "description": "Recomputes bounded Work, Edition, Owned Copy, and compatibility candidates. Invalid selections are cleared; no canonical records change.",
+        "security": [{ "cookieSession": [], "csrfHeader": [] }, { "bearerAuth": [] }],
+        "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": {
+          "200": { "description": "Match evidence refreshed", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } },
+          "404": { "description": "Ready staged import not found in scope", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
     "/api/media/import-barcode": {
       "post": {
         "tags": ["Media"],

@@ -64,6 +64,22 @@ _Avoid_: Provider identity, source observation
 A legacy identity claim eligible for authoritative migration only when its provider semantics and single owning Provider Connection are explicit and conflict-free.
 _Avoid_: Inferred provider identity, probable match
 
+**Staged Import Row**:
+A library-owned, review-only normalized proposal derived from one source-file row. It remains separate from every Canonical Object, Work, Edition, and Owned Copy until a later authorized Apply succeeds.
+_Avoid_: Imported record, draft Canonical Object
+
+**Staged Match Candidate**:
+An existing compatibility record, Work, Edition, or Owned Copy suggested for one Staged Import Row by bounded identifier or metadata evidence. A candidate and its confidence band are evidence for review, not approval to mutate.
+_Avoid_: Confirmed duplicate, automatic match
+
+**Included Staged Row**:
+A valid Staged Import Row selected for a future Apply plan. Inclusion records reviewer intent only; it does not create or update collection data.
+_Avoid_: Imported row, successful row
+
+**Staged Review Snapshot**:
+The versioned combination of source mapping, normalized row values, inclusion choice, selected candidate, and match evidence used to preview a future import. It is stale when any relevant revision or target evidence no longer matches.
+_Avoid_: Import transaction, canonical state
+
 **Canonical Field Control**:
 A per-field decision stating whose value is authoritative, whether provider refresh is permitted, and whether the current canonical value is locked.
 _Avoid_: Source observation, provider metadata

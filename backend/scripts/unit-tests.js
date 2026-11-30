@@ -1657,7 +1657,9 @@ results.push(run('playwright multi-format regressions cover create, edit, and im
   assert.ok(libraryMultiFormatBrowserSpecSource.includes("toHaveAttribute('aria-expanded', 'true')"));
   assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'File Import', exact: true })"));
   assert.ok(importBrowserSpecSource.includes("toHaveURL(/\\/library\\/import\\/files$/)"));
-  assert.ok(importCsvBrowserSpecSource.includes('inspect normalized rows, and cancel without changing the library'));
+  assert.ok(importCsvBrowserSpecSource.includes('edit and match a staged CSV row, then cancel without changing the library'));
+  assert.ok(importCsvBrowserSpecSource.includes("getByLabel('Include row 2').click()"));
+  assert.ok(importCsvBrowserSpecSource.includes("getByRole('button', { name: 'Save mapping r1' })"));
   assert.ok(importCsvBrowserSpecSource.includes('expect(stored).toBeNull()'));
 }));
 

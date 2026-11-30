@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.32.5",
+      "version": "3.32.5",
+      "date": "2026-11-30",
+      "status": null,
+      "summary": "Makes staged CSV rows editable and selectable, shows explainable existing Work/Edition/Owned Copy candidates, and detects stale review evidence without applying any collection mutation.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Adds versioned per-row inclusion, edits, selected-candidate decisions, and bounded match snapshots to exact-library staging.",
+            "Ranks exact ISBN, UPC/EAN, or ASIN evidence ahead of normalized title/year evidence and explains every confidence band in plain language.",
+            "Shows native Work, Edition, and Owned Copy context when it exists while labeling legacy media-only matches as compatibility records.",
+            "Lets reviewers revise source-column mappings and rebuild normalized proposals from preserved source rows.",
+            "Uses optimistic mapping and row revisions to reject stale browser writes and fingerprints relevant candidate targets so changed or removed evidence becomes visibly stale.",
+            "Adds an editable File Import review surface with destination-library readback, explicit inclusion, proposed-field editing, target selection, and manual match refresh."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.32.4",
       "version": "3.32.4",
       "date": "2026-11-30",
@@ -179,26 +199,6 @@
             "Replaces the browser-native prompt with an accessible password dialog using a masked current-password field.",
             "Preserves the existing recent-reauthentication contract: the original sensitive request retries only after password confirmation succeeds.",
             "Adds route, cache-bypass, workspace-ownership, and browser-visible password masking regression coverage."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.31.7",
-      "version": "3.31.7",
-      "date": "2026-11-28",
-      "status": null,
-      "summary": "Promotes reliable reviewed Blu-ray release facts into the native Edition and makes that Edition, its correctly scoped identifiers, technical specifications, cover, and provider-rating evidence visible after Apply.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Stores release title/date, country, studio label, content rating, cover/source links, and bounded technical specifications on the exact reviewed Edition.",
-            "Keeps provider ratings in immutable source observation evidence rather than overwriting the Work or the user's rating.",
-            "Backfills existing reviewed Editions only from an exact provider/product compatibility-variant match.",
-            "Adds a workspace-scoped Edition read API that omits raw capture payloads, actors, and internal idempotency data.",
-            "Replaces the limited movie-variant card with Edition, Technical, and Source readback backed by the native model.",
-            "Keeps media and capture cleanup actor-authorized while allowing Edition observations and identifiers to cascade through their documented lifecycle."
           ]
         }
       ]

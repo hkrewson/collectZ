@@ -17,7 +17,7 @@ const frontendPackageJson = require(path.join(repoRoot, 'frontend', 'package.jso
 const { getExpectedMigrationVersion } = require('../db/migrations');
 const expectedMigrationVersion = getExpectedMigrationVersion();
 
-const baseUrl = (process.env.RELEASE_PREFLIGHT_BASE_URL || 'http://localhost:3000').replace(/\/+$/, '');
+const baseUrl = (process.env.RELEASE_PREFLIGHT_BASE_URL || 'http://localhost:3201').replace(/\/+$/, '');
 const dependencyAuditDir = path.join(repoRoot, 'artifacts', 'dependency-audit');
 const reportPath = process.env.RELEASE_PREFLIGHT_REPORT
   ? path.resolve(process.env.RELEASE_PREFLIGHT_REPORT)
@@ -42,7 +42,7 @@ const externalIdentityEvidencePath = path.join(
 const observabilityEvidencePath = path.join(repoRoot, 'artifacts', 'observability-evidence', 'observability-release-evidence.json');
 const releaseNotePath = path.join(repoRoot, 'docs', 'releases', `v${appMeta.version}.md`);
 const browserRegressionSpec = 'tests/playwright/specs/admin-shell.browser.spec.js';
-const releaseComposeProject = String(process.env.RELEASE_COMPOSE_PROJECT || '').trim();
+const releaseComposeProject = String(process.env.RELEASE_COMPOSE_PROJECT || 'collectz-private').trim();
 const releaseComposeExtraFiles = String(process.env.RELEASE_COMPOSE_EXTRA_FILES || '')
   .split(',')
   .map((value) => value.trim())
