@@ -41,8 +41,8 @@ test.describe('homelab shared workflow regressions', () => {
       await page.goto('/dashboard?tab=library-import');
       await expect(page.getByRole('heading', { name: 'Import', exact: true })).toBeVisible();
       await page.getByRole('tab', { name: 'File Import', exact: true }).click();
-      await expect(page.getByRole('button', { name: 'Choose CSV File' })).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Download Template' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Choose CollectZ CSV file' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Download CollectZ template' })).toBeVisible();
 
       await page.goto('/dashboard?tab=profile');
       await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();

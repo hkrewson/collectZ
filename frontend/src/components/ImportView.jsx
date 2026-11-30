@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FixedPageShell } from './app/AppPrimitives';
+import { FILE_IMPORT_PRESETS, fileImportPresetById } from './fileImportPresets';
 import ImportWorkspaceHeader from './ImportWorkspaceHeader';
 import {
   buildConnectedSourcesCatalog,
@@ -58,9 +59,8 @@ export default function ImportView({
   const [healthLoading, setHealthLoading] = useState(() => Boolean(activeLibrary?.id) && ['overview', 'sources'].includes(section));
   const [healthReadbackErrors, setHealthReadbackErrors] = useState([]);
   const [healthRefreshVersion, setHealthRefreshVersion] = useState(0);
-  const csvInputRef = useRef(null);
-  const calibreInputRef = useRef(null);
-  const deliciousInputRef = useRef(null);
+  const [filePresetId, setFilePresetId] = useState('collectz');
+  const fileInputRef = useRef(null);
   const completedJobIdsRef = useRef(new Set());
 
   const downloadAudit = () => {
@@ -192,31 +192,31 @@ export default function ImportView({
     }
   };
 
-  const runCsvImport = async (file, endpoint, label) => {
+  const runCsvImport = async (file, preset) => {
     if (!file) return;
-    setBusy(label);
+    const selectedPreset = preset || fileImportPresetById(filePresetId);
+    setBusy(selectedPreset.jobLabel);
     setResult('');
     setAuditRows([]);
     setAuditName('');
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const res = await apiCall('post', `${endpoint}?async=true`, formData, {
+      const res = await apiCall('post', `${selectedPreset.endpoint}?async=true`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       const jobId = res?.job?.id;
       if (!jobId) throw new Error('Missing import job id');
-      const provider = label === 'Delicious' ? 'csv_delicious' : label === 'Calibre' ? 'csv_calibre' : 'csv_generic';
       onQueueJob?.({
         id: jobId,
-        provider,
+        provider: selectedPreset.provider,
         status: res?.job?.status || 'queued',
         progress: res?.job?.progress || null
       });
-      setResult(`${label} import queued (job #${jobId})`);
-      onToast(`${label} import started`);
+      setResult(`${selectedPreset.label} import queued (job #${jobId})`);
+      onToast(`${selectedPreset.label} import started`);
     } catch (err) {
-      const msg = err.response?.data?.error || `${label} import failed`;
+      const msg = err.response?.data?.error || `${selectedPreset.label} import failed`;
       setResult(msg);
       onToast(msg, 'error');
     } finally {
@@ -226,6 +226,7 @@ export default function ImportView({
 
   const hasActiveLibrary = Boolean(activeLibrary?.id);
   const activeSpaceId = Number(activeLibrary?.space_id || 0) || null;
+  const selectedFilePreset = useMemo(() => fileImportPresetById(filePresetId), [filePresetId]);
 
   useEffect(() => {
     if (!activeSpaceId) return () => {};
@@ -870,94 +871,117 @@ export default function ImportView({
         ) : null}
 
         {section === 'files' ? (
-          <div className="divide-y divide-edge/70 border-y border-edge/70">
-            <section className="grid gap-4 py-5 sm:grid-cols-[1fr_auto] sm:items-center" aria-labelledby="collectz-csv-heading">
-              <div>
-                <h2 id="collectz-csv-heading" className="text-sm font-semibold text-ink">
-                  CollectZ CSV
-                </h2>
-                <p className="mt-2 text-sm text-dim">Import a generic CollectZ CSV. Use `|` to separate multiple owned formats.</p>
+          <div className="space-y-7">
+            <section className="space-y-2" aria-labelledby="file-import-heading">
+              <h2 id="file-import-heading" className="text-base font-semibold text-ink">
+                New file import
+              </h2>
+              <p className="max-w-2xl text-sm text-dim">
+                Choose the export format before selecting a file. The selected preset controls parsing and matching; the destination stays
+                on the active library.
+              </p>
+            </section>
+
+            <fieldset>
+              <legend className="text-sm font-semibold text-ink">Import preset</legend>
+              <p className="mt-1 text-xs text-ghost">Select the application or template that produced the CSV.</p>
+              <div className="mt-3 grid border-y border-edge/70 sm:grid-cols-3" aria-label="File import presets">
+                {FILE_IMPORT_PRESETS.map((preset, index) => {
+                  const selected = preset.id === selectedFilePreset.id;
+                  return (
+                    <label
+                      key={preset.id}
+                      className={`relative cursor-pointer px-3 py-4 transition-colors focus-within:outline-none focus-within:ring-2 focus-within:ring-accent/70 focus-within:ring-inset ${
+                        index > 0 ? 'border-t border-edge/70 sm:border-t-0 sm:border-l' : ''
+                      } ${selected ? 'bg-panel text-ink ring-1 ring-inset ring-ink' : 'text-dim hover:bg-panel/40'}`}
+                    >
+                      <input
+                        type="radio"
+                        name="file-import-preset"
+                        value={preset.id}
+                        checked={selected}
+                        onChange={() => setFilePresetId(preset.id)}
+                        className="sr-only"
+                      />
+                      <span className="flex items-center justify-between gap-3">
+                        <span className="text-sm font-medium">{preset.label}</span>
+                        <span className={`text-[11px] font-medium ${selected ? 'text-accent' : 'text-ghost'}`} aria-hidden="true">
+                          {selected ? 'Selected' : 'Choose'}
+                        </span>
+                      </span>
+                      <span className="mt-1 block text-xs text-ghost">{preset.sourceLabel}</span>
+                    </label>
+                  );
+                })}
               </div>
-              <div className="flex flex-wrap gap-2 sm:justify-end">
-                <button
-                  type="button"
-                  onClick={() => csvInputRef.current?.click()}
-                  className="btn-primary"
-                  disabled={busy === 'CSV' || !hasActiveLibrary}
-                >
-                  {busy === 'CSV' ? <Spinner size={14} /> : <Icons.Upload />}Choose CSV File
-                </button>
-                <a href={`${apiUrl}/media/import/template-csv`} className="btn-secondary">
-                  <Icons.Download /> Download Template
-                </a>
+            </fieldset>
+
+            <section className="border-y border-edge/70 py-5" aria-labelledby="selected-file-preset-heading">
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium uppercase tracking-wide text-ghost">Selected preset</p>
+                  <h3 id="selected-file-preset-heading" className="mt-1 text-lg font-semibold text-ink">
+                    {selectedFilePreset.label}
+                  </h3>
+                  <p className="mt-2 max-w-2xl text-sm text-dim">{selectedFilePreset.description}</p>
+                  <dl className="mt-4 grid gap-3 text-xs sm:grid-cols-3">
+                    <div>
+                      <dt className="text-ghost">Accepted source</dt>
+                      <dd className="mt-1 text-dim">{selectedFilePreset.sourceLabel}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-ghost">Destination</dt>
+                      <dd className="mt-1 text-dim">{selectedFilePreset.destination}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-ghost">Matching</dt>
+                      <dd className="mt-1 text-dim">{selectedFilePreset.matching}</dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <div className="space-y-3 lg:border-l lg:border-edge/70 lg:pl-5">
+                  <div>
+                    <p className="text-xs text-ghost">Import into</p>
+                    <p className="mt-1 text-sm font-medium text-ink">{activeLibrary?.name || 'No active library selected'}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="btn-primary w-full"
+                    disabled={Boolean(busy) || !hasActiveLibrary}
+                  >
+                    {busy === selectedFilePreset.jobLabel ? <Spinner size={14} /> : <Icons.Upload />}
+                    {busy === selectedFilePreset.jobLabel ? `Importing ${selectedFilePreset.label}…` : selectedFilePreset.chooseLabel}
+                  </button>
+                  {selectedFilePreset.templatePath ? (
+                    <a href={`${apiUrl}${selectedFilePreset.templatePath}`} className="btn-secondary w-full justify-center">
+                      <Icons.Download /> Download CollectZ template
+                    </a>
+                  ) : null}
+                  {!hasActiveLibrary ? <p className="text-xs text-warn">Choose a library before selecting an import file.</p> : null}
+                </div>
               </div>
               <input
-                ref={csvInputRef}
+                ref={fileInputRef}
                 type="file"
                 accept=".csv,text/csv"
                 className="hidden"
+                aria-label={`${selectedFilePreset.label} file`}
                 onChange={(event) => {
                   const file = event.target.files?.[0];
                   event.target.value = '';
-                  runCsvImport(file, '/media/import-csv', 'CSV');
+                  runCsvImport(file, selectedFilePreset);
                 }}
               />
             </section>
 
-            <section className="grid gap-4 py-5 sm:grid-cols-[1fr_auto] sm:items-center" aria-labelledby="calibre-csv-heading">
-              <div>
-                <h2 id="calibre-csv-heading" className="text-sm font-semibold text-ink">
-                  Calibre
-                </h2>
-                <p className="mt-2 text-sm text-dim">Import a Calibre CSV export for books and comics.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => calibreInputRef.current?.click()}
-                className="btn-primary sm:justify-self-end"
-                disabled={busy === 'Calibre' || !hasActiveLibrary}
-              >
-                {busy === 'Calibre' ? <Spinner size={14} /> : <Icons.Upload />}Choose Calibre CSV
-              </button>
-              <input
-                ref={calibreInputRef}
-                type="file"
-                accept=".csv,text/csv"
-                className="hidden"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = '';
-                  runCsvImport(file, '/media/import-csv/calibre', 'Calibre');
-                }}
-              />
-            </section>
-
-            <section className="grid gap-4 py-5 sm:grid-cols-[1fr_auto] sm:items-center" aria-labelledby="delicious-csv-heading">
-              <div>
-                <h2 id="delicious-csv-heading" className="text-sm font-semibold text-ink">
-                  Delicious Library
-                </h2>
-                <p className="mt-2 text-sm text-dim">Import a mixed-media Delicious Library export using identifier-first matching.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => deliciousInputRef.current?.click()}
-                className="btn-primary sm:justify-self-end"
-                disabled={busy === 'Delicious' || !hasActiveLibrary}
-              >
-                {busy === 'Delicious' ? <Spinner size={14} /> : <Icons.Upload />}Choose Delicious CSV
-              </button>
-              <input
-                ref={deliciousInputRef}
-                type="file"
-                accept=".csv,text/csv"
-                className="hidden"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = '';
-                  runCsvImport(file, '/media/import-csv/delicious', 'Delicious');
-                }}
-              />
+            <section className="border-l-2 border-warn/50 pl-3" aria-label="Current file import behavior">
+              <p className="text-sm font-medium text-ink">Import starts after file selection</p>
+              <p className="mt-1 max-w-3xl text-xs text-dim">
+                These existing import paths queue work immediately. Durable staging, column mapping, row editing, and selected-row apply are
+                planned separately and are not part of this step.
+              </p>
             </section>
           </div>
         ) : null}

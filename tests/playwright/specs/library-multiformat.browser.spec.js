@@ -46,6 +46,17 @@ function getLibrarySearchInput(page) {
   return page.getByPlaceholder(LIBRARY_SEARCH_PLACEHOLDER);
 }
 
+async function openAddMediaDrawer(page, buttonName) {
+  const heading = page.getByRole('heading', { name: /add to library/i });
+  await expect(async () => {
+    const button = page.getByRole('button', { name: buttonName, exact: true });
+    await expect(button).toBeVisible();
+    await expect(button).toBeEnabled();
+    await button.click();
+    await expect(heading).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 10000 });
+}
+
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe('library multi-format browser regressions', () => {
@@ -1044,9 +1055,7 @@ test.describe('library multi-format browser regressions', () => {
       const storageState = await requestContext.storageState();
       await page.context().addCookies(storageState.cookies || []);
       await page.goto('/dashboard?tab=library-movies');
-      await page.getByRole('button', { name: 'Add Media', exact: true }).click();
-
-      await expect(page.getByRole('heading', { name: /add to library/i })).toBeVisible();
+      await openAddMediaDrawer(page, 'Add Media');
       await page.getByPlaceholder('Movie title').fill(title);
       await page.getByRole('button', { name: 'DVD', exact: true }).click();
       await page.getByRole('button', { name: 'Digital', exact: true }).click();
@@ -1106,11 +1115,7 @@ test.describe('library multi-format browser regressions', () => {
       const storageState = await requestContext.storageState();
       await page.context().addCookies(storageState.cookies || []);
       await page.goto('/dashboard?tab=library-books');
-      const addMediaButton = page.getByRole('button', { name: 'Add Media', exact: true });
-      await expect(addMediaButton).toBeVisible();
-      await addMediaButton.click();
-
-      await expect(page.getByRole('heading', { name: /add to library/i })).toBeVisible();
+      await openAddMediaDrawer(page, 'Add Media');
       const metrics = await page.evaluate(() => {
         const visibleControls = Array.from(document.querySelectorAll('input:not([type="hidden"]), select, textarea')).filter((element) => {
           const rect = element.getBoundingClientRect();
@@ -1468,12 +1473,7 @@ test.describe('library multi-format browser regressions', () => {
       const storageState = await requestContext.storageState();
       await page.context().addCookies(storageState.cookies || []);
       await page.goto('/dashboard?tab=library-movies');
-      const addMediaButton = page.getByRole('button', { name: 'Add Media', exact: true });
-      await expect(addMediaButton).toBeVisible();
-      await expect(addMediaButton).toBeEnabled();
-      await addMediaButton.click();
-
-      await expect(page.getByRole('heading', { name: /add to library/i })).toBeVisible();
+      await openAddMediaDrawer(page, 'Add Media');
       const titleResponsePromise = page.waitForResponse(
         (response) => response.url().includes('/api/media/search-tmdb') && response.request().method() === 'POST'
       );
@@ -1682,9 +1682,7 @@ test.describe('library multi-format browser regressions', () => {
       await page.goto('/dashboard?tab=library-movies');
       await expect(page.getByRole('heading', { name: 'Movies', exact: true })).toBeVisible();
       await expect(page.locator('article').first()).toBeVisible();
-      await page.getByRole('button', { name: 'Add media', exact: true }).click();
-
-      await expect(page.getByRole('heading', { name: /add to library/i })).toBeVisible();
+      await openAddMediaDrawer(page, 'Add media');
       const titleResponsePromise = page.waitForResponse(
         (response) => response.url().includes('/api/media/search-tmdb') && response.request().method() === 'POST'
       );

@@ -160,12 +160,25 @@ test.describe('import browser regressions', () => {
 
     await page.getByRole('tablist', { name: 'Import workspace' }).getByRole('tab', { name: 'File Import', exact: true }).click();
     await expect(page).toHaveURL(/\/library\/import\/files$/);
-    await expect(page.getByRole('button', { name: 'Choose CSV File', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Choose Delicious CSV', exact: true })).toBeVisible();
+    const collectzPreset = page.getByRole('radio', { name: /^CollectZ CSV/ });
+    const deliciousPreset = page.getByRole('radio', { name: /^Delicious Library/ });
+    await expect(collectzPreset).toBeChecked();
+    await expect(page.getByRole('button', { name: 'Choose CollectZ CSV file', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Download CollectZ template', exact: true })).toBeVisible();
+    await deliciousPreset.focus();
+    await page.keyboard.press('Space');
+    await expect(deliciousPreset).toBeChecked();
+    await expect(page.getByRole('button', { name: 'Choose Delicious Library CSV file', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Download CollectZ template', exact: true })).toHaveCount(0);
+    await expect(page.getByText('UPC, ISBN, ASIN, and provider identity before title fallback.')).toBeVisible();
+    await page.getByText('CollectZ CSV', { exact: true }).click();
     if (evidenceDir) {
-      await page.setViewportSize({ width: 768, height: 1024 });
+      await page.setViewportSize({ width: 1440, height: 900 });
       await page.waitForTimeout(400);
-      await page.screenshot({ path: path.join(evidenceDir, 'files-tablet-768x1024.png'), fullPage: true });
+      await page.screenshot({ path: path.join(evidenceDir, 'files-desktop-1440x900.png'), fullPage: true });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: path.join(evidenceDir, 'files-mobile-390x844.png'), fullPage: true });
     }
 
     await page.getByRole('tablist', { name: 'Import workspace' }).getByRole('tab', { name: 'Connected Sources', exact: true }).click();
@@ -242,6 +255,30 @@ test.describe('import browser regressions', () => {
     await expect(page.getByText('No recent collection-source jobs', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Retry', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeDisabled();
+  });
+
+  test('file preset keeps one upload action and reports a rejected import without changing contracts', async ({ page }) => {
+    const credentials = await createFreshUserCredentials({ noCache: true });
+    await signInThroughUi(page, credentials);
+    let requestedPath = '';
+    await page.route('**/api/media/import-csv/calibre?async=true', async (route) => {
+      requestedPath = new URL(route.request().url()).pathname;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      await route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ error: 'Calibre file rejected' }) });
+    });
+
+    await page.goto('/library/import/files');
+    await page.getByText('Calibre', { exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Choose Calibre CSV file', exact: true })).toBeVisible();
+    await page.getByLabel('Calibre file', { exact: true }).setInputFiles({
+      name: 'calibre-export.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('title,authors\nExample,Author')
+    });
+    await expect(page.getByRole('button', { name: 'Importing Calibre…', exact: true })).toBeDisabled();
+    await expect(page.locator('pre[aria-live="polite"]')).toHaveText('Calibre file rejected');
+    expect(requestedPath).toBe('/api/media/import-csv/calibre');
+    await expect(page.getByRole('button', { name: 'Choose Calibre CSV file', exact: true })).toBeEnabled();
   });
 
   test('collection batch review stays conflict-first and requires an importable collection state', async ({ page }) => {

@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.32.3",
+      "version": "3.32.3",
+      "date": "2026-11-29",
+      "status": null,
+      "summary": "Turns File Import into one preset-driven workflow for CollectZ CSV, Calibre, and Delicious Library exports while preserving every existing parser and import contract.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Replaces three competing upload rows with one accessible preset selector and one contextual file chooser.",
+            "Explains accepted source, active-library destination, and matching emphasis before upload.",
+            "Keeps the CollectZ template action scoped to the CollectZ preset.",
+            "Preserves the existing async job providers, endpoints, queued receipts, audit download, and matching behavior.",
+            "States clearly that current imports start after file selection and that durable staging and row-level review remain future work.",
+            "Hardens the maintained browser gate so a library refresh cannot make an otherwise successful add-drawer click appear lost."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.32.2",
       "version": "3.32.2",
       "date": "2026-11-29",
@@ -179,25 +199,6 @@
             "Makes repeat Apply identifier-idempotent and rejects strong cross-target collisions for review.",
             "Backfills unambiguous identifiers from existing reviewed Blu-ray editions and observations.",
             "Keeps category IDs as classification evidence instead of misrepresenting them as object identity."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.31.5",
-      "version": "3.31.5",
-      "date": "2026-11-27",
-      "status": null,
-      "summary": "Prevents review actions from closing an incomplete Blu-ray collection traversal and keeps unapplied editions visible after an incremental apply.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Rejects Apply while collection traversal is collecting or paused.",
-            "Disables Apply in the review drawer until the batch is ready and explains the wait.",
-            "Recomputes lifecycle state after each apply from converted rows, remaining review decisions, enrichment failures, and apply failures.",
-            "Keeps a partially applied batch ready and visible with successful conversions preserved.",
-            "Marks the batch completed only after no pending review or failed enrichment remains."
           ]
         }
       ]

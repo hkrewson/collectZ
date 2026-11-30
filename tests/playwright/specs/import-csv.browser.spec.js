@@ -33,19 +33,21 @@ test.describe('csv import browser regressions', () => {
       await signInThroughUi(page, credentials);
       await page.goto('/library/import/files');
       await expect(page.getByRole('heading', { name: 'Import', exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Choose CSV File', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Choose CollectZ CSV file', exact: true })).toBeVisible();
 
       const importResponsePromise = page.waitForResponse(
         (response) => response.url().includes('/api/media/import-csv') && response.request().method() === 'POST'
       );
-      await page.getByRole('region', { name: 'CollectZ CSV' }).locator('input[type="file"]').setInputFiles(csvPath);
+      await page.getByLabel('CollectZ CSV file', { exact: true }).setInputFiles(csvPath);
       const importResponse = await importResponsePromise;
       expect(importResponse.status()).toBe(202);
       const importPayload = await importResponse.json();
       const jobId = Number(importPayload?.job?.id || 0);
       expect(jobId).toBeGreaterThan(0);
 
-      await expect(page.getByText(`CSV import queued (job #${jobId})`, { exact: true })).toBeVisible();
+      await expect(page.locator('.fixed.bottom-6.left-6')).toContainText(
+        new RegExp(`CSV Import #${jobId}.*(queued|running|succeeded)`, 'i')
+      );
 
       const completedJob = await waitForSyncJob(requestContext, jobId, { timeoutMs: 30000, pollIntervalMs: 500 });
       expect(completedJob.status).toBe('succeeded');

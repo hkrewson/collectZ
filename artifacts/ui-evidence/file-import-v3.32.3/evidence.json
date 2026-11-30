@@ -1,0 +1,53 @@
+{
+  "contract": "File Import is a quiet operator workflow with one selected source preset, one contextual primary file action, an explicit active-library destination, a CollectZ-only template action, and honest immediate-import boundaries. Existing parser endpoints and job provider identities must remain unchanged.",
+  "targetViewports": [
+    "1440x900",
+    "390x844"
+  ],
+  "accessibility": {
+    "status": "pass",
+    "evidence": "Browser coverage verifies native radio semantics, keyboard Space selection, visible selected text, one labeled file input, one contextual primary button, semantic headings and definition lists, live result feedback, and text labels that do not rely on color alone."
+  },
+  "responsive": {
+    "status": "pass",
+    "evidence": "Rendered desktop and mobile captures were inspected. The three-column preset rail becomes a vertical selector on mobile, while preset facts and the destination/action area collapse into one readable column without overlap or horizontal page overflow."
+  },
+  "contentStates": {
+    "loading": {
+      "status": "pass",
+      "evidence": "The route-backed browser test delays a Calibre response and verifies the primary action changes to Importing Calibre and remains disabled until the request settles."
+    },
+    "empty": {
+      "status": "not-applicable",
+      "reason": "The three maintained presets are static product capabilities and cannot produce an empty preset catalog; a missing active library is handled as a disabled-action boundary with explicit guidance."
+    },
+    "error": {
+      "status": "pass",
+      "evidence": "A rejected Calibre upload is rendered in the polite live-result region and the primary action becomes available for a safe retry."
+    },
+    "partial": {
+      "status": "not-applicable",
+      "reason": "These preserved immediate-upload endpoints return one queued job receipt rather than a staged row set; row-level partial outcomes remain in the durable job and audit workflow outside this presentation slice."
+    },
+    "success": {
+      "status": "pass",
+      "evidence": "The live CollectZ CSV browser regression uploads through the selected preset, receives the unchanged queued-job contract, observes successful durable completion, and verifies the imported record in the active library."
+    },
+    "permission": {
+      "status": "not-applicable",
+      "reason": "The existing file-import endpoints have no separate preset-management permission; authenticated active-library authorization remains upstream and unchanged."
+    }
+  },
+  "renderedEvidence": [
+    {
+      "viewport": "1440x900",
+      "artifact": "files-desktop-1440x900.png",
+      "observation": "Desktop presents the preset rail, selected preset facts, active library, one primary file action, and the immediate-import boundary in one restrained operational hierarchy."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "files-mobile-390x844.png",
+      "observation": "Mobile preserves explicit selection and source descriptions in a vertical rail, then continues into the selected preset workflow without nested cards or clipped content."
+    }
+  ]
+}

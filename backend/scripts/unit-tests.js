@@ -3399,8 +3399,8 @@ results.push(run('edition boundary source includes backend-owned homelab shell a
   assert.ok(homelabSharedBrowserSpecSource.includes('/dashboard?tab=library-movies'));
   assert.ok(homelabSharedBrowserSpecSource.includes('/dashboard?tab=library-import'));
   assert.ok(homelabSharedBrowserSpecSource.includes("name: 'File Import'"));
-  assert.ok(homelabSharedBrowserSpecSource.includes("name: 'Choose CSV File'"));
-  assert.ok(homelabSharedBrowserSpecSource.includes("name: 'Download Template'"));
+  assert.ok(homelabSharedBrowserSpecSource.includes("name: 'Choose CollectZ CSV file'"));
+  assert.ok(homelabSharedBrowserSpecSource.includes("name: 'Download CollectZ template'"));
   assert.ok(homelabSharedBrowserSpecSource.includes('/dashboard?tab=profile'));
   assert.ok(homelabSharedBrowserSpecSource.includes('/api/profile'));
   assert.ok(homelabSharedBrowserSpecSource.includes('/dashboard?tab=admin-settings'));
@@ -3655,9 +3655,9 @@ results.push(run('repo includes 2.9.4 Playwright browser regression foundation h
   assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'Review Queue', exact: true })"));
   assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'Connected Sources', exact: true })"));
   assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'File Import', exact: true })"));
-  assert.ok(importBrowserSpecSource.includes('Choose Delicious CSV'));
+  assert.ok(importBrowserSpecSource.includes('Choose Delicious Library CSV file'));
   assert.ok(importCsvBrowserSpecSource.includes('/api/media/import-csv'));
-  assert.ok(importCsvBrowserSpecSource.includes('CSV import queued'));
+  assert.ok(importCsvBrowserSpecSource.includes('CSV Import #${jobId}'));
   assert.ok(importCsvBrowserSpecSource.includes('waitForSyncJob('));
   assert.ok(importCsvBrowserSpecSource.includes('/dashboard?tab=library-movies'));
   assert.ok(libraryLifecycleBrowserSpecSource.includes('/dashboard?tab=library-import'));
