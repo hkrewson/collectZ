@@ -10,7 +10,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe('import browser regressions', () => {
   test('end user moves among route-backed overview, review, source, and file import areas', async ({ page }) => {
-    const credentials = await createFreshUserCredentials();
+    const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
 
     await signInThroughUi(page, credentials);
     await page.route('**/api/media/sync-jobs?limit=50', async (route) => {
@@ -35,6 +35,14 @@ test.describe('import browser regressions', () => {
             updated_at: '2026-11-29T18:05:00.000Z',
             progress: { total: 12, processed: 12, created: 9, updated: 0, skipped: 2, errorCount: 1 },
             summary: { completedWithErrors: true, completedWithSkips: true, duplicateTitleReviewRows: 3 }
+          },
+          {
+            id: 999997,
+            provider: 'kavita',
+            status: 'succeeded',
+            created_at: '2026-11-29T17:00:00.000Z',
+            updated_at: '2026-11-29T17:04:00.000Z',
+            progress: { total: 8, processed: 8, created: 2, updated: 6, skipped: 0, errorCount: 0 }
           }
         ])
       });
@@ -46,7 +54,32 @@ test.describe('import browser regressions', () => {
         body: JSON.stringify({
           scope: { space_id: 1, library_id: 1 },
           generated_at: '2026-11-29T19:03:00.000Z',
-          providers: [{ id: 'plex', label: 'Plex', configured: true }]
+          providers: [
+            { id: 'plex', label: 'Plex', configured: true, last_received_at: '2026-11-29T18:55:00.000Z' },
+            { id: 'kavita', label: 'Kavita', configured: true },
+            { id: 'books', label: 'Google Books', configured: true },
+            { id: 'barcode', label: 'Barcode', configured: false },
+            { id: 'comics', label: 'Comics', configured: true }
+          ]
+        })
+      });
+    });
+    await page.route(/\/api\/spaces\/\d+\/integrations$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          cwaOpdsUrl: 'http://private-cwa.local/opds',
+          tmdbApiKeySet: true,
+          audioApiKeySet: false,
+          gamesClientId: 'configured',
+          gamesClientSecretSet: true,
+          visionEnabled: true,
+          visionApiKeySet: true,
+          valuationProviders: {
+            pricecharting: { enabled: true, apiKeySet: true },
+            ebayBrowse: { enabled: false, clientId: '', clientSecretSet: false }
+          }
         })
       });
     });
@@ -139,6 +172,22 @@ test.describe('import browser regressions', () => {
     await expect(page).toHaveURL(/\/library\/import\/sources$/);
     await expect(page.getByLabel('BookOrbit server')).toHaveValue('bookorbit-overview');
     await expect(page.getByText('Attention needed')).toHaveCount(2);
+    await expect(page.getByRole('heading', { name: 'Collection sources', exact: true })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Collection sources' }).getByText('Kavita', { exact: true })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Collection sources' }).getByText('CWA OPDS', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Enrichment services', exact: true })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Enrichment services' }).getByText('TMDB', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Recent collection-source activity', exact: true })).toBeVisible();
+    await expect(page.getByText('kavita · Job #999997')).toBeVisible();
+    await expect(page.getByText('private-cwa.local')).toHaveCount(0);
+    if (evidenceDir) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: path.join(evidenceDir, 'sources-desktop-1440x900.png'), fullPage: true });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: path.join(evidenceDir, 'sources-mobile-390x844.png'), fullPage: true });
+    }
 
     await page.getByRole('tablist', { name: 'Import workspace' }).getByRole('tab', { name: 'Review Queue', exact: true }).click();
     await expect(page).toHaveURL(/\/library\/import\/review$/);
@@ -177,6 +226,9 @@ test.describe('import browser regressions', () => {
     await page.route('**/api/media/bookorbit-connections', async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ connections: [] }) });
     });
+    await page.route(/\/api\/spaces\/\d+\/integrations$/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) });
+    });
 
     await page.goto('/library/import');
     await expect(page.getByRole('region', { name: 'Partial import health evidence' })).toContainText('recent import jobs');
@@ -184,6 +236,10 @@ test.describe('import browser regressions', () => {
     await expect(page.getByText('2 captures · 0 batches')).toBeVisible();
     await expect(page.getByText('Never run')).toBeVisible();
     await expect(page.getByText('No recent import jobs', { exact: true })).toBeVisible();
+    await page.getByRole('tablist', { name: 'Import workspace' }).getByRole('tab', { name: 'Connected Sources', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Partial connected source evidence' })).toContainText('recent import jobs');
+    await expect(page.getByText('Configuration changes require workspace integration-management permission.')).toBeVisible();
+    await expect(page.getByText('No recent collection-source jobs', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Retry', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeDisabled();
   });

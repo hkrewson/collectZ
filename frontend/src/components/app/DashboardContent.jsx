@@ -422,6 +422,7 @@ export default function DashboardContent({
           activeLibrary={activeLibrary}
           section="overview"
           onNavigate={setActiveTab}
+          canManageIntegrations={canManageActiveSpace || user?.role === 'admin'}
         />
       );
     case 'library-capture':
@@ -455,6 +456,7 @@ export default function DashboardContent({
           activeLibrary={activeLibrary}
           section={activeTab === 'library-import-sources' ? 'sources' : 'files'}
           onNavigate={setActiveTab}
+          canManageIntegrations={canManageActiveSpace || user?.role === 'admin'}
         />
       );
     case 'profile':

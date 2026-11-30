@@ -1139,6 +1139,7 @@ test.describe('admin shell browser regressions', () => {
               upc: String(suffix).slice(-12)
             },
             page_metadata: {
+              collection_status: 'Owned',
               release_title: `${browserCaptureTitle} 4K Blu-ray`,
               edition: '4K Ultra HD + Blu-ray + Digital',
               media_format: '4K Ultra HD + Blu-ray + Digital',

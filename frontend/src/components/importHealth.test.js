@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildImportSourceHealth, importJobOutcomes, mergeImportJobs, summarizeImportJobs } from './importHealth';
+import {
+  buildConnectedSourcesCatalog,
+  buildImportSourceHealth,
+  importJobOutcomes,
+  mergeImportJobs,
+  summarizeImportJobs
+} from './importHealth';
 
 describe('import health readback', () => {
   it('merges durable job evidence over browser cache without duplicating jobs', () => {
@@ -68,5 +74,41 @@ describe('import health readback', () => {
         jobs: [{ id: 10, provider: 'plex', status: 'failed' }]
       }).stateLabel
     ).toBe('Attention needed');
+  });
+
+  it('groups collection sources and enrichment services without projecting private configuration details', () => {
+    const catalog = buildConnectedSourcesCatalog({
+      dashboardProviders: [
+        { id: 'plex', configured: true, detail: 'http://private-plex.local', last_received_at: '2026-11-29T18:00:00.000Z' },
+        { id: 'kavita', configured: true, detail: 'http://private-kavita.local' },
+        { id: 'books', configured: true },
+        { id: 'barcode', configured: false },
+        { id: 'comics', configured: true }
+      ],
+      bookOrbitConnectionCount: 1,
+      workspaceIntegrations: {
+        cwaOpdsUrl: 'http://private-cwa.local/opds',
+        tmdbApiKeySet: true,
+        audioApiKeySet: false,
+        gamesClientId: 'configured-client',
+        gamesClientSecretSet: true,
+        visionEnabled: true,
+        visionApiKeySet: true,
+        valuationProviders: {
+          pricecharting: { enabled: true, apiKeySet: true },
+          ebayBrowse: { enabled: false, clientId: '', clientSecretSet: false }
+        }
+      },
+      jobs: [{ id: 40, provider: 'cwa_opds', status: 'succeeded', updated_at: '2026-11-29T19:00:00.000Z' }]
+    });
+
+    expect(catalog.collectionSources.map((source) => source.label)).toEqual(['BookOrbit', 'Plex', 'Kavita', 'CWA OPDS']);
+    expect(catalog.enrichmentServices.find((source) => source.id === 'tmdb')?.stateLabel).toBe('Configured');
+    expect(catalog.enrichmentServices.find((source) => source.id === 'audio')?.stateLabel).toBe('Not configured');
+    expect(catalog.collectionSources.find((source) => source.id === 'cwa')?.stateLabel).toBe('Healthy');
+    expect(JSON.stringify(catalog)).not.toContain('private-plex.local');
+    expect(JSON.stringify(catalog)).not.toContain('private-kavita.local');
+    expect(JSON.stringify(catalog)).not.toContain('private-cwa.local');
+    expect(JSON.stringify(catalog)).not.toContain('configured-client');
   });
 });

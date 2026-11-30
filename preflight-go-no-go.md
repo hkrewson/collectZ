@@ -1,13 +1,13 @@
 # Local Release Go/No-Go Preflight
 
-- Version: `3.32.1`
-- Generated: `2026-11-29T23:57:59.858Z`
+- Version: `3.32.2`
+- Generated: `2026-11-30T04:41:03.496Z`
 - Base URL: `http://localhost:3201`
 
 ## Gate Results
 
-- Version metadata sync: PASS — all manifests aligned on 3.32.1
-- Release note presence: PASS — docs/releases/v3.32.1.md
+- Version metadata sync: PASS — all manifests aligned on 3.32.2
+- Release note presence: PASS — docs/releases/v3.32.2.md
 - Backend dependency audit: PASS — low=0 moderate=0 high=0 critical=0
 - Frontend dependency audit: PASS — low=0 moderate=0 high=0 critical=0
 - Migration authority and rehearsal evidence: PASS — migration chain certified as fresh-install and restored-runtime authority through 156
@@ -37,7 +37,7 @@
 
 ## Release Note
 
-- `docs/releases/v3.32.1.md`: present
+- `docs/releases/v3.32.2.md`: present
 - Security triage markers: present
 
 ## Blocking Criteria

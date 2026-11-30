@@ -1,4 +1,4 @@
-const IMPORT_PROVIDERS = new Set(['bookorbit', 'plex', 'csv_generic', 'csv_calibre', 'csv_delicious']);
+const IMPORT_PROVIDERS = new Set(['bookorbit', 'plex', 'kavita', 'cwa', 'cwa_opds', 'csv_generic', 'csv_calibre', 'csv_delicious']);
 
 function finiteCount(...values) {
   for (const value of values) {
@@ -69,8 +69,9 @@ export function summarizeImportJobs(jobs = []) {
   );
 }
 
-export function buildImportSourceHealth({ id, label, configured, jobs = [] } = {}) {
-  const providerJobs = jobs.filter((job) => String(job?.provider || '').toLowerCase() === id);
+export function buildImportSourceHealth({ id, label, configured, jobs = [], providerIds = [id] } = {}) {
+  const acceptedProviders = new Set(providerIds.map((providerId) => String(providerId || '').toLowerCase()));
+  const providerJobs = jobs.filter((job) => acceptedProviders.has(String(job?.provider || '').toLowerCase()));
   const latest = providerJobs[0] || null;
   const evidenceAt = latest?.updated_at || latest?.created_at || null;
 
@@ -140,4 +141,165 @@ export function buildImportSourceHealth({ id, label, configured, jobs = [] } = {
     evidenceAt: null,
     latestJob: latest
   };
+}
+
+export function buildConfiguredServiceState({ id, label, configured, description, capability } = {}) {
+  return {
+    id,
+    label,
+    configured: Boolean(configured),
+    description,
+    capability,
+    state: configured ? 'configured' : 'not_configured',
+    stateLabel: configured ? 'Configured' : 'Not configured',
+    tone: configured ? 'text-ok border-ok/40 bg-ok/10' : 'text-ghost border-edge bg-raised/30',
+    reason: configured ? `${label} is available to its supported enrichment workflows.` : `${label} is not configured for this workspace.`
+  };
+}
+
+function configuredDashboardProvider(providers, id) {
+  return Boolean(providers.find((provider) => String(provider?.id || '').toLowerCase() === id)?.configured);
+}
+
+function latestDashboardProvider(providers, id) {
+  return providers.find((provider) => String(provider?.id || '').toLowerCase() === id) || null;
+}
+
+export function buildConnectedSourcesCatalog({
+  dashboardProviders = [],
+  bookOrbitConnectionCount = 0,
+  workspaceIntegrations = null,
+  jobs = []
+} = {}) {
+  const plexProvider = latestDashboardProvider(dashboardProviders, 'plex');
+  const collectionSources = [
+    {
+      ...buildImportSourceHealth({
+        id: 'bookorbit',
+        label: 'BookOrbit',
+        configured: bookOrbitConnectionCount > 0,
+        jobs
+      }),
+      description: 'Authoritative book and comic collection intake with stable provider identities.',
+      capability: 'Manual sync and durable job history'
+    },
+    {
+      ...buildImportSourceHealth({
+        id: 'plex',
+        label: 'Plex',
+        configured: Boolean(plexProvider?.configured),
+        jobs
+      }),
+      description: 'Movie, television, and audio collection intake with reconciliation support.',
+      capability: plexProvider?.last_received_at ? 'Webhook activity and reconciliation' : 'Reconciliation and optional webhooks',
+      lastEventAt: plexProvider?.last_received_at || null
+    },
+    {
+      ...buildImportSourceHealth({
+        id: 'kavita',
+        label: 'Kavita',
+        configured: configuredDashboardProvider(dashboardProviders, 'kavita'),
+        jobs
+      }),
+      description: 'Native book and comic collection intake from a workspace-owned Kavita server.',
+      capability: 'Provider-owned import workflow'
+    }
+  ];
+
+  const hasCwaJob = jobs.some((job) => ['cwa', 'cwa_opds'].includes(String(job?.provider || '').toLowerCase()));
+  if (workspaceIntegrations || hasCwaJob) {
+    collectionSources.push({
+      ...buildImportSourceHealth({
+        id: 'cwa',
+        label: 'CWA OPDS',
+        configured: Boolean(workspaceIntegrations?.cwaOpdsUrl),
+        jobs,
+        providerIds: ['cwa', 'cwa_opds']
+      }),
+      description: 'Inbound OPDS collection intake kept separate from outbound catalog distribution.',
+      capability: 'Provider-owned OPDS import workflow'
+    });
+  }
+
+  const enrichmentServices = [
+    buildConfiguredServiceState({
+      id: 'books',
+      label: 'Google Books',
+      configured: configuredDashboardProvider(dashboardProviders, 'books'),
+      description: 'Book metadata and cover enrichment.',
+      capability: 'Metadata enrichment'
+    }),
+    buildConfiguredServiceState({
+      id: 'comics',
+      label: 'Comics metadata',
+      configured: configuredDashboardProvider(dashboardProviders, 'comics'),
+      description: 'Issue and series metadata from the selected comics provider.',
+      capability: 'Metadata enrichment'
+    }),
+    buildConfiguredServiceState({
+      id: 'barcode',
+      label: 'Barcode lookup',
+      configured: configuredDashboardProvider(dashboardProviders, 'barcode'),
+      description: 'UPC and retail-identifier lookup for captured or entered items.',
+      capability: 'Identifier lookup'
+    })
+  ];
+
+  if (workspaceIntegrations) {
+    enrichmentServices.push(
+      buildConfiguredServiceState({
+        id: 'tmdb',
+        label: 'TMDB',
+        configured: Boolean(workspaceIntegrations.tmdbApiKeySet),
+        description: 'Movie and television metadata, artwork, and title matching.',
+        capability: 'Metadata enrichment'
+      }),
+      buildConfiguredServiceState({
+        id: 'audio',
+        label: 'Audio metadata',
+        configured: Boolean(workspaceIntegrations.audioApiKeySet),
+        description: 'Album and release metadata from the selected audio provider.',
+        capability: 'Metadata enrichment'
+      }),
+      buildConfiguredServiceState({
+        id: 'games',
+        label: 'Games metadata',
+        configured: Boolean(
+          workspaceIntegrations.gamesApiKeySet || (workspaceIntegrations.gamesClientId && workspaceIntegrations.gamesClientSecretSet)
+        ),
+        description: 'Game title, platform, release, and artwork enrichment.',
+        capability: 'Metadata enrichment'
+      }),
+      buildConfiguredServiceState({
+        id: 'vision',
+        label: 'Image OCR',
+        configured: Boolean(workspaceIntegrations.visionEnabled && workspaceIntegrations.visionApiKeySet),
+        description: 'Text and identifier extraction from capture images.',
+        capability: 'Capture enrichment'
+      }),
+      buildConfiguredServiceState({
+        id: 'pricecharting',
+        label: 'PriceCharting',
+        configured: Boolean(
+          workspaceIntegrations.valuationProviders?.pricecharting?.enabled &&
+          workspaceIntegrations.valuationProviders?.pricecharting?.apiKeySet
+        ),
+        description: 'Identifier-first market valuation enrichment.',
+        capability: 'Valuation enrichment'
+      }),
+      buildConfiguredServiceState({
+        id: 'ebay',
+        label: 'eBay Browse',
+        configured: Boolean(
+          workspaceIntegrations.valuationProviders?.ebayBrowse?.enabled &&
+          workspaceIntegrations.valuationProviders?.ebayBrowse?.clientId &&
+          workspaceIntegrations.valuationProviders?.ebayBrowse?.clientSecretSet
+        ),
+        description: 'Live listing samples used by the valuation fallback path.',
+        capability: 'Valuation enrichment'
+      })
+    );
+  }
+
+  return { collectionSources, enrichmentServices };
 }

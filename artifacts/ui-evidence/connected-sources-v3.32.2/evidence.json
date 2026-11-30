@@ -1,0 +1,53 @@
+{
+  "contract": "Connected Sources is an operational workspace view that separates collection intake from enrichment configuration, exposes bounded health and activity evidence without private integration values, keeps manual sync secondary, and presents management navigation only to authorized workspace managers.",
+  "targetViewports": [
+    "1440x900",
+    "390x844"
+  ],
+  "accessibility": {
+    "status": "pass",
+    "evidence": "Browser regression locates the Import workspace tablist, named Collection sources and Enrichment services lists, semantic section headings, the labeled BookOrbit server control, and keyboard-navigable tabs. Statuses include text labels instead of relying on color alone."
+  },
+  "responsive": {
+    "status": "pass",
+    "evidence": "Rendered desktop and mobile captures were inspected. Desktop uses a two-column source/action layout; mobile collapses sources, evidence, controls, and history into a single readable column without overlapping controls."
+  },
+  "contentStates": {
+    "loading": {
+      "status": "pass",
+      "evidence": "The browser regression retries a delayed source readback and verifies the shared Refresh control is disabled while the new request is in flight."
+    },
+    "empty": {
+      "status": "pass",
+      "evidence": "The non-manager browser case supplies no durable jobs and verifies the explicit No recent collection-source jobs state."
+    },
+    "error": {
+      "status": "pass",
+      "evidence": "The browser regression returns HTTP 503 for recent import jobs and verifies the named Partial connected source evidence region and Retry action."
+    },
+    "partial": {
+      "status": "pass",
+      "evidence": "With job history unavailable, configured provider evidence and capture counts remain visible while the unavailable readback is named explicitly."
+    },
+    "success": {
+      "status": "pass",
+      "evidence": "The authorized-manager browser case verifies BookOrbit, Plex, Kavita, CWA OPDS, TMDB, bounded source history, and private-value suppression before capturing both target viewports."
+    },
+    "permission": {
+      "status": "pass",
+      "evidence": "The non-manager browser case verifies that configuration changes are identified as permission-controlled; the manager case verifies the workspace integration settings action and manager-only integration state."
+    }
+  },
+  "renderedEvidence": [
+    {
+      "viewport": "1440x900",
+      "artifact": "sources-desktop-1440x900.png",
+      "observation": "The desktop view clearly separates source health, bounded outcomes, secondary sync controls, enrichment configuration, and management navigation in a quiet operational hierarchy."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "sources-mobile-390x844.png",
+      "observation": "The mobile view preserves hierarchy and status context while stacking evidence and actions into a single readable column."
+    }
+  ]
+}

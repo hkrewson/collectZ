@@ -635,7 +635,7 @@ These are product-level capability gaps discovered from the current shape of the
 ### Backlog Item: Import Workspace, Source Health, and Staged Review
 **Type:** Product workflow and import reliability program
 **Tags:** `imports`, `capture`, `review`, `integrations`, `sync`, `csv`, `health`, `provenance`
-**Status:** Active program. The shared shell and route correction is complete as roadmap milestone `3.32.0`, and Overview/source-health readback is complete locally as roadmap milestone `3.32.1`. Deeper Connected Sources consolidation/history, durable file staging, custom mapping, editable row review, selected apply/recovery, additional presets, and cadence adoption remain unscheduled here.
+**Status:** Active program. The shared shell and route correction is complete as roadmap milestone `3.32.0`, Overview/source-health readback is complete locally as roadmap milestone `3.32.1`, and Connected Sources consolidation is complete locally as roadmap milestone `3.32.2`. Durable file staging, custom mapping, editable row review, selected apply/recovery, additional presets, and cadence adoption remain unscheduled here.
 
 **Goal:** Replace the button-oriented Import page with a route-aware workspace that explains intake health and activity, keeps unresolved decisions in one review queue, supports automated connected sources, and stages file imports for safe row-level review before mutation.
 
@@ -707,7 +707,7 @@ These are product-level capability gaps discovered from the current shape of the
 **Candidate delivery slices**
 1. **Completed locally as `3.32.0`: shared shell and route correction.** The roadmap slice adds route-aware Import navigation, makes Overview the default, moves current Capture Inbox behavior into the same left-aligned shell as Review Queue, preserves deep links, and keeps every existing import capability reachable without backend behavior changes. Hosted certification remains pending an authorized push.
 2. **Completed locally as `3.32.1`: Overview and source health readback.** The roadmap owns the completed scope and hosted-certification status; keep deeper Connected Sources consolidation and history in the remaining program below.
-3. **Connected Sources consolidation:** present collection sources and enrichment services by role, move manual sync actions into secondary controls, and link provider-specific configuration/history without duplicating settings ownership.
+3. **Completed locally as `3.32.2`: Connected Sources consolidation.** The roadmap owns the completed role-aware status, history, and safe configuration-navigation scope; keep new schedulers and mutations outside this slice.
 4. **File Import consolidation:** place existing generic CSV, Calibre, and Delicious parsers behind one preset-based upload flow while preserving templates, contracts, and CI coverage.
 5. **Durable staged import foundation:** add batch/upload/mapping/row records, schema detection, normalized preview, workspace/library authorization, retention, RLS, and OpenAPI contracts without canonical apply.
 6. **Matching and editable review:** add explainable Work/Edition/Owned Copy candidates, confidence reasons, row selection/editing, mapping revision, target-library preview, and stale-plan detection.

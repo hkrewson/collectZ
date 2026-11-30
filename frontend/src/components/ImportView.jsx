@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FixedPageShell } from './app/AppPrimitives';
 import ImportWorkspaceHeader from './ImportWorkspaceHeader';
-import { buildImportSourceHealth, importJobOutcomes, mergeImportJobs, summarizeImportJobs } from './importHealth';
+import {
+  buildConnectedSourcesCatalog,
+  buildImportSourceHealth,
+  importJobOutcomes,
+  mergeImportJobs,
+  summarizeImportJobs
+} from './importHealth';
 
 function importJobStatusLabel(job) {
   const status = String(job?.status || 'unknown');
@@ -34,7 +40,8 @@ export default function ImportView({
   Spinner,
   activeLibrary = null,
   section = 'overview',
-  onNavigate
+  onNavigate,
+  canManageIntegrations = false
 }) {
   const [busy, setBusy] = useState('');
   const [result, setResult] = useState('');
@@ -45,6 +52,7 @@ export default function ImportView({
   const [bookOrbitLoading, setBookOrbitLoading] = useState(() => Boolean(activeLibrary?.space_id));
   const [durableJobs, setDurableJobs] = useState([]);
   const [dashboardProviders, setDashboardProviders] = useState([]);
+  const [workspaceIntegrations, setWorkspaceIntegrations] = useState(null);
   const [captureCounts, setCaptureCounts] = useState(null);
   const [activeBatchCount, setActiveBatchCount] = useState(0);
   const [healthLoading, setHealthLoading] = useState(() => Boolean(activeLibrary?.id) && ['overview', 'sources'].includes(section));
@@ -242,21 +250,25 @@ export default function ImportView({
     return () => {
       active = false;
     };
-  }, [activeSpaceId, apiCall]);
+  }, [activeSpaceId, apiCall, healthRefreshVersion]);
 
   useEffect(() => {
     if (!hasActiveLibrary || !['overview', 'sources'].includes(section)) return () => {};
     let active = true;
 
+    const workspaceIntegrationsReadback =
+      canManageIntegrations && activeSpaceId ? apiCall('get', `/spaces/${activeSpaceId}/integrations`) : Promise.resolve(null);
+
     Promise.allSettled([
       apiCall('get', '/media/sync-jobs?limit=50'),
       apiCall('get', '/dashboard/summary'),
       apiCall('get', '/capture-items?status=new&limit=1'),
-      apiCall('get', '/capture-batches?status=active')
+      apiCall('get', '/capture-batches?status=active'),
+      workspaceIntegrationsReadback
     ]).then((results) => {
       if (!active) return;
       const errors = [];
-      const [jobsResult, dashboardResult, capturesResult, batchesResult] = results;
+      const [jobsResult, dashboardResult, capturesResult, batchesResult, integrationsResult] = results;
 
       if (jobsResult.status === 'fulfilled' && Array.isArray(jobsResult.value)) setDurableJobs(jobsResult.value);
       else errors.push('recent import jobs');
@@ -272,6 +284,16 @@ export default function ImportView({
         setActiveBatchCount(Array.isArray(batchesResult.value?.batches) ? batchesResult.value.batches.length : 0);
       } else errors.push('collection batches');
 
+      if (canManageIntegrations && activeSpaceId) {
+        if (integrationsResult.status === 'fulfilled') setWorkspaceIntegrations(integrationsResult.value || null);
+        else {
+          setWorkspaceIntegrations(null);
+          errors.push('workspace integration details');
+        }
+      } else {
+        setWorkspaceIntegrations(null);
+      }
+
       setHealthReadbackErrors(errors);
       setHealthLoading(false);
     });
@@ -279,12 +301,14 @@ export default function ImportView({
     return () => {
       active = false;
     };
-  }, [activeLibrary?.id, apiCall, hasActiveLibrary, healthRefreshVersion, section]);
+  }, [activeLibrary?.id, activeSpaceId, apiCall, canManageIntegrations, hasActiveLibrary, healthRefreshVersion, section]);
 
   const trackedJobs = useMemo(
     () =>
       importJobs
-        .filter((job) => ['bookorbit', 'plex', 'csv_generic', 'csv_calibre', 'csv_delicious'].includes(job.provider))
+        .filter((job) =>
+          ['bookorbit', 'plex', 'kavita', 'cwa', 'cwa_opds', 'csv_generic', 'csv_calibre', 'csv_delicious'].includes(job.provider)
+        )
         .sort((a, b) => Number(b?.id || 0) - Number(a?.id || 0))
         .slice(0, 30),
     [importJobs]
@@ -326,8 +350,6 @@ export default function ImportView({
     setHealthReadbackErrors([]);
     setHealthRefreshVersion((value) => value + 1);
   }, []);
-  const latestBookOrbitJob = recentJobs.find((job) => job.provider === 'bookorbit') || null;
-  const latestPlexJob = recentJobs.find((job) => job.provider === 'plex') || null;
   const importSummary = useMemo(() => summarizeImportJobs(recentJobs), [recentJobs]);
   const plexConfigured = Boolean(dashboardProviders.find((provider) => provider?.id === 'plex')?.configured);
   const sourceHealth = useMemo(
@@ -337,7 +359,21 @@ export default function ImportView({
     ],
     [bookOrbitConnections.length, plexConfigured, recentJobs]
   );
-  const sourceHealthById = useMemo(() => Object.fromEntries(sourceHealth.map((source) => [source.id, source])), [sourceHealth]);
+  const connectedSourcesCatalog = useMemo(
+    () =>
+      buildConnectedSourcesCatalog({
+        dashboardProviders,
+        bookOrbitConnectionCount: bookOrbitConnections.length,
+        workspaceIntegrations,
+        jobs: recentJobs
+      }),
+    [bookOrbitConnections.length, dashboardProviders, recentJobs, workspaceIntegrations]
+  );
+  const collectionSourceHistory = useMemo(
+    () =>
+      recentJobs.filter((job) => ['bookorbit', 'plex', 'kavita', 'cwa', 'cwa_opds'].includes(String(job?.provider || '').toLowerCase())),
+    [recentJobs]
+  );
   const openCaptureCount = Number(captureCounts?.all || 0);
 
   const header = (
@@ -597,94 +633,239 @@ export default function ImportView({
         ) : null}
 
         {section === 'sources' ? (
-          <div className="divide-y divide-edge/70 border-y border-edge/70">
-            <section className="grid gap-4 py-5 md:grid-cols-[1fr_minmax(16rem,22rem)]" aria-labelledby="bookorbit-source-heading">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 id="bookorbit-source-heading" className="text-sm font-semibold text-ink">
-                    BookOrbit
-                  </h2>
-                  <span className="text-xs text-ghost">
-                    {bookOrbitLoading
-                      ? 'Checking configuration…'
-                      : bookOrbitConnections.length
-                        ? `${bookOrbitConnections.length} active connection${bookOrbitConnections.length === 1 ? '' : 's'}`
-                        : 'Not connected'}
-                  </span>
-                  {!bookOrbitLoading ? (
-                    <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${sourceHealthById.bookorbit.tone}`}>
-                      {sourceHealthById.bookorbit.stateLabel}
-                    </span>
-                  ) : null}
-                </div>
-                <p className="mt-2 text-sm text-dim">Books and comics imported with stable provider identities.</p>
-                <p className="mt-2 text-xs text-ghost">{sourceHealthById.bookorbit.reason}</p>
-                {latestBookOrbitJob ? (
-                  <p className="mt-1 text-[11px] text-ghost">Evidence {formatEvidenceTime(sourceHealthById.bookorbit.evidenceAt)}</p>
-                ) : null}
-              </div>
-              {bookOrbitLoading ? (
-                <div className="flex items-center gap-2 text-sm text-ghost">
-                  <Spinner size={14} /> Loading BookOrbit connections…
-                </div>
-              ) : bookOrbitConnections.length > 0 ? (
-                <div className="space-y-3">
-                  <div className="field">
-                    <label className="label" htmlFor="bookorbit-import-connection">
-                      BookOrbit server
-                    </label>
-                    <select
-                      id="bookorbit-import-connection"
-                      className="select"
-                      value={bookOrbitConnectionId}
-                      onChange={(event) => setBookOrbitConnectionId(event.target.value)}
-                    >
-                      {bookOrbitConnections.map((connection) => (
-                        <option key={connection.id} value={connection.id}>
-                          {connection.displayName}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={runBookOrbitImport}
-                    className="btn-secondary"
-                    disabled={busy === 'bookorbit' || !hasActiveLibrary || !bookOrbitConnectionId}
-                  >
-                    {busy === 'bookorbit' ? <Spinner size={14} /> : <Icons.Upload />}Sync BookOrbit now
-                  </button>
-                </div>
-              ) : (
-                <p className="text-sm text-ghost">A workspace administrator can add a BookOrbit connection under Integrations.</p>
-              )}
-            </section>
-
-            <section className="grid gap-4 py-5 md:grid-cols-[1fr_auto] md:items-center" aria-labelledby="plex-source-heading">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 id="plex-source-heading" className="text-sm font-semibold text-ink">
-                    Plex
-                  </h2>
-                  <span className="text-xs text-ghost">
-                    {canImportPlex ? 'Sync controls available' : 'Administrator access required for sync'}
-                  </span>
-                  <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${sourceHealthById.plex.tone}`}>
-                    {sourceHealthById.plex.stateLabel}
-                  </span>
-                </div>
-                <p className="mt-2 text-sm text-dim">Connected libraries can receive webhook updates and scheduled reconciliation.</p>
-                <p className="mt-2 text-xs text-ghost">{sourceHealthById.plex.reason}</p>
-                {latestPlexJob ? (
-                  <p className="mt-1 text-[11px] text-ghost">Evidence {formatEvidenceTime(sourceHealthById.plex.evidenceAt)}</p>
-                ) : null}
-              </div>
-              {canImportPlex ? (
-                <button type="button" onClick={runPlexImport} className="btn-secondary" disabled={busy === 'plex' || !hasActiveLibrary}>
-                  {busy === 'plex' ? <Spinner size={14} /> : <Icons.Upload />}Sync Plex now
-                </button>
+          <div className="space-y-7">
+            <section className="space-y-2" aria-labelledby="connected-sources-heading">
+              <h2 id="connected-sources-heading" className="text-base font-semibold text-ink">
+                Connected sources
+              </h2>
+              <p className="max-w-2xl text-sm text-dim">
+                Collection sources bring owned-library records into CollectZ. Enrichment services add metadata, identifiers, artwork, OCR,
+                or valuation evidence to supported workflows.
+              </p>
+              {!canManageIntegrations ? (
+                <p className="text-xs text-ghost">Configuration changes require workspace integration-management permission.</p>
               ) : null}
             </section>
+
+            {!hasActiveLibrary ? (
+              <section className="border-y border-edge/70 py-5" aria-label="Connected sources unavailable">
+                <p className="text-sm font-medium text-ink">Choose a library to inspect connected-source activity.</p>
+                <p className="mt-1 text-sm text-dim">Configuration belongs to the workspace; activity is scoped to the active library.</p>
+              </section>
+            ) : (
+              <>
+                {healthReadbackErrors.length > 0 ? (
+                  <section className="border-y border-warn/40 bg-warn/10 px-3 py-3" aria-label="Partial connected source evidence">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-medium text-warn">Some connected-source evidence is unavailable.</p>
+                        <p className="mt-1 text-xs text-dim">
+                          Could not load {healthReadbackErrors.join(', ')}. Available configuration and activity remain visible.
+                        </p>
+                      </div>
+                      <button type="button" className="btn-secondary btn-sm" onClick={refreshHealth}>
+                        Retry
+                      </button>
+                    </div>
+                  </section>
+                ) : null}
+
+                <section aria-labelledby="collection-sources-heading">
+                  <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                      <h3 id="collection-sources-heading" className="text-sm font-semibold text-ink">
+                        Collection sources
+                      </h3>
+                      <p className="mt-1 text-xs text-ghost">
+                        Sources that can contribute collection records through their own import contract.
+                      </p>
+                    </div>
+                    {canManageIntegrations ? (
+                      <button type="button" className="btn-ghost btn-sm" onClick={() => onNavigate?.('space-manage')}>
+                        Workspace integration settings
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <div className="divide-y divide-edge/70 border-y border-edge/70" role="list" aria-label="Collection sources">
+                    {connectedSourcesCatalog.collectionSources.map((source) => {
+                      const outcomes = source.latestJob ? importJobOutcomes(source.latestJob) : null;
+                      const isBookOrbit = source.id === 'bookorbit';
+                      const isPlex = source.id === 'plex';
+                      return (
+                        <article key={source.id} role="listitem" className="grid gap-4 py-5 lg:grid-cols-[minmax(0,1fr)_15rem]">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h4 className="text-sm font-semibold text-ink">{source.label}</h4>
+                              <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${source.tone}`}>
+                                {source.stateLabel}
+                              </span>
+                              {isBookOrbit && !bookOrbitLoading ? (
+                                <span className="text-xs text-ghost">
+                                  {bookOrbitConnections.length} connection{bookOrbitConnections.length === 1 ? '' : 's'}
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="mt-2 text-sm text-dim">{source.description}</p>
+                            <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+                              <div>
+                                <dt className="text-ghost">Current evidence</dt>
+                                <dd className="mt-0.5 text-dim">{source.reason}</dd>
+                              </div>
+                              <div>
+                                <dt className="text-ghost">Supported activity</dt>
+                                <dd className="mt-0.5 text-dim">{source.capability}</dd>
+                              </div>
+                              <div>
+                                <dt className="text-ghost">Evidence time</dt>
+                                <dd className="mt-0.5 text-dim">{formatEvidenceTime(source.evidenceAt || source.lastEventAt)}</dd>
+                              </div>
+                              <div>
+                                <dt className="text-ghost">Latest bounded outcome</dt>
+                                <dd className="mt-0.5 text-dim">
+                                  {outcomes
+                                    ? `${outcomes.created} created · ${outcomes.updated} updated · ${outcomes.skipped} skipped · ${outcomes.errors} errors`
+                                    : 'No durable job outcome in this readback window'}
+                                </dd>
+                              </div>
+                            </dl>
+                          </div>
+
+                          <div className="flex flex-col items-start gap-2 lg:items-stretch lg:justify-center">
+                            {isBookOrbit && bookOrbitLoading ? (
+                              <span className="flex items-center gap-2 text-sm text-ghost">
+                                <Spinner size={14} /> Checking connections…
+                              </span>
+                            ) : null}
+                            {isBookOrbit && bookOrbitConnections.length > 0 ? (
+                              <>
+                                <label className="sr-only" htmlFor="bookorbit-import-connection">
+                                  BookOrbit server
+                                </label>
+                                <select
+                                  id="bookorbit-import-connection"
+                                  className="select w-full"
+                                  value={bookOrbitConnectionId}
+                                  onChange={(event) => setBookOrbitConnectionId(event.target.value)}
+                                >
+                                  {bookOrbitConnections.map((connection) => (
+                                    <option key={connection.id} value={connection.id}>
+                                      {connection.displayName}
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={runBookOrbitImport}
+                                  className="btn-secondary btn-sm w-full"
+                                  disabled={busy === 'bookorbit' || !bookOrbitConnectionId}
+                                >
+                                  {busy === 'bookorbit' ? <Spinner size={14} /> : <Icons.Upload />}Sync now
+                                </button>
+                              </>
+                            ) : null}
+                            {isPlex && canImportPlex ? (
+                              <button
+                                type="button"
+                                onClick={runPlexImport}
+                                className="btn-secondary btn-sm w-full"
+                                disabled={busy === 'plex'}
+                              >
+                                {busy === 'plex' ? <Spinner size={14} /> : <Icons.Upload />}Sync now
+                              </button>
+                            ) : null}
+                            {source.latestJob ? (
+                              <a href="#connected-source-history" className="btn-ghost btn-sm w-full justify-center">
+                                View recent history
+                              </a>
+                            ) : null}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                <section aria-labelledby="enrichment-services-heading">
+                  <div className="mb-3">
+                    <h3 id="enrichment-services-heading" className="text-sm font-semibold text-ink">
+                      Enrichment services
+                    </h3>
+                    <p className="mt-1 text-xs text-ghost">
+                      Configuration state only. These services support specific lookup and enrichment workflows; they are not collection
+                      imports.
+                    </p>
+                  </div>
+                  <div className="grid border-y border-edge/70 md:grid-cols-2" role="list" aria-label="Enrichment services">
+                    {connectedSourcesCatalog.enrichmentServices.map((service, index) => (
+                      <article
+                        key={service.id}
+                        role="listitem"
+                        className={`py-4 md:px-4 ${index > 0 ? 'border-t border-edge/70 md:border-t-0' : ''} ${
+                          index % 2 === 1 ? 'md:border-l md:border-edge/70' : ''
+                        } ${index >= 2 ? 'md:border-t md:border-edge/70' : ''}`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h4 className="text-sm font-medium text-ink">{service.label}</h4>
+                          <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${service.tone}`}>
+                            {service.stateLabel}
+                          </span>
+                        </div>
+                        <p className="mt-2 text-sm text-dim">{service.description}</p>
+                        <p className="mt-2 text-xs text-ghost">{service.capability}</p>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+
+                <section id="connected-source-history" className="scroll-mt-40" aria-labelledby="connected-source-history-heading">
+                  <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                      <h3 id="connected-source-history-heading" className="text-sm font-semibold text-ink">
+                        Recent collection-source activity
+                      </h3>
+                      <p className="mt-1 text-xs text-ghost">
+                        Bounded to {collectionSourceHistory.length} collection-source job{collectionSourceHistory.length === 1 ? '' : 's'}{' '}
+                        in the current readback window.
+                      </p>
+                    </div>
+                    <button type="button" className="btn-ghost btn-sm" onClick={() => onNavigate?.('library-import-review')}>
+                      Open Review Queue
+                    </button>
+                  </div>
+                  {collectionSourceHistory.length > 0 ? (
+                    <div className="divide-y divide-edge/70 border-y border-edge/70" aria-label="Recent connected source jobs">
+                      {collectionSourceHistory.slice(0, 8).map((job) => {
+                        const outcomes = importJobOutcomes(job);
+                        return (
+                          <div key={job.id} className="grid gap-1 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-ink">
+                                {job.provider} · Job #{job.id}
+                              </p>
+                              <p className="mt-1 text-xs text-ghost">
+                                {formatEvidenceTime(job.updated_at || job.created_at)} · {importJobStatusLabel(job)}
+                              </p>
+                            </div>
+                            <p className="text-xs tabular-nums text-dim">
+                              {outcomes.created} created · {outcomes.updated} updated · {outcomes.skipped} skipped · {outcomes.errors}{' '}
+                              errors
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="border-y border-edge/70 py-5">
+                      <p className="text-sm font-medium text-ink">No recent collection-source jobs</p>
+                      <p className="mt-1 text-sm text-dim">
+                        Configured sources remain visible above even when this bounded history is empty.
+                      </p>
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
           </div>
         ) : null}
 
