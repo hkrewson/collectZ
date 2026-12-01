@@ -97,7 +97,6 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
           <div className="min-w-0">
             <p className="text-xs font-medium uppercase tracking-wide text-ghost">Row {row.rowNumber}</p>
             <h4 className="mt-1 truncate text-lg font-semibold text-ink">Review proposed record</h4>
-            <p className="mt-1 text-xs text-ghost">Row revision {row.rowRevision}</p>
           </div>
           <button type="button" className="btn-ghost h-10 w-10 px-0 text-xl" aria-label="Close row review" onClick={onClose}>
             ×
@@ -126,7 +125,6 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
             />
 
             <SectionTabPanel activeId={activeReviewTab} tabKey="proposed" idBase={reviewTabsId} className="pt-4">
-              <p className="mb-3 text-xs text-ghost">Edit the normalized values CollectZ will use if this row is applied.</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 {PROPOSED_FIELDS.map(([field, label]) => (
                   <label key={field} className="text-xs text-dim">
@@ -188,7 +186,6 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
             </SectionTabPanel>
 
             <SectionTabPanel activeId={activeReviewTab} tabKey="source" idBase={reviewTabsId} className="pt-4">
-              <p className="mb-3 text-xs text-ghost">Compare each mapped source value with the normalized value proposed for CollectZ.</p>
               <div className="divide-y divide-edge/60 rounded-lg border border-edge bg-raised/20">
                 {(row.normalization?.fields || []).map((entry) => (
                   <div key={entry.field} className="grid gap-1 px-3 py-2.5 text-xs sm:grid-cols-[8rem_1fr]">
@@ -207,11 +204,8 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
             </SectionTabPanel>
 
             <SectionTabPanel activeId={activeReviewTab} tabKey="all-fields" idBase={reviewTabsId} className="pt-4">
-              <p className="mb-3 text-xs text-ghost">
-                Every field retained from the source row is shown here, including fields that are not mapped into CollectZ.
-              </p>
               <div className="rounded-lg border border-edge bg-raised/20 px-3 py-3 text-xs">
-                <dl className="mt-3 grid gap-x-4 gap-y-2 sm:grid-cols-[10rem_1fr]">
+                <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-[10rem_1fr]">
                   {Object.entries(row.source || {}).map(([name, value]) => (
                     <div key={name} className="contents">
                       <dt className="break-words text-ghost">{name}</dt>
@@ -226,15 +220,12 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
 
           <fieldset disabled={row.matchStale || matchLoading || !matchReady} className="border-t border-edge/70 pt-5">
             <legend className="text-sm font-semibold text-ink">Target</legend>
-            <p id={`target-help-${row.id}`} className="mt-1 text-xs text-ghost">
-              Choose whether Apply should create a new record or use one exact existing match.
-            </p>
             {row.matchStale ? <p className="mt-1 text-xs text-warn">Refresh matching before choosing a target.</p> : null}
             {matchLoading ? <p className="mt-1 text-xs text-ghost">Loading current library matches…</p> : null}
             {!matchLoading && !matchReady ? (
               <p className="mt-1 text-xs text-warn">Current library matches could not be loaded. Close and reopen this row to retry.</p>
             ) : null}
-            <div className="mt-3 grid gap-2 sm:grid-cols-2" aria-describedby={`target-help-${row.id}`}>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <label
                 className={`flex min-h-12 items-center gap-3 rounded-lg border px-3 text-sm transition-colors ${
                   targetMode === 'new' ? 'border-gold bg-gold/10 text-ink' : 'border-edge text-dim'
@@ -247,10 +238,7 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
                   checked={targetMode === 'new'}
                   onChange={() => selectTargetMode('new')}
                 />
-                <span>
-                  <span className="block font-medium">New record</span>
-                  <span className="block text-xs text-ghost">Create a new Work during Apply</span>
-                </span>
+                <span className="font-medium">New record</span>
               </label>
               <label
                 className={`flex min-h-12 items-center gap-3 rounded-lg border px-3 text-sm transition-colors ${
@@ -265,17 +253,12 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
                   disabled={!matchCandidates.length}
                   onChange={() => selectTargetMode('existing')}
                 />
-                <span>
-                  <span className="block font-medium">Merge with existing</span>
-                  <span className="block text-xs text-ghost">Choose one current library match</span>
-                </span>
+                <span className="font-medium">Merge with existing</span>
               </label>
             </div>
 
             {!matchLoading && matchReady && !matchCandidates.length ? (
-              <p className="mt-3 rounded-lg border border-edge bg-raised/20 px-3 py-2.5 text-xs text-ghost">
-                No current library matches were found. Choose New record to continue.
-              </p>
+              <p className="mt-3 rounded-lg border border-edge bg-raised/20 px-3 py-2.5 text-xs text-ghost">No current library matches.</p>
             ) : null}
 
             {targetMode === 'existing' ? (
@@ -328,8 +311,7 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
         </div>
 
         <footer className="border-t border-edge bg-abyss px-4 py-3 sm:px-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-ghost">Changes stay staged until Apply.</p>
+          <div className="flex justify-end">
             <button
               type="button"
               className="btn-primary"
@@ -460,18 +442,18 @@ export default function StagedImportReviewWorkspace({
               </button>
             }
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-ghost">
-                {batch.appliedRowCount > 0
-                  ? 'Mapping is locked because this batch already has applied rows.'
-                  : 'Changing a mapping rebuilds every proposal from its preserved source row.'}
-              </p>
-              {!mappingOpen ? (
-                <span className="text-xs text-dim">
-                  {mappedSourceFields.size} mapped · {preservedSourceFieldCount} preserved source-only · revision {batch.mappingRevision}
-                </span>
-              ) : null}
-            </div>
+            {batch.appliedRowCount > 0 || !mappingOpen ? (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {batch.appliedRowCount > 0 ? (
+                  <p className="text-xs text-ghost">Mapping is locked because this batch already has applied rows.</p>
+                ) : null}
+                {!mappingOpen ? (
+                  <span className="text-xs text-dim">
+                    {mappedSourceFields.size} mapped · {preservedSourceFieldCount} preserved source-only · revision {batch.mappingRevision}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
             {mappingOpen ? (
               <div className="mt-4 border-t border-edge/70 pt-4">
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

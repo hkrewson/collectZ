@@ -31,7 +31,6 @@ export default function ImportWorkspaceHeader({ activeSection, compact, onNaviga
   return (
     <UtilityPageHeader
       title="Import"
-      subtitle="Bring collection records into this library and review what needs a decision."
       compact={compact}
       actions={actions}
       controls={

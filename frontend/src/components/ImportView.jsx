@@ -1205,15 +1205,6 @@ export default function ImportView({
               />
             </section>
 
-            <section className="border-l-2 border-accent/50 pl-3" aria-label="Current file import behavior">
-              <p className="text-sm font-medium text-ink">Editable review plan</p>
-              <p className="mt-1 max-w-3xl text-xs text-dim">
-                Original file bytes are discarded after parsing. Normalized staged rows expire after 14 days; sanitized batch history
-                remains. Review matching evidence, edit proposed values, choose which rows to include, then Apply only the reviewed rows.
-                Each row records its own outcome so failures remain available for correction and retry.
-              </p>
-            </section>
-
             {activeStagedBatch ? (
               <StagedImportReviewWorkspace
                 key={activeStagedBatch.id}
@@ -1263,11 +1254,6 @@ export default function ImportView({
             </section>
           </div>
         ) : null}
-
-        <div className="space-y-1 border-t border-edge/60 pt-4 text-xs text-ghost">
-          <p>Imports match identifier-first, then provider IDs, then title and year fallback.</p>
-          <p>Audit downloads include normalized identifiers, match mode, and duplicate-vs-near-match outcomes.</p>
-        </div>
 
         {result && (
           <pre aria-live="polite" className="border-t border-edge/60 pt-4 text-xs text-dim whitespace-pre-wrap">

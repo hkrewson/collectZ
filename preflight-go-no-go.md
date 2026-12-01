@@ -1,13 +1,13 @@
 # Local Release Go/No-Go Preflight
 
-- Version: `3.33.5`
-- Generated: `2026-12-01T20:26:35.097Z`
+- Version: `3.33.6`
+- Generated: `2026-12-01T21:44:13.654Z`
 - Base URL: `http://localhost:3201`
 
 ## Gate Results
 
-- Version metadata sync: PASS — all manifests aligned on 3.33.5
-- Release note presence: PASS — docs/releases/v3.33.5.md
+- Version metadata sync: PASS — all manifests aligned on 3.33.6
+- Release note presence: PASS — docs/releases/v3.33.6.md
 - Backend dependency audit: PASS — low=0 moderate=0 high=0 critical=0
 - Frontend dependency audit: PASS — low=0 moderate=0 high=0 critical=0
 - Migration authority and rehearsal evidence: PASS — migration chain certified as fresh-install and restored-runtime authority through 161
@@ -16,7 +16,7 @@
 - External identity registry certification evidence: PASS — passed 21 UUID, scope, lifecycle, and RLS checks through migration 161
 - Runtime role certification evidence: PASS — passed 32/32 checks with provisioning contract v1 and migration-built runtime authority through migration 161
 - Control-plane migration-built runtime authority evidence: PASS — passed 5/5 startup and platform-boundary checks through migration 161
-- Observability release evidence: PASS — observability artifact present for 3.33.5 with 11/11 checks passed
+- Observability release evidence: PASS — observability artifact present for 3.33.6 with 11/11 checks passed
 - Compose smoke basics: BLOCKED — current local stack is not running with CI secure-cookie settings (SESSION_COOKIE_SECURE=false, NODE_ENV=development)
 - Secret scan: BLOCKED — CI-only gitleaks gate
 - Browser regression: BLOCKED — not run by this local preflight helper
@@ -37,7 +37,7 @@
 
 ## Release Note
 
-- `docs/releases/v3.33.5.md`: present
+- `docs/releases/v3.33.6.md`: present
 - Security triage markers: present
 
 ## Blocking Criteria

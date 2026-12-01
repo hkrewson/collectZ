@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.33.6",
+      "version": "3.33.6",
+      "date": "2026-12-01",
+      "status": null,
+      "summary": "Removes redundant instructional copy from the Import workspace so labels, tabs, visible state, and actions carry the interface without unnecessary explanation.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Removes the generic Import page subtitle and the large editable-review-plan explainer.",
+            "Removes implementation-oriented matching, audit, mapping, and row-revision notes from the end-user workflow.",
+            "Removes helper sentences that repeat the meaning of `Proposed`, `Source`, `All Fields`, `New record`, `Merge with existing`, Save, and Apply.",
+            "Keeps loading, error, stale-match, no-match, mapping-lock, expiry, Apply-history safety, and candidate-evidence text."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.33.5",
       "version": "3.33.5",
       "date": "2026-12-01",
@@ -175,26 +193,6 @@
             "Shows valid and invalid rows, identifiers, detected schema, retention, and safe cancellation in File Import.",
             "Retains sanitized batch history while deleting staged rows on cancellation or after the 14-day retention window.",
             "Documents list, create, read, and cancel contracts in OpenAPI while preserving the legacy immediate CSV endpoints for compatibility."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.32.3",
-      "version": "3.32.3",
-      "date": "2026-11-29",
-      "status": null,
-      "summary": "Turns File Import into one preset-driven workflow for CollectZ CSV, Calibre, and Delicious Library exports while preserving every existing parser and import contract.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Replaces three competing upload rows with one accessible preset selector and one contextual file chooser.",
-            "Explains accepted source, active-library destination, and matching emphasis before upload.",
-            "Keeps the CollectZ template action scoped to the CollectZ preset.",
-            "Preserves the existing async job providers, endpoints, queued receipts, audit download, and matching behavior.",
-            "States clearly that current imports start after file selection and that durable staging and row-level review remain future work.",
-            "Hardens the maintained browser gate so a library refresh cannot make an otherwise successful add-drawer click appear lost."
           ]
         }
       ]

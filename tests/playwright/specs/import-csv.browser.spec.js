@@ -60,9 +60,14 @@ test.describe('csv import browser regressions', () => {
 
       await signInThroughUi(page, credentials);
       await page.goto('/library/import/files');
+      await expect(page.getByText('Bring collection records into this library and review what needs a decision.')).toHaveCount(0);
+      await expect(page.getByText('Editable review plan')).toHaveCount(0);
       await page.getByRole('button', { name: new RegExp(filename) }).click();
       await page.getByRole('button', { name: existingTitle, exact: true }).click();
       const drawer = page.getByTestId('staged-row-review-drawer');
+      await expect(drawer).not.toContainText('Edit the normalized values');
+      await expect(drawer).not.toContainText('Choose whether Apply should create a new record');
+      await expect(drawer).not.toContainText('Changes stay staged until Apply');
       const proposedTab = drawer.getByRole('tab', { name: 'Proposed' });
       const sourceTab = drawer.getByRole('tab', { name: 'Source' });
       const allFieldsTab = drawer.getByRole('tab', { name: 'All Fields' });
@@ -163,7 +168,6 @@ test.describe('csv import browser regressions', () => {
       await page.getByRole('button', { name: 'Save row review' }).click();
       expect((await rowSaveResponse).status()).toBe(200);
       await expect(page.getByRole('button', { name: notesTitle, exact: true })).toBeVisible();
-      await expect(page.getByText('Row revision 3')).toBeVisible();
 
       const evidenceDir = path.resolve(__dirname, '..', '..', '..', 'artifacts', 'ui-evidence', 'file-import-review-v3.33.3');
       await fs.mkdir(evidenceDir, { recursive: true });
