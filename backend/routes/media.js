@@ -72,7 +72,7 @@ const { searchAudioByTitle } = require('../services/audio');
 const { searchGamesByTitle } = require('../services/games');
 const { searchComicsByTitle, fetchMetronCollectionIssues, fetchMetronIssueDetails, pushMetronCollectionIssue } = require('../services/comics');
 const { parseCsvText } = require('../services/csv');
-const { prepareStaging, safeFilename, normalizeRow, validateNormalized } = require('../services/importStaging');
+const { prepareStaging, safeFilename, normalizeRow, validateNormalized, STAGED_IMPORT_FIELDS } = require('../services/importStaging');
 const { buildStagedMatchSnapshot, candidateKeys } = require('../services/importStagingReview');
 const { buildStagedImportItem, ensureStagedNativeTargets, findSelectedCandidate, plannedActionFromKey, safeApplyFailure } = require('../services/importStagingApply');
 const { fetchCwaOpdsItems } = require('../services/cwa');
@@ -14139,6 +14139,9 @@ async function loadImportStagingRowPage(client, batchId, query = {}) {
 
 function stagedProposedValue(proposed, field) {
   if (['isbn', 'upc', 'asin'].includes(field)) return proposed?.identifiers?.[field] ?? null;
+  if (['publisher', 'series', 'series_index', 'issue_number', 'volume', 'writer', 'artist', 'platform', 'developer', 'region'].includes(field)) {
+    return proposed?.details?.[field] ?? null;
+  }
   return proposed?.[field] ?? null;
 }
 
@@ -14276,13 +14279,14 @@ async function loadImportApplyRuns(client, batchId, limit = 10) {
 }
 
 function validateStagingMapping(headers, mapping) {
-  const allowedFields = new Set(['title', 'media_type', 'year', 'format', 'creator', 'isbn', 'upc', 'asin', 'edition', 'notes']);
+  const allowedFields = new Set(STAGED_IMPORT_FIELDS);
   const sourceHeaders = new Set(headers || []);
   const result = {};
   for (const [field, source] of Object.entries(mapping || {})) {
     if (!allowedFields.has(field)) throw new Error(`Unknown mapped field: ${field}`);
     if (source === null || source === '') continue;
     if (source === '$inferred:calibre' && field === 'media_type') result[field] = source;
+    else if (source === '$inferred:delicious-platform' && field === 'platform') result[field] = source;
     else if (sourceHeaders.has(source)) result[field] = source;
     else throw new Error(`Mapped column is not present in this file: ${source}`);
   }

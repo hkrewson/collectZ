@@ -2,16 +2,85 @@ import { useEffect, useMemo, useState } from 'react';
 import { CheckboxControl, DetailDrawerShell, MEDIA_TYPES, SectionTabPanel, SectionTabs, mediaTypeLabel } from './app/AppPrimitives';
 
 const PAGE_SIZE = 25;
-const PROPOSED_FIELDS = [
-  ['title', 'Title'],
-  ['media_type', 'Media type'],
-  ['year', 'Year'],
-  ['format', 'Format'],
-  ['creator', 'Creator'],
-  ['edition', 'Edition']
+const PROPOSED_FIELD_GROUPS = [
+  {
+    label: 'Record',
+    fields: [
+      ['title', 'Title'],
+      ['original_title', 'Original title'],
+      ['media_type', 'Media type'],
+      ['release_date', 'Release date'],
+      ['year', 'Year'],
+      ['format', 'Format'],
+      ['owned_formats', 'Owned formats'],
+      ['creator', 'Creator'],
+      ['edition', 'Edition']
+    ]
+  },
+  {
+    label: 'Metadata',
+    fields: [
+      ['genre', 'Genre'],
+      ['director', 'Director'],
+      ['cast', 'Cast'],
+      ['rating', 'Rating'],
+      ['user_rating', 'Your rating'],
+      ['runtime', 'Runtime'],
+      ['overview', 'Overview']
+    ]
+  },
+  {
+    label: 'Edition details',
+    fields: [
+      ['publisher', 'Publisher'],
+      ['series', 'Series'],
+      ['series_index', 'Series index'],
+      ['issue_number', 'Issue number'],
+      ['volume', 'Volume'],
+      ['writer', 'Writer'],
+      ['artist', 'Artist'],
+      ['platform', 'Platform'],
+      ['developer', 'Developer'],
+      ['region', 'Region'],
+      ['location', 'Location']
+    ]
+  },
+  {
+    label: 'Source and ownership',
+    fields: [
+      ['signed_by', 'Signed by'],
+      ['signed_role', 'Signed role'],
+      ['signed_on', 'Signed on'],
+      ['signed_at', 'Signed at'],
+      ['external_url', 'External URL'],
+      ['image_url', 'Image URL'],
+      ['notes', 'Notes']
+    ]
+  }
 ];
 const IDENTIFIER_FIELDS = ['isbn', 'upc', 'asin'];
-const MAPPING_FIELDS = ['title', 'media_type', 'year', 'format', 'creator', 'isbn', 'upc', 'asin', 'edition', 'notes'];
+const MAPPING_FIELD_GROUPS = [
+  ['Record', ['title', 'original_title', 'media_type', 'release_date', 'year', 'format', 'owned_formats', 'creator', 'edition']],
+  ['Metadata', ['genre', 'director', 'cast', 'rating', 'user_rating', 'runtime', 'overview', 'external_url', 'image_url']],
+  ['Identifiers', ['isbn', 'upc', 'asin']],
+  [
+    'Edition details',
+    ['publisher', 'series', 'series_index', 'issue_number', 'volume', 'writer', 'artist', 'platform', 'developer', 'region']
+  ],
+  ['Ownership', ['location', 'signed_by', 'signed_role', 'signed_on', 'signed_at', 'notes']]
+];
+const DETAIL_FIELDS = new Set([
+  'publisher',
+  'series',
+  'series_index',
+  'issue_number',
+  'volume',
+  'writer',
+  'artist',
+  'platform',
+  'developer',
+  'region'
+]);
 const ROW_REVIEW_TABS = [
   { id: 'proposed', label: 'Proposed' },
   { id: 'source', label: 'Source' },
@@ -67,6 +136,24 @@ function displaySourceValue(value) {
   if (value === null || value === undefined || value === '') return 'Not supplied';
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
+}
+
+function proposedFieldValue(proposed, field) {
+  if (IDENTIFIER_FIELDS.includes(field)) return proposed?.identifiers?.[field] ?? '';
+  if (DETAIL_FIELDS.has(field)) return proposed?.details?.[field] ?? '';
+  if (field === 'owned_formats')
+    return Array.isArray(proposed?.owned_formats) ? proposed.owned_formats.join(' | ') : (proposed?.owned_formats ?? '');
+  return proposed?.[field] ?? '';
+}
+
+function updateProposedField(current, field, value) {
+  if (IDENTIFIER_FIELDS.includes(field)) {
+    return { ...current, proposed: { ...current.proposed, identifiers: { ...current.proposed?.identifiers, [field]: value } } };
+  }
+  if (DETAIL_FIELDS.has(field)) {
+    return { ...current, proposed: { ...current.proposed, details: { ...current.proposed?.details, [field]: value } } };
+  }
+  return { ...current, proposed: { ...current.proposed, [field]: value } };
 }
 
 function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
@@ -125,63 +212,74 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
             />
 
             <SectionTabPanel activeId={activeReviewTab} tabKey="proposed" idBase={reviewTabsId} className="pt-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                {PROPOSED_FIELDS.map(([field, label]) => (
-                  <label key={field} className="text-xs text-dim">
-                    <span className="mb-1 block text-ghost">{label}</span>
-                    {field === 'media_type' ? (
-                      <select
-                        className="input w-full"
-                        aria-label={`Proposed ${label}`}
-                        value={row.proposed?.[field] ?? ''}
-                        onChange={(event) =>
-                          onChange((current) => ({
-                            ...current,
-                            proposed: { ...current.proposed, [field]: event.target.value }
-                          }))
-                        }
-                      >
-                        <option value="">Choose a media type</option>
-                        {MEDIA_TYPES.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        className="input w-full"
-                        aria-label={`Proposed ${label}`}
-                        value={row.proposed?.[field] ?? ''}
-                        onChange={(event) =>
-                          onChange((current) => ({
-                            ...current,
-                            proposed: { ...current.proposed, [field]: event.target.value }
-                          }))
-                        }
-                      />
-                    )}
-                  </label>
+              <div className="space-y-5">
+                {PROPOSED_FIELD_GROUPS.map((group) => (
+                  <section key={group.label} aria-labelledby={`${reviewTabsId}-${group.label.replaceAll(' ', '-').toLowerCase()}`}>
+                    <h5
+                      id={`${reviewTabsId}-${group.label.replaceAll(' ', '-').toLowerCase()}`}
+                      className="mb-2 text-xs font-semibold uppercase tracking-wide text-ghost"
+                    >
+                      {group.label}
+                    </h5>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {group.fields.map(([field, label]) => (
+                        <label
+                          key={field}
+                          className={`text-xs text-dim ${['overview', 'notes', 'cast'].includes(field) ? 'sm:col-span-2' : ''}`}
+                        >
+                          <span className="mb-1 block text-ghost">{label}</span>
+                          {field === 'media_type' ? (
+                            <select
+                              className="input w-full"
+                              aria-label={`Proposed ${label}`}
+                              value={proposedFieldValue(row.proposed, field)}
+                              onChange={(event) => onChange((current) => updateProposedField(current, field, event.target.value))}
+                            >
+                              <option value="">Choose a media type</option>
+                              {MEDIA_TYPES.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </select>
+                          ) : ['overview', 'notes', 'cast'].includes(field) ? (
+                            <textarea
+                              className="input min-h-20 w-full py-2"
+                              aria-label={`Proposed ${label}`}
+                              value={proposedFieldValue(row.proposed, field)}
+                              onChange={(event) => onChange((current) => updateProposedField(current, field, event.target.value))}
+                            />
+                          ) : (
+                            <input
+                              className="input w-full"
+                              aria-label={`Proposed ${label}`}
+                              value={proposedFieldValue(row.proposed, field)}
+                              onChange={(event) => onChange((current) => updateProposedField(current, field, event.target.value))}
+                            />
+                          )}
+                        </label>
+                      ))}
+                    </div>
+                  </section>
                 ))}
-                {IDENTIFIER_FIELDS.map((field) => (
-                  <label key={field} className="text-xs text-dim">
-                    <span className="mb-1 block uppercase text-ghost">{field}</span>
-                    <input
-                      className="input w-full"
-                      aria-label={`Proposed ${field.toUpperCase()}`}
-                      value={row.proposed?.identifiers?.[field] ?? ''}
-                      onChange={(event) =>
-                        onChange((current) => ({
-                          ...current,
-                          proposed: {
-                            ...current.proposed,
-                            identifiers: { ...current.proposed?.identifiers, [field]: event.target.value }
-                          }
-                        }))
-                      }
-                    />
-                  </label>
-                ))}
+                <section aria-labelledby={`${reviewTabsId}-identifiers`}>
+                  <h5 id={`${reviewTabsId}-identifiers`} className="mb-2 text-xs font-semibold uppercase tracking-wide text-ghost">
+                    Identifiers
+                  </h5>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {IDENTIFIER_FIELDS.map((field) => (
+                      <label key={field} className="text-xs text-dim">
+                        <span className="mb-1 block uppercase text-ghost">{field}</span>
+                        <input
+                          className="input w-full"
+                          aria-label={`Proposed ${field.toUpperCase()}`}
+                          value={proposedFieldValue(row.proposed, field)}
+                          onChange={(event) => onChange((current) => updateProposedField(current, field, event.target.value))}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </section>
               </div>
             </SectionTabPanel>
 
@@ -456,27 +554,37 @@ export default function StagedImportReviewWorkspace({
             ) : null}
             {mappingOpen ? (
               <div className="mt-4 border-t border-edge/70 pt-4">
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {MAPPING_FIELDS.map((field) => (
-                    <label key={field} className="text-xs text-dim">
-                      <span className="mb-1 block capitalize text-ghost">{field.replace('_', ' ')}</span>
-                      <select
-                        className="input w-full"
-                        value={mappingDraft[field] || ''}
-                        disabled={batch.appliedRowCount > 0}
-                        onChange={(event) => setMappingDraft((current) => ({ ...current, [field]: event.target.value || null }))}
-                      >
-                        <option value="">Not mapped</option>
-                        {field === 'media_type' && batch.preset === 'calibre' ? (
-                          <option value="$inferred:calibre">Infer for Calibre</option>
-                        ) : null}
-                        {(batch.headers || []).map((headerName) => (
-                          <option key={headerName} value={headerName}>
-                            {headerName}
-                          </option>
+                <div className="space-y-5">
+                  {MAPPING_FIELD_GROUPS.map(([groupLabel, fields]) => (
+                    <section key={groupLabel}>
+                      <h5 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ghost">{groupLabel}</h5>
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {fields.map((field) => (
+                          <label key={field} className="text-xs text-dim">
+                            <span className="mb-1 block capitalize text-ghost">{field.replaceAll('_', ' ')}</span>
+                            <select
+                              className="input w-full"
+                              value={mappingDraft[field] || ''}
+                              disabled={batch.appliedRowCount > 0}
+                              onChange={(event) => setMappingDraft((current) => ({ ...current, [field]: event.target.value || null }))}
+                            >
+                              <option value="">Not mapped</option>
+                              {field === 'media_type' && batch.preset === 'calibre' ? (
+                                <option value="$inferred:calibre">Infer for Calibre</option>
+                              ) : null}
+                              {field === 'platform' && batch.preset === 'delicious' ? (
+                                <option value="$inferred:delicious-platform">Infer from Delicious title</option>
+                              ) : null}
+                              {(batch.headers || []).map((headerName) => (
+                                <option key={headerName} value={headerName}>
+                                  {headerName}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
                         ))}
-                      </select>
-                    </label>
+                      </div>
+                    </section>
                   ))}
                 </div>
                 <div className="mt-4 flex flex-wrap justify-end gap-2">

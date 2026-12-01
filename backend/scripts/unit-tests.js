@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const { parseCsvText } = require('../services/csv');
-const { prepareStaging, safeFilename } = require('../services/importStaging');
+const { prepareStaging, safeFilename, mappingFor, normalizeRow } = require('../services/importStaging');
 const { normalizeBarcodeMatches } = require('../services/barcode');
 const {
   buildCaptureOcrCandidates
@@ -938,6 +938,67 @@ results.push(run('Delicious staging reuses canonical media type mappings', () =>
   assert.strictEqual(prepared.validCount, 5);
   assert.strictEqual(prepared.invalidCount, 0);
   assert.ok(prepared.rows.every((row) => row.errors.every((error) => error.code !== 'media_type_invalid')));
+}));
+
+results.push(run('staged CollectZ CSV promotes rich fields into the shared review contract', () => {
+  const prepared = prepareStaging(Buffer.from([
+    'title,media_type,original_title,release_date,format,owned_formats,director,cast,user_rating,overview,runtime,image_url,platform,region,location,signed_by,notes',
+    'Example,movie,Original Example,2024-03-15,Blu-ray,Blu-ray|Digital,Director Name,Actor One,8.5,Reviewed overview,123,https://example.test/poster.jpg,4K UHD,US,Shelf A,Signer,Owned copy'
+  ].join('\n')), 'collectz');
+  const row = prepared.rows[0].normalizedData;
+  assert.strictEqual(row.original_title, 'Original Example');
+  assert.strictEqual(row.release_date, '2024-03-15');
+  assert.deepStrictEqual(row.owned_formats, ['Blu-ray', 'Digital']);
+  assert.strictEqual(row.director, 'Director Name');
+  assert.strictEqual(row.user_rating, 8.5);
+  assert.strictEqual(row.runtime, 123);
+  assert.strictEqual(row.details.platform, '4K UHD');
+  assert.strictEqual(row.details.region, 'US');
+  assert.strictEqual(row.location, 'Shelf A');
+  assert.strictEqual(row.signed_by, 'Signer');
+  assert.strictEqual(row.image_url, 'https://example.test/poster.jpg');
+}));
+
+results.push(run('Delicious staging promotes provider-specific identifiers and edition facts', () => {
+  const prepared = prepareStaging(Buffer.from([
+    'Title,Item Type,Creator,Edition,Format,Release Date,Rating,EAN,Amazon Link,Signed By,Signed On,Signed At,Notes',
+    'State of Emergency - Nintendo Switch,VideoGame,Developer,Collector,Cartridge,2024-02-03,9,0043396507234,https://amazon.test/dp/B012345678,Signer,2024-04-05,Convention,Kept sealed'
+  ].join('\n')), 'delicious');
+  const row = prepared.rows[0].normalizedData;
+  assert.strictEqual(row.title, 'State of Emergency');
+  assert.strictEqual(row.original_title, 'State of Emergency - Nintendo Switch');
+  assert.strictEqual(row.media_type, 'game');
+  assert.strictEqual(row.details.platform, 'Nintendo Switch');
+  assert.strictEqual(row.release_date, '2024-02-03');
+  assert.strictEqual(row.rating, null);
+  assert.strictEqual(row.user_rating, 9);
+  assert.strictEqual(row.identifiers.upc, '0043396507234');
+  assert.strictEqual(row.identifiers.asin, 'B012345678');
+  assert.strictEqual(row.signed_by, 'Signer');
+  assert.strictEqual(row.signed_on, '2024-04-05');
+  assert.strictEqual(prepared.mapping.user_rating, 'Rating');
+  assert.strictEqual(prepared.mapping.platform, '$inferred:delicious-platform');
+}));
+
+results.push(run('Delicious staging honors reviewed column remapping over preset derivation', () => {
+  const row = {
+    Title: 'Derived title - Nintendo Switch',
+    'Alternate Title': 'Reviewed title',
+    'Item Type': 'VideoGame',
+    Platform: 'Nintendo Switch',
+    'Alternate Platform': 'PlayStation 5',
+    EAN: '0043396507234',
+    'Alternate ID': 'CUSTOM-123'
+  };
+  const mapping = mappingFor(Object.keys(row), 'delicious');
+  mapping.title = 'Alternate Title';
+  mapping.platform = 'Alternate Platform';
+  mapping.upc = 'Alternate ID';
+  const normalized = normalizeRow(row, 'delicious', 2, mapping).normalizedData;
+  assert.strictEqual(normalized.title, 'Reviewed title');
+  assert.strictEqual(normalized.original_title, null);
+  assert.strictEqual(normalized.details.platform, 'PlayStation 5');
+  assert.strictEqual(normalized.identifiers.upc, 'CUSTOM-123');
 }));
 
 results.push(run('barcode.normalizeBarcodeMatches parses book-shaped titles into structured metadata', () => {

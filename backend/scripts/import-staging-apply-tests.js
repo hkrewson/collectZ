@@ -53,6 +53,31 @@ test('staged proposal builds a bounded canonical import item', () => {
   assert.deepEqual(item.owned_formats, ['hardcover']);
 });
 
+test('staged proposal carries reviewed rich fields into canonical and native targets', () => {
+  const item = buildStagedImportItem(
+    {
+      title: 'Fixture', original_title: 'Original Fixture', media_type: 'movie', release_date: '2024-03-15',
+      year: 2024, format: 'Blu-ray', owned_formats: ['Blu-ray', 'Digital'], creator: 'Fallback Director',
+      director: 'Reviewed Director', genre: 'Drama', cast: 'Actor One', rating: 7.5, user_rating: 9,
+      overview: 'Reviewed overview', runtime: 123, external_url: 'https://example.test/title',
+      image_url: 'https://example.test/poster.jpg', edition: 'Collector', details: { region: 'US', platform: '4K UHD' },
+      location: 'Shelf A', signed_by: 'Signer', signed_role: 'Director', signed_on: '2024-04-05', signed_at: 'Convention',
+      identifiers: { upc: '0043396507234' }
+    },
+    { spaceId: 2, libraryId: 3 }
+  );
+  assert.equal(item.original_title, 'Original Fixture');
+  assert.equal(item.release_date, '2024-03-15');
+  assert.deepEqual(item.owned_formats, ['blu-ray', 'digital']);
+  assert.equal(item.director, 'Reviewed Director');
+  assert.equal(item.user_rating, 9);
+  assert.equal(item.poster_path, 'https://example.test/poster.jpg');
+  assert.equal(item.type_details.region, 'US');
+  assert.equal(item.location, 'Shelf A');
+  assert.equal(item.signed_on, '2024-04-05');
+  assert.equal(needsNativeEdition({ format: 'Blu-ray', identifiers: {} }, {}), true);
+});
+
 test('native edition creation requires reviewed product evidence', () => {
   assert.equal(needsNativeEdition({ identifiers: {} }, {}), false);
   assert.equal(needsNativeEdition({ edition: 'Collector', identifiers: {} }, {}), true);

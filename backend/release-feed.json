@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.33.7",
+      "version": "3.33.7",
+      "date": "2026-12-01",
+      "status": null,
+      "summary": "Promotes the richer CollectZ CSV and Delicious Library field contracts into the durable staged-review workflow so users can inspect and edit source metadata before Apply without losing fields the older direct importers already understood.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Expands the shared staged record with original and release titles/dates, owned formats, descriptive metadata, ratings, runtime, source links, artwork, edition details, location, and signing facts.",
+            "Reuses Delicious Library normalization for item type, platform-bearing titles, EAN, Amazon identifier, release date, rating, and signing evidence.",
+            "Groups the larger mapping and Proposed review surfaces into record, metadata, edition, identifier, and ownership sections.",
+            "Applies reviewed values to compatible canonical media fields, type details, native Editions, Owned Copies, and Edition identifiers.",
+            "Creates a native Edition when reviewed format or release evidence exists, rather than requiring only an edition label or identifier."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.33.6",
       "version": "3.33.6",
       "date": "2026-12-01",
@@ -174,25 +193,6 @@
             "Lets reviewers revise source-column mappings and rebuild normalized proposals from preserved source rows.",
             "Uses optimistic mapping and row revisions to reject stale browser writes and fingerprints relevant candidate targets so changed or removed evidence becomes visibly stale.",
             "Adds an editable File Import review surface with destination-library readback, explicit inclusion, proposed-field editing, target selection, and manual match refresh."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.32.4",
-      "version": "3.32.4",
-      "date": "2026-11-30",
-      "status": null,
-      "summary": "Adds a durable, exact-library review boundary for CollectZ, Calibre, and Delicious Library CSV files before any canonical collection mutation.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Stages bounded UTF-8 CSV uploads into library-owned batch and row records protected by row-level security.",
-            "Discards original file bytes after parsing and retains only a digest, sanitized file facts, detected headers, inferred field mapping, and normalized row evidence.",
-            "Shows valid and invalid rows, identifiers, detected schema, retention, and safe cancellation in File Import.",
-            "Retains sanitized batch history while deleting staged rows on cancellation or after the 14-day retention window.",
-            "Documents list, create, read, and cancel contracts in OpenAPI while preserving the legacy immediate CSV endpoints for compatibility."
           ]
         }
       ]

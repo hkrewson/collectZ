@@ -97,6 +97,14 @@ async function listReviewedEditions(db, { mediaId, spaceId, libraryId }) {
         ORDER BY ce.id, mv.updated_at DESC, mv.id DESC`,
       [editionIds]
     );
+  const copiesResult = await db.query(
+      `SELECT id, edition_id, ownership_status, condition_label, location,
+              acquisition_notes, acquired_at, source_kind, created_at, updated_at
+         FROM owned_copies
+        WHERE space_id = $1 AND library_id = $2 AND edition_id = ANY($3::uuid[])
+        ORDER BY edition_id, created_at, id`,
+      [spaceId, libraryId, editionIds]
+    );
 
   const identifiersByEdition = new Map();
   const workIdentifiers = new Map();
@@ -108,6 +116,21 @@ async function listReviewedEditions(db, { mediaId, spaceId, libraryId }) {
   }
   const observations = new Map(observationsResult.rows.map((row) => [row.edition_id, row]));
   const variants = new Map(variantsResult.rows.map((row) => [row.edition_id, row.raw_json]));
+  const copies = new Map();
+  for (const copy of copiesResult.rows) {
+    if (!copies.has(copy.edition_id)) copies.set(copy.edition_id, []);
+    copies.get(copy.edition_id).push({
+      id: copy.id,
+      ownership_status: copy.ownership_status,
+      condition: copy.condition_label,
+      location: copy.location,
+      acquisition_notes: copy.acquisition_notes,
+      acquired_at: copy.acquired_at,
+      source_kind: copy.source_kind,
+      created_at: copy.created_at,
+      updated_at: copy.updated_at
+    });
+  }
 
   return editionsResult.rows.map((row) => {
     const observation = observations.get(row.id);
@@ -132,6 +155,7 @@ async function listReviewedEditions(db, { mediaId, spaceId, libraryId }) {
       source_url: row.source_url,
       technical_facts: objectValue(row.technical_facts),
       owned_copy_count: Number(row.owned_copy_count || 0),
+      owned_copies: copies.get(row.id) || [],
       ownership_statuses: row.ownership_statuses || [],
       reviewed_at: row.reviewed_at,
       identifiers: [...(workIdentifiers.get(row.work_id) || []), ...(identifiersByEdition.get(row.id) || [])],

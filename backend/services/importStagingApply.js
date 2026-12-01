@@ -9,6 +9,20 @@ function clean(value, limit = 500) {
     .slice(0, limit);
 }
 
+function optionalNumber(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function compactDetails(details) {
+  return Object.fromEntries(
+    Object.entries(details || {})
+      .map(([key, value]) => [key, clean(value)])
+      .filter(([, value]) => value)
+  );
+}
+
 function findSelectedCandidate(snapshot, candidateKey) {
   if (candidateKey === 'create:new') {
     return { candidateKey, targetKind: 'create', plannedAction: 'create', mediaId: null, workId: null, editionId: null, copyId: null };
@@ -67,10 +81,14 @@ function buildStagedImportItem(normalized, scope) {
   const mediaType = clean(normalized?.media_type, 40);
   const creator = clean(normalized?.creator);
   const identifiers = normalized?.identifiers || {};
-  const typeDetails = {};
+  const typeDetails = compactDetails(normalized?.details);
   if (creator) {
     if (['book', 'comic_book'].includes(mediaType)) typeDetails.author = creator;
     else if (mediaType === 'audio') typeDetails.artist = creator;
+    else if (mediaType === 'game' && !typeDetails.developer) typeDetails.developer = creator;
+  }
+  if (clean(normalized?.external_url, 2000) && !['movie', 'tv_series', 'tv_episode'].includes(mediaType)) {
+    typeDetails.provider_external_url = clean(normalized.external_url, 2000);
   }
   if (clean(identifiers.isbn, 80)) typeDetails.isbn = clean(identifiers.isbn, 80);
   if (clean(identifiers.asin, 80)) typeDetails.asin = clean(identifiers.asin, 80);
@@ -78,12 +96,29 @@ function buildStagedImportItem(normalized, scope) {
   return {
     title: clean(normalized?.title),
     media_type: mediaType,
+    original_title: clean(normalized?.original_title) || null,
+    release_date: clean(normalized?.release_date, 10) || null,
     year: Number(normalized?.year) || null,
     format: clean(normalized?.format, 120) || null,
-    owned_formats: clean(normalized?.format, 120) ? [clean(normalized.format, 120).toLowerCase()] : [],
-    director: ['movie', 'tv_series', 'tv_episode'].includes(mediaType) ? creator || null : null,
+    owned_formats: Array.isArray(normalized?.owned_formats)
+      ? normalized.owned_formats.map((value) => clean(value, 120).toLowerCase()).filter(Boolean)
+      : (clean(normalized?.format, 120) ? [clean(normalized.format, 120).toLowerCase()] : []),
+    genre: clean(normalized?.genre) || null,
+    director: clean(normalized?.director) || (['movie', 'tv_series', 'tv_episode'].includes(mediaType) ? creator || null : null),
+    cast: clean(normalized?.cast, 2000) || null,
+    rating: optionalNumber(normalized?.rating),
+    user_rating: optionalNumber(normalized?.user_rating),
+    tmdb_url: ['movie', 'tv_series', 'tv_episode'].includes(mediaType) ? clean(normalized?.external_url, 2000) || null : null,
+    poster_path: clean(normalized?.image_url, 2000) || null,
+    overview: clean(normalized?.overview, 5000) || null,
+    runtime: optionalNumber(normalized?.runtime),
     notes: clean(normalized?.notes, 2000) || null,
     upc: clean(identifiers.upc, 80) || null,
+    signed_by: clean(normalized?.signed_by) || null,
+    signed_role: clean(normalized?.signed_role, 120) || null,
+    signed_on: clean(normalized?.signed_on, 10) || null,
+    signed_at: clean(normalized?.signed_at) || null,
+    location: clean(normalized?.location, 255) || null,
     type_details: typeDetails,
     space_id: scope.spaceId,
     library_id: scope.libraryId
@@ -105,7 +140,13 @@ function stagedEditionIdentifiers(normalized) {
 }
 
 function needsNativeEdition(normalized, selected) {
-  return Boolean(selected?.editionId || clean(normalized?.edition, 255) || stagedEditionIdentifiers(normalized).length);
+  return Boolean(
+    selected?.editionId
+    || clean(normalized?.edition, 255)
+    || clean(normalized?.format, 120)
+    || clean(normalized?.release_date, 10)
+    || stagedEditionIdentifiers(normalized).length
+  );
 }
 
 async function ensureStagedNativeTargets(client, { scope, actorUserId, batchId, rowId, mediaId, normalized, selected }) {
@@ -140,14 +181,27 @@ async function ensureStagedNativeTargets(client, { scope, actorUserId, batchId, 
       scope.libraryId
     ]);
     if (!current.rowCount) throw Object.assign(new Error('The selected Edition no longer belongs to this Work.'), { code: 'STALE_TARGET' });
+    await client.query(
+      `UPDATE collection_editions
+          SET edition_name=COALESCE(edition_name,$2),
+              release_date=COALESCE(release_date,$3::date),
+              format_label=COALESCE(format_label,$4),
+              owned_formats=CASE WHEN cardinality(owned_formats)=0 THEN $5::text[] ELSE owned_formats END,
+              technical_facts=technical_facts || $6::jsonb,
+              reviewed_at=CURRENT_TIMESTAMP,reviewed_by=$7
+        WHERE id=$1`,
+      [editionId, clean(normalized?.edition, 255) || null, clean(normalized?.release_date, 10) || null,
+        clean(normalized?.format, 120) || null, Array.isArray(normalized?.owned_formats) ? normalized.owned_formats : [],
+        JSON.stringify(compactDetails(normalized?.details)), actorUserId]
+    );
   } else if (needsNativeEdition(normalized, selected)) {
     const sourceItemId = `staged:${batchId}:${rowId}`;
     const formats = clean(normalized?.format, 120) ? [clean(normalized.format, 120).toLowerCase()] : [];
     const edition = await client.query(
       `
       INSERT INTO collection_editions
-        (space_id,library_id,work_id,source_provider,source_item_id,edition_name,format_label,owned_formats,reviewed_at,reviewed_by)
-      VALUES ($1,$2,$3,'file_import',$4,$5,$6,$7::text[],CURRENT_TIMESTAMP,$8)
+        (space_id,library_id,work_id,source_provider,source_item_id,edition_name,release_date,format_label,owned_formats,technical_facts,reviewed_at,reviewed_by)
+      VALUES ($1,$2,$3,'file_import',$4,$5,$6::date,$7,$8::text[],$9::jsonb,CURRENT_TIMESTAMP,$10)
       ON CONFLICT (space_id,library_id,source_provider,source_item_id) DO UPDATE
         SET reviewed_at=CURRENT_TIMESTAMP,reviewed_by=EXCLUDED.reviewed_by
       WHERE collection_editions.work_id=EXCLUDED.work_id
@@ -158,8 +212,10 @@ async function ensureStagedNativeTargets(client, { scope, actorUserId, batchId, 
         workId,
         sourceItemId,
         clean(normalized?.edition, 255) || null,
+        clean(normalized?.release_date, 10) || null,
         clean(normalized?.format, 120) || null,
-        formats,
+        Array.isArray(normalized?.owned_formats) && normalized.owned_formats.length ? normalized.owned_formats : formats,
+        JSON.stringify(compactDetails(normalized?.details)),
         actorUserId
       ]
     );
@@ -173,13 +229,14 @@ async function ensureStagedNativeTargets(client, { scope, actorUserId, batchId, 
     const copy = await client.query(
       `
       INSERT INTO owned_copies
-        (space_id,library_id,edition_id,ownership_status,source_kind,source_item_key,acquisition_notes,created_by)
-      VALUES ($1,$2,$3,'owned','file_import_row',$4,$5,$6)
+        (space_id,library_id,edition_id,ownership_status,source_kind,source_item_key,location,acquisition_notes,created_by)
+      VALUES ($1,$2,$3,'owned','file_import_row',$4,$5,$6,$7)
       ON CONFLICT (space_id,library_id,source_kind,source_item_key) DO UPDATE
         SET ownership_status='owned',updated_at=CURRENT_TIMESTAMP
       WHERE owned_copies.edition_id=EXCLUDED.edition_id
       RETURNING id`,
-      [scope.spaceId, scope.libraryId, editionId, sourceItemKey, clean(normalized?.notes, 2000) || null, actorUserId]
+      [scope.spaceId, scope.libraryId, editionId, sourceItemKey, clean(normalized?.location, 255) || null,
+        clean(normalized?.notes, 2000) || null, actorUserId]
     );
     if (!copy.rowCount)
       throw Object.assign(new Error('This staged row already created a copy for another Edition.'), { code: 'TARGET_CONFLICT' });

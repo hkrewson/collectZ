@@ -112,8 +112,8 @@ test.describe('csv import browser regressions', () => {
     const title = `Playwright CSV Import ${Date.now()}`;
     const csvPath = path.resolve(__dirname, '..', '..', '..', 'tmp', `playwright-import-${Date.now()}.csv`);
     const csvBody = [
-      'title,media_type,year,owned_formats,format,notes',
-      `"${title.replace(/"/g, '""')}",movie,2024,"dvd|bluray|digital",Blu-ray,"Seeded browser CSV import coverage row."`
+      'title,media_type,release_date,year,owned_formats,format,director,user_rating,overview,runtime,image_url,region,location,signed_by,notes',
+      `"${title.replace(/"/g, '""')}",movie,2024-03-15,2024,"dvd|bluray|digital",Blu-ray,"Reviewed Director",9,"Reviewed staged metadata",123,https://example.test/poster.jpg,US,"Shelf A","Signer Name","Seeded browser CSV import coverage row."`
     ].join('\n');
 
     await fs.mkdir(path.dirname(csvPath), { recursive: true });
@@ -153,7 +153,14 @@ test.describe('csv import browser regressions', () => {
 
       await page.getByRole('button', { name: title, exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Review proposed record' })).toBeVisible();
-      await expect(page.getByTestId('staged-row-review-drawer')).toBeVisible();
+      const reviewDrawer = page.getByTestId('staged-row-review-drawer');
+      await expect(reviewDrawer).toBeVisible();
+      await expect(reviewDrawer.getByLabel('Proposed Release date')).toHaveValue('2024-03-15');
+      await expect(reviewDrawer.getByLabel('Proposed Director')).toHaveValue('Reviewed Director');
+      await expect(reviewDrawer.getByLabel('Proposed Your rating')).toHaveValue('9');
+      await expect(reviewDrawer.getByLabel('Proposed Region')).toHaveValue('US');
+      await expect(reviewDrawer.getByLabel('Proposed Location')).toHaveValue('Shelf A');
+      await expect(reviewDrawer.getByLabel('Proposed Signed by')).toHaveValue('Signer Name');
       await page.getByLabel('Include row 2', { exact: true }).click();
       await expect(page.getByLabel('Include row 2', { exact: true })).toBeChecked();
       await page.getByRole('radio', { name: /New record/ }).check();
@@ -212,6 +219,23 @@ test.describe('csv import browser regressions', () => {
 
       const stored = await findExactMediaByTitle(requestContext, notesTitle);
       expect(stored).not.toBeNull();
+      const detailResponse = await requestContext.get(`/api/media/${stored.id}`);
+      expect(detailResponse.status()).toBe(200);
+      const detail = await detailResponse.json();
+      expect(String(detail.release_date).slice(0, 10)).toBe('2024-03-15');
+      expect(detail.director).toBe('Reviewed Director');
+      expect(Number(detail.user_rating)).toBe(9);
+      expect(Number(detail.runtime)).toBe(123);
+      expect(detail.poster_path).toBe('https://example.test/poster.jpg');
+      expect(detail.location).toBe('Shelf A');
+      expect(detail.signed_by).toBe('Signer Name');
+      const editionsResponse = await requestContext.get(`/api/media/${stored.id}/editions`);
+      expect(editionsResponse.status()).toBe(200);
+      const editionsPayload = await editionsResponse.json();
+      expect(editionsPayload.editions).toHaveLength(1);
+      expect(String(editionsPayload.editions[0].release_date).slice(0, 10)).toBe('2024-03-15');
+      expect(editionsPayload.editions[0].technical_facts?.region).toBe('US');
+      expect(editionsPayload.editions[0].owned_copies[0].location).toBe('Shelf A');
 
       const historyResponse = await requestContext.get(`/api/media/import-staging/${importPayload.batch.id}`);
       expect(historyResponse.status()).toBe(200);
