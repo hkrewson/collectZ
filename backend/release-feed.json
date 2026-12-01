@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.33.4",
+      "version": "3.33.4",
+      "date": "2026-12-01",
+      "status": null,
+      "summary": "Restores the established Delicious Library media-type mapping inside durable file staging, makes every retained row reachable through exact-library server paging, and explains how preserved source values become CollectZ proposals before Apply.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Reuses the maintained Delicious item-type mapper so `Movie`, `Movies`, `VideoGame`, `Music`, and `Book` validate as canonical CollectZ media types.",
+            "Replaces the staged-preview 500-row ceiling with server-side pages of 25 rows, bounded search, and review-state filters.",
+            "Keeps batch-wide included and reviewed counts distinct from the ready rows shown on the current page.",
+            "Shows mapped source values, normalized proposals, derivation labels, and all preserved source fields in the standard review drawer.",
+            "Summarizes how many file columns are mapped versus preserved source-only, without claiming that preserved fields are already imported.",
+            "Adds regression coverage with a 525-row Delicious export so final-page review and source-to-normalized evidence remain supported."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.33.3",
       "version": "3.33.3",
       "date": "2026-12-01",
@@ -175,27 +195,6 @@
             "Keeps BookOrbit and Plex manual sync as secondary bootstrap or recovery controls.",
             "Links authorized users to workspace-owned integration settings without duplicating credential or provider configuration forms.",
             "Preserves partial evidence and ordinary-member permission boundaries."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.32.1",
-      "version": "3.32.1",
-      "date": "2026-11-29",
-      "status": null,
-      "summary": "Turns Import Overview into a scoped operational snapshot that explains open review work, running and recent jobs, bounded outcomes, and the latest trustworthy BookOrbit and Plex evidence.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Reads recent durable import jobs instead of relying only on one browser's local job cache.",
-            "Shows open Capture Inbox work and active authenticated collection batches before the user opens Review Queue.",
-            "Summarizes running, completed, and failed jobs plus bounded created, updated, skipped, and error outcomes.",
-            "Derives explainable `Healthy`, `Attention needed`, `Running`, `Never run`, and `Not configured` source states.",
-            "Shows safe reasons and evidence times without rendering credentials, provider endpoints, raw payloads, filesystem paths, or network details.",
-            "Preserves partial evidence when one readback fails and provides an explicit retry action.",
-            "Reuses the same source-health explanation in Connected Sources while keeping its existing sync controls unchanged."
           ]
         }
       ]

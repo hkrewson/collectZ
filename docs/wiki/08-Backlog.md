@@ -635,7 +635,7 @@ These are product-level capability gaps discovered from the current shape of the
 ### Backlog Item: Import Workspace, Source Health, and Staged Review
 **Type:** Product workflow and import reliability program
 **Tags:** `imports`, `capture`, `review`, `integrations`, `sync`, `csv`, `health`, `provenance`
-**Status:** Active program. Milestones `3.32.0` through `3.32.6` completed the shared shell, operational readback, durable staging, editable review, and selected Apply/recovery. Staged-review workspace alignment is promoted to `3.33.3`; additional presets, cadence adoption, and broader queue unification remain unscheduled here.
+**Status:** Active program. Milestones `3.32.0` through `3.32.6` completed the shared shell, operational readback, durable staging, editable review, and selected Apply/recovery. Staged-review workspace alignment is complete at `3.33.3`; Delicious staging normalization, complete server-side row review, and source derivation evidence are promoted to `3.33.4`. Additional presets, provider-enrichment suggestions, cadence adoption, and broader queue unification remain unscheduled here.
 
 **Goal:** Replace the button-oriented Import page with a route-aware workspace that explains intake health and activity, keeps unresolved decisions in one review queue, supports automated connected sources, and stages file imports for safe row-level review before mutation.
 
@@ -713,7 +713,7 @@ These are product-level capability gaps discovered from the current shape of the
 6. **Promoted to roadmap milestone `3.32.5`: Matching and editable staged review.** The roadmap owns explainable Work/Edition/Owned Copy candidates, confidence reasons, row selection/editing, mapping revision, target-library preview, and stale-plan detection; this backlog retains only the later slices below.
 7. **Promoted to roadmap milestone `3.32.6`: Selected apply and recovery.** The roadmap owns idempotent selected-row commit, independent outcomes, failed-only retry, activity/history readback, and safe staging cancellation; this backlog retains only later slices below.
 8. **Promoted to roadmap milestone `3.33.3`: Staged review workspace alignment.** The roadmap owns compact status metrics, bounded row navigation, responsive review presentation, and the standard detail drawer without changing import semantics.
-9. **Delicious Library media-type normalization repair:** investigate why staged rows can display proposed `Movie` or `Music` values while validation reports an unsupported media type; repair the parser/normalization boundary with representative export fixtures and row-level regression coverage before encouraging bulk Apply.
+9. **Promoted to roadmap milestone `3.33.4`: Delicious staging normalization and complete review.** The roadmap owns canonical item-type mapping, server-side row paging/search, and visible source-to-normalized derivation evidence. Richer Delicious field promotion and provider-enrichment suggestions remain later program slices.
 10. **Additional presets and cadence adoption:** promote remaining CSV templates and connected-source cadence controls only after the shared workspace proves the product model.
 
 **Open product decisions for promotion**

@@ -2,6 +2,7 @@
 
 const path = require('path');
 const { parseCsvText } = require('./csv');
+const { mapDeliciousItemTypeToMediaType } = require('./importMapping');
 
 const PRESETS = new Set(['collectz', 'calibre', 'delicious']);
 const MEDIA_TYPES = new Set(['movie', 'tv_series', 'tv_episode', 'book', 'audio', 'game', 'comic_book']);
@@ -59,6 +60,26 @@ function inferMediaType(row, preset) {
   return aliases[raw] || raw || (preset === 'delicious' ? 'movie' : '');
 }
 
+function normalizeStagedMediaType(valueToNormalize, preset = '') {
+  const raw = clean(valueToNormalize, 80);
+  if (!raw) return '';
+  if (preset === 'delicious') return mapDeliciousItemTypeToMediaType(raw) || raw.toLowerCase().replace(/[ -]+/g, '_');
+  const normalized = raw.toLowerCase().replace(/[ -]+/g, '_');
+  const aliases = {
+    film: 'movie',
+    movies: 'movie',
+    television: 'tv_series',
+    tv: 'tv_series',
+    books: 'book',
+    comic: 'comic_book',
+    comics: 'comic_book',
+    music: 'audio',
+    videogame: 'game',
+    video_game: 'game'
+  };
+  return aliases[normalized] || normalized;
+}
+
 function mappingFor(headers, preset) {
   const aliases = {
     title: ['title', 'name'],
@@ -91,9 +112,7 @@ function mappedValue(row, mapping, field, ...fallbackNames) {
 function validateNormalized(normalized) {
   const title = clean(normalized?.title, 500);
   const mediaType = clean(normalized?.media_type, 40);
-  const year = normalized?.year === null || normalized?.year === '' || normalized?.year === undefined
-    ? null
-    : Number(normalized.year);
+  const year = normalized?.year === null || normalized?.year === '' || normalized?.year === undefined ? null : Number(normalized.year);
   const result = {
     title,
     media_type: mediaType,
@@ -125,7 +144,10 @@ function normalizeRow(row, preset, rowNumber, mapping = mappingFor(Object.keys(r
   const title = clean(mappedValue(row, mapping, 'title', 'title', 'name'), 500);
   const inferredType = inferMediaType(row, preset);
   const mappedType = clean(mappedValue(row, mapping, 'media_type', 'media_type', 'media type', 'type', 'item type'));
-  const mediaType = mapping?.media_type === '$inferred:calibre' ? inferredType : (mappedType || inferredType);
+  const mediaType = normalizeStagedMediaType(
+    mapping?.media_type === '$inferred:calibre' ? inferredType : mappedType || inferredType,
+    preset
+  );
   const yearText = clean(mappedValue(row, mapping, 'year', 'year', 'pubdate', 'date'), 40);
   const yearMatch = yearText.match(/\b(18|19|20)\d{2}\b/);
   const normalized = {
@@ -166,4 +188,14 @@ function prepareStaging(buffer, preset) {
   };
 }
 
-module.exports = { MAX_ROWS, MEDIA_TYPES, PRESETS, safeFilename, mappingFor, normalizeRow, validateNormalized, prepareStaging };
+module.exports = {
+  MAX_ROWS,
+  MEDIA_TYPES,
+  PRESETS,
+  safeFilename,
+  mappingFor,
+  normalizeStagedMediaType,
+  normalizeRow,
+  validateNormalized,
+  prepareStaging
+};

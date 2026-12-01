@@ -30,6 +30,22 @@ function formatEvidenceTime(value) {
   return parsed.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
+function stagedBatchPath(batchId, options = {}) {
+  const params = new URLSearchParams();
+  if (options.page) params.set('page', String(options.page));
+  if (options.pageSize) params.set('pageSize', String(options.pageSize));
+  if (options.filter && options.filter !== 'all') params.set('filter', options.filter);
+  if (options.query) params.set('q', options.query);
+  const query = params.toString();
+  return `/media/import-staging/${batchId}${query ? `?${query}` : ''}`;
+}
+
+function stagedRowIsReady(row) {
+  return Boolean(
+    row?.included && row?.status === 'valid' && row?.selectedCandidateKey && !row?.matchStale && row?.applyStatus !== 'applied'
+  );
+}
+
 export default function ImportView({
   apiCall,
   onToast,
@@ -82,6 +98,25 @@ export default function ImportView({
       setStagedRowReviewOpen(false);
     },
     [activeStagedRowId]
+  );
+
+  const loadStagedRows = useCallback(
+    async (batchId, options = {}) => {
+      if (!batchId) return;
+      try {
+        const response = await apiCall('get', stagedBatchPath(batchId, options));
+        const batch = response?.batch || null;
+        if (!batch) return;
+        setActiveStagedBatch((latest) => (latest?.id === batch.id ? batch : latest));
+        setMappingDraft(batch.mapping || {});
+        setStagedRowDraft((draft) => (draft ? batch.rows?.find((row) => row.id === draft.id) || draft : null));
+      } catch (error) {
+        const message = error?.response?.data?.error || 'Could not load staged rows';
+        setResult(message);
+        onToast(message, 'error');
+      }
+    },
+    [apiCall, onToast]
   );
 
   const downloadAudit = () => {
@@ -260,16 +295,38 @@ export default function ImportView({
 
   const replaceStagedRow = (row) => {
     setActiveStagedBatch((batch) => {
+      const previous = (batch?.rows || []).find((entry) => entry.id === row.id);
       const rows = (batch?.rows || []).map((entry) => (entry.id === row.id ? row : entry));
+      const includedDelta = Number(Boolean(row.included)) - Number(Boolean(previous?.included));
+      const readyDelta = Number(stagedRowIsReady(row)) - Number(stagedRowIsReady(previous));
       return {
         ...batch,
         rows,
-        includedRowCount: rows.filter((entry) => entry.included).length,
+        includedRowCount: Math.max(0, Number(batch?.includedRowCount || 0) + includedDelta),
+        readyRowCount: Math.max(0, Number(batch?.readyRowCount || 0) + readyDelta),
         unresolvedRowCount: rows.filter((entry) => entry.included && !entry.selectedCandidateKey).length,
         staleRowCount: rows.filter((entry) => entry.matchStale).length
       };
     });
     setStagedRowDraft(row);
+  };
+
+  const openStagedRow = async (row) => {
+    if (!activeStagedBatch?.id || !row?.id) return;
+    setActiveStagedRowId(row.id);
+    setStagedRowDraft(row);
+    setStagedRowReviewOpen(true);
+    setBusy(`staged-row-load:${row.id}`);
+    try {
+      const response = await apiCall('get', `/media/import-staging/${activeStagedBatch.id}/rows/${row.id}`);
+      if (response?.row) replaceStagedRow(response.row);
+    } catch (error) {
+      const message = error?.response?.data?.error || 'Could not load current library matches';
+      setResult(message);
+      onToast(message, 'error');
+    } finally {
+      setBusy('');
+    }
   };
 
   const saveStagedRow = async (row, changes = {}) => {
@@ -353,7 +410,7 @@ export default function ImportView({
         expectedMappingRevision: activeStagedBatch.mappingRevision,
         rows: rows.map((row) => ({ id: row.id, expectedRowRevision: row.rowRevision }))
       });
-      const refreshed = await apiCall('get', `/media/import-staging/${activeStagedBatch.id}`);
+      const refreshed = await apiCall('get', stagedBatchPath(activeStagedBatch.id, activeStagedBatch.rowPage || {}));
       adoptStagedBatch(refreshed?.batch || null);
       setStagedBatches((current) =>
         current.map((batch) => (batch.id === activeStagedBatch.id ? { ...batch, ...refreshed.batch, rows: undefined } : batch))
@@ -1168,16 +1225,13 @@ export default function ImportView({
                 setMappingDraft={setMappingDraft}
                 setRowDraft={setStagedRowDraft}
                 onCloseRow={() => setStagedRowReviewOpen(false)}
-                onOpenRow={(row) => {
-                  setActiveStagedRowId(row.id);
-                  setStagedRowDraft(row);
-                  setStagedRowReviewOpen(true);
-                }}
+                onOpenRow={openStagedRow}
                 onSaveMapping={saveStagingMapping}
                 onRefreshMatches={refreshStagedMatches}
                 onSaveRow={saveStagedRow}
                 onApply={applyStagedRows}
                 onCancel={cancelStagedImport}
+                onLoadRows={loadStagedRows}
               />
             ) : null}
 
@@ -1196,7 +1250,7 @@ export default function ImportView({
                     type="button"
                     className="grid w-full gap-1 py-3 text-left sm:grid-cols-[1fr_auto_auto] sm:items-center sm:gap-4"
                     onClick={async () => {
-                      const response = await apiCall('get', `/media/import-staging/${batch.id}`);
+                      const response = await apiCall('get', stagedBatchPath(batch.id));
                       adoptStagedBatch(response?.batch || null);
                     }}
                   >

@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { CheckboxControl, DetailDrawerShell } from './app/AppPrimitives';
+import { useEffect, useMemo, useState } from 'react';
+import { CheckboxControl, DetailDrawerShell, MEDIA_TYPES, mediaTypeLabel } from './app/AppPrimitives';
 
 const PAGE_SIZE = 25;
 const PROPOSED_FIELDS = [
@@ -52,17 +52,22 @@ function rowReviewLabel(row) {
   return row.errors?.[0]?.message || row.warnings?.[0]?.message || row.match?.suggestedOutcome || 'Needs review';
 }
 
-function rowMatchesFilter(row, filter) {
-  if (filter === 'attention') return row.status !== 'valid' || row.matchStale;
-  if (filter === 'ready') return rowIsReady(row);
-  if (filter === 'included') return row.included && row.applyStatus !== 'applied';
-  if (filter === 'failed') return row.applyStatus === 'failed';
-  if (filter === 'applied') return row.applyStatus === 'applied';
-  return true;
+function fieldLabel(value) {
+  return String(value || '')
+    .replaceAll('_', ' ')
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
+function displaySourceValue(value) {
+  if (value === null || value === undefined || value === '') return 'Not supplied';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
 }
 
 function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
   if (!row || batch.status !== 'ready' || row.applyStatus === 'applied') return null;
+  const matchLoading = busy === `staged-row-load:${row.id}`;
+  const matchReady = Boolean(row.match?.evaluatedAt);
 
   return (
     <DetailDrawerShell onClose={onClose} panelClassName="max-w-2xl" testId="staged-row-review-drawer">
@@ -97,17 +102,38 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
               {PROPOSED_FIELDS.map(([field, label]) => (
                 <label key={field} className="text-xs text-dim">
                   <span className="mb-1 block text-ghost">{label}</span>
-                  <input
-                    className="input w-full"
-                    aria-label={`Proposed ${label}`}
-                    value={row.proposed?.[field] ?? ''}
-                    onChange={(event) =>
-                      onChange((current) => ({
-                        ...current,
-                        proposed: { ...current.proposed, [field]: event.target.value }
-                      }))
-                    }
-                  />
+                  {field === 'media_type' ? (
+                    <select
+                      className="input w-full"
+                      aria-label={`Proposed ${label}`}
+                      value={row.proposed?.[field] ?? ''}
+                      onChange={(event) =>
+                        onChange((current) => ({
+                          ...current,
+                          proposed: { ...current.proposed, [field]: event.target.value }
+                        }))
+                      }
+                    >
+                      <option value="">Choose a media type</option>
+                      {MEDIA_TYPES.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      className="input w-full"
+                      aria-label={`Proposed ${label}`}
+                      value={row.proposed?.[field] ?? ''}
+                      onChange={(event) =>
+                        onChange((current) => ({
+                          ...current,
+                          proposed: { ...current.proposed, [field]: event.target.value }
+                        }))
+                      }
+                    />
+                  )}
                 </label>
               ))}
               {IDENTIFIER_FIELDS.map((field) => (
@@ -132,9 +158,48 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
             </div>
           </section>
 
-          <fieldset disabled={row.matchStale} className="border-t border-edge/70 pt-5">
+          <section aria-labelledby="source-normalization-heading" className="border-t border-edge/70 pt-5">
+            <h5 id="source-normalization-heading" className="text-sm font-semibold text-ink">
+              Source and normalization
+            </h5>
+            <p className="mt-1 text-xs text-ghost">
+              Source values remain staged for review. Normalized values are what CollectZ will use if this row is applied.
+            </p>
+            <div className="mt-3 divide-y divide-edge/60 rounded-lg border border-edge bg-raised/20">
+              {(row.normalization?.fields || []).map((entry) => (
+                <div key={entry.field} className="grid gap-1 px-3 py-2.5 text-xs sm:grid-cols-[8rem_1fr]">
+                  <span className="font-medium text-dim">{fieldLabel(entry.field)}</span>
+                  <div className="min-w-0">
+                    <p className="break-words text-ink">
+                      {entry.sourceField ? `${entry.sourceField}: ${displaySourceValue(entry.sourceValue)}` : entry.method}
+                      {' → '}
+                      {displaySourceValue(entry.normalizedValue)}
+                    </p>
+                    <p className="mt-0.5 text-ghost">{entry.method}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <details className="mt-3 rounded-lg border border-edge px-3 py-2.5 text-xs">
+              <summary className="cursor-pointer font-medium text-dim">All source fields ({Object.keys(row.source || {}).length})</summary>
+              <dl className="mt-3 grid gap-x-4 gap-y-2 sm:grid-cols-[10rem_1fr]">
+                {Object.entries(row.source || {}).map(([name, value]) => (
+                  <div key={name} className="contents">
+                    <dt className="break-words text-ghost">{name}</dt>
+                    <dd className="break-words text-ink">{displaySourceValue(value)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+          </section>
+
+          <fieldset disabled={row.matchStale || matchLoading || !matchReady} className="border-t border-edge/70 pt-5">
             <legend className="text-sm font-semibold text-ink">Planned target</legend>
             {row.matchStale ? <p className="mt-1 text-xs text-warn">Refresh matching before choosing a target.</p> : null}
+            {matchLoading ? <p className="mt-1 text-xs text-ghost">Loading current library matches…</p> : null}
+            {!matchLoading && !matchReady ? (
+              <p className="mt-1 text-xs text-warn">Current library matches could not be loaded. Close and reopen this row to retry.</p>
+            ) : null}
             <label className="mt-3 flex min-h-10 items-center gap-2 rounded-lg border border-edge px-3 text-sm text-dim">
               <input
                 type="radio"
@@ -227,7 +292,8 @@ export default function StagedImportReviewWorkspace({
   onRefreshMatches,
   onSaveRow,
   onApply,
-  onCancel
+  onCancel,
+  onLoadRows
 }) {
   const [mappingOpen, setMappingOpen] = useState(false);
   const [filter, setFilter] = useState('all');
@@ -238,29 +304,24 @@ export default function StagedImportReviewWorkspace({
   const failedCount = rows.filter((row) => row.applyStatus === 'failed').length;
   const appliedCount = Number(batch.appliedRowCount || rows.filter((row) => row.applyStatus === 'applied').length);
 
-  const filteredRows = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    return rows.filter((row) => {
-      if (!rowMatchesFilter(row, filter)) return false;
-      if (!normalizedQuery) return true;
-      const values = [
-        row.rowNumber,
-        row.proposed?.title,
-        row.proposed?.media_type,
-        row.proposed?.year,
-        ...Object.values(row.proposed?.identifiers || {})
-      ];
-      return values.some((value) =>
-        String(value || '')
-          .toLowerCase()
-          .includes(normalizedQuery)
-      );
-    });
-  }, [filter, query, rows]);
+  const pageCount = Math.max(1, Number(batch.rowPage?.pageCount || 1));
+  const safePage = Math.min(Number(batch.rowPage?.page || page), pageCount);
+  const filteredRowCount = Number(batch.rowPage?.totalRows ?? rows.length);
+  const visibleRows = rows;
+  const mappedSourceFields = new Set(
+    Object.values(batch.mapping || {}).filter((value) => value && !String(value).startsWith('$inferred:'))
+  );
+  const preservedSourceFieldCount = (batch.headers || []).filter((header) => !mappedSourceFields.has(header)).length;
 
-  const pageCount = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
-  const safePage = Math.min(page, pageCount);
-  const visibleRows = filteredRows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  useEffect(() => {
+    const timeout = setTimeout(
+      () => {
+        onLoadRows?.(batch.id, { page, pageSize: PAGE_SIZE, filter, query: query.trim() });
+      },
+      query.trim() ? 250 : 0
+    );
+    return () => clearTimeout(timeout);
+  }, [batch.id, filter, onLoadRows, page, query]);
 
   return (
     <>
@@ -304,7 +365,11 @@ export default function StagedImportReviewWorkspace({
           <Metric label="Valid" value={batch.validRowCount} tone="text-ok" />
           <Metric label="Need attention" value={batch.invalidRowCount} tone={batch.invalidRowCount ? 'text-warn' : 'text-ink'} />
           <Metric label="Included" value={batch.includedRowCount || 0} />
-          <Metric label="Ready to apply" value={readyCount} tone={readyCount ? 'text-accent' : 'text-ink'} />
+          <Metric
+            label="Ready in batch"
+            value={batch.readyRowCount ?? readyCount}
+            tone={(batch.readyRowCount ?? readyCount) ? 'text-accent' : 'text-ink'}
+          />
           <Metric label="Applied" value={appliedCount} />
         </div>
 
@@ -328,7 +393,11 @@ export default function StagedImportReviewWorkspace({
                   ? 'Mapping is locked because this batch already has applied rows.'
                   : 'Changing a mapping rebuilds every proposal from its preserved source row.'}
               </p>
-              {!mappingOpen ? <span className="text-xs text-dim">Revision {batch.mappingRevision}</span> : null}
+              {!mappingOpen ? (
+                <span className="text-xs text-dim">
+                  {mappedSourceFields.size} mapped · {preservedSourceFieldCount} preserved source-only · revision {batch.mappingRevision}
+                </span>
+              ) : null}
             </div>
             {mappingOpen ? (
               <div className="mt-4 border-t border-edge/70 pt-4">
@@ -374,7 +443,7 @@ export default function StagedImportReviewWorkspace({
         ) : null}
 
         <Panel title="Rows" className="overflow-hidden">
-          {rows.length ? (
+          {batch.rowCount || rows.length ? (
             <div className="space-y-3">
               <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex min-w-0 gap-1 overflow-x-auto" role="group" aria-label="Filter staged rows">
@@ -455,7 +524,9 @@ export default function StagedImportReviewWorkspace({
                               {row.proposed?.title || 'Missing title'}
                             </button>
                           </td>
-                          <td className="py-2 pr-3 text-dim">{row.proposed?.media_type || 'Unknown'}</td>
+                          <td className="py-2 pr-3 text-dim">
+                            {row.proposed?.media_type ? mediaTypeLabel(row.proposed.media_type) : 'Unknown'}
+                          </td>
                           <td className="py-2 pr-3 tabular-nums text-dim">{row.proposed?.year || '—'}</td>
                           <td className="py-2 pr-3 text-dim">{identifiers.join(', ') || 'None found'}</td>
                           <td className={`py-2 pr-3 ${row.applyStatus === 'failed' ? 'text-warn' : 'text-dim'}`}>
@@ -484,7 +555,8 @@ export default function StagedImportReviewWorkspace({
                         <button type="button" className="min-w-0 text-left" onClick={() => onOpenRow(row)}>
                           <span className="block truncate text-sm font-medium text-ink">{row.proposed?.title || 'Missing title'}</span>
                           <span className="mt-1 block text-xs text-ghost">
-                            Row {row.rowNumber} · {row.proposed?.media_type || 'Unknown'} · {row.proposed?.year || 'No year'}
+                            Row {row.rowNumber} · {row.proposed?.media_type ? mediaTypeLabel(row.proposed.media_type) : 'Unknown'} ·{' '}
+                            {row.proposed?.year || 'No year'}
                           </span>
                         </button>
                         <CheckboxControl
@@ -509,15 +581,15 @@ export default function StagedImportReviewWorkspace({
               {visibleRows.length === 0 ? <p className="py-6 text-center text-sm text-ghost">No rows match this view.</p> : null}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-edge/70 pt-3 text-xs text-ghost">
                 <span className="tabular-nums">
-                  {filteredRows.length ? (safePage - 1) * PAGE_SIZE + 1 : 0}–{Math.min(safePage * PAGE_SIZE, filteredRows.length)} of{' '}
-                  {filteredRows.length}
+                  {filteredRowCount ? (safePage - 1) * PAGE_SIZE + 1 : 0}–{Math.min(safePage * PAGE_SIZE, filteredRowCount)} of{' '}
+                  {filteredRowCount}
                 </span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     className="btn-secondary btn-sm"
                     disabled={safePage === 1}
-                    onClick={() => setPage((value) => Math.max(1, value - 1))}
+                    onClick={() => setPage(Math.max(1, safePage - 1))}
                   >
                     Previous
                   </button>
@@ -528,7 +600,7 @@ export default function StagedImportReviewWorkspace({
                     type="button"
                     className="btn-secondary btn-sm"
                     disabled={safePage === pageCount}
-                    onClick={() => setPage((value) => value + 1)}
+                    onClick={() => setPage(Math.min(pageCount, safePage + 1))}
                   >
                     Next
                   </button>
@@ -572,6 +644,11 @@ export default function StagedImportReviewWorkspace({
 
         {readyCount === 0 && batch.status === 'ready' ? (
           <p className="text-xs text-ghost">Open a valid row, choose its planned target, and include it to make it ready for Apply.</p>
+        ) : null}
+        {(batch.readyRowCount || 0) > readyCount ? (
+          <p className="text-xs text-ghost">
+            Apply processes ready rows on the current page. Other reviewed rows remain available on their pages.
+          </p>
         ) : null}
       </section>
 

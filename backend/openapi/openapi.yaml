@@ -10049,6 +10049,7 @@
           "Media"
         ],
         "summary": "Read a staged file-import preview in the active library",
+        "description": "Returns one server-side page of normalized rows with preserved source and derivation evidence. Filtering and search remain exact-library scoped.",
         "security": [
           {
             "cookieSession": []
@@ -10066,6 +10067,33 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "description": "One-based staged-row page.",
+            "schema": { "type": "integer", "minimum": 1, "default": 1 }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "description": "Rows returned per page.",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 25 }
+          },
+          {
+            "in": "query",
+            "name": "filter",
+            "schema": {
+              "type": "string",
+              "enum": ["all", "attention", "ready", "included", "failed", "applied"],
+              "default": "all"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "description": "Bounded search across normalized and preserved source row values.",
+            "schema": { "type": "string", "maxLength": 200 }
           }
         ],
         "responses": {
@@ -10144,6 +10172,20 @@
       }
     },
     "/api/media/import-staging/{id}/rows/{rowId}": {
+      "get": {
+        "tags": ["Media"],
+        "summary": "Load one staged row with current advisory match candidates",
+        "description": "Lazily evaluates exact-library Work, Edition, and Owned Copy candidates when row review opens. This read does not authorize or perform Apply.",
+        "security": [{ "cookieSession": [] }, { "bearerAuth": [] }],
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "in": "path", "name": "rowId", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Staged row and current match candidates", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } },
+          "404": { "description": "Staged row not found in scope", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      },
       "patch": {
         "tags": ["Media"],
         "summary": "Edit and review one staged import row",
@@ -10177,7 +10219,7 @@
       "patch": {
         "tags": ["Media"],
         "summary": "Revise a staged import column mapping",
-        "description": "Rebuilds proposals and match evidence from retained source rows, increments mapping and row revisions, and performs no canonical mutation.",
+        "description": "Rebuilds proposals from retained source rows, invalidates prior selections and match snapshots, increments mapping and row revisions, and performs no canonical mutation.",
         "security": [{ "cookieSession": [], "csrfHeader": [] }, { "bearerAuth": [] }],
         "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "string", "format": "uuid" } }],
         "requestBody": {

@@ -4,13 +4,84 @@ const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
 const { test, expect } = require('@playwright/test');
-const { createFreshUserCredentials, createAuthenticatedRequestContext, patchWithCsrf, postWithCsrf } = require('../helpers/auth');
+const {
+  createFreshUserCredentials,
+  createAuthenticatedRequestContext,
+  patchWithCsrf,
+  postWithCsrf,
+  requestWithCsrf
+} = require('../helpers/auth');
 const { deleteMediaByExactTitle, findExactMediaByTitle } = require('../helpers/media');
 const { signInThroughUi } = require('../helpers/session');
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe('csv import browser regressions', () => {
+  test('Delicious staging normalizes source types and pages beyond 500 rows', async ({ page }) => {
+    const credentials = await createFreshUserCredentials();
+    const requestContext = await createAuthenticatedRequestContext(credentials);
+    const suffix = Date.now();
+    const filename = `playwright-delicious-${suffix}.csv`;
+    const typeCycle = ['Movie', 'VideoGame', 'Music', 'Book'];
+    const rows = Array.from({ length: 525 }, (_, index) => {
+      const type = typeCycle[index % typeCycle.length];
+      return `"Delicious ${type} ${index}",${type},${String(100000000000 + index)},Nintendo NES,4`;
+    });
+    const csvBody = ['title,item type,EAN,platform,rating', ...rows].join('\n');
+    let batchId = null;
+
+    try {
+      const csrfResponse = await requestContext.get('/api/auth/csrf-token');
+      const csrfToken = (await csrfResponse.json()).csrfToken;
+      const stageResponse = await requestContext.post('/api/media/import-staging', {
+        headers: { 'x-csrf-token': csrfToken },
+        multipart: {
+          preset: 'delicious',
+          file: { name: filename, mimeType: 'text/csv', buffer: Buffer.from(csvBody) }
+        }
+      });
+      expect(stageResponse.status()).toBe(201);
+      const staged = (await stageResponse.json()).batch;
+      batchId = staged.id;
+      expect(staged.validRowCount).toBe(525);
+      expect(staged.invalidRowCount).toBe(0);
+      expect(staged.rows).toHaveLength(25);
+      expect(staged.rowPage).toMatchObject({ page: 1, pageSize: 25, pageCount: 21, totalRows: 525 });
+      expect(staged.rows.slice(0, 4).map((row) => row.proposed.media_type)).toEqual(['movie', 'game', 'audio', 'book']);
+
+      const lastPageResponse = await requestContext.get(`/api/media/import-staging/${batchId}?page=21&pageSize=25`);
+      expect(lastPageResponse.status()).toBe(200);
+      const lastPage = (await lastPageResponse.json()).batch;
+      expect(lastPage.rows).toHaveLength(25);
+      expect(lastPage.rows[0].rowNumber).toBe(502);
+      expect(lastPage.rows[24].rowNumber).toBe(526);
+
+      await signInThroughUi(page, credentials);
+      await page.goto('/library/import/files');
+      await page.getByRole('button', { name: new RegExp(filename) }).click();
+      await page.getByRole('button', { name: 'Delicious Movie 0', exact: true }).click();
+      const drawer = page.getByTestId('staged-row-review-drawer');
+      await expect(drawer).toContainText('item type: Movie → movie');
+      await expect(drawer.getByText('All source fields (5)')).toBeVisible();
+      await page.getByRole('button', { name: 'Close row review' }).click();
+
+      const searchResponse = page.waitForResponse(
+        (response) => response.url().includes(`/api/media/import-staging/${batchId}`) && response.url().includes('q=Delicious+Movie+524')
+      );
+      await page.getByPlaceholder('Search rows').fill('Delicious Movie 524');
+      expect((await searchResponse).status()).toBe(200);
+      await expect(page.getByRole('button', { name: 'Delicious Movie 524', exact: true })).toBeVisible();
+      await expect(page.getByText('1–1 of 1')).toBeVisible();
+
+      await page.getByPlaceholder('Search rows').fill('no staged row has this title');
+      await expect(page.getByText('No rows match this view.')).toBeVisible();
+      await expect(page.getByPlaceholder('Search rows')).toBeVisible();
+    } finally {
+      if (batchId) await requestWithCsrf(requestContext, 'DELETE', `/api/media/import-staging/${batchId}`, undefined).catch(() => {});
+      await requestContext.dispose();
+    }
+  });
+
   test('end user can edit, match, and idempotently Apply a staged CSV row', async ({ page }) => {
     const credentials = await createFreshUserCredentials();
     const requestContext = await createAuthenticatedRequestContext(credentials);

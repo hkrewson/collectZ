@@ -922,6 +922,24 @@ results.push(run('import staging infers Calibre book and comic rows', () => {
   assert.strictEqual(prepared.mapping.media_type, '$inferred:calibre');
 }));
 
+results.push(run('Delicious staging reuses canonical media type mappings', () => {
+  const prepared = prepareStaging(Buffer.from([
+    'title,item type,EAN',
+    'Movie row,Movie,0043396507234',
+    'Plural movie row,Movies,0043396507235',
+    'Game row,VideoGame,',
+    'Music row,Music,',
+    'Book row,Book,9780000000001'
+  ].join('\n')), 'delicious');
+  assert.deepStrictEqual(
+    prepared.rows.map((row) => row.normalizedData.media_type),
+    ['movie', 'movie', 'game', 'audio', 'book']
+  );
+  assert.strictEqual(prepared.validCount, 5);
+  assert.strictEqual(prepared.invalidCount, 0);
+  assert.ok(prepared.rows.every((row) => row.errors.every((error) => error.code !== 'media_type_invalid')));
+}));
+
 results.push(run('barcode.normalizeBarcodeMatches parses book-shaped titles into structured metadata', () => {
   const matches = normalizeBarcodeMatches({
     items: [
