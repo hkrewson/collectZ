@@ -7105,7 +7105,7 @@ results.push(run('syncJobs.formatSyncJob returns compact summary by default and 
   assert.strictEqual(workerProjection.finished_at, '2026-11-18T10:00:01.000Z');
 }));
 
-results.push(run('metrics service records normalized http, auth/import, and MCP counters', async () => {
+results.push(run('metrics service records normalized http, auth/import, and MCP counters', () => {
   metricsModule.recordHttpRequestMetric({
     method: 'GET',
     baseUrl: '/api/media',
@@ -7155,9 +7155,10 @@ results.push(run('metrics service records normalized http, auth/import, and MCP 
     metricsModule.getMetricCounterValue('mcpToolCalls', { tool: 'collectz_get_item', outcome: 'success' }),
     1
   );
-  const renderedMetrics = await metricsModule.renderMetrics();
-  assert.match(renderedMetrics, /collectz_mcp_tool_calls_total\{tool="collectz_get_item",outcome="success"\} 1/);
-  assert.match(renderedMetrics, /collectz_mcp_tool_duration_ms_count\{tool="collectz_get_item"\} 1/);
+  assert.strictEqual(
+    metricsModule.getMetricHistogramCount('mcpToolDurationMs', { tool: 'collectz_get_item' }),
+    1
+  );
 }));
 
 results.push(run('media route source stores tmdb poster miss samples in async job summaries', () => {

@@ -290,6 +290,12 @@ const getMetricCounterValue = (metricName, labels) => {
   return bucket.get(buildLabelKey(labels)) || 0;
 };
 
+const getMetricHistogramCount = (metricName, labels) => {
+  const histogram = histograms[metricName];
+  if (!(histogram instanceof Map)) return 0;
+  return Number(histogram.get(buildLabelKey(labels))?.count || 0);
+};
+
 module.exports = {
   recordHttpRequestMetric,
   recordAuthEvent,
@@ -299,5 +305,6 @@ module.exports = {
   recordProviderIdentityCompatibilityEvent,
   recordMcpToolCall,
   renderMetrics,
-  getMetricCounterValue
+  getMetricCounterValue,
+  getMetricHistogramCount
 };
