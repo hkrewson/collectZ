@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckboxControl, DetailDrawerShell, MEDIA_TYPES, SectionTabPanel, SectionTabs, mediaTypeLabel } from './app/AppPrimitives';
+import { getOwnedFormatOptions, normalizeOwnedFormatValue, normalizeOwnedFormats, sortOwnedFormats } from './app/mediaFormats';
 
 const PAGE_SIZE = 25;
 const PROPOSED_FIELD_GROUPS = [
   {
+    id: 'record',
     label: 'Record',
     fields: [
       ['title', 'Title'],
@@ -13,11 +15,11 @@ const PROPOSED_FIELD_GROUPS = [
       ['year', 'Year'],
       ['format', 'Format'],
       ['owned_formats', 'Owned formats'],
-      ['creator', 'Creator'],
-      ['edition', 'Edition']
+      ['creator', 'Creator']
     ]
   },
   {
+    id: 'metadata',
     label: 'Metadata',
     fields: [
       ['genre', 'Genre'],
@@ -30,8 +32,10 @@ const PROPOSED_FIELD_GROUPS = [
     ]
   },
   {
-    label: 'Edition details',
+    id: 'edition',
+    label: 'Edition',
     fields: [
+      ['edition', 'Edition'],
       ['publisher', 'Publisher'],
       ['series', 'Series'],
       ['series_index', 'Series index'],
@@ -41,20 +45,16 @@ const PROPOSED_FIELD_GROUPS = [
       ['artist', 'Artist'],
       ['platform', 'Platform'],
       ['developer', 'Developer'],
-      ['region', 'Region'],
-      ['location', 'Location']
+      ['region', 'Region']
     ]
   },
   {
-    label: 'Source and ownership',
+    id: 'identifiers',
+    label: 'Identifiers',
     fields: [
-      ['signed_by', 'Signed by'],
-      ['signed_role', 'Signed role'],
-      ['signed_on', 'Signed on'],
-      ['signed_at', 'Signed at'],
-      ['external_url', 'External URL'],
-      ['image_url', 'Image URL'],
-      ['notes', 'Notes']
+      ['isbn', 'ISBN'],
+      ['upc', 'UPC'],
+      ['asin', 'ASIN']
     ]
   }
 ];
@@ -86,6 +86,7 @@ const ROW_REVIEW_TABS = [
   { id: 'source', label: 'Source' },
   { id: 'all-fields', label: 'All Fields' }
 ];
+const PROPOSED_SECTION_TABS = PROPOSED_FIELD_GROUPS.map(({ id, label }) => ({ id, label }));
 
 function formatEvidenceTime(value) {
   if (!value) return 'Not available';
@@ -147,17 +148,131 @@ function proposedFieldValue(proposed, field) {
 }
 
 function updateProposedField(current, field, value) {
+  const proposed = current.proposed || {};
+  const mediaType = proposed.media_type || 'movie';
+  if (field === 'media_type') {
+    const ownedFormats = sortOwnedFormats(value, normalizeOwnedFormats(value, proposed.owned_formats, proposed.format));
+    const format = normalizeOwnedFormatValue(value, proposed.format) || ownedFormats[0] || '';
+    return { ...current, proposed: { ...proposed, media_type: value, format, owned_formats: ownedFormats } };
+  }
+  if (field === 'format') {
+    const normalizedFormat = normalizeOwnedFormatValue(mediaType, value) || '';
+    const ownedFormats = normalizedFormat
+      ? sortOwnedFormats(mediaType, [...normalizeOwnedFormats(mediaType, proposed.owned_formats), normalizedFormat])
+      : sortOwnedFormats(mediaType, proposed.owned_formats);
+    return { ...current, proposed: { ...proposed, format: normalizedFormat, owned_formats: ownedFormats } };
+  }
+  if (field === 'owned_formats') {
+    const ownedFormats = sortOwnedFormats(mediaType, value);
+    const currentFormat = normalizeOwnedFormatValue(mediaType, proposed.format);
+    const format = currentFormat && ownedFormats.includes(currentFormat) ? currentFormat : ownedFormats[0] || '';
+    return { ...current, proposed: { ...proposed, format, owned_formats: ownedFormats } };
+  }
   if (IDENTIFIER_FIELDS.includes(field)) {
-    return { ...current, proposed: { ...current.proposed, identifiers: { ...current.proposed?.identifiers, [field]: value } } };
+    return { ...current, proposed: { ...proposed, identifiers: { ...proposed.identifiers, [field]: value } } };
   }
   if (DETAIL_FIELDS.has(field)) {
-    return { ...current, proposed: { ...current.proposed, details: { ...current.proposed?.details, [field]: value } } };
+    return { ...current, proposed: { ...proposed, details: { ...proposed.details, [field]: value } } };
   }
-  return { ...current, proposed: { ...current.proposed, [field]: value } };
+  return { ...current, proposed: { ...proposed, [field]: value } };
+}
+
+function ProposedOwnedFormatPicker({ mediaType, value, onChange }) {
+  const options = getOwnedFormatOptions(mediaType);
+  const selected = new Set(sortOwnedFormats(mediaType, value));
+
+  return (
+    <div role="group" aria-label="Proposed Owned formats" className="flex flex-wrap gap-2 rounded-lg border border-edge bg-surface p-2">
+      {options.map((option) => {
+        const active = selected.has(option.value);
+        return (
+          <button
+            key={option.value}
+            type="button"
+            className={`inline-flex h-8 items-center rounded-md border px-2.5 text-xs font-medium transition-colors ${
+              active ? 'border-brand bg-brand/10 text-ink' : 'border-edge bg-panel text-dim hover:border-muted hover:text-ink'
+            }`}
+            aria-pressed={active}
+            onClick={() => {
+              const next = active ? [...selected].filter((entry) => entry !== option.value) : [...selected, option.value];
+              onChange(sortOwnedFormats(mediaType, next));
+            }}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ProposedField({ field, label, proposed, onChange }) {
+  const mediaType = proposed?.media_type || 'movie';
+  const isWide = ['overview', 'cast'].includes(field);
+  const value = proposedFieldValue(proposed, field);
+
+  if (field === 'owned_formats') {
+    return (
+      <div className="text-xs text-dim">
+        <span className="mb-1 block text-ghost">{label}</span>
+        <ProposedOwnedFormatPicker mediaType={mediaType} value={proposed?.owned_formats} onChange={(next) => onChange(field, next)} />
+      </div>
+    );
+  }
+
+  return (
+    <label className={`text-xs text-dim ${isWide ? 'sm:col-span-2' : ''}`}>
+      <span className="mb-1 block text-ghost">{label}</span>
+      {field === 'media_type' ? (
+        <select
+          className="input w-full"
+          aria-label={`Proposed ${label}`}
+          value={value}
+          onChange={(event) => onChange(field, event.target.value)}
+        >
+          <option value="">Choose a media type</option>
+          {MEDIA_TYPES.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      ) : field === 'format' ? (
+        <select
+          className="input w-full"
+          aria-label={`Proposed ${label}`}
+          value={normalizeOwnedFormatValue(mediaType, value) || ''}
+          onChange={(event) => onChange(field, event.target.value)}
+        >
+          <option value="">Choose a format</option>
+          {getOwnedFormatOptions(mediaType).map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      ) : isWide ? (
+        <textarea
+          className="input min-h-20 w-full py-2"
+          aria-label={`Proposed ${label}`}
+          value={value}
+          onChange={(event) => onChange(field, event.target.value)}
+        />
+      ) : (
+        <input
+          className="input w-full"
+          aria-label={`Proposed ${label}`}
+          value={value}
+          onChange={(event) => onChange(field, event.target.value)}
+        />
+      )}
+    </label>
+  );
 }
 
 function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
   const [activeReviewTab, setActiveReviewTab] = useState('proposed');
+  const [activeProposedSection, setActiveProposedSection] = useState('record');
   const [targetMode, setTargetMode] = useState(() =>
     row?.selectedCandidateKey === 'create:new' ? 'new' : row?.selectedCandidateKey ? 'existing' : null
   );
@@ -182,7 +297,7 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
       <div className="flex min-h-0 flex-1 flex-col">
         <header className="flex items-start justify-between gap-3 border-b border-edge px-4 py-4 sm:px-5">
           <div className="min-w-0">
-            <p className="text-xs font-medium uppercase tracking-wide text-ghost">Row {row.rowNumber}</p>
+            <p className="text-xs font-medium text-ghost">Row {row.rowNumber}</p>
             <h4 className="mt-1 truncate text-lg font-semibold text-ink">Review proposed record</h4>
           </div>
           <button type="button" className="btn-ghost h-10 w-10 px-0 text-xl" aria-label="Close row review" onClick={onClose}>
@@ -212,75 +327,36 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
             />
 
             <SectionTabPanel activeId={activeReviewTab} tabKey="proposed" idBase={reviewTabsId} className="pt-4">
-              <div className="space-y-5">
-                {PROPOSED_FIELD_GROUPS.map((group) => (
-                  <section key={group.label} aria-labelledby={`${reviewTabsId}-${group.label.replaceAll(' ', '-').toLowerCase()}`}>
-                    <h5
-                      id={`${reviewTabsId}-${group.label.replaceAll(' ', '-').toLowerCase()}`}
-                      className="mb-2 text-xs font-semibold uppercase tracking-wide text-ghost"
-                    >
-                      {group.label}
-                    </h5>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      {group.fields.map(([field, label]) => (
-                        <label
-                          key={field}
-                          className={`text-xs text-dim ${['overview', 'notes', 'cast'].includes(field) ? 'sm:col-span-2' : ''}`}
-                        >
-                          <span className="mb-1 block text-ghost">{label}</span>
-                          {field === 'media_type' ? (
-                            <select
-                              className="input w-full"
-                              aria-label={`Proposed ${label}`}
-                              value={proposedFieldValue(row.proposed, field)}
-                              onChange={(event) => onChange((current) => updateProposedField(current, field, event.target.value))}
-                            >
-                              <option value="">Choose a media type</option>
-                              {MEDIA_TYPES.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                  {option.label}
-                                </option>
-                              ))}
-                            </select>
-                          ) : ['overview', 'notes', 'cast'].includes(field) ? (
-                            <textarea
-                              className="input min-h-20 w-full py-2"
-                              aria-label={`Proposed ${label}`}
-                              value={proposedFieldValue(row.proposed, field)}
-                              onChange={(event) => onChange((current) => updateProposedField(current, field, event.target.value))}
-                            />
-                          ) : (
-                            <input
-                              className="input w-full"
-                              aria-label={`Proposed ${label}`}
-                              value={proposedFieldValue(row.proposed, field)}
-                              onChange={(event) => onChange((current) => updateProposedField(current, field, event.target.value))}
-                            />
-                          )}
-                        </label>
-                      ))}
-                    </div>
-                  </section>
-                ))}
-                <section aria-labelledby={`${reviewTabsId}-identifiers`}>
-                  <h5 id={`${reviewTabsId}-identifiers`} className="mb-2 text-xs font-semibold uppercase tracking-wide text-ghost">
-                    Identifiers
-                  </h5>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    {IDENTIFIER_FIELDS.map((field) => (
-                      <label key={field} className="text-xs text-dim">
-                        <span className="mb-1 block uppercase text-ghost">{field}</span>
-                        <input
-                          className="input w-full"
-                          aria-label={`Proposed ${field.toUpperCase()}`}
-                          value={proposedFieldValue(row.proposed, field)}
-                          onChange={(event) => onChange((current) => updateProposedField(current, field, event.target.value))}
-                        />
-                      </label>
+              <SectionTabs
+                tabs={PROPOSED_SECTION_TABS}
+                activeId={activeProposedSection}
+                onChange={setActiveProposedSection}
+                ariaLabel="Proposed record sections"
+                idBase={`${reviewTabsId}-proposed`}
+                listClassName="gap-4"
+                buttonClassName="text-sm"
+              />
+              {PROPOSED_FIELD_GROUPS.map((group) => (
+                <SectionTabPanel
+                  key={group.id}
+                  activeId={activeProposedSection}
+                  tabKey={group.id}
+                  idBase={`${reviewTabsId}-proposed`}
+                  className="pt-4"
+                >
+                  <div className={`grid gap-3 sm:grid-cols-2 ${group.id === 'identifiers' ? 'sm:grid-cols-3' : ''}`}>
+                    {group.fields.map(([field, label]) => (
+                      <ProposedField
+                        key={field}
+                        field={field}
+                        label={label}
+                        proposed={row.proposed}
+                        onChange={(nextField, value) => onChange((current) => updateProposedField(current, nextField, value))}
+                      />
                     ))}
                   </div>
-                </section>
-              </div>
+                </SectionTabPanel>
+              ))}
             </SectionTabPanel>
 
             <SectionTabPanel activeId={activeReviewTab} tabKey="source" idBase={reviewTabsId} className="pt-4">

@@ -124,12 +124,16 @@ test.describe('csv import browser regressions', () => {
       await signInThroughUi(page, credentials);
       await page.goto('/library/import/files');
       await expect(page.getByRole('heading', { name: 'Import', exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Choose CollectZ CSV file', exact: true })).toBeVisible();
+      const chooseFileButton = page.getByRole('button', { name: 'Choose CollectZ CSV file', exact: true });
+      await expect(chooseFileButton).toBeEnabled();
 
       const importResponsePromise = page.waitForResponse(
         (response) => response.url().includes('/api/media/import-staging') && response.request().method() === 'POST'
       );
-      await page.getByLabel('CollectZ CSV file', { exact: true }).setInputFiles(csvPath);
+      const fileChooserPromise = page.waitForEvent('filechooser');
+      await chooseFileButton.click();
+      const fileChooser = await fileChooserPromise;
+      await fileChooser.setFiles(csvPath);
       const importResponse = await importResponsePromise;
       expect(importResponse.status()).toBe(201);
       const importPayload = await importResponse.json();
@@ -155,12 +159,44 @@ test.describe('csv import browser regressions', () => {
       await expect(page.getByRole('heading', { name: 'Review proposed record' })).toBeVisible();
       const reviewDrawer = page.getByTestId('staged-row-review-drawer');
       await expect(reviewDrawer).toBeVisible();
+      const recordTab = reviewDrawer.getByRole('tab', { name: 'Record', exact: true });
+      const metadataTab = reviewDrawer.getByRole('tab', { name: 'Metadata', exact: true });
+      const editionTab = reviewDrawer.getByRole('tab', { name: 'Edition', exact: true });
+      const identifiersTab = reviewDrawer.getByRole('tab', { name: 'Identifiers', exact: true });
+      await expect(recordTab).toHaveAttribute('aria-selected', 'true');
       await expect(reviewDrawer.getByLabel('Proposed Release date')).toHaveValue('2024-03-15');
+      const mediaTypeSelect = reviewDrawer.getByLabel('Proposed Media type');
+      const formatSelect = reviewDrawer.getByLabel('Proposed Format');
+      await expect(mediaTypeSelect).toHaveValue('movie');
+      await expect(formatSelect).toHaveValue('bluray');
+      await expect(reviewDrawer.getByRole('button', { name: 'DVD', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await expect(reviewDrawer.getByRole('button', { name: 'Blu-ray', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await expect(reviewDrawer.getByRole('button', { name: 'Digital', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await formatSelect.selectOption('dvd');
+      await mediaTypeSelect.selectOption('book');
+      await expect(formatSelect).toHaveValue('digital');
+      await expect(reviewDrawer.getByRole('button', { name: 'Digital', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await expect(reviewDrawer.getByRole('button', { name: 'Paperback', exact: true })).toBeVisible();
+      await expect(reviewDrawer.getByRole('button', { name: 'DVD', exact: true })).toHaveCount(0);
+      await mediaTypeSelect.selectOption('movie');
+      await formatSelect.selectOption('bluray');
+      await reviewDrawer.getByRole('button', { name: 'DVD', exact: true }).click();
+      await expect(reviewDrawer.getByRole('button', { name: 'Digital', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await recordTab.press('ArrowRight');
+      await expect(metadataTab).toHaveAttribute('aria-selected', 'true');
       await expect(reviewDrawer.getByLabel('Proposed Director')).toHaveValue('Reviewed Director');
       await expect(reviewDrawer.getByLabel('Proposed Your rating')).toHaveValue('9');
+      await metadataTab.press('ArrowRight');
+      await expect(editionTab).toHaveAttribute('aria-selected', 'true');
       await expect(reviewDrawer.getByLabel('Proposed Region')).toHaveValue('US');
-      await expect(reviewDrawer.getByLabel('Proposed Location')).toHaveValue('Shelf A');
-      await expect(reviewDrawer.getByLabel('Proposed Signed by')).toHaveValue('Signer Name');
+      await editionTab.press('End');
+      await expect(identifiersTab).toHaveAttribute('aria-selected', 'true');
+      await expect(reviewDrawer).not.toContainText('Source and ownership');
+      await identifiersTab.press('Home');
+      await expect(recordTab).toHaveAttribute('aria-selected', 'true');
+      const evidenceDir = path.resolve(__dirname, '..', '..', '..', 'artifacts', 'ui-evidence', 'file-import-review-v3.33.8');
+      await fs.mkdir(evidenceDir, { recursive: true });
+      await page.screenshot({ path: path.join(evidenceDir, 'proposal-record-desktop-1440x900.png') });
       await page.getByLabel('Include row 2', { exact: true }).click();
       await expect(page.getByLabel('Include row 2', { exact: true })).toBeChecked();
       await page.getByRole('radio', { name: /New record/ }).check();
@@ -176,8 +212,6 @@ test.describe('csv import browser regressions', () => {
       expect((await rowSaveResponse).status()).toBe(200);
       await expect(page.getByRole('button', { name: notesTitle, exact: true })).toBeVisible();
 
-      const evidenceDir = path.resolve(__dirname, '..', '..', '..', 'artifacts', 'ui-evidence', 'file-import-review-v3.33.3');
-      await fs.mkdir(evidenceDir, { recursive: true });
       await previewHeading.scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(evidenceDir, 'staged-preview-desktop-1440x900.png') });
       await page.setViewportSize({ width: 390, height: 844 });
@@ -185,6 +219,13 @@ test.describe('csv import browser regressions', () => {
       await page.getByRole('button', { name: new RegExp(path.basename(csvPath)) }).click();
       const mobilePreviewHeading = page.getByRole('heading', { name: path.basename(csvPath) });
       await expect(mobilePreviewHeading).toBeVisible();
+      await page.getByRole('button', { name: new RegExp(`^${notesTitle}`) }).click();
+      const mobileReviewDrawer = page.getByTestId('staged-row-review-drawer');
+      await expect(mobileReviewDrawer.getByRole('tab', { name: 'Record', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await expect(mobileReviewDrawer).toBeInViewport({ ratio: 0.9 });
+      await expect(mobileReviewDrawer).toHaveCSS('opacity', '1');
+      await page.screenshot({ path: path.join(evidenceDir, 'proposal-record-mobile-390x844.png') });
+      await page.getByRole('button', { name: 'Close row review' }).click();
       await mobilePreviewHeading.scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(evidenceDir, 'staged-preview-mobile-390x844.png') });
       const applyResponsePromise = page.waitForResponse(
@@ -227,6 +268,7 @@ test.describe('csv import browser regressions', () => {
       expect(Number(detail.user_rating)).toBe(9);
       expect(Number(detail.runtime)).toBe(123);
       expect(detail.poster_path).toBe('https://example.test/poster.jpg');
+      expect(detail.owned_formats).toEqual(['dvd', 'bluray', 'digital']);
       expect(detail.location).toBe('Shelf A');
       expect(detail.signed_by).toBe('Signer Name');
       const editionsResponse = await requestContext.get(`/api/media/${stored.id}/editions`);
