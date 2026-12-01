@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-11-30T07:39:21.692Z",
+  "generatedAt": "2026-12-01T05:28:47.903Z",
   "status": "passed",
   "manifestSchemaVersion": 1,
   "baselineVersion": 127,
-  "latestVersion": 159,
+  "latestVersion": 161,
   "certifiedMigrationVersions": [
     128,
     129,
@@ -36,7 +36,9 @@
     156,
     157,
     158,
-    159
+    159,
+    160,
+    161
   ],
   "selectorMatches": [
     {
@@ -142,6 +144,14 @@
     {
       "version": 159,
       "description": "Add editable staged import review state"
+    },
+    {
+      "version": 160,
+      "description": "Add selected staged import Apply and recovery history"
+    },
+    {
+      "version": 161,
+      "description": "Correct staged Apply ownership trigger row-shape handling"
     }
   ],
   "fixturePolicy": {
@@ -218,13 +228,13 @@
       {
         "id": 1,
         "user_id": 1,
-        "expires_at": "2026-12-07T07:39:22.392Z",
+        "expires_at": "2026-12-08T05:28:48.929Z",
         "storedCredentialPresent": true
       },
       {
         "id": 2,
         "user_id": 1,
-        "expires_at": "2026-12-07T07:39:22.393Z",
+        "expires_at": "2026-12-08T05:28:48.930Z",
         "storedCredentialPresent": true
       }
     ],
@@ -280,7 +290,7 @@
             "libraries:read"
           ],
           "revoked_at": null,
-          "expires_at": "2026-12-07T07:39:22.396Z",
+          "expires_at": "2026-12-08T05:28:48.934Z",
           "storedCredentialPresent": true
         }
       ],
@@ -296,7 +306,7 @@
             "/api/libraries"
           ],
           "revoked_at": null,
-          "expires_at": "2026-12-07T07:39:22.396Z",
+          "expires_at": "2026-12-08T05:28:48.934Z",
           "storedCredentialPresent": true
         }
       ]

@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.33.1",
+      "version": "3.33.1",
+      "date": "2026-11-30",
+      "status": null,
+      "summary": "Extends the read-only CollectZ MCP contract with safe provider-observation discovery and current metadata review planning while keeping every human review and canonical mutation inside the existing CollectZ workflow.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Adds `collectz_list_metadata_observations` for bounded, exact-library Source Observation comparisons and current review state.",
+            "Adds `collectz_plan_metadata_update` for a current Metadata Review Plan derived from existing field controls, human decisions, and reviewed Apply eligibility.",
+            "Reuses the existing provider-observation modules rather than adding an MCP-specific proposal, review, or identity model.",
+            "Omits raw provider facts, provider-connection ids, credentials, endpoints, actors, and internal implementation details from MCP planning output.",
+            "Extends the official-client contract smoke with active, missing, and sibling-scope observation coverage."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.33.0",
       "version": "3.33.0",
       "date": "2026-11-30",
@@ -180,26 +199,6 @@
             "Publishes a no-login Browser Companion privacy policy with the Chrome Web Store Limited Use disclosure and a CollectZ EULA.",
             "Links Privacy and EULA beneath sign-in and from the signed-in account menu.",
             "Marks the privacy policy as public revision 1 and documents current storage, retention, backup, self-hosted-operator, and incomplete-erasure boundaries without promising a comprehensive deletion capability."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.31.10",
-      "version": "3.31.10",
-      "date": "2026-11-28",
-      "status": null,
-      "summary": "Maps supported Blu-ray.com collection states to the exact reviewed Edition without treating Wishlist, Ordered, or Watched as ownership.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Preserves explicit collection states captured by browser companion `0.3.3`.",
-            "Creates Owned Copies, compatibility owned formats, compatibility variants, and automatic valuation refresh only for Owned.",
-            "Creates or updates native Wishlist and Ordered acquisition intent linked to the exact reviewed Edition.",
-            "Records a positive, user-scoped Watched state on the Work without clearing existing state from absent provider evidence.",
-            "Keeps Loaned and trade/sell states visible for review, excludes Rented, and requires explicit resolution for unknown states.",
-            "Shows the planned CollectZ outcome before Include and Apply."
           ]
         }
       ]

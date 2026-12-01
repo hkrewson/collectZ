@@ -1144,12 +1144,12 @@ These are product-level capability gaps discovered from the current shape of the
 ### Backlog Item: CollectZ MCP Server and Reviewed Agent Tools
 **Type:** Platform capability and external-agent integration
 **Tags:** `mcp`, `agents`, `api`, `openapi`, `automation`, `auth`, `workspaces`, `review`, `audit`
-**Status:** The read-only foundation moved to roadmap milestone `3.33.0`; proposal, reviewed mutation, and operational automation phases remain unscheduled here.
+**Status:** The read-only foundation shipped in `3.33.0`, and provider-observation review planning moved to roadmap milestone `3.33.1`; durable proposal submission, reviewed mutation, and operational automation remain unscheduled here.
 
 **Goal:** Let approved MCP clients such as Claude, ChatGPT, n8n, and local agent tools inspect CollectZ safely and submit reviewable, idempotent changes without direct database access or cross-workspace leakage.
 
 **Remaining delivery order**
-1. **Proposal and planning tools:** let clients submit bounded metadata, identity, edition, valuation, or import proposals with evidence, explanation, uncertainty, and expected revisions; proposals must not mutate canonical records.
+1. **Durable proposal submission:** after the `3.33.1` read-only provider-observation planning seam is proven, let clients submit bounded metadata, identity, Edition, valuation, or import proposals with evidence, explanation, uncertainty, and expected revisions; proposals must not mutate canonical records.
 2. **Reviewed mutation tools:** expose explicit Apply operations only where CollectZ already owns validation, authorization, optimistic concurrency, idempotency, independent outcomes, safe retry, audit history, and human review.
 3. **Operational automation:** add narrowly scoped durable-job controls only after read/proposal/Apply boundaries are proven; keep schedules, provider credentials, and cost-bearing execution governed by CollectZ.
 
@@ -1174,6 +1174,24 @@ These are product-level capability gaps discovered from the current shape of the
 - Proposal tools, when promoted, create reviewable evidence without canonical mutation. Apply tools, when promoted separately, prove human authorization, revision checks, idempotent replay, independent row outcomes, failed-only retry, and durable audit readback.
 - OpenAPI/service behavior, MCP schemas, authorization inventory, security documentation, metrics, release evidence, and client examples remain synchronized before each promoted slice closes.
 - Threat modeling covers prompt/tool injection, confused-deputy scope changes, credential theft, excessive data extraction, replay, denial of service, malicious provider content, and unsafe mutation before remote write tools are enabled.
+
+### Backlog Item: Canonical Observability Evidence Runner
+**Type:** Release engineering debt
+**Tags:** `observability`, `release`, `docker`, `evidence`, `ci`
+**Status:** Unscheduled; discovered during the `3.33.1` local release closeout.
+
+**Goal:** Make the observability release-evidence helper operate only against the canonical `collectz-private` development stack and port `3201`, without creating a second CollectZ project or data volume.
+
+**Scope**
+- Pass the canonical Compose project name, full development override set, and frontend origin through every rebuild, bootstrap, collector smoke, backend restore, and final-health step.
+- Reuse the retained canonical services while keeping auxiliary monitoring/logging containers isolated and explicitly cleaned up.
+- Fail before mutation when the expected canonical stack/network is absent instead of silently falling back to Compose defaults.
+- Preserve credential redaction and restore the backend configuration even when an intermediate collector check fails.
+
+**Acceptance Criteria**
+- Running `npm --prefix backend run test:observability-evidence` creates no second CollectZ Compose project, database volume, or published application port.
+- All collector and persistence checks target the canonical stack and produce current-version evidence, or fail with a precise redacted topology error.
+- Final cleanup leaves the canonical stack healthy and removes only auxiliary resources created by the evidence run.
 
 ### Backlog Item: Saved Views and Smart Collections
 **Type:** Deferred milestone

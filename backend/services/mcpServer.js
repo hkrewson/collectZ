@@ -179,6 +179,41 @@ function createCollectzMcpServer(authInfo) {
     return result;
   });
 
+  registerReadTool(server, authInfo, 'collectz_list_metadata_observations', {
+    title: 'List normalized metadata observations',
+    description: 'List bounded normalized provider observations and current canonical differences for one exact item in the active library. Raw provider payloads, credentials, endpoints, and provider-connection ids are excluded.',
+    inputSchema: z.object({
+      id: z.string().trim().min(1).max(64).describe('Canonical UUID or numeric media id returned by search.'),
+      page: z.number().int().min(1).default(1).describe('One-based observation page.'),
+      limit: z.number().int().min(1).max(25).default(20).describe('Maximum observations, from 1 through 25.')
+    })
+  }, async (principal, args) => {
+    const result = await mcpReadTools.listMetadataObservations(principal, args);
+    if (!result) {
+      const error = new Error('No item with that id exists in the active library.');
+      error.code = 'MCP_ITEM_NOT_FOUND';
+      throw error;
+    }
+    return result;
+  });
+
+  registerReadTool(server, authInfo, 'collectz_plan_metadata_update', {
+    title: 'Plan a reviewed metadata update',
+    description: 'Recompute CollectZ\'s current reviewed-observation plan for one exact item and observation. This is read-only: it cannot submit a review decision or apply metadata.',
+    inputSchema: z.object({
+      id: z.string().trim().min(1).max(64).describe('Canonical UUID or numeric media id returned by search.'),
+      observation_id: z.string().uuid().describe('Observation UUID returned by collectz_list_metadata_observations.')
+    })
+  }, async (principal, args) => {
+    const result = await mcpReadTools.planMetadataUpdate(principal, args);
+    if (!result) {
+      const error = new Error('The item or observation does not exist in the active library.');
+      error.code = 'MCP_ITEM_NOT_FOUND';
+      throw error;
+    }
+    return result;
+  });
+
   return server;
 }
 

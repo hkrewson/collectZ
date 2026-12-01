@@ -136,6 +136,10 @@ _Avoid_: Provider refresh, provider writeback, automatic rematch
 A Reviewed Observation Apply whose value is a credential-safe CollectZ cover reference that a person compared visually before promotion.
 _Avoid_: Remote image import, automatic cover refresh, provider image URL
 
+**Metadata Review Plan**:
+A read-only recomputation of current Source Observation differences, human review state, field controls, and Apply eligibility for one Canonical Object. It explains what CollectZ would currently permit but is neither a review decision nor authority to mutate.
+_Avoid_: Agent proposal, approval, Apply request
+
 **Identity Rematch Candidate**:
 A Canonical Object suggested as a possible new target for an existing External Identity from bounded Source Observation evidence, without implying approval or mutation.
 _Avoid_: Duplicate, automatic match, reassigned identity

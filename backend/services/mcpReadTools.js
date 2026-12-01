@@ -4,6 +4,10 @@ const pool = require('../db/pool');
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const { listLibrariesForUser } = require('./libraries');
 const { listReviewedEditions } = require('./editionReadback');
+const {
+  listProviderSourceObservations,
+  loadProviderObservationApplyPreview
+} = require('./providerSourceObservations');
 
 const MAX_SEARCH_RESULTS = 50;
 const SAFE_METADATA_KEYS = Object.freeze([
@@ -74,6 +78,97 @@ function publicMedia(row = {}) {
     poster_path: row.poster_path || null,
     created_at: row.created_at,
     updated_at: row.updated_at
+  };
+}
+
+function itemLocator(id) {
+  const rawId = String(id || '').trim();
+  const numericId = /^\d+$/.test(rawId) ? Number(rawId) : null;
+  const uuidId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(rawId)
+    ? rawId
+    : null;
+  if (!numericId && !uuidId) {
+    const error = new Error('Item id must be a canonical UUID or positive media id.');
+    error.code = 'INVALID_MCP_ARGUMENT';
+    throw error;
+  }
+  return { numericId, uuidId };
+}
+
+async function loadScopedMedia(client, scope, id) {
+  const { numericId, uuidId } = itemLocator(id);
+  const result = await client.query(
+    `SELECT m.*
+       FROM media m
+      WHERE m.space_id = $1 AND m.library_id = $2
+        AND (($3::integer IS NOT NULL AND m.id = $3) OR ($4::uuid IS NOT NULL AND m.public_id = $4))
+      LIMIT 1`,
+    [scope.spaceId, scope.libraryId, numericId, uuidId]
+  );
+  return result.rows[0] || null;
+}
+
+function publicObservationField(field = {}) {
+  return {
+    field_path: field.fieldPath,
+    label: field.label,
+    current_value: field.currentValue ?? null,
+    observed_value: field.observedValue ?? field.proposedValue ?? null,
+    eligible: field.eligible === undefined ? null : Boolean(field.eligible),
+    blocker: field.blocker || null,
+    control: field.control ? {
+      authority: field.control.authority || null,
+      provider_write_mode: field.control.providerWriteMode || null,
+      locked: Boolean(field.control.locked),
+      same_provider: Boolean(field.control.sameProvider)
+    } : null,
+    review: field.review ? {
+      decision: field.review.decision,
+      current: Boolean(field.review.current),
+      deferred_until: field.review.deferredUntil || null,
+      created_at: field.review.createdAt
+    } : null
+  };
+}
+
+function publicPlanningItem(row = {}) {
+  return {
+    canonical_id: row.public_id,
+    media_id: Number(row.id),
+    title: row.title,
+    media_type: row.media_type,
+    year: row.year === null || row.year === undefined ? null : Number(row.year)
+  };
+}
+
+function publicObservationSummary(observation = {}) {
+  const comparison = observation.comparison || {};
+  const applies = Array.isArray(observation.applies) ? observation.applies : [];
+  return {
+    observation_id: observation.id,
+    provider: {
+      type: observation.providerConnection?.providerType || null,
+      display_name: observation.providerConnection?.displayName || null
+    },
+    identity: {
+      kind: observation.identity?.kind || null,
+      active: Boolean(observation.identity?.active)
+    },
+    source_kind: observation.sourceKind,
+    schema_version: observation.schemaVersion,
+    fingerprint: observation.fingerprint,
+    source_updated_at: observation.sourceUpdatedAt || null,
+    observed_at: observation.observedAt,
+    comparison: {
+      status: comparison.status || 'unavailable',
+      compared_field_count: Number(comparison.comparedFieldCount || 0),
+      difference_count: Number(comparison.differenceCount || 0),
+      fields: Array.isArray(comparison.fields) ? comparison.fields.map(publicObservationField) : []
+    },
+    apply_history: {
+      count: applies.length,
+      latest_at: applies[0]?.appliedAt || null
+    }
   };
 }
 
@@ -165,16 +260,7 @@ async function searchItems(principal, { query, media_type: mediaType = null, lim
 
 async function getItem(principal, { id } = {}) {
   const scope = exactScope(principal);
-  const rawId = String(id || '').trim();
-  const numericId = /^\d+$/.test(rawId) ? Number(rawId) : null;
-  const uuidId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(rawId)
-    ? rawId
-    : null;
-  if (!numericId && !uuidId) {
-    const error = new Error('Item id must be a canonical UUID or positive media id.');
-    error.code = 'INVALID_MCP_ARGUMENT';
-    throw error;
-  }
+  const { numericId, uuidId } = itemLocator(id);
 
   return withAuthorizedScopeTransaction(
     pool,
@@ -286,11 +372,91 @@ async function getItem(principal, { id } = {}) {
   );
 }
 
+async function listMetadataObservations(principal, { id, page = 1, limit = 20 } = {}) {
+  const scope = exactScope(principal);
+  const boundedPage = Math.max(1, Number(page) || 1);
+  const boundedLimit = Math.max(1, Math.min(25, Number(limit) || 20));
+  return withAuthorizedScopeTransaction(
+    pool,
+    { spaceId: scope.spaceId, libraryId: scope.libraryId },
+    scope.actorId,
+    async (client) => {
+      const media = await loadScopedMedia(client, scope, id);
+      if (!media) return null;
+      const result = await listProviderSourceObservations(client, {
+        spaceId: scope.spaceId,
+        mediaId: Number(media.id),
+        canonicalMedia: media,
+        page: boundedPage,
+        limit: boundedLimit
+      });
+      return {
+        scope: { workspace_id: scope.spaceId, library_id: scope.libraryId },
+        item: publicPlanningItem(media),
+        observations: result.observations.map(publicObservationSummary),
+        pagination: {
+          page: result.pagination.page,
+          limit: result.pagination.limit,
+          total: result.pagination.total,
+          total_pages: result.pagination.totalPages,
+          has_more: result.pagination.hasMore
+        }
+      };
+    }
+  );
+}
+
+async function planMetadataUpdate(principal, { id, observation_id: observationId } = {}) {
+  const scope = exactScope(principal);
+  const normalizedObservationId = String(observationId || '').trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(normalizedObservationId)) {
+    const error = new Error('Observation id must be a UUID returned by metadata observation listing.');
+    error.code = 'INVALID_MCP_ARGUMENT';
+    throw error;
+  }
+  return withAuthorizedScopeTransaction(
+    pool,
+    { spaceId: scope.spaceId, libraryId: scope.libraryId },
+    scope.actorId,
+    async (client) => {
+      const media = await loadScopedMedia(client, scope, id);
+      if (!media) return null;
+      const preview = await loadProviderObservationApplyPreview(client, {
+        spaceId: scope.spaceId,
+        mediaId: Number(media.id),
+        observationId: normalizedObservationId,
+        canonicalMedia: media
+      });
+      if (!preview) return null;
+      return {
+        scope: { workspace_id: scope.spaceId, library_id: scope.libraryId },
+        item: publicPlanningItem(media),
+        plan: {
+          observation_id: preview.observationId,
+          observation_fingerprint: preview.observationFingerprint,
+          provider: {
+            type: preview.providerConnection?.providerType || null,
+            display_name: preview.providerConnection?.displayName || null
+          },
+          status: preview.status,
+          eligible_count: preview.eligibleCount,
+          blocked_count: preview.blockedCount,
+          canonical_apply_available: Boolean(preview.mutationEnabled),
+          fields: preview.fields.map(publicObservationField)
+        },
+        read_only: true
+      };
+    }
+  );
+}
+
 module.exports = {
   MAX_SEARCH_RESULTS,
   SAFE_METADATA_KEYS,
   exactScope,
   listLibraries,
   searchItems,
-  getItem
+  getItem,
+  listMetadataObservations,
+  planMetadataUpdate
 };

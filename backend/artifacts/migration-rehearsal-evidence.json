@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-11-30T07:35:03.807Z",
-  "baselineVersion": 158,
-  "latestVersion": 159,
+  "generatedAt": "2026-12-01T05:18:33.112Z",
+  "baselineVersion": 160,
+  "latestVersion": 161,
   "status": "passed",
   "databases": {
-    "legacyDb": "collectz_rehearsal_legacy_mx2ydnqq",
-    "snapshotDb": "collectz_rehearsal_snapshot_mx2ydnqq",
-    "rollbackDb": "collectz_rehearsal_rollback_mx2ydnqq",
-    "restoredDb": "collectz_rehearsal_restored_mx2ydnqq"
+    "legacyDb": "collectz_rehearsal_legacy_mx48xyff",
+    "snapshotDb": "collectz_rehearsal_snapshot_mx48xyff",
+    "rollbackDb": "collectz_rehearsal_rollback_mx48xyff",
+    "restoredDb": "collectz_rehearsal_restored_mx48xyff"
   },
   "preUpgradeCounts": {
     "users": 1,
@@ -54,7 +54,7 @@
     "feature_flags": 8
   },
   "restoreAuthority": {
-    "generatedAt": "2026-11-30T07:35:05.048Z",
+    "generatedAt": "2026-12-01T05:18:34.370Z",
     "status": "passed",
     "certificationMode": "restored_migration_built_runtime_authority",
     "authority": {
@@ -62,16 +62,16 @@
       "databaseOrigin": "restored_migration_built_snapshot",
       "sourceDatabaseOrigin": "empty_database",
       "restoreMethod": "postgresql_template_snapshot",
-      "expectedMigrationVersion": 159,
-      "appliedMigrationVersion": 159,
-      "appliedMigrationCount": 159,
+      "expectedMigrationVersion": 161,
+      "appliedMigrationVersion": 161,
+      "appliedMigrationCount": 161,
       "everyMigrationApplied": true
     },
     "runtime": {
       "role": "ephemeral_or_runtime_credential_redacted",
       "nonOwner": true,
       "migrationsMode": "external",
-      "edition": "homelab"
+      "edition": "platform"
     },
     "bootstrap": {
       "featureFlags": 8,
@@ -102,14 +102,14 @@
       {
         "id": "migration_chain_reaches_expected_version",
         "pass": true,
-        "expected": 159,
-        "actual": 159
+        "expected": 161,
+        "actual": 161
       },
       {
         "id": "migration_chain_contains_every_version",
         "pass": true,
-        "expected": 159,
-        "actual": 159
+        "expected": 161,
+        "actual": 161
       },
       {
         "id": "required_bootstrap_rows_present",
@@ -129,14 +129,14 @@
     ]
   },
   "checks": {
-    "preUpgradeVersion": 158,
+    "preUpgradeVersion": 160,
     "preUpgradeInvitationState": {
       "tokenColumnPresent": false,
       "tokenHashRequired": true,
       "missingHashCount": 0,
       "plaintextValueCount": 0
     },
-    "postUpgradeVersion": 159,
+    "postUpgradeVersion": 161,
     "postUpgradeInvitationState": {
       "tokenColumnPresent": false,
       "tokenHashRequired": true,
@@ -148,7 +148,7 @@
     "eventExclusiveSourceOwnershipBackfilled": true,
     "objectRelationshipOwnershipBackfilled": true,
     "syncJobOwnershipRetained": true,
-    "rollbackVersion": 158,
+    "rollbackVersion": 160,
     "rollbackInvitationState": {
       "tokenColumnPresent": false,
       "tokenHashRequired": true,

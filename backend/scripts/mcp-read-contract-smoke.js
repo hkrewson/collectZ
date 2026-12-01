@@ -12,6 +12,7 @@ const { createPersonalAccessToken, revokePersonalAccessToken } = require('../ser
 const { createServiceAccountKey, revokeServiceAccountKey } = require('../services/serviceAccountKeys');
 const { createSession } = require('../services/sessions');
 const { createMobileAuthSession } = require('../services/mobileAuthTokens');
+const { appendProviderSourceObservation } = require('../services/providerSourceObservations');
 
 const BASE_URL = String(process.env.BASE_URL || 'http://localhost:3001').replace(/\/+$/, '');
 
@@ -85,6 +86,43 @@ async function createEditionFixture({ userId, spaceId, libraryId, title, provide
       [spaceId, libraryId, editionId, providerId, userId]
     );
     return { mediaId, canonicalId, workId, editionId };
+  });
+}
+
+async function createObservationFixture({ userId, spaceId, libraryId, item, suffix, title }) {
+  return withAuthorizedScopeTransaction(pool, { spaceId, libraryId }, userId, async (client) => {
+    const connection = await client.query(
+      `INSERT INTO provider_connections (space_id, provider_type, display_name, status, created_by)
+       VALUES ($1, 'mcp_contract', 'MCP Contract Provider', 'active', $2)
+       RETURNING id`,
+      [spaceId, userId]
+    );
+    const providerConnectionId = connection.rows[0].id;
+    const identity = await client.query(
+      `INSERT INTO external_media_identities
+         (space_id, provider_connection_id, identity_kind, external_id_raw,
+          external_id_normalized, media_id, active, created_by, updated_by)
+       VALUES ($1, $2, 'movie', $3, $3, $4, true, $5, $5)
+       RETURNING id`,
+      [spaceId, providerConnectionId, `mcp-contract-${suffix}`, item.mediaId, userId]
+    );
+    return appendProviderSourceObservation(client, {
+      spaceId,
+      providerConnectionId,
+      externalIdentityId: identity.rows[0].id,
+      actorId: userId,
+      sourceKind: 'mcp_contract',
+      batchKey: `mcp-contract-${suffix}`,
+      facts: {
+        identity: { kind: 'movie', externalId: `mcp-contract-${suffix}` },
+        bibliographic: {
+          title: `${title} Remastered`,
+          mediaType: 'movie',
+          year: 2027,
+          format: '4K Ultra HD'
+        }
+      }
+    });
   });
 }
 
@@ -182,6 +220,20 @@ async function main() {
       title: `MCP Hidden ${suffix}`,
       providerId: `hidden-${suffix}`,
       upc: '012345678905'
+    });
+    const activeObservation = await createObservationFixture({
+      userId,
+      ...activeScope,
+      item: activeItem,
+      suffix: `active-${suffix}`,
+      title: `MCP Visible ${suffix}`
+    });
+    const siblingObservation = await createObservationFixture({
+      userId,
+      ...siblingScope,
+      item: siblingItem,
+      suffix: `sibling-${suffix}`,
+      title: `MCP Hidden ${suffix}`
     });
     await pool.query(
       'UPDATE users SET active_space_id = $2, active_library_id = $3 WHERE id = $1',
@@ -300,7 +352,14 @@ async function main() {
     const toolList = await client.listTools();
     assert.deepStrictEqual(
       toolList.tools.map((tool) => tool.name).sort(),
-      ['collectz_get_context', 'collectz_get_item', 'collectz_list_libraries', 'collectz_search_items']
+      [
+        'collectz_get_context',
+        'collectz_get_item',
+        'collectz_list_libraries',
+        'collectz_list_metadata_observations',
+        'collectz_plan_metadata_update',
+        'collectz_search_items'
+      ]
     );
     assert.ok(toolList.tools.every((tool) => tool.annotations?.readOnlyHint === true));
 
@@ -335,6 +394,51 @@ async function main() {
     assert.strictEqual(item.structuredContent.item.owned_copies.length, 1);
     assert.ok(item.structuredContent.item.identifiers.some((identity) => identity.scheme === 'bluray.product'));
 
+    const observations = await client.callTool({
+      name: 'collectz_list_metadata_observations',
+      arguments: { id: activeItem.canonicalId, limit: 10 }
+    });
+    assert.strictEqual(observations.structuredContent.observations.length, 1);
+    assert.strictEqual(observations.structuredContent.observations[0].observation_id, activeObservation.id);
+    assert.strictEqual(observations.structuredContent.observations[0].provider.type, 'mcp_contract');
+    assert.ok(observations.structuredContent.observations[0].comparison.difference_count >= 1);
+    assert.strictEqual(Object.hasOwn(observations.structuredContent.observations[0], 'facts'), false);
+    assert.strictEqual(Object.hasOwn(observations.structuredContent.observations[0].provider, 'id'), false);
+
+    const plan = await client.callTool({
+      name: 'collectz_plan_metadata_update',
+      arguments: { id: activeItem.canonicalId, observation_id: activeObservation.id }
+    });
+    assert.strictEqual(plan.structuredContent.read_only, true);
+    assert.strictEqual(plan.structuredContent.plan.status, 'blocked');
+    assert.strictEqual(plan.structuredContent.plan.canonical_apply_available, false);
+    assert.strictEqual(
+      Object.hasOwn(plan.structuredContent.plan, 'plan_fingerprint'),
+      false,
+      'MCP planning must not expose the internal Apply authorization fingerprint'
+    );
+    assert.ok(plan.structuredContent.plan.fields.every((field) => field.blocker === 'not_reviewed'));
+
+    const siblingObservationDenied = await client.callTool({
+      name: 'collectz_plan_metadata_update',
+      arguments: { id: activeItem.canonicalId, observation_id: siblingObservation.id }
+    });
+    assert.strictEqual(siblingObservationDenied.isError, true);
+    assert.strictEqual(siblingObservationDenied.structuredContent.error.code, 'MCP_ITEM_NOT_FOUND');
+
+    const missingObservationDenied = await client.callTool({
+      name: 'collectz_plan_metadata_update',
+      arguments: { id: activeItem.canonicalId, observation_id: crypto.randomUUID() }
+    });
+    assert.strictEqual(missingObservationDenied.isError, true);
+    assert.strictEqual(missingObservationDenied.structuredContent.error.code, 'MCP_ITEM_NOT_FOUND');
+
+    const malformedObservationDenied = await client.callTool({
+      name: 'collectz_plan_metadata_update',
+      arguments: { id: activeItem.canonicalId, observation_id: 'not-an-observation-id' }
+    });
+    assert.strictEqual(malformedObservationDenied.isError, true);
+
     const hiddenSearch = await client.callTool({
       name: 'collectz_search_items',
       arguments: { query: `MCP Hidden ${suffix}` }
@@ -359,7 +463,7 @@ async function main() {
         WHERE user_id = $1 AND action = 'mcp.tool.read'`,
       [userId]
     );
-    assert.ok(Number(audit.rows[0].count) >= 7);
+    assert.ok(Number(audit.rows[0].count) >= 12);
     await client.close();
     client = null;
     await revokePersonalAccessToken({ userId, tokenId: readTokenRecord.id });
