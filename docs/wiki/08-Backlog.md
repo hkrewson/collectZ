@@ -714,7 +714,8 @@ These are product-level capability gaps discovered from the current shape of the
 7. **Promoted to roadmap milestone `3.32.6`: Selected apply and recovery.** The roadmap owns idempotent selected-row commit, independent outcomes, failed-only retry, activity/history readback, and safe staging cancellation; this backlog retains only later slices below.
 8. **Promoted to roadmap milestone `3.33.3`: Staged review workspace alignment.** The roadmap owns compact status metrics, bounded row navigation, responsive review presentation, and the standard detail drawer without changing import semantics.
 9. **Promoted to roadmap milestone `3.33.4`: Delicious staging normalization and complete review.** The roadmap owns canonical item-type mapping, server-side row paging/search, and visible source-to-normalized derivation evidence. Richer Delicious field promotion and provider-enrichment suggestions remain later program slices.
-10. **Additional presets and cadence adoption:** promote remaining CSV templates and connected-source cadence controls only after the shared workspace proves the product model.
+10. **Promoted to roadmap milestone `3.33.5`: Tabbed import row review and explicit target intent.** The roadmap owns the standard `Proposed`, `Source`, and `All Fields` comparison tabs plus the reviewed `New record` versus `Merge with existing` choice; matching and Apply semantics remain unchanged.
+11. **Additional presets and cadence adoption:** promote remaining CSV templates and connected-source cadence controls only after the shared workspace proves the product model.
 
 **Open product decisions for promotion**
 - Whether the user-facing label should remain `Review Queue` after usability testing or use a similarly action-oriented term; do not use `Recent Imports` for unresolved decisions.

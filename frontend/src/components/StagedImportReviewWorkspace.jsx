@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckboxControl, DetailDrawerShell, MEDIA_TYPES, mediaTypeLabel } from './app/AppPrimitives';
+import { CheckboxControl, DetailDrawerShell, MEDIA_TYPES, SectionTabPanel, SectionTabs, mediaTypeLabel } from './app/AppPrimitives';
 
 const PAGE_SIZE = 25;
 const PROPOSED_FIELDS = [
@@ -12,6 +12,11 @@ const PROPOSED_FIELDS = [
 ];
 const IDENTIFIER_FIELDS = ['isbn', 'upc', 'asin'];
 const MAPPING_FIELDS = ['title', 'media_type', 'year', 'format', 'creator', 'isbn', 'upc', 'asin', 'edition', 'notes'];
+const ROW_REVIEW_TABS = [
+  { id: 'proposed', label: 'Proposed' },
+  { id: 'source', label: 'Source' },
+  { id: 'all-fields', label: 'All Fields' }
+];
 
 function formatEvidenceTime(value) {
   if (!value) return 'Not available';
@@ -65,9 +70,25 @@ function displaySourceValue(value) {
 }
 
 function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
+  const [activeReviewTab, setActiveReviewTab] = useState('proposed');
+  const [targetMode, setTargetMode] = useState(() =>
+    row?.selectedCandidateKey === 'create:new' ? 'new' : row?.selectedCandidateKey ? 'existing' : null
+  );
+
   if (!row || batch.status !== 'ready' || row.applyStatus === 'applied') return null;
   const matchLoading = busy === `staged-row-load:${row.id}`;
   const matchReady = Boolean(row.match?.evaluatedAt);
+  const matchCandidates = row.match?.candidates || [];
+  const reviewTabsId = `staged-row-review-${row.id}`;
+
+  const selectTargetMode = (mode) => {
+    setTargetMode(mode);
+    onChange((current) => ({
+      ...current,
+      selectedCandidateKey:
+        mode === 'new' ? 'create:new' : current.selectedCandidateKey === 'create:new' ? null : current.selectedCandidateKey
+    }));
+  };
 
   return (
     <DetailDrawerShell onClose={onClose} panelClassName="max-w-2xl" testId="staged-row-review-drawer">
@@ -94,163 +115,215 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
             Include row {row.rowNumber}
           </CheckboxControl>
 
-          <section aria-labelledby="proposed-record-heading">
-            <h5 id="proposed-record-heading" className="text-sm font-semibold text-ink">
-              Proposed record
-            </h5>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {PROPOSED_FIELDS.map(([field, label]) => (
-                <label key={field} className="text-xs text-dim">
-                  <span className="mb-1 block text-ghost">{label}</span>
-                  {field === 'media_type' ? (
-                    <select
-                      className="input w-full"
-                      aria-label={`Proposed ${label}`}
-                      value={row.proposed?.[field] ?? ''}
-                      onChange={(event) =>
-                        onChange((current) => ({
-                          ...current,
-                          proposed: { ...current.proposed, [field]: event.target.value }
-                        }))
-                      }
-                    >
-                      <option value="">Choose a media type</option>
-                      {MEDIA_TYPES.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
+          <div>
+            <SectionTabs
+              tabs={ROW_REVIEW_TABS}
+              activeId={activeReviewTab}
+              onChange={setActiveReviewTab}
+              ariaLabel="Import row evidence"
+              idBase={reviewTabsId}
+              listClassName="gap-5"
+            />
+
+            <SectionTabPanel activeId={activeReviewTab} tabKey="proposed" idBase={reviewTabsId} className="pt-4">
+              <p className="mb-3 text-xs text-ghost">Edit the normalized values CollectZ will use if this row is applied.</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {PROPOSED_FIELDS.map(([field, label]) => (
+                  <label key={field} className="text-xs text-dim">
+                    <span className="mb-1 block text-ghost">{label}</span>
+                    {field === 'media_type' ? (
+                      <select
+                        className="input w-full"
+                        aria-label={`Proposed ${label}`}
+                        value={row.proposed?.[field] ?? ''}
+                        onChange={(event) =>
+                          onChange((current) => ({
+                            ...current,
+                            proposed: { ...current.proposed, [field]: event.target.value }
+                          }))
+                        }
+                      >
+                        <option value="">Choose a media type</option>
+                        {MEDIA_TYPES.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        className="input w-full"
+                        aria-label={`Proposed ${label}`}
+                        value={row.proposed?.[field] ?? ''}
+                        onChange={(event) =>
+                          onChange((current) => ({
+                            ...current,
+                            proposed: { ...current.proposed, [field]: event.target.value }
+                          }))
+                        }
+                      />
+                    )}
+                  </label>
+                ))}
+                {IDENTIFIER_FIELDS.map((field) => (
+                  <label key={field} className="text-xs text-dim">
+                    <span className="mb-1 block uppercase text-ghost">{field}</span>
                     <input
                       className="input w-full"
-                      aria-label={`Proposed ${label}`}
-                      value={row.proposed?.[field] ?? ''}
+                      aria-label={`Proposed ${field.toUpperCase()}`}
+                      value={row.proposed?.identifiers?.[field] ?? ''}
                       onChange={(event) =>
                         onChange((current) => ({
                           ...current,
-                          proposed: { ...current.proposed, [field]: event.target.value }
+                          proposed: {
+                            ...current.proposed,
+                            identifiers: { ...current.proposed?.identifiers, [field]: event.target.value }
+                          }
                         }))
                       }
                     />
-                  )}
-                </label>
-              ))}
-              {IDENTIFIER_FIELDS.map((field) => (
-                <label key={field} className="text-xs text-dim">
-                  <span className="mb-1 block uppercase text-ghost">{field}</span>
-                  <input
-                    className="input w-full"
-                    aria-label={`Proposed ${field.toUpperCase()}`}
-                    value={row.proposed?.identifiers?.[field] ?? ''}
-                    onChange={(event) =>
-                      onChange((current) => ({
-                        ...current,
-                        proposed: {
-                          ...current.proposed,
-                          identifiers: { ...current.proposed?.identifiers, [field]: event.target.value }
-                        }
-                      }))
-                    }
-                  />
-                </label>
-              ))}
-            </div>
-          </section>
+                  </label>
+                ))}
+              </div>
+            </SectionTabPanel>
 
-          <section aria-labelledby="source-normalization-heading" className="border-t border-edge/70 pt-5">
-            <h5 id="source-normalization-heading" className="text-sm font-semibold text-ink">
-              Source and normalization
-            </h5>
-            <p className="mt-1 text-xs text-ghost">
-              Source values remain staged for review. Normalized values are what CollectZ will use if this row is applied.
-            </p>
-            <div className="mt-3 divide-y divide-edge/60 rounded-lg border border-edge bg-raised/20">
-              {(row.normalization?.fields || []).map((entry) => (
-                <div key={entry.field} className="grid gap-1 px-3 py-2.5 text-xs sm:grid-cols-[8rem_1fr]">
-                  <span className="font-medium text-dim">{fieldLabel(entry.field)}</span>
-                  <div className="min-w-0">
-                    <p className="break-words text-ink">
-                      {entry.sourceField ? `${entry.sourceField}: ${displaySourceValue(entry.sourceValue)}` : entry.method}
-                      {' → '}
-                      {displaySourceValue(entry.normalizedValue)}
-                    </p>
-                    <p className="mt-0.5 text-ghost">{entry.method}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <details className="mt-3 rounded-lg border border-edge px-3 py-2.5 text-xs">
-              <summary className="cursor-pointer font-medium text-dim">All source fields ({Object.keys(row.source || {}).length})</summary>
-              <dl className="mt-3 grid gap-x-4 gap-y-2 sm:grid-cols-[10rem_1fr]">
-                {Object.entries(row.source || {}).map(([name, value]) => (
-                  <div key={name} className="contents">
-                    <dt className="break-words text-ghost">{name}</dt>
-                    <dd className="break-words text-ink">{displaySourceValue(value)}</dd>
+            <SectionTabPanel activeId={activeReviewTab} tabKey="source" idBase={reviewTabsId} className="pt-4">
+              <p className="mb-3 text-xs text-ghost">Compare each mapped source value with the normalized value proposed for CollectZ.</p>
+              <div className="divide-y divide-edge/60 rounded-lg border border-edge bg-raised/20">
+                {(row.normalization?.fields || []).map((entry) => (
+                  <div key={entry.field} className="grid gap-1 px-3 py-2.5 text-xs sm:grid-cols-[8rem_1fr]">
+                    <span className="font-medium text-dim">{fieldLabel(entry.field)}</span>
+                    <div className="min-w-0">
+                      <p className="break-words text-ink">
+                        {entry.sourceField ? `${entry.sourceField}: ${displaySourceValue(entry.sourceValue)}` : entry.method}
+                        {' → '}
+                        {displaySourceValue(entry.normalizedValue)}
+                      </p>
+                      <p className="mt-0.5 text-ghost">{entry.method}</p>
+                    </div>
                   </div>
                 ))}
-              </dl>
-            </details>
-          </section>
+              </div>
+            </SectionTabPanel>
+
+            <SectionTabPanel activeId={activeReviewTab} tabKey="all-fields" idBase={reviewTabsId} className="pt-4">
+              <p className="mb-3 text-xs text-ghost">
+                Every field retained from the source row is shown here, including fields that are not mapped into CollectZ.
+              </p>
+              <div className="rounded-lg border border-edge bg-raised/20 px-3 py-3 text-xs">
+                <dl className="mt-3 grid gap-x-4 gap-y-2 sm:grid-cols-[10rem_1fr]">
+                  {Object.entries(row.source || {}).map(([name, value]) => (
+                    <div key={name} className="contents">
+                      <dt className="break-words text-ghost">{name}</dt>
+                      <dd className="break-words text-ink">{displaySourceValue(value)}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {!Object.keys(row.source || {}).length ? <p className="text-ghost">No source fields were retained.</p> : null}
+              </div>
+            </SectionTabPanel>
+          </div>
 
           <fieldset disabled={row.matchStale || matchLoading || !matchReady} className="border-t border-edge/70 pt-5">
-            <legend className="text-sm font-semibold text-ink">Planned target</legend>
+            <legend className="text-sm font-semibold text-ink">Target</legend>
+            <p id={`target-help-${row.id}`} className="mt-1 text-xs text-ghost">
+              Choose whether Apply should create a new record or use one exact existing match.
+            </p>
             {row.matchStale ? <p className="mt-1 text-xs text-warn">Refresh matching before choosing a target.</p> : null}
             {matchLoading ? <p className="mt-1 text-xs text-ghost">Loading current library matches…</p> : null}
             {!matchLoading && !matchReady ? (
               <p className="mt-1 text-xs text-warn">Current library matches could not be loaded. Close and reopen this row to retry.</p>
             ) : null}
-            <label className="mt-3 flex min-h-10 items-center gap-2 rounded-lg border border-edge px-3 text-sm text-dim">
-              <input
-                type="radio"
-                name={`candidate-${row.id}`}
-                checked={row.selectedCandidateKey === 'create:new'}
-                onChange={() => onChange((current) => ({ ...current, selectedCandidateKey: 'create:new' }))}
-              />
-              Create a new Work during a future Apply
-            </label>
-            {(row.match?.candidates || []).map((candidate) => (
-              <div key={candidate.candidateKey} className="mt-3 rounded-lg border border-edge bg-raised/25 p-3">
-                <label className="flex min-h-9 items-center gap-2 text-sm text-ink">
-                  <input
-                    type="radio"
-                    name={`candidate-${row.id}`}
-                    checked={row.selectedCandidateKey === candidate.candidateKey}
-                    onChange={() => onChange((current) => ({ ...current, selectedCandidateKey: candidate.candidateKey }))}
-                  />
-                  Link to {candidate.title} {candidate.year ? `(${candidate.year})` : ''}
-                </label>
-                <p className="ml-5 mt-1 text-xs text-ghost">
-                  {candidate.nativeWork ? 'Native Work' : 'Compatibility record'} · {candidate.confidence} confidence ·{' '}
-                  {(candidate.reasons || []).map((reason) => reason.label).join(', ')}
-                </p>
-                {(candidate.editions || []).map((edition) => (
-                  <div key={edition.candidateKey} className="ml-5 mt-2">
-                    <label className="flex min-h-8 items-center gap-2 text-xs text-dim">
+            <div className="mt-3 grid gap-2 sm:grid-cols-2" aria-describedby={`target-help-${row.id}`}>
+              <label
+                className={`flex min-h-12 items-center gap-3 rounded-lg border px-3 text-sm transition-colors ${
+                  targetMode === 'new' ? 'border-gold bg-gold/10 text-ink' : 'border-edge text-dim'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name={`target-mode-${row.id}`}
+                  aria-label="New record"
+                  checked={targetMode === 'new'}
+                  onChange={() => selectTargetMode('new')}
+                />
+                <span>
+                  <span className="block font-medium">New record</span>
+                  <span className="block text-xs text-ghost">Create a new Work during Apply</span>
+                </span>
+              </label>
+              <label
+                className={`flex min-h-12 items-center gap-3 rounded-lg border px-3 text-sm transition-colors ${
+                  targetMode === 'existing' ? 'border-gold bg-gold/10 text-ink' : 'border-edge text-dim'
+                } ${matchCandidates.length ? '' : 'cursor-not-allowed opacity-60'}`}
+              >
+                <input
+                  type="radio"
+                  name={`target-mode-${row.id}`}
+                  aria-label="Merge with existing"
+                  checked={targetMode === 'existing'}
+                  disabled={!matchCandidates.length}
+                  onChange={() => selectTargetMode('existing')}
+                />
+                <span>
+                  <span className="block font-medium">Merge with existing</span>
+                  <span className="block text-xs text-ghost">Choose one current library match</span>
+                </span>
+              </label>
+            </div>
+
+            {!matchLoading && matchReady && !matchCandidates.length ? (
+              <p className="mt-3 rounded-lg border border-edge bg-raised/20 px-3 py-2.5 text-xs text-ghost">
+                No current library matches were found. Choose New record to continue.
+              </p>
+            ) : null}
+
+            {targetMode === 'existing' ? (
+              <div className="mt-3 space-y-3" role="radiogroup" aria-label="Existing record candidates">
+                {matchCandidates.map((candidate) => (
+                  <div key={candidate.candidateKey} className="rounded-lg border border-edge bg-raised/25 p-3">
+                    <label className="flex min-h-9 items-center gap-2 text-sm text-ink">
                       <input
                         type="radio"
                         name={`candidate-${row.id}`}
-                        checked={row.selectedCandidateKey === edition.candidateKey}
-                        onChange={() => onChange((current) => ({ ...current, selectedCandidateKey: edition.candidateKey }))}
+                        checked={row.selectedCandidateKey === candidate.candidateKey}
+                        onChange={() => onChange((current) => ({ ...current, selectedCandidateKey: candidate.candidateKey }))}
                       />
-                      Existing Edition: {edition.name || edition.format || edition.providerItemId} · {edition.ownedCopies?.length || 0}{' '}
-                      owned copies
+                      Merge with {candidate.title} {candidate.year ? `(${candidate.year})` : ''}
                     </label>
-                    {(edition.ownedCopies || []).map((copy, index) => (
-                      <label key={copy.candidateKey} className="ml-5 mt-1 flex min-h-8 items-center gap-2 text-xs text-ghost">
-                        <input
-                          type="radio"
-                          name={`candidate-${row.id}`}
-                          checked={row.selectedCandidateKey === copy.candidateKey}
-                          onChange={() => onChange((current) => ({ ...current, selectedCandidateKey: copy.candidateKey }))}
-                        />
-                        Owned Copy {index + 1}: {copy.name || copy.condition || copy.candidateKey}
-                      </label>
+                    <p className="ml-5 mt-1 text-xs text-ghost">
+                      {candidate.nativeWork ? 'Native Work' : 'Compatibility record'} · {candidate.confidence} confidence ·{' '}
+                      {(candidate.reasons || []).map((reason) => reason.label).join(', ')}
+                    </p>
+                    {(candidate.editions || []).map((edition) => (
+                      <div key={edition.candidateKey} className="ml-5 mt-2">
+                        <label className="flex min-h-8 items-center gap-2 text-xs text-dim">
+                          <input
+                            type="radio"
+                            name={`candidate-${row.id}`}
+                            checked={row.selectedCandidateKey === edition.candidateKey}
+                            onChange={() => onChange((current) => ({ ...current, selectedCandidateKey: edition.candidateKey }))}
+                          />
+                          Existing Edition: {edition.name || edition.format || edition.providerItemId} · {edition.ownedCopies?.length || 0}{' '}
+                          owned copies
+                        </label>
+                        {(edition.ownedCopies || []).map((copy, index) => (
+                          <label key={copy.candidateKey} className="ml-5 mt-1 flex min-h-8 items-center gap-2 text-xs text-ghost">
+                            <input
+                              type="radio"
+                              name={`candidate-${row.id}`}
+                              checked={row.selectedCandidateKey === copy.candidateKey}
+                              onChange={() => onChange((current) => ({ ...current, selectedCandidateKey: copy.candidateKey }))}
+                            />
+                            Owned Copy {index + 1}: {copy.name || copy.condition || copy.candidateKey}
+                          </label>
+                        ))}
+                      </div>
                     ))}
                   </div>
                 ))}
               </div>
-            ))}
+            ) : null}
           </fieldset>
         </div>
 

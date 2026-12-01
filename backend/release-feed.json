@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.33.5",
+      "version": "3.33.5",
+      "date": "2026-12-01",
+      "status": null,
+      "summary": "Reshapes staged import row review around CollectZ's standard tabbed comparison interface and makes the create-versus-existing target decision explicit before Apply.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Adds `Proposed`, `Source`, and `All Fields` tabs to the staged row-review drawer.",
+            "Keeps editable normalized values separate from source-to-normalized derivation evidence and complete preserved source fields.",
+            "Replaces the mixed target list with an explicit `New record` or `Merge with existing` decision.",
+            "Shows Work, Edition, and Owned Copy candidates only after the user chooses the existing-record path.",
+            "Preserves Include, lazy match loading, exact candidate keys, row revisions, Save, and Apply behavior.",
+            "Adds focused keyboard-tab, content-boundary, new-record, merge-target, and no-match regression coverage."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.33.4",
       "version": "3.33.4",
       "date": "2026-12-01",
@@ -175,26 +195,6 @@
             "Preserves the existing async job providers, endpoints, queued receipts, audit download, and matching behavior.",
             "States clearly that current imports start after file selection and that durable staging and row-level review remain future work.",
             "Hardens the maintained browser gate so a library refresh cannot make an otherwise successful add-drawer click appear lost."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.32.2",
-      "version": "3.32.2",
-      "date": "2026-11-29",
-      "status": null,
-      "summary": "Turns Connected Sources into a role-aware operational surface that distinguishes collection intake from enrichment services, explains recent safe evidence, and keeps provider-specific actions and configuration ownership intact.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Groups BookOrbit, Plex, Kavita, and inbound CWA OPDS as collection sources when scoped evidence is available.",
-            "Groups metadata, identifier, OCR, and valuation providers as enrichment services without implying that they import collection records.",
-            "Shows explainable configuration and activity state, safe evidence times, latest bounded outcomes, and recent collection-source job history.",
-            "Keeps BookOrbit and Plex manual sync as secondary bootstrap or recovery controls.",
-            "Links authorized users to workspace-owned integration settings without duplicating credential or provider configuration forms.",
-            "Preserves partial evidence and ordinary-member permission boundaries."
           ]
         }
       ]

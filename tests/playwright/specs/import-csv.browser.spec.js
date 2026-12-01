@@ -29,8 +29,10 @@ test.describe('csv import browser regressions', () => {
     });
     const csvBody = ['title,item type,EAN,platform,rating', ...rows].join('\n');
     let batchId = null;
+    const existingTitle = 'Delicious Movie 0';
 
     try {
+      await postWithCsrf(requestContext, '/api/media', { title: existingTitle, media_type: 'movie', owned_formats: ['digital'] }, 201);
       const csrfResponse = await requestContext.get('/api/auth/csrf-token');
       const csrfToken = (await csrfResponse.json()).csrfToken;
       const stageResponse = await requestContext.post('/api/media/import-staging', {
@@ -59,10 +61,26 @@ test.describe('csv import browser regressions', () => {
       await signInThroughUi(page, credentials);
       await page.goto('/library/import/files');
       await page.getByRole('button', { name: new RegExp(filename) }).click();
-      await page.getByRole('button', { name: 'Delicious Movie 0', exact: true }).click();
+      await page.getByRole('button', { name: existingTitle, exact: true }).click();
       const drawer = page.getByTestId('staged-row-review-drawer');
+      const proposedTab = drawer.getByRole('tab', { name: 'Proposed' });
+      const sourceTab = drawer.getByRole('tab', { name: 'Source' });
+      const allFieldsTab = drawer.getByRole('tab', { name: 'All Fields' });
+      await expect(proposedTab).toHaveAttribute('aria-selected', 'true');
+      await proposedTab.press('ArrowRight');
+      await expect(sourceTab).toHaveAttribute('aria-selected', 'true');
       await expect(drawer).toContainText('item type: Movie → movie');
-      await expect(drawer.getByText('All source fields (5)')).toBeVisible();
+      await sourceTab.press('End');
+      await expect(allFieldsTab).toHaveAttribute('aria-selected', 'true');
+      await expect(drawer.getByText('Nintendo NES', { exact: true })).toBeVisible();
+      await allFieldsTab.press('Home');
+      await expect(proposedTab).toHaveAttribute('aria-selected', 'true');
+      const mergeTarget = drawer.getByRole('radio', { name: /Merge with existing/ });
+      await expect(mergeTarget).toBeEnabled();
+      await mergeTarget.check();
+      const exactCandidate = drawer.getByRole('radio', { name: new RegExp(`Merge with ${existingTitle}`) });
+      await expect(exactCandidate).toBeVisible();
+      await exactCandidate.check();
       await page.getByRole('button', { name: 'Close row review' }).click();
 
       const searchResponse = page.waitForResponse(
@@ -78,6 +96,7 @@ test.describe('csv import browser regressions', () => {
       await expect(page.getByPlaceholder('Search rows')).toBeVisible();
     } finally {
       if (batchId) await requestWithCsrf(requestContext, 'DELETE', `/api/media/import-staging/${batchId}`, undefined).catch(() => {});
+      await deleteMediaByExactTitle(requestContext, existingTitle).catch(() => {});
       await requestContext.dispose();
     }
   });
@@ -132,7 +151,7 @@ test.describe('csv import browser regressions', () => {
       await expect(page.getByTestId('staged-row-review-drawer')).toBeVisible();
       await page.getByLabel('Include row 2', { exact: true }).click();
       await expect(page.getByLabel('Include row 2', { exact: true })).toBeChecked();
-      await page.getByRole('radio', { name: 'Create a new Work during a future Apply' }).check();
+      await page.getByRole('radio', { name: /New record/ }).check();
       const notesTitle = `${title} Reviewed`;
       await page.getByLabel('Proposed Title', { exact: true }).fill(notesTitle);
       const rowSaveResponse = page.waitForResponse(
