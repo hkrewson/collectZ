@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.33.3",
+      "version": "3.33.3",
+      "date": "2026-12-01",
+      "status": null,
+      "summary": "Reshapes staged file review into a bounded CollectZ workspace with compact status metrics, row filters, pagination, responsive row presentation, and a standard side drawer for reviewing one proposed record at a time.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Replaces the unbounded staged-import document with panelized mapping, row-review, and history regions that match the Dashboard and library design language.",
+            "Adds explicit counts for valid, attention, included, ready-to-apply, and applied rows.",
+            "Adds row search, review-state filters, and 25-row pagination instead of rendering an arbitrary 50-row wall.",
+            "Moves proposed-record editing and target selection into the standard responsive detail drawer so row context stays close to the list.",
+            "Uses the shared checkbox control, larger interaction targets, tabular counts, responsive mobile cards, and action labels that state exactly how many rows are ready.",
+            "Keeps parser, matching, authorization, idempotency, Apply, recovery, and retention behavior unchanged."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.33.2",
       "version": "3.33.2",
       "date": "2026-12-01",
@@ -176,27 +196,6 @@
             "Shows safe reasons and evidence times without rendering credentials, provider endpoints, raw payloads, filesystem paths, or network details.",
             "Preserves partial evidence when one readback fails and provides an explicit retry action.",
             "Reuses the same source-health explanation in Connected Sources while keeping its existing sync controls unchanged."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.32.0",
-      "version": "3.32.0",
-      "date": "2026-11-29",
-      "status": null,
-      "summary": "Makes Import a stable, route-aware workspace for overview, review, connected sources, and file imports, and publishes the approved Chrome Web Store listing as the primary Browser Companion installation path.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Makes Overview the default Import destination.",
-            "Adds persistent routes for Overview, Review Queue, Connected Sources, and File Import.",
-            "Moves existing Capture Inbox review behavior into the shared Import shell while retaining legacy links.",
-            "Groups existing BookOrbit and Plex controls under Connected Sources.",
-            "Groups CollectZ CSV, Calibre, and Delicious Library uploads under File Import without changing their parsers or endpoints.",
-            "Uses one left-aligned page title, responsive tab bar, and maximum content width across the Import workspace.",
-            "Publishes the approved Chrome Web Store listing as the primary Browser Companion destination while retaining the versioned ZIP fallback and deployment override."
           ]
         }
       ]

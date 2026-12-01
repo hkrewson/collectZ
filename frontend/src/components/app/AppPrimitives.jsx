@@ -251,7 +251,7 @@ export function DetailDrawerShell({ children, onClose, panelClassName = 'max-w-x
   );
 }
 
-export function CheckboxControl({ checked, children, id, labelClassName = '', onChange }) {
+export function CheckboxControl({ checked, children, disabled = false, id, labelClassName = '', onChange }) {
   const fallbackId = useId();
   const inputId = id || fallbackId;
 
@@ -259,7 +259,8 @@ export function CheckboxControl({ checked, children, id, labelClassName = '', on
     <label
       htmlFor={inputId}
       className={cx(
-        'relative inline-flex min-h-9 cursor-pointer select-none items-center gap-2 text-sm text-dim hover:text-ink',
+        'relative inline-flex min-h-9 select-none items-center gap-2 text-sm text-dim',
+        disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:text-ink',
         labelClassName
       )}
     >
@@ -269,6 +270,7 @@ export function CheckboxControl({ checked, children, id, labelClassName = '', on
         type="checkbox"
         className="peer absolute inset-0 h-full w-full cursor-pointer opacity-0"
         checked={checked}
+        disabled={disabled}
         onChange={onChange}
       />
       <span

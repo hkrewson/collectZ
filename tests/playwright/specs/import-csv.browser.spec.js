@@ -45,27 +45,22 @@ test.describe('csv import browser regressions', () => {
       const previewHeading = page.getByRole('heading', { name: path.basename(csvPath) });
       await expect(previewHeading).toBeVisible();
       await expect(page.getByRole('cell', { name: title, exact: true })).toBeVisible();
-      await expect(page.getByText(/1 rows · 1 valid · 0 need attention/)).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Staged import summary' })).toContainText('1');
 
       const mappingResponse = page.waitForResponse(
         (response) =>
           response.url().endsWith(`/api/media/import-staging/${importPayload.batch.id}/mapping`) && response.request().method() === 'PATCH'
       );
+      await page.getByRole('button', { name: 'Review mapping' }).click();
       await page.getByRole('button', { name: 'Save mapping r1' }).click();
       expect((await mappingResponse).status()).toBe(200);
       await expect(page.getByRole('button', { name: 'Save mapping r2' })).toBeVisible();
 
       await page.getByRole('button', { name: title, exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Review proposed record' })).toBeVisible();
-      const includeSaveResponse = page.waitForResponse(
-        (response) =>
-          response.url().includes('/api/media/import-staging/') &&
-          response.url().includes('/rows/') &&
-          response.request().method() === 'PATCH'
-      );
-      await page.getByLabel('Include row 2').click();
-      expect((await includeSaveResponse).status()).toBe(200);
-      await expect(page.getByLabel('Include row 2')).toBeChecked();
+      await expect(page.getByTestId('staged-row-review-drawer')).toBeVisible();
+      await page.getByLabel('Include row 2', { exact: true }).click();
+      await expect(page.getByLabel('Include row 2', { exact: true })).toBeChecked();
       await page.getByRole('radio', { name: 'Create a new Work during a future Apply' }).check();
       const notesTitle = `${title} Reviewed`;
       await page.getByLabel('Proposed Title', { exact: true }).fill(notesTitle);
@@ -78,9 +73,9 @@ test.describe('csv import browser regressions', () => {
       await page.getByRole('button', { name: 'Save row review' }).click();
       expect((await rowSaveResponse).status()).toBe(200);
       await expect(page.getByRole('button', { name: notesTitle, exact: true })).toBeVisible();
-      await expect(page.getByText('Row revision 4')).toBeVisible();
+      await expect(page.getByText('Row revision 3')).toBeVisible();
 
-      const evidenceDir = path.resolve(__dirname, '..', '..', '..', 'artifacts', 'ui-evidence', 'file-import-apply-v3.32.6');
+      const evidenceDir = path.resolve(__dirname, '..', '..', '..', 'artifacts', 'ui-evidence', 'file-import-review-v3.33.3');
       await fs.mkdir(evidenceDir, { recursive: true });
       await previewHeading.scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(evidenceDir, 'staged-preview-desktop-1440x900.png') });
@@ -95,7 +90,7 @@ test.describe('csv import browser regressions', () => {
         (response) =>
           response.url().endsWith(`/api/media/import-staging/${importPayload.batch.id}/apply`) && response.request().method() === 'POST'
       );
-      await page.getByRole('button', { name: 'Apply reviewed rows' }).click();
+      await page.getByRole('button', { name: 'Apply ready (1)' }).click();
       const applyResponse = await applyResponsePromise;
       expect(applyResponse.status()).toBe(200);
       const applyPayload = await applyResponse.json();

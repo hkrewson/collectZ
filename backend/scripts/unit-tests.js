@@ -1663,7 +1663,7 @@ results.push(run('playwright multi-format regressions cover create, edit, and im
   assert.ok(importBrowserSpecSource.includes("toHaveURL(/\\/library\\/import\\/files$/)"));
   assert.ok(importCsvBrowserSpecSource.includes('edit, match, and idempotently Apply a staged CSV row'));
   assert.ok(importCsvBrowserSpecSource.includes('successful staged rows stay committed while a failed row remains retryable'));
-  assert.ok(importCsvBrowserSpecSource.includes("getByLabel('Include row 2').click()"));
+  assert.ok(importCsvBrowserSpecSource.includes("getByLabel('Include row 2', { exact: true }).click()"));
   assert.ok(importCsvBrowserSpecSource.includes("getByRole('button', { name: 'Save mapping r1' })"));
   assert.ok(importCsvBrowserSpecSource.includes('expect(stored).not.toBeNull()'));
 }));
@@ -3685,7 +3685,7 @@ results.push(run('repo includes 2.9.4 Playwright browser regression foundation h
   assert.ok(importBrowserSpecSource.includes('Choose Delicious Library CSV file'));
   assert.ok(importCsvBrowserSpecSource.includes('/api/media/import-staging'));
   assert.ok(importCsvBrowserSpecSource.includes('originalUploadRetained'));
-  assert.ok(importCsvBrowserSpecSource.includes('Apply reviewed rows'));
+  assert.ok(importCsvBrowserSpecSource.includes('Apply ready (1)'));
   assert.ok(importCsvBrowserSpecSource.includes('postDataJSON'));
   assert.ok(importCsvBrowserSpecSource.includes("expect(history.batch.status).toBe('completed')"));
   assert.ok(libraryLifecycleBrowserSpecSource.includes('/dashboard?tab=library-import'));

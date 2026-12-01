@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FixedPageShell } from './app/AppPrimitives';
 import { FILE_IMPORT_PRESETS, fileImportPresetById } from './fileImportPresets';
 import ImportWorkspaceHeader from './ImportWorkspaceHeader';
+import StagedImportReviewWorkspace from './StagedImportReviewWorkspace';
 import {
   buildConnectedSourcesCatalog,
   buildImportSourceHealth,
@@ -65,6 +66,7 @@ export default function ImportView({
   const [stagingLoading, setStagingLoading] = useState(false);
   const [activeStagedRowId, setActiveStagedRowId] = useState(null);
   const [stagedRowDraft, setStagedRowDraft] = useState(null);
+  const [stagedRowReviewOpen, setStagedRowReviewOpen] = useState(false);
   const [mappingDraft, setMappingDraft] = useState({});
   const fileInputRef = useRef(null);
   const completedJobIdsRef = useRef(new Set());
@@ -74,9 +76,10 @@ export default function ImportView({
       setActiveStagedBatch(batch || null);
       setMappingDraft(batch?.mapping || {});
       const rows = batch?.rows || [];
-      const selected = rows.find((row) => row.id === activeStagedRowId) || rows[0] || null;
+      const selected = rows.find((row) => row.id === activeStagedRowId) || null;
       setActiveStagedRowId(selected?.id || null);
       setStagedRowDraft(selected);
+      setStagedRowReviewOpen(false);
     },
     [activeStagedRowId]
   );
@@ -1155,353 +1158,27 @@ export default function ImportView({
             </section>
 
             {activeStagedBatch ? (
-              <section className="border-y border-edge/70 py-5" aria-labelledby="staged-preview-heading">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <p className="text-xs font-medium uppercase tracking-wide text-ghost">Staged preview</p>
-                    <h3 id="staged-preview-heading" className="mt-1 text-base font-semibold text-ink">
-                      {activeStagedBatch.filename}
-                    </h3>
-                    <p className="mt-1 text-xs text-dim">
-                      {activeStagedBatch.rowCount} rows · {activeStagedBatch.validRowCount} valid · {activeStagedBatch.invalidRowCount} need
-                      attention · {activeStagedBatch.includedRowCount || 0} included · {activeStagedBatch.unresolvedRowCount || 0}{' '}
-                      unresolved
-                    </p>
-                  </div>
-                  {activeStagedBatch.status === 'ready' ? (
-                    <div className="flex flex-wrap gap-2">
-                      {(activeStagedBatch.rows || []).some((row) => row.applyStatus === 'failed') ? (
-                        <button
-                          type="button"
-                          className="btn-secondary btn-sm"
-                          disabled={Boolean(busy)}
-                          onClick={() => applyStagedRows({ failedOnly: true })}
-                        >
-                          {busy === 'staging-retry' ? 'Retrying…' : 'Retry failed rows'}
-                        </button>
-                      ) : null}
-                      <button type="button" className="btn-primary btn-sm" disabled={Boolean(busy)} onClick={() => applyStagedRows()}>
-                        {busy === 'staging-apply' ? 'Applying…' : 'Apply reviewed rows'}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-secondary btn-sm"
-                        disabled={Boolean(busy)}
-                        onClick={() => cancelStagedImport(activeStagedBatch.id)}
-                      >
-                        {busy === 'cancel-staging' ? 'Cancelling…' : 'Cancel remaining staging'}
-                      </button>
-                    </div>
-                  ) : (
-                    <span className="rounded-full border border-edge px-2 py-1 text-xs text-dim">{activeStagedBatch.status}</span>
-                  )}
-                </div>
-                <dl className="mt-4 grid gap-3 text-xs sm:grid-cols-4">
-                  <div>
-                    <dt className="text-ghost">Preset</dt>
-                    <dd className="mt-1 text-dim">{activeStagedBatch.preset}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-ghost">Encoding</dt>
-                    <dd className="mt-1 text-dim">{activeStagedBatch.encoding}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-ghost">Columns</dt>
-                    <dd className="mt-1 text-dim">{activeStagedBatch.headers?.length || 0}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-ghost">Expires</dt>
-                    <dd className="mt-1 text-dim">{formatEvidenceTime(activeStagedBatch.expiresAt)}</dd>
-                  </div>
-                </dl>
-                {activeStagedBatch.status === 'ready' ? (
-                  <div className="mt-5 grid gap-5 border-y border-edge/70 py-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-                    <div>
-                      <h4 className="text-sm font-semibold text-ink">Column mapping</h4>
-                      <p className="mt-1 text-xs text-ghost">
-                        {activeStagedBatch.appliedRowCount > 0
-                          ? 'Mapping is locked because this batch already has applied rows.'
-                          : 'Changing a mapping rebuilds every proposal from its preserved source row.'}
-                      </p>
-                      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        {['title', 'media_type', 'year', 'format', 'creator', 'isbn', 'upc', 'asin', 'edition', 'notes'].map((field) => (
-                          <label key={field} className="text-xs text-dim">
-                            <span className="mb-1 block capitalize text-ghost">{field.replace('_', ' ')}</span>
-                            <select
-                              className="input w-full"
-                              value={mappingDraft[field] || ''}
-                              disabled={activeStagedBatch.appliedRowCount > 0}
-                              onChange={(event) => setMappingDraft((current) => ({ ...current, [field]: event.target.value || null }))}
-                            >
-                              <option value="">Not mapped</option>
-                              {field === 'media_type' && activeStagedBatch.preset === 'calibre' ? (
-                                <option value="$inferred:calibre">Infer for Calibre</option>
-                              ) : null}
-                              {(activeStagedBatch.headers || []).map((headerName) => (
-                                <option key={headerName} value={headerName}>
-                                  {headerName}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="flex gap-2 lg:flex-col">
-                      <button
-                        type="button"
-                        className="btn-secondary btn-sm"
-                        onClick={saveStagingMapping}
-                        disabled={Boolean(busy) || activeStagedBatch.appliedRowCount > 0}
-                      >
-                        {busy === 'staging-mapping' ? 'Saving…' : `Save mapping r${activeStagedBatch.mappingRevision}`}
-                      </button>
-                      <button type="button" className="btn-secondary btn-sm" onClick={refreshStagedMatches} disabled={Boolean(busy)}>
-                        {busy === 'staging-matches' ? 'Refreshing…' : 'Refresh matching'}
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
-                {Array.isArray(activeStagedBatch.rows) && activeStagedBatch.rows.length > 0 ? (
-                  <div className="mt-5 overflow-x-auto" aria-label="Staged rows">
-                    <table className="w-full min-w-[44rem] text-left text-xs">
-                      <thead className="border-b border-edge text-ghost">
-                        <tr>
-                          <th className="py-2 pr-3">Include</th>
-                          <th className="py-2 pr-3">Row</th>
-                          <th className="py-2 pr-3">Title</th>
-                          <th className="py-2 pr-3">Type</th>
-                          <th className="py-2 pr-3">Year</th>
-                          <th className="py-2 pr-3">Identifiers</th>
-                          <th className="py-2 pr-3">Apply status</th>
-                          <th className="py-2">Review plan</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-edge/60">
-                        {activeStagedBatch.rows.slice(0, 50).map((row) => {
-                          const identifiers = Object.values(row.proposed?.identifiers || {}).filter(Boolean);
-                          return (
-                            <tr key={row.id}>
-                              <td className="py-3 pr-3">
-                                <input
-                                  type="checkbox"
-                                  aria-label={`Include row ${row.rowNumber}`}
-                                  checked={row.included}
-                                  disabled={row.status !== 'valid' || row.applyStatus === 'applied' || Boolean(busy)}
-                                  onChange={(event) => saveStagedRow(row, { included: event.target.checked })}
-                                />
-                              </td>
-                              <td className="py-3 pr-3 text-ghost">{row.rowNumber}</td>
-                              <td className="py-3 pr-3 font-medium text-ink">
-                                <button
-                                  type="button"
-                                  className="text-left underline decoration-edge underline-offset-4 hover:decoration-accent"
-                                  onClick={() => {
-                                    setActiveStagedRowId(row.id);
-                                    setStagedRowDraft(row);
-                                  }}
-                                >
-                                  {row.proposed?.title || 'Missing title'}
-                                </button>
-                              </td>
-                              <td className="py-3 pr-3 text-dim">{row.proposed?.media_type || 'Unknown'}</td>
-                              <td className="py-3 pr-3 text-dim">{row.proposed?.year || '—'}</td>
-                              <td className="py-3 pr-3 text-dim">{identifiers.join(', ') || 'None found'}</td>
-                              <td className={`py-3 pr-3 ${row.applyStatus === 'failed' ? 'text-warn' : 'text-dim'}`}>
-                                {row.applyStatus === 'applied'
-                                  ? `Applied${row.appliedMediaId ? ` · record ${row.appliedMediaId}` : ''}`
-                                  : row.applyStatus === 'failed'
-                                    ? row.lastApplyErrorMessage || 'Needs attention'
-                                    : 'Pending'}
-                              </td>
-                              <td className={`py-3 ${row.status === 'valid' && !row.matchStale ? 'text-dim' : 'text-warn'}`}>
-                                {row.matchStale
-                                  ? 'Matching is stale'
-                                  : row.errors?.[0]?.message || row.warnings?.[0]?.message || row.match?.suggestedOutcome || 'Needs review'}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <p className="mt-4 text-xs text-ghost">Row details are no longer retained for this batch.</p>
-                )}
-                {stagedRowDraft && activeStagedBatch.status === 'ready' && stagedRowDraft.applyStatus !== 'applied' ? (
-                  <div className="mt-5 border-t border-edge/70 pt-5" aria-labelledby="staged-row-review-heading">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="text-xs font-medium uppercase tracking-wide text-ghost">Row {stagedRowDraft.rowNumber}</p>
-                        <h4 id="staged-row-review-heading" className="mt-1 text-base font-semibold text-ink">
-                          Review proposed record
-                        </h4>
-                      </div>
-                      <span className="rounded-full border border-edge px-2 py-1 text-xs text-ghost">
-                        Row revision {stagedRowDraft.rowRevision}
-                      </span>
-                    </div>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                      {[
-                        ['title', 'Title'],
-                        ['media_type', 'Media type'],
-                        ['year', 'Year'],
-                        ['format', 'Format'],
-                        ['creator', 'Creator'],
-                        ['edition', 'Edition']
-                      ].map(([field, label]) => (
-                        <label key={field} className="text-xs text-dim">
-                          <span className="mb-1 block text-ghost">{label}</span>
-                          <input
-                            className="input w-full"
-                            aria-label={`Proposed ${label}`}
-                            value={stagedRowDraft.proposed?.[field] ?? ''}
-                            onChange={(event) =>
-                              setStagedRowDraft((current) => ({
-                                ...current,
-                                proposed: { ...current.proposed, [field]: field === 'year' ? event.target.value : event.target.value }
-                              }))
-                            }
-                          />
-                        </label>
-                      ))}
-                      {['isbn', 'upc', 'asin'].map((field) => (
-                        <label key={field} className="text-xs text-dim">
-                          <span className="mb-1 block uppercase text-ghost">{field}</span>
-                          <input
-                            className="input w-full"
-                            aria-label={`Proposed ${field.toUpperCase()}`}
-                            value={stagedRowDraft.proposed?.identifiers?.[field] ?? ''}
-                            onChange={(event) =>
-                              setStagedRowDraft((current) => ({
-                                ...current,
-                                proposed: {
-                                  ...current.proposed,
-                                  identifiers: { ...current.proposed?.identifiers, [field]: event.target.value }
-                                }
-                              }))
-                            }
-                          />
-                        </label>
-                      ))}
-                    </div>
-                    <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto]">
-                      <fieldset disabled={stagedRowDraft.matchStale}>
-                        <legend className="text-sm font-semibold text-ink">Planned target</legend>
-                        {stagedRowDraft.matchStale ? (
-                          <p className="mt-1 text-xs text-warn">Refresh matching before choosing a target.</p>
-                        ) : null}
-                        <label className="mt-3 flex gap-2 text-sm text-dim">
-                          <input
-                            type="radio"
-                            name={`candidate-${stagedRowDraft.id}`}
-                            checked={stagedRowDraft.selectedCandidateKey === 'create:new'}
-                            onChange={() => setStagedRowDraft((current) => ({ ...current, selectedCandidateKey: 'create:new' }))}
-                          />
-                          Create a new Work during a future Apply
-                        </label>
-                        {(stagedRowDraft.match?.candidates || []).map((candidate) => (
-                          <div key={candidate.candidateKey} className="mt-3 border-l border-edge pl-3">
-                            <label className="flex gap-2 text-sm text-ink">
-                              <input
-                                type="radio"
-                                name={`candidate-${stagedRowDraft.id}`}
-                                checked={stagedRowDraft.selectedCandidateKey === candidate.candidateKey}
-                                onChange={() =>
-                                  setStagedRowDraft((current) => ({ ...current, selectedCandidateKey: candidate.candidateKey }))
-                                }
-                              />
-                              Link to {candidate.title} {candidate.year ? `(${candidate.year})` : ''}
-                            </label>
-                            <p className="ml-5 mt-1 text-xs text-ghost">
-                              {candidate.nativeWork ? 'Native Work' : 'Compatibility record'} · {candidate.confidence} confidence ·{' '}
-                              {(candidate.reasons || []).map((reason) => reason.label).join(', ')}
-                            </p>
-                            {(candidate.editions || []).map((edition) => (
-                              <div key={edition.candidateKey} className="ml-5 mt-2">
-                                <label className="flex gap-2 text-xs text-dim">
-                                  <input
-                                    type="radio"
-                                    name={`candidate-${stagedRowDraft.id}`}
-                                    checked={stagedRowDraft.selectedCandidateKey === edition.candidateKey}
-                                    onChange={() =>
-                                      setStagedRowDraft((current) => ({ ...current, selectedCandidateKey: edition.candidateKey }))
-                                    }
-                                  />
-                                  Existing Edition: {edition.name || edition.format || edition.providerItemId} ·{' '}
-                                  {edition.ownedCopies?.length || 0} owned copies
-                                </label>
-                                {(edition.ownedCopies || []).map((copy, index) => (
-                                  <label key={copy.candidateKey} className="ml-5 mt-1 flex gap-2 text-xs text-ghost">
-                                    <input
-                                      type="radio"
-                                      name={`candidate-${stagedRowDraft.id}`}
-                                      checked={stagedRowDraft.selectedCandidateKey === copy.candidateKey}
-                                      onChange={() =>
-                                        setStagedRowDraft((current) => ({ ...current, selectedCandidateKey: copy.candidateKey }))
-                                      }
-                                    />
-                                    Owned Copy {index + 1}
-                                    {copy.status ? ` · ${copy.status}` : ''}
-                                    {copy.condition ? ` · ${copy.condition}` : ''}
-                                    {copy.location ? ` · ${copy.location}` : ''}
-                                  </label>
-                                ))}
-                              </div>
-                            ))}
-                          </div>
-                        ))}
-                      </fieldset>
-                      <button
-                        type="button"
-                        className="btn-primary self-end"
-                        disabled={Boolean(busy)}
-                        onClick={() =>
-                          saveStagedRow(stagedRowDraft, {
-                            proposed: stagedRowDraft.proposed,
-                            included: stagedRowDraft.included,
-                            selectedCandidateKey: stagedRowDraft.selectedCandidateKey
-                          })
-                        }
-                      >
-                        {busy === `staged-row:${stagedRowDraft.id}` ? 'Saving…' : 'Save row review'}
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
-                {(activeStagedBatch.applyRuns || []).length ? (
-                  <div className="mt-5 border-t border-edge/70 pt-5" aria-labelledby="apply-history-heading">
-                    <h4 id="apply-history-heading" className="text-sm font-semibold text-ink">
-                      Apply history
-                    </h4>
-                    <p className="mt-1 text-xs text-ghost">Cancelling staging does not remove these outcomes or undo library records.</p>
-                    <div className="mt-3 divide-y divide-edge/60 border-y border-edge/60">
-                      {activeStagedBatch.applyRuns.map((run) => (
-                        <div key={run.id} className="py-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <span className="font-medium text-ink">{formatEvidenceTime(run.completedAt || run.startedAt)}</span>
-                            <span className={run.failedCount ? 'text-warn' : 'text-dim'}>
-                              {run.createdCount} created · {run.updatedCount} updated · {run.linkedCount} linked · {run.unchangedCount}{' '}
-                              unchanged · {run.failedCount} failed
-                            </span>
-                          </div>
-                          <ul className="mt-2 space-y-1 text-xs text-dim">
-                            {(run.outcomes || []).map((outcome) => (
-                              <li key={outcome.id} className="flex flex-wrap justify-between gap-2">
-                                <span>
-                                  Row {outcome.rowNumber} · {outcome.outcome}
-                                  {outcome.errorMessage ? ` · ${outcome.errorMessage}` : ''}
-                                </span>
-                                {outcome.mediaId ? <span className="text-ghost">Library record {outcome.mediaId}</span> : null}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-              </section>
+              <StagedImportReviewWorkspace
+                key={activeStagedBatch.id}
+                batch={activeStagedBatch}
+                busy={busy}
+                mappingDraft={mappingDraft}
+                rowDraft={stagedRowDraft}
+                rowReviewOpen={stagedRowReviewOpen}
+                setMappingDraft={setMappingDraft}
+                setRowDraft={setStagedRowDraft}
+                onCloseRow={() => setStagedRowReviewOpen(false)}
+                onOpenRow={(row) => {
+                  setActiveStagedRowId(row.id);
+                  setStagedRowDraft(row);
+                  setStagedRowReviewOpen(true);
+                }}
+                onSaveMapping={saveStagingMapping}
+                onRefreshMatches={refreshStagedMatches}
+                onSaveRow={saveStagedRow}
+                onApply={applyStagedRows}
+                onCancel={cancelStagedImport}
+              />
             ) : null}
 
             <section aria-labelledby="staged-history-heading">
