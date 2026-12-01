@@ -16,13 +16,13 @@ const outputPath = process.env.OBSERVABILITY_EVIDENCE_OUTPUT
 const mainStackHealthUrl = String(
   process.env.OBSERVABILITY_HEALTH_URL
   || (process.env.RELEASE_PREFLIGHT_BASE_URL ? `${process.env.RELEASE_PREFLIGHT_BASE_URL.replace(/\/+$/, '')}/api/health` : '')
-  || 'http://localhost:3000/api/health'
+  || 'http://localhost:3201/api/health'
 );
 
 const ciBuildComposePath = path.join(repoRoot, '.ci', 'docker-compose.build.yml');
 const ciPlatformComposePath = path.join(repoRoot, '.ci', 'docker-compose.platform.yml');
-const releaseComposeProject = String(process.env.RELEASE_COMPOSE_PROJECT || '').trim();
-const releaseComposeExtraFiles = String(process.env.RELEASE_COMPOSE_EXTRA_FILES || '')
+const releaseComposeProject = String(process.env.RELEASE_COMPOSE_PROJECT || 'collectz-private').trim();
+const releaseComposeExtraFiles = String(process.env.RELEASE_COMPOSE_EXTRA_FILES || 'docker-compose.localhost.yml')
   .split(',')
   .map((value) => value.trim())
   .filter(Boolean);
@@ -33,18 +33,36 @@ const dockerBase = [
   '.env',
   '-f',
   'docker-compose.yml',
+  ...releaseComposeExtraFiles.flatMap((filePath) => ['-f', filePath]),
   ...(fs.existsSync(ciBuildComposePath) ? ['-f', '.ci/docker-compose.build.yml'] : []),
-  ...(fs.existsSync(ciPlatformComposePath) ? ['-f', '.ci/docker-compose.platform.yml'] : []),
-  ...releaseComposeExtraFiles.flatMap((filePath) => ['-f', filePath])
+  ...(fs.existsSync(ciPlatformComposePath) ? ['-f', '.ci/docker-compose.platform.yml'] : [])
 ];
-const restoreEnv = {
+let restoreEnv = {
   APP_VERSION: appMeta.version,
-  LOG_EXPORT_BACKEND: 'gelf_udp',
-  LOG_EXPORT_HOST: 'graylog',
+  LOG_EXPORT_BACKEND: 'off',
+  LOG_EXPORT_HOST: '127.0.0.1',
   LOG_EXPORT_PORT: '12201',
   LOG_EXPORT_DEBUG: '0',
   LOG_EXPORT_SETTINGS_READ_ONLY: 'false'
 };
+const auxiliaryStacks = Object.freeze({
+  monitoring: {
+    project: 'collectz-observability-monitoring',
+    file: 'ops/monitoring/docker-compose.monitoring.yml'
+  },
+  graylog: {
+    project: 'collectz-observability-graylog',
+    file: 'ops/logging/docker-compose.graylog.yml'
+  },
+  loki: {
+    project: 'collectz-observability-loki',
+    file: 'ops/logging/docker-compose.loki.yml'
+  },
+  syslog: {
+    project: 'collectz-observability-syslog',
+    file: 'ops/logging/docker-compose.syslog.yml'
+  }
+});
 
 function smokeEnv(overrides = {}) {
   return {
@@ -62,30 +80,6 @@ function runProcess(command, args, { env = process.env, cwd = repoRoot } = {}) {
     encoding: 'utf8',
     maxBuffer: 20 * 1024 * 1024
   });
-}
-
-function detectAppDockerNetwork() {
-  const psResult = runProcess('docker', [...dockerBase, 'ps', '-q', 'backend']);
-  const containerId = String(psResult.stdout || '').trim().split(/\s+/).find(Boolean);
-  if (psResult.status !== 0 || !containerId) return '';
-
-  const inspectResult = runProcess('docker', ['inspect', containerId, '--format', '{{json .NetworkSettings.Networks}}']);
-  if (inspectResult.status !== 0) return '';
-
-  try {
-    const networks = JSON.parse(String(inspectResult.stdout || '{}'));
-    return Object.keys(networks).find((name) => /_internal$/.test(name)) || Object.keys(networks)[0] || '';
-  } catch (_error) {
-    return '';
-  }
-}
-
-function ensureAppDockerNetworkEnv() {
-  if (String(process.env.APP_DOCKER_NETWORK || '').trim()) return;
-  const detectedNetwork = detectAppDockerNetwork();
-  if (detectedNetwork) {
-    process.env.APP_DOCKER_NETWORK = detectedNetwork;
-  }
 }
 
 function randomRuntimeSecret(prefix = 'collectz') {
@@ -136,13 +130,207 @@ function dockerCommand(name, args, options = {}) {
   return runCommand(name, 'docker', args, options);
 }
 
+function auxiliaryComposeArgs(stackName, ...args) {
+  const stack = auxiliaryStacks[stackName];
+  if (!stack) throw new Error(`Unknown auxiliary observability stack: ${stackName}`);
+  return ['compose', '-p', stack.project, '-f', stack.file, ...args];
+}
+
+function auxiliaryDockerCommand(name, stackName, args, options = {}) {
+  return dockerCommand(name, auxiliaryComposeArgs(stackName, ...args), options);
+}
+
+function auxiliaryScriptEnv(stackName) {
+  const stack = auxiliaryStacks[stackName];
+  if (!stack) throw new Error(`Unknown auxiliary observability stack: ${stackName}`);
+  const ephemeralPortEnv = {
+    monitoring: {
+      PROMETHEUS_HOST_PORT: '0',
+      GRAFANA_HOST_PORT: '0'
+    },
+    graylog: {
+      GRAYLOG_HTTP_HOST_PORT: '0',
+      GRAYLOG_GELF_HOST_PORT: '0'
+    },
+    loki: {
+      LOKI_HOST_PORT: '0'
+    },
+    syslog: {
+      SYSLOG_HOST_PORT: '0'
+    }
+  };
+  return {
+    ...process.env,
+    COMPOSE_PROJECT_NAME: stack.project,
+    ...ephemeralPortEnv[stackName]
+  };
+}
+
+function resolveAuxiliaryPublishedPort(stackName, service, containerPort) {
+  const result = runProcess('docker', auxiliaryComposeArgs(stackName, 'port', service, String(containerPort)), {
+    env: auxiliaryScriptEnv(stackName)
+  });
+  if (result.status !== 0) return '';
+  const match = String(result.stdout || '').trim().match(/:(\d+)$/);
+  return match ? match[1] : '';
+}
+
+function inspectContainer(containerId) {
+  const result = runProcess('docker', [
+    'inspect',
+    containerId,
+    '--format',
+    '{{json .State}}|{{json .NetworkSettings.Networks}}'
+  ]);
+  if (result.status !== 0) return null;
+  const [stateJson, networksJson] = String(result.stdout || '').trim().split('|');
+  try {
+    return {
+      state: JSON.parse(stateJson || '{}'),
+      networks: JSON.parse(networksJson || '{}')
+    };
+  } catch (_error) {
+    return null;
+  }
+}
+
+function captureBackendRestoreEnv(containerId) {
+  const result = runProcess('docker', ['inspect', containerId, '--format', '{{json .Config.Env}}']);
+  if (result.status !== 0) return null;
+  try {
+    const entries = JSON.parse(String(result.stdout || '[]'));
+    const values = Object.fromEntries(entries.map((entry) => {
+      const separator = String(entry).indexOf('=');
+      return separator < 0
+        ? [String(entry), '']
+        : [String(entry).slice(0, separator), String(entry).slice(separator + 1)];
+    }));
+    return {
+      APP_VERSION: appMeta.version,
+      LOG_EXPORT_BACKEND: values.LOG_EXPORT_BACKEND || 'off',
+      LOG_EXPORT_HOST: values.LOG_EXPORT_HOST || '127.0.0.1',
+      LOG_EXPORT_PORT: values.LOG_EXPORT_PORT || '12201',
+      LOG_EXPORT_DEBUG: values.LOG_EXPORT_DEBUG || '0',
+      LOG_EXPORT_SETTINGS_READ_ONLY: values.LOG_EXPORT_SETTINGS_READ_ONLY || 'false'
+    };
+  } catch (_error) {
+    return null;
+  }
+}
+
+function assertCanonicalStackReady() {
+  const startedAt = new Date().toISOString();
+  const startMs = Date.now();
+  const services = ['db', 'backend', 'frontend'];
+  const serviceState = [];
+  let applicationNetwork = '';
+  for (const service of services) {
+    const psResult = runProcess('docker', [...dockerBase, 'ps', '-q', service]);
+    const containerId = String(psResult.stdout || '').trim().split(/\s+/).find(Boolean);
+    if (psResult.status !== 0 || !containerId) {
+      return {
+        name: 'canonical_stack_preflight',
+        kind: 'automated',
+        status: 'failed',
+        startedAt,
+        durationMs: Date.now() - startMs,
+        exitCode: 1,
+        stdout: '',
+        stderr: `Canonical Compose service is unavailable: ${service}`
+      };
+    }
+    const inspection = inspectContainer(containerId);
+    const health = inspection?.state?.Health?.Status || null;
+    const running = inspection?.state?.Running === true;
+    if (!running || (health && health !== 'healthy')) {
+      return {
+        name: 'canonical_stack_preflight',
+        kind: 'automated',
+        status: 'failed',
+        startedAt,
+        durationMs: Date.now() - startMs,
+        exitCode: 1,
+        stdout: '',
+        stderr: `Canonical Compose service is not ready: ${service}`
+      };
+    }
+    const networkNames = Object.keys(inspection?.networks || {});
+    if (service === 'backend') {
+      applicationNetwork = networkNames.find((name) => /_internal$/.test(name)) || networkNames[0] || '';
+      const capturedRestoreEnv = captureBackendRestoreEnv(containerId);
+      if (!capturedRestoreEnv) {
+        return {
+          name: 'canonical_stack_preflight',
+          kind: 'automated',
+          status: 'failed',
+          startedAt,
+          durationMs: Date.now() - startMs,
+          exitCode: 1,
+          stdout: '',
+          stderr: 'Canonical backend runtime configuration could not be captured safely'
+        };
+      }
+      restoreEnv = capturedRestoreEnv;
+    }
+    serviceState.push({ service, running: true, health: health || 'not_configured' });
+  }
+
+  const healthResult = runProcess('curl', ['-fsS', mainStackHealthUrl]);
+  let healthPayload = null;
+  try {
+    healthPayload = JSON.parse(String(healthResult.stdout || '{}'));
+  } catch (_error) {
+    healthPayload = null;
+  }
+  if (healthResult.status !== 0 || healthPayload?.status !== 'ok' || !applicationNetwork) {
+    return {
+      name: 'canonical_stack_preflight',
+      kind: 'automated',
+      status: 'failed',
+      startedAt,
+      durationMs: Date.now() - startMs,
+      exitCode: 1,
+      stdout: '',
+      stderr: !applicationNetwork
+        ? 'Canonical application network could not be resolved'
+        : 'Canonical application health endpoint is unavailable'
+    };
+  }
+
+  process.env.APP_DOCKER_NETWORK = applicationNetwork;
+  return {
+    name: 'canonical_stack_preflight',
+    kind: 'automated',
+    status: 'passed',
+    startedAt,
+    durationMs: Date.now() - startMs,
+    exitCode: 0,
+    stdout: JSON.stringify({
+      composeProject: releaseComposeProject,
+      healthOrigin: new URL(mainStackHealthUrl).origin,
+      applicationNetwork,
+      services: serviceState
+    }),
+    stderr: ''
+  };
+}
+
+function cleanupAuxiliaryStacks() {
+  const steps = Object.keys(auxiliaryStacks).map((stackName) => auxiliaryDockerCommand(
+    `cleanup_${stackName}`,
+    stackName,
+    ['down', '-v', '--remove-orphans']
+  ));
+  return automatedComposite('auxiliary_stack_cleanup', steps);
+}
+
 function graylogRootSecretSha2(rootSecret) {
   return crypto.hash('sha256', rootSecret, 'hex');
 }
 
 function graylogStackEnv(rootSecret, passwordSecret) {
   return {
-    ...process.env,
+    ...auxiliaryScriptEnv('graylog'),
     GRAYLOG_PASSWORD_SECRET: passwordSecret,
     GRAYLOG_ROOT_PASSWORD_SHA2: graylogRootSecretSha2(rootSecret),
     GRAYLOG_HTTP_EXTERNAL_URI: 'http://127.0.0.1:9000/'
@@ -190,13 +378,24 @@ function waitForGraylogReady(name, password, attempts = 120, delaySeconds = 2) {
   const startedAt = new Date().toISOString();
   const startMs = Date.now();
   let lastResult = null;
+  const publishedPort = resolveAuxiliaryPublishedPort('graylog', 'graylog', 9000);
+  if (!publishedPort) {
+    return automatedResult(
+      name,
+      'docker',
+      auxiliaryComposeArgs('graylog', 'port', 'graylog', '9000'),
+      { status: 1, stdout: '', stderr: 'Graylog evidence port could not be resolved' },
+      startedAt,
+      Date.now() - startMs
+    );
+  }
   const args = [
     '-fsS',
     '-u',
     `admin:${password}`,
     '-H',
     'X-Requested-By: collectz-evidence',
-    'http://localhost:9000/api/system/inputs'
+    `http://localhost:${publishedPort}/api/system/inputs`
   ];
   for (let index = 0; index < attempts; index += 1) {
     lastResult = runProcess('curl', args);
@@ -336,11 +535,11 @@ function runLokiCollectorSmoke() {
       LOG_EXPORT_PORT: '12201'
     })));
     steps.push(waitForMainStackHealth('backend_ready_stdout_json'));
-    steps.push(dockerCommand('loki_stack_up', ['compose', '-f', 'ops/logging/docker-compose.loki.yml', 'up', '-d']));
+    steps.push(auxiliaryDockerCommand('loki_stack_up', 'loki', ['up', '-d']));
     steps.push(runBackendSmoke('loki_smoke', 'structured-log-loki-smoke.js', tempAdmin, {
       LOKI_URL: 'http://loki:3100'
     }));
-    steps.push(dockerCommand('loki_stack_down', ['compose', '-f', 'ops/logging/docker-compose.loki.yml', 'down']));
+    steps.push(auxiliaryDockerCommand('loki_stack_down', 'loki', ['down']));
     return automatedComposite('loki_collector_smoke', steps);
   });
 }
@@ -351,10 +550,10 @@ function runGraylogCollectorSmoke() {
   const stackEnv = graylogStackEnv(graylogPassword, graylogPasswordSecret);
   return withTempAdmin('graylog_collector_smoke', (tempAdmin) => {
     const steps = [];
-    steps.push(dockerCommand('graylog_stack_reset', ['compose', '-f', 'ops/logging/docker-compose.graylog.yml', 'down', '-v', '--remove-orphans'], {
+    steps.push(auxiliaryDockerCommand('graylog_stack_reset', 'graylog', ['down', '-v', '--remove-orphans'], {
       env: stackEnv
     }));
-    steps.push(dockerCommand('graylog_stack_up', ['compose', '-f', 'ops/logging/docker-compose.graylog.yml', 'up', '-d'], {
+    steps.push(auxiliaryDockerCommand('graylog_stack_up', 'graylog', ['up', '-d'], {
       env: stackEnv
     }));
     steps.push(waitForGraylogReady('graylog_ready', graylogPassword));
@@ -370,7 +569,7 @@ function runGraylogCollectorSmoke() {
       GRAYLOG_PASSWORD: graylogPassword,
       OPENSEARCH_URL: 'http://opensearch:9200'
     }));
-    steps.push(dockerCommand('graylog_stack_down', ['compose', '-f', 'ops/logging/docker-compose.graylog.yml', 'down'], {
+    steps.push(auxiliaryDockerCommand('graylog_stack_down', 'graylog', ['down'], {
       env: stackEnv
     }));
     return automatedComposite('graylog_collector_smoke', steps);
@@ -386,9 +585,9 @@ function runSyslogCollectorSmoke() {
       LOG_EXPORT_PORT: '1514'
     })));
     steps.push(waitForMainStackHealth('backend_ready_syslog_tcp'));
-    steps.push(dockerCommand('syslog_stack_up', ['compose', '-f', 'ops/logging/docker-compose.syslog.yml', 'up', '-d', '--force-recreate', 'syslog-collector']));
+    steps.push(auxiliaryDockerCommand('syslog_stack_up', 'syslog', ['up', '-d', '--force-recreate', 'syslog-collector']));
     steps.push(runBackendSmoke('syslog_smoke', 'structured-log-syslog-smoke.js', tempAdmin));
-    steps.push(dockerCommand('syslog_stack_down', ['compose', '-f', 'ops/logging/docker-compose.syslog.yml', 'down']));
+    steps.push(auxiliaryDockerCommand('syslog_stack_down', 'syslog', ['down']));
     return automatedComposite('syslog_collector_smoke', steps);
   });
 }
@@ -411,36 +610,7 @@ function restoreBackend() {
   return backendRebuildCheck('backend_restore_graylog', restoreEnv);
 }
 
-function main() {
-  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-  ensureAppDockerNetworkEnv();
-
-  const checks = [];
-  try {
-    checks.push(runCommand(
-      'monitoring_persistence_rehearsal',
-      'bash',
-      ['ops/monitoring/verify-monitoring-persistence.sh']
-    ));
-    checks.push(runCommand(
-      'graylog_persistence_rehearsal',
-      'bash',
-      ['ops/logging/verify-graylog-persistence.sh']
-    ));
-    checks.push(runCommand(
-      'loki_persistence_rehearsal',
-      'bash',
-      ['ops/logging/verify-loki-persistence.sh']
-    ));
-    checks.push(runGraylogCollectorSmoke());
-    checks.push(runLokiCollectorSmoke());
-    checks.push(runSyslogCollectorSmoke());
-    checks.push(runNonblockingFailureSmoke());
-  } finally {
-    checks.push(restoreBackend());
-    checks.push(waitForMainStackHealth('main_stack_health'));
-  }
-
+function writeEvidence(checks) {
   const evidence = {
     generatedAt: new Date().toISOString(),
     appVersion: appMeta.version,
@@ -449,11 +619,50 @@ function main() {
     checks,
     summary: summarize(checks)
   };
-
   fs.writeFileSync(outputPath, `${JSON.stringify(evidence, null, 2)}\n`, 'utf8');
   console.log(`Observability release evidence written to ${outputPath}`);
+  return checks.filter((check) => check.status === 'failed');
+}
 
-  const failedChecks = checks.filter((check) => check.status === 'failed');
+function main() {
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  const checks = [assertCanonicalStackReady()];
+  if (checks[0].status !== 'passed') {
+    const failedChecks = writeEvidence(checks);
+    console.error(`Observability release evidence failed: ${failedChecks.map((check) => check.name).join(', ')}`);
+    process.exit(1);
+  }
+
+  try {
+    checks.push(runCommand(
+      'monitoring_persistence_rehearsal',
+      'bash',
+      ['ops/monitoring/verify-monitoring-persistence.sh'],
+      { env: auxiliaryScriptEnv('monitoring') }
+    ));
+    checks.push(runCommand(
+      'graylog_persistence_rehearsal',
+      'bash',
+      ['ops/logging/verify-graylog-persistence.sh'],
+      { env: auxiliaryScriptEnv('graylog') }
+    ));
+    checks.push(runCommand(
+      'loki_persistence_rehearsal',
+      'bash',
+      ['ops/logging/verify-loki-persistence.sh'],
+      { env: auxiliaryScriptEnv('loki') }
+    ));
+    checks.push(runGraylogCollectorSmoke());
+    checks.push(runLokiCollectorSmoke());
+    checks.push(runSyslogCollectorSmoke());
+    checks.push(runNonblockingFailureSmoke());
+  } finally {
+    checks.push(cleanupAuxiliaryStacks());
+    checks.push(restoreBackend());
+    checks.push(waitForMainStackHealth('main_stack_health'));
+  }
+
+  const failedChecks = writeEvidence(checks);
   if (failedChecks.length > 0) {
     console.error(`Observability release evidence failed: ${failedChecks.map((check) => check.name).join(', ')}`);
     process.exit(1);

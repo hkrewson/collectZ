@@ -7001,6 +7001,17 @@ results.push(run('observability runtime source includes log and metrics drift di
   assert.ok(observabilityRuntimeSource.includes('Exporter debug tracing is on'));
 }));
 
+results.push(run('observability evidence runner defaults to the canonical development topology', () => {
+  const source = fs.readFileSync(path.resolve(__dirname, 'observability-release-evidence.js'), 'utf8');
+  assert.ok(source.includes("process.env.RELEASE_COMPOSE_PROJECT || 'collectz-private'"));
+  assert.ok(source.includes("process.env.RELEASE_COMPOSE_EXTRA_FILES || 'docker-compose.localhost.yml'"));
+  assert.ok(source.includes("'http://localhost:3201/api/health'"));
+  assert.ok(source.includes('assertCanonicalStackReady'));
+  assert.ok(source.includes("PROMETHEUS_HOST_PORT: '0'"));
+  assert.ok(source.includes('resolveAuxiliaryPublishedPort'));
+  assert.ok(source.indexOf("releaseComposeExtraFiles.flatMap") < source.indexOf("fs.existsSync(ciBuildComposePath)"));
+}));
+
 results.push(run('syncJobs.buildCompactJobSummary keeps status-relevant counters and omits verbose arrays', () => {
   const summary = buildCompactJobSummary({
     imported: 1874,

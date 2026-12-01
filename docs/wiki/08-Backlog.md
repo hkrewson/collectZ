@@ -1175,24 +1175,6 @@ These are product-level capability gaps discovered from the current shape of the
 - OpenAPI/service behavior, MCP schemas, authorization inventory, security documentation, metrics, release evidence, and client examples remain synchronized before each promoted slice closes.
 - Threat modeling covers prompt/tool injection, confused-deputy scope changes, credential theft, excessive data extraction, replay, denial of service, malicious provider content, and unsafe mutation before remote write tools are enabled.
 
-### Backlog Item: Canonical Observability Evidence Runner
-**Type:** Release engineering debt
-**Tags:** `observability`, `release`, `docker`, `evidence`, `ci`
-**Status:** Unscheduled; discovered during the `3.33.1` local release closeout.
-
-**Goal:** Make the observability release-evidence helper operate only against the canonical `collectz-private` development stack and port `3201`, without creating a second CollectZ project or data volume.
-
-**Scope**
-- Pass the canonical Compose project name, full development override set, and frontend origin through every rebuild, bootstrap, collector smoke, backend restore, and final-health step.
-- Reuse the retained canonical services while keeping auxiliary monitoring/logging containers isolated and explicitly cleaned up.
-- Fail before mutation when the expected canonical stack/network is absent instead of silently falling back to Compose defaults.
-- Preserve credential redaction and restore the backend configuration even when an intermediate collector check fails.
-
-**Acceptance Criteria**
-- Running `npm --prefix backend run test:observability-evidence` creates no second CollectZ Compose project, database volume, or published application port.
-- All collector and persistence checks target the canonical stack and produce current-version evidence, or fail with a precise redacted topology error.
-- Final cleanup leaves the canonical stack healthy and removes only auxiliary resources created by the evidence run.
-
 ### Backlog Item: Saved Views and Smart Collections
 **Type:** Deferred milestone
 **Tags:** `product`, `saved-views`, `smart-collections`, `filters`

@@ -1,6 +1,27 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.33.2",
+      "version": "3.33.2",
+      "date": "2026-12-01",
+      "status": null,
+      "summary": "Repairs local observability release evidence so it operates against the retained canonical `collectz-private` development stack on port `3201`, fails before mutation when that topology is unavailable, and removes only the isolated collector resources it creates.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Defaults application checks and rebuilds to Compose project `collectz-private`, the local development override, and `http://localhost:3201`.",
+            "Preserves the canonical local/build/platform Compose override order so evidence rebuilds retain the expected CI image identity.",
+            "Adds a read-only canonical-stack preflight for the database, backend, frontend, application network, and health endpoint before any fixture or rebuild action.",
+            "Runs Prometheus/Grafana, Graylog, Loki, and syslog rehearsals under dedicated `collectz-observability-*` Compose projects with ephemeral host ports, so retained operator stacks can remain online.",
+            "Cleans auxiliary containers and volumes after the rehearsal without removing retained application services or data.",
+            "Captures the running backend's log-export configuration in memory and restores it after success or failure without writing its values into the release artifact.",
+            "Adds regression coverage for the canonical topology contract."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.33.1",
       "version": "3.33.1",
       "date": "2026-11-30",
@@ -176,29 +197,6 @@
             "Groups CollectZ CSV, Calibre, and Delicious Library uploads under File Import without changing their parsers or endpoints.",
             "Uses one left-aligned page title, responsive tab bar, and maximum content width across the Import workspace.",
             "Publishes the approved Chrome Web Store listing as the primary Browser Companion destination while retaining the versioned ZIP fallback and deployment override."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.31.11",
-      "version": "3.31.11",
-      "date": "2026-11-28",
-      "status": null,
-      "summary": "Adds a first-class Browser Companion lifecycle screen to CollectZ and produces a branded Chrome Web Store-ready companion package.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Adds Integrations > Browser Companion with installed/latest version, connection health, release notes, install, reconnect, refresh, and update-check actions.",
-            "Adds a secure configured-origin bridge that returns lifecycle status without exposing the companion's saved bearer token.",
-            "Publishes non-secret release and compatibility metadata through the CollectZ API.",
-            "Packages browser companion `0.3.4` with CollectZ icons for Chrome Web Store upload.",
-            "Bundles the same ZIP as a manual installation fallback.",
-            "Supports `BROWSER_COMPANION_CHROME_STORE_URL` so a published store listing becomes the primary installation/update destination.",
-            "Publishes a no-login Browser Companion privacy policy with the Chrome Web Store Limited Use disclosure and a CollectZ EULA.",
-            "Links Privacy and EULA beneath sign-in and from the signed-in account menu.",
-            "Marks the privacy policy as public revision 1 and documents current storage, retention, backup, self-hosted-operator, and incomplete-erasure boundaries without promising a comprehensive deletion capability."
           ]
         }
       ]

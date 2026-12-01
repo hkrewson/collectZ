@@ -31,6 +31,16 @@ This example assumes:
 - collectZ backend has `METRICS_SCRAPE_TOKEN` set
 - `ops/monitoring/prometheus/collectz-metrics-token.txt` contains the same token value
 
+## Release Evidence Runner
+
+For release-shaped local verification, prefer:
+
+```bash
+npm --prefix backend run test:observability-evidence
+```
+
+The runner first verifies the retained `collectz-private` application stack and port `3201`. It runs the monitoring persistence rehearsal under the isolated `collectz-observability-monitoring` Compose project with ephemeral host ports, attaches it only to the detected canonical application network, and removes its auxiliary containers and volumes afterward. It stops before mutation when the canonical topology is unavailable. The manual commands below remain appropriate when retained monitoring history is intentional.
+
 ## Start
 
 Before starting:

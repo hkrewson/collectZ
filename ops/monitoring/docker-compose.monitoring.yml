@@ -12,7 +12,7 @@ services:
       - ./prometheus/collectz-metrics-token.txt:/etc/prometheus/secrets/collectz-metrics-token.txt:ro
       - prometheus_data:/prometheus
     ports:
-      - "9090:9090"
+      - "${PROMETHEUS_HOST_PORT:-9090}:9090"
     networks:
       - default
       - app_internal
@@ -29,7 +29,7 @@ services:
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana_data:/var/lib/grafana
     ports:
-      - "3002:3000"
+      - "${GRAFANA_HOST_PORT:-3002}:3000"
     depends_on:
       - prometheus
     networks:

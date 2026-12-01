@@ -134,12 +134,16 @@ Observability release evidence:
 
 - Local/release-shaped closeout should run:
   - `npm --prefix backend run test:observability-evidence`
+- The local runner defaults to the retained `collectz-private` project, `docker-compose.localhost.yml`, and `http://localhost:3201`; it fails before mutation if the canonical database, backend, frontend, application network, or health endpoint is unavailable.
+- Prometheus/Grafana, Graylog, Loki, and syslog resources use fixed isolated `collectz-observability-*` projects and ephemeral host ports so retained operator stacks can remain online. The runner removes those auxiliary containers and volumes after the rehearsal and never uses cleanup against the canonical application project.
+- `RELEASE_COMPOSE_PROJECT`, `RELEASE_COMPOSE_EXTRA_FILES`, and `OBSERVABILITY_HEALTH_URL` are explicit overrides for hosted or maintainer-authorized noncanonical environments, not ordinary local defaults.
 - That writes:
   - `artifacts/observability-evidence/observability-release-evidence.json`
 - The current intent is release evidence first:
+  - canonical topology preflight runs before any fixture or rebuild action,
   - persistence/recreate rehearsals run automatically there,
   - supported collector-path smokes and intentional bad-collector drills now run automatically there,
-  - backend restore and final stack health are also captured there,
+  - isolated auxiliary cleanup, backend configuration restore, and final stack health are also captured there,
   - and this should not be treated as an every-PR blocking gate by default.
 
 ## Homelab Deploy Using Registry Images

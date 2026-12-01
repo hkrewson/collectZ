@@ -37,9 +37,9 @@ services:
       - mongodb
       - opensearch
     ports:
-      - "9000:9000"
-      - "12201:12201/udp"
-      - "12201:12201/tcp"
+      - "${GRAYLOG_HTTP_HOST_PORT:-9000}:9000"
+      - "${GRAYLOG_GELF_HOST_PORT:-12201}:12201/udp"
+      - "${GRAYLOG_GELF_HOST_PORT:-12201}:12201/tcp"
     networks:
       - default
       - app_internal

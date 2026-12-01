@@ -43,6 +43,18 @@ For the syslog example, see:
   - `LOG_EXPORT_PORT=12201`
 - the feature flag `external_log_export_enabled` is enabled before or during the smoke path
 
+## Release Evidence Runner
+
+For release-shaped local verification, prefer:
+
+```bash
+npm --prefix backend run test:observability-evidence
+```
+
+That runner verifies the retained `collectz-private` application stack and port `3201` before mutation, then gives Graylog, Loki, and syslog fixed isolated `collectz-observability-*` Compose project names and ephemeral host ports. It detects the canonical application network, restores the backend's original exporter configuration, and removes only the auxiliary containers and volumes it created. If the canonical database, backend, frontend, network, or health endpoint cannot be verified, it writes a redacted failed preflight artifact and stops before rebuilding the app.
+
+The individual commands below remain useful for manual diagnosis. They do not provide the runner's canonical-topology guard or coordinated cleanup.
+
 ## Graylog Admin Password
 
 Graylog expects the root password as a SHA-256 hash.

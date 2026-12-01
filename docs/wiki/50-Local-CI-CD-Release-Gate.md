@@ -63,6 +63,8 @@ These reports intentionally avoid writing environment variables and redact commo
 
 The local preflight portion defaults to the existing canonical `collectz-private` Compose project and host port `3201`. `RELEASE_COMPOSE_PROJECT` and `RELEASE_PREFLIGHT_BASE_URL` remain explicit overrides for hosted or maintainer-authorized environments; ordinary local checks must not silently fall back to a second Compose project.
 
+The separate observability evidence runner follows the same retained-stack boundary. `npm --prefix backend run test:observability-evidence` defaults to `collectz-private`, `docker-compose.localhost.yml`, and port `3201`, verifies the canonical topology before mutation, and uses fixed isolated `collectz-observability-*` projects with ephemeral host ports for collector rehearsals. Its cleanup removes only those auxiliary projects and their ephemeral volumes. Noncanonical overrides must be explicit and reviewed.
+
 ## Full Profile
 
 The full profile includes the standard profile plus heavier local checks when the machine has the tools and runtime state available:
