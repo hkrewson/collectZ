@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-01T05:18:33.112Z",
-  "baselineVersion": 160,
-  "latestVersion": 161,
+  "generatedAt": "2026-12-02T07:29:02.939Z",
+  "baselineVersion": 161,
+  "latestVersion": 162,
   "status": "passed",
   "databases": {
-    "legacyDb": "collectz_rehearsal_legacy_mx48xyff",
-    "snapshotDb": "collectz_rehearsal_snapshot_mx48xyff",
-    "rollbackDb": "collectz_rehearsal_rollback_mx48xyff",
-    "restoredDb": "collectz_rehearsal_restored_mx48xyff"
+    "legacyDb": "collectz_rehearsal_legacy_mx5t1mmj",
+    "snapshotDb": "collectz_rehearsal_snapshot_mx5t1mmj",
+    "rollbackDb": "collectz_rehearsal_rollback_mx5t1mmj",
+    "restoredDb": "collectz_rehearsal_restored_mx5t1mmj"
   },
   "preUpgradeCounts": {
     "users": 1,
@@ -18,6 +18,7 @@
     "sync_jobs": 1,
     "invites": 1,
     "app_integrations": 1,
+    "integration_credential_lifecycle_events": null,
     "feature_flags": 8
   },
   "postUpgradeCounts": {
@@ -29,6 +30,7 @@
     "sync_jobs": 1,
     "invites": 1,
     "app_integrations": 1,
+    "integration_credential_lifecycle_events": 3,
     "feature_flags": 8
   },
   "rollbackCounts": {
@@ -40,6 +42,7 @@
     "sync_jobs": 1,
     "invites": 1,
     "app_integrations": 1,
+    "integration_credential_lifecycle_events": null,
     "feature_flags": 8
   },
   "restoredCounts": {
@@ -51,10 +54,51 @@
     "sync_jobs": 1,
     "invites": 1,
     "app_integrations": 1,
+    "integration_credential_lifecycle_events": 3,
     "feature_flags": 8
   },
+  "preUpgradeCredentialPresence": {
+    "app_integration_configured_count": 2,
+    "provider_connection_configured_count": 1,
+    "configured_count": 3,
+    "workspace_count": 1,
+    "provider_connection_ownership_mismatch_count": 0,
+    "lifecycle_event_count": null,
+    "lifecycle_workspace_mismatch_count": null,
+    "contains_secret_values": false
+  },
+  "postUpgradeCredentialPresence": {
+    "app_integration_configured_count": 2,
+    "provider_connection_configured_count": 1,
+    "configured_count": 3,
+    "workspace_count": 1,
+    "provider_connection_ownership_mismatch_count": 0,
+    "lifecycle_event_count": 3,
+    "lifecycle_workspace_mismatch_count": 0,
+    "contains_secret_values": false
+  },
+  "restoredCredentialPresence": {
+    "app_integration_configured_count": 2,
+    "provider_connection_configured_count": 1,
+    "configured_count": 3,
+    "workspace_count": 1,
+    "provider_connection_ownership_mismatch_count": 0,
+    "lifecycle_event_count": 3,
+    "lifecycle_workspace_mismatch_count": 0,
+    "contains_secret_values": false
+  },
+  "rollbackCredentialPresence": {
+    "app_integration_configured_count": 2,
+    "provider_connection_configured_count": 1,
+    "configured_count": 3,
+    "workspace_count": 1,
+    "provider_connection_ownership_mismatch_count": 0,
+    "lifecycle_event_count": null,
+    "lifecycle_workspace_mismatch_count": null,
+    "contains_secret_values": false
+  },
   "restoreAuthority": {
-    "generatedAt": "2026-12-01T05:18:34.370Z",
+    "generatedAt": "2026-12-02T07:29:04.442Z",
     "status": "passed",
     "certificationMode": "restored_migration_built_runtime_authority",
     "authority": {
@@ -62,9 +106,9 @@
       "databaseOrigin": "restored_migration_built_snapshot",
       "sourceDatabaseOrigin": "empty_database",
       "restoreMethod": "postgresql_template_snapshot",
-      "expectedMigrationVersion": 161,
-      "appliedMigrationVersion": 161,
-      "appliedMigrationCount": 161,
+      "expectedMigrationVersion": 162,
+      "appliedMigrationVersion": 162,
+      "appliedMigrationCount": 162,
       "everyMigrationApplied": true
     },
     "runtime": {
@@ -102,14 +146,14 @@
       {
         "id": "migration_chain_reaches_expected_version",
         "pass": true,
-        "expected": 161,
-        "actual": 161
+        "expected": 162,
+        "actual": 162
       },
       {
         "id": "migration_chain_contains_every_version",
         "pass": true,
-        "expected": 161,
-        "actual": 161
+        "expected": 162,
+        "actual": 162
       },
       {
         "id": "required_bootstrap_rows_present",
@@ -129,14 +173,14 @@
     ]
   },
   "checks": {
-    "preUpgradeVersion": 160,
+    "preUpgradeVersion": 161,
     "preUpgradeInvitationState": {
       "tokenColumnPresent": false,
       "tokenHashRequired": true,
       "missingHashCount": 0,
       "plaintextValueCount": 0
     },
-    "postUpgradeVersion": 161,
+    "postUpgradeVersion": 162,
     "postUpgradeInvitationState": {
       "tokenColumnPresent": false,
       "tokenHashRequired": true,
@@ -148,7 +192,7 @@
     "eventExclusiveSourceOwnershipBackfilled": true,
     "objectRelationshipOwnershipBackfilled": true,
     "syncJobOwnershipRetained": true,
-    "rollbackVersion": 160,
+    "rollbackVersion": 161,
     "rollbackInvitationState": {
       "tokenColumnPresent": false,
       "tokenHashRequired": true,
@@ -158,6 +202,9 @@
     "rollbackCountsMatchPreUpgrade": true,
     "rollbackVersionMatchesBaseline": true,
     "restoredCountsMatchPostUpgrade": true,
+    "credentialPresencePreservedAcrossUpgrade": true,
+    "credentialPresencePreservedAcrossRestore": true,
+    "credentialPresencePreservedInRollbackSnapshot": true,
     "restoredRuntimeAuthorityPassed": true
   }
 }

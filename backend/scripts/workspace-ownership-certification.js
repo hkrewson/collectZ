@@ -47,6 +47,7 @@ const TABLE_OVERRIDES = Object.freeze({
   collectible_categories: ['shared_reference', 'id', 'Canonical shared collectible taxonomy.'],
   user_integrations: ['user_owned', 'user_id', 'Private integration configuration owned by one user.'],
   app_integrations: ['workspace_owned', 'space_id', 'Workspace provider configuration; a documented nullable installation compatibility row remains only for installation runtime settings.'],
+  integration_credential_lifecycle_events: ['workspace_owned', 'space_id', 'Append-only value-redacted provider credential lifecycle evidence inherits the owning workspace.'],
   provider_connections: ['workspace_owned', 'space_id', 'Stable multi-instance provider configuration owned by one workspace.'],
   provider_sync_targets: ['workspace_owned', 'space_id', 'Relational provider-to-library scheduling targets with same-workspace foreign keys.'],
   provider_integration_bindings: ['workspace_owned', 'space_id', 'Legacy integration slots select one stable provider connection without collapsing the multi-instance registry.'],

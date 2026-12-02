@@ -5040,7 +5040,9 @@ CREATE INDEX IF NOT EXISTS idx_tv_device_expiry ON tv_device_authorizations(expi
   { version: 160, description: 'Add selected staged import Apply and recovery history',
     up: require('fs').readFileSync(require('path').join(__dirname, 'importStagingApply.sql'), 'utf8') },
   { version: 161, description: 'Correct staged Apply ownership trigger row-shape handling',
-    up: require('fs').readFileSync(require('path').join(__dirname, 'importStagingApplyTriggerFix.sql'), 'utf8') }
+    up: require('fs').readFileSync(require('path').join(__dirname, 'importStagingApplyTriggerFix.sql'), 'utf8') },
+  { version: 162, description: 'Add append-only integration credential lifecycle evidence',
+    up: require('fs').readFileSync(require('path').join(__dirname, 'integrationCredentialLifecycle.sql'), 'utf8') }
 ];
 
 async function runMigrationsForClient(client, options = {}) {

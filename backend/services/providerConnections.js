@@ -2,6 +2,10 @@
 
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const { normalizeTrustedConnectorHttpUrl } = require('./outboundUrlPolicy');
+const {
+  recordProviderConnectionCredentialTransition,
+  recordUndecryptableEvent
+} = require('./integrationCredentialLifecycle');
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -113,6 +117,14 @@ function createProviderConnectionService({ pool, adapterRegistry, encrypt, decry
            VALUES ($1, $2, $3, $4)`,
           [connection.id, spaceId, encrypted, actorId]
         );
+        await recordProviderConnectionCredentialTransition(client, {
+          spaceId,
+          actorUserId: actorId,
+          connectionId: connection.id,
+          provider: validated.providerType,
+          previousPresent: false,
+          reason: 'provider_connection_create'
+        });
       }
       return publicConnection({ ...connection, credentials_configured: Boolean(validatedCredentials) });
     });
@@ -201,7 +213,14 @@ function createProviderConnectionService({ pool, adapterRegistry, encrypt, decry
     const id = connectionUuid(connectionId);
     return scoped(spaceId, actorId, async (client) => {
       const current = await client.query(
-        'SELECT provider_type FROM provider_connections WHERE space_id = $1 AND id = $2 FOR UPDATE',
+        `SELECT c.provider_type,
+                EXISTS (
+                  SELECT 1 FROM provider_connection_credentials cc
+                   WHERE cc.space_id = c.space_id AND cc.provider_connection_id = c.id
+                ) AS credentials_configured
+           FROM provider_connections c
+          WHERE c.space_id = $1 AND c.id = $2
+          FOR UPDATE`,
         [spaceId, id]
       );
       if (!current.rows[0]) return false;
@@ -216,6 +235,14 @@ function createProviderConnectionService({ pool, adapterRegistry, encrypt, decry
                updated_by = EXCLUDED.updated_by`,
         [id, spaceId, encrypted, actorId]
       );
+      await recordProviderConnectionCredentialTransition(client, {
+        spaceId,
+        actorUserId: actorId,
+        connectionId: id,
+        provider: current.rows[0].provider_type,
+        previousPresent: Boolean(current.rows[0].credentials_configured),
+        reason: 'provider_connection_credentials_save'
+      });
       return true;
     });
   }
@@ -223,59 +250,89 @@ function createProviderConnectionService({ pool, adapterRegistry, encrypt, decry
   async function loadRuntime({ spaceId, actorId, connectionId, providerType } = {}) {
     const id = connectionUuid(connectionId);
     const expectedProviderType = adapterRegistry.get(providerType).providerType;
-    return scoped(spaceId, actorId, async (client) => {
-      const result = await client.query(
-        `SELECT c.*, cc.secret_payload_encrypted,
+    let decryptFailure = null;
+    try {
+      return await scoped(spaceId, actorId, async (client) => {
+        const result = await client.query(
+          `SELECT c.*, cc.secret_payload_encrypted,
                 (cc.provider_connection_id IS NOT NULL) AS credentials_configured
            FROM provider_connections c
            LEFT JOIN provider_connection_credentials cc
              ON cc.space_id = c.space_id AND cc.provider_connection_id = c.id
           WHERE c.space_id = $1 AND c.id = $2`,
-        [spaceId, id]
-      );
-      const row = result.rows[0];
-      if (!row || row.provider_type !== expectedProviderType) {
-        const error = new Error('Provider connection was not found');
-        error.code = 'PROVIDER_CONNECTION_NOT_FOUND';
-        error.status = 404;
-        throw error;
-      }
-      if (row.status !== 'active') {
-        const error = new Error('Provider connection is not active');
-        error.code = 'PROVIDER_CONNECTION_INACTIVE';
-        error.status = 409;
-        throw error;
-      }
-      if (!row.endpoint_url) {
-        const error = new Error('Provider connection endpoint is not configured');
-        error.code = 'PROVIDER_CONNECTION_INCOMPLETE';
-        error.status = 409;
-        throw error;
-      }
-      if (!row.secret_payload_encrypted) {
-        const error = new Error('Provider connection credentials are not configured');
-        error.code = 'PROVIDER_CONNECTION_INCOMPLETE';
-        error.status = 409;
-        throw error;
-      }
-      let settings;
-      let credentials;
-      try {
-        const decrypted = JSON.parse(decryptValue(row.secret_payload_encrypted));
-        settings = adapterRegistry.validateSettings(expectedProviderType, row.settings || {}).settings;
-        credentials = adapterRegistry.validateCredentials(expectedProviderType, decrypted).credentials;
-      } catch {
-        const error = new Error('Provider connection runtime configuration could not be loaded');
-        error.code = 'PROVIDER_CONNECTION_RUNTIME_UNAVAILABLE';
-        error.status = 409;
-        throw error;
-      }
-      return Object.freeze({
-        connection: Object.freeze(publicConnection(row)),
-        settings: Object.freeze(settings),
-        credentials: Object.freeze(credentials)
+          [spaceId, id]
+        );
+        const row = result.rows[0];
+        if (!row || row.provider_type !== expectedProviderType) {
+          const error = new Error('Provider connection was not found');
+          error.code = 'PROVIDER_CONNECTION_NOT_FOUND';
+          error.status = 404;
+          throw error;
+        }
+        if (row.status !== 'active') {
+          const error = new Error('Provider connection is not active');
+          error.code = 'PROVIDER_CONNECTION_INACTIVE';
+          error.status = 409;
+          throw error;
+        }
+        if (!row.endpoint_url) {
+          const error = new Error('Provider connection endpoint is not configured');
+          error.code = 'PROVIDER_CONNECTION_INCOMPLETE';
+          error.status = 409;
+          throw error;
+        }
+        if (!row.secret_payload_encrypted) {
+          const error = new Error('Provider connection credentials are not configured');
+          error.code = 'PROVIDER_CONNECTION_INCOMPLETE';
+          error.status = 409;
+          throw error;
+        }
+        let decryptedText;
+        try {
+          decryptedText = decryptValue(row.secret_payload_encrypted);
+        } catch (_) {
+          decryptedText = '';
+        }
+        if (!decryptedText) {
+          decryptFailure = { provider: row.provider_type };
+          const error = new Error('Provider connection runtime configuration could not be loaded');
+          error.code = 'PROVIDER_CONNECTION_RUNTIME_UNAVAILABLE';
+          error.status = 409;
+          throw error;
+        }
+        let settings;
+        let credentials;
+        try {
+          const decrypted = JSON.parse(decryptedText);
+          settings = adapterRegistry.validateSettings(expectedProviderType, row.settings || {}).settings;
+          credentials = adapterRegistry.validateCredentials(expectedProviderType, decrypted).credentials;
+        } catch {
+          const error = new Error('Provider connection runtime configuration could not be loaded');
+          error.code = 'PROVIDER_CONNECTION_RUNTIME_UNAVAILABLE';
+          error.status = 409;
+          throw error;
+        }
+        return Object.freeze({
+          connection: Object.freeze(publicConnection(row)),
+          settings: Object.freeze(settings),
+          credentials: Object.freeze(credentials)
+        });
       });
-    });
+    } catch (error) {
+      if (decryptFailure) {
+        await scoped(spaceId, actorId, async (client) => {
+          await recordUndecryptableEvent(client, {
+            spaceId,
+            actorUserId: actorId,
+            subjectType: 'provider_connection',
+            subjectId: id,
+            provider: decryptFailure.provider,
+            credentialKind: 'credential_payload'
+          });
+        }).catch(() => {});
+      }
+      throw error;
+    }
   }
 
   return Object.freeze({ create, list, get, update, setLifecycle, setCredentials, loadRuntime });

@@ -170,6 +170,7 @@ async function schemaFingerprint(client) {
       'provider_connection_credentials',
       'external_media_identities',
       'external_media_identity_events',
+      'integration_credential_lifecycle_events',
       'canonical_media_field_controls',
       'provider_integration_bindings',
       'provider_sync_targets',

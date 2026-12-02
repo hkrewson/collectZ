@@ -68,13 +68,75 @@ async function createDatabase(adminClient, dbName, template = null) {
 }
 
 async function collectCounts(client) {
-  const tables = ['users', 'media', 'media_merge_recommendation_feedback', 'event_exclusive_sources', 'object_relationships', 'sync_jobs', 'invites', 'app_integrations', 'feature_flags'];
+  const tables = ['users', 'media', 'media_merge_recommendation_feedback', 'event_exclusive_sources', 'object_relationships', 'sync_jobs', 'invites', 'app_integrations', 'integration_credential_lifecycle_events', 'feature_flags'];
   const counts = {};
   for (const table of tables) {
+    const exists = await client.query('SELECT to_regclass($1) IS NOT NULL AS present', [`public.${table}`]);
+    if (!exists.rows[0]?.present) {
+      counts[table] = null;
+      continue;
+    }
     const result = await client.query(`SELECT COUNT(*)::int AS count FROM ${quoteIdent(table)}`);
     counts[table] = result.rows[0]?.count || 0;
   }
   return counts;
+}
+
+async function collectCredentialPresence(client) {
+  const app = await client.query(
+    `SELECT COUNT(DISTINCT space_id)::int AS workspace_count,
+            SUM(
+              (barcode_api_key_encrypted IS NOT NULL)::int
+              + (tmdb_api_key_encrypted IS NOT NULL)::int
+              + (plex_api_key_encrypted IS NOT NULL)::int
+              + (books_api_key_encrypted IS NOT NULL)::int
+              + (audio_api_key_encrypted IS NOT NULL)::int
+              + (games_api_key_encrypted IS NOT NULL)::int
+              + (games_client_secret_encrypted IS NOT NULL)::int
+              + (comics_api_key_encrypted IS NOT NULL)::int
+              + (cwa_password_encrypted IS NOT NULL)::int
+              + (kavita_api_key_encrypted IS NOT NULL)::int
+              + (vision_api_key_encrypted IS NOT NULL)::int
+              + (pricecharting_api_key_encrypted IS NOT NULL)::int
+              + (ebay_browse_client_secret_encrypted IS NOT NULL)::int
+            )::int AS configured_count
+       FROM app_integrations
+      WHERE space_id IS NOT NULL`
+  );
+  const connections = await client.query(
+    `SELECT COUNT(*)::int AS configured_count,
+            COUNT(*) FILTER (WHERE c.id IS NULL OR c.space_id <> cc.space_id)::int AS ownership_mismatch_count
+       FROM provider_connection_credentials cc
+       LEFT JOIN provider_connections c
+         ON c.id = cc.provider_connection_id AND c.space_id = cc.space_id`
+  );
+  const hasLifecycle = await client.query(
+    "SELECT to_regclass('public.integration_credential_lifecycle_events') IS NOT NULL AS present"
+  );
+  let lifecycle = { event_count: null, workspace_mismatch_count: null, contains_secret_values: false };
+  if (hasLifecycle.rows[0]?.present) {
+    const result = await client.query(
+      `SELECT COUNT(*)::int AS event_count,
+              COUNT(*) FILTER (WHERE s.id IS NULL)::int AS workspace_mismatch_count
+         FROM integration_credential_lifecycle_events e
+         LEFT JOIN spaces s ON s.id = e.space_id`
+    );
+    lifecycle = {
+      event_count: Number(result.rows[0]?.event_count || 0),
+      workspace_mismatch_count: Number(result.rows[0]?.workspace_mismatch_count || 0),
+      contains_secret_values: false
+    };
+  }
+  return {
+    app_integration_configured_count: Number(app.rows[0]?.configured_count || 0),
+    provider_connection_configured_count: Number(connections.rows[0]?.configured_count || 0),
+    configured_count: Number(app.rows[0]?.configured_count || 0) + Number(connections.rows[0]?.configured_count || 0),
+    workspace_count: Number(app.rows[0]?.workspace_count || 0),
+    provider_connection_ownership_mismatch_count: Number(connections.rows[0]?.ownership_mismatch_count || 0),
+    lifecycle_event_count: lifecycle.event_count,
+    lifecycle_workspace_mismatch_count: lifecycle.workspace_mismatch_count,
+    contains_secret_values: false
+  };
 }
 
 async function maxMigrationVersion(client) {
@@ -103,7 +165,8 @@ async function verifyCriticalColumns(client) {
     ['provider_source_observations', 'normalized_facts'],
     ['provider_source_observations', 'content_hash'],
     ['provider_observation_field_reviews', 'canonical_value_fingerprint'],
-    ['provider_observation_apply_events', 'plan_fingerprint']
+    ['provider_observation_apply_events', 'plan_fingerprint'],
+    ['integration_credential_lifecycle_events', 'credential_kind']
   ];
   for (const [table, column] of checks) {
     const r = await client.query(
@@ -197,11 +260,37 @@ async function seedLegacyFixture(client, baselineVersion) {
     ['Migration Rehearsal', `migration-rehearsal-${fixtureSuffix}`, userId]
   );
   const spaceId = Number(space.rows[0].id);
+  const credentialFixture = `fixture:${crypto.randomBytes(24).toString('base64url')}`;
+  await client.query(
+    `UPDATE app_integrations
+        SET space_id = $1,
+            tmdb_provider = 'tmdb',
+            tmdb_api_key_encrypted = $2,
+            plex_provider = 'plex',
+            plex_api_key_encrypted = $2
+      WHERE id = 1`,
+    [spaceId, credentialFixture]
+  );
   await client.query(
     `INSERT INTO space_memberships (space_id, user_id, role, created_by)
      VALUES ($1, $2, 'owner', $2)`,
     [spaceId, userId]
   );
+  if (baselineVersion >= 125) {
+    const connection = await client.query(
+      `INSERT INTO provider_connections
+         (space_id, provider_type, display_name, endpoint_url, settings, created_by)
+       VALUES ($1, 'bookorbit', 'Migration credential fixture', 'https://example.invalid', '{}'::jsonb, $2)
+       RETURNING id`,
+      [spaceId, userId]
+    );
+    await client.query(
+      `INSERT INTO provider_connection_credentials
+         (provider_connection_id, space_id, secret_payload_encrypted, updated_by)
+       VALUES ($1, $2, $3, $4)`,
+      [connection.rows[0].id, spaceId, credentialFixture, userId]
+    );
+  }
   const library = await client.query(
     `INSERT INTO libraries (name, created_by, space_id)
      VALUES ('Migration Rehearsal Movies', $1, $2)
@@ -325,6 +414,10 @@ async function main() {
     postUpgradeCounts: null,
     rollbackCounts: null,
     restoredCounts: null,
+    preUpgradeCredentialPresence: null,
+    postUpgradeCredentialPresence: null,
+    restoredCredentialPresence: null,
+    rollbackCredentialPresence: null,
     restoreAuthority: null,
     checks: {}
   };
@@ -342,6 +435,7 @@ async function main() {
       await runMigrationsForClient(legacyClient, { maxVersion: baselineVersion });
       await seedLegacyFixture(legacyClient, baselineVersion);
       evidence.preUpgradeCounts = await collectCounts(legacyClient);
+      evidence.preUpgradeCredentialPresence = await collectCredentialPresence(legacyClient);
       evidence.checks.preUpgradeVersion = await maxMigrationVersion(legacyClient);
       evidence.checks.preUpgradeInvitationState = await collectInvitationTokenState(legacyClient);
     } finally {
@@ -355,6 +449,7 @@ async function main() {
       await runMigrationsForClient(upgradeClient);
       await verifyCriticalColumns(upgradeClient);
       evidence.postUpgradeCounts = await collectCounts(upgradeClient);
+      evidence.postUpgradeCredentialPresence = await collectCredentialPresence(upgradeClient);
       evidence.checks.postUpgradeVersion = await maxMigrationVersion(upgradeClient);
       evidence.checks.postUpgradeInvitationState = await collectInvitationTokenState(upgradeClient);
       const reviewDecision = await upgradeClient.query(
@@ -430,6 +525,7 @@ async function main() {
     const restoredOwner = await connect(withDb(adminUrl, restoredDb));
     try {
       evidence.restoredCounts = await collectCounts(restoredOwner);
+      evidence.restoredCredentialPresence = await collectCredentialPresence(restoredOwner);
       await provisionRuntimeRole(restoredOwner, { roleName: runtimeRole, password: runtimePassword });
     } finally {
       await restoredOwner.end();
@@ -450,6 +546,7 @@ async function main() {
     const rollbackClient = await connect(withDb(adminUrl, rollbackDb));
     try {
       evidence.rollbackCounts = await collectCounts(rollbackClient);
+      evidence.rollbackCredentialPresence = await collectCredentialPresence(rollbackClient);
       evidence.checks.rollbackVersion = await maxMigrationVersion(rollbackClient);
       evidence.checks.rollbackInvitationState = await collectInvitationTokenState(rollbackClient);
     } finally {
@@ -460,6 +557,17 @@ async function main() {
     evidence.checks.rollbackCountsMatchPreUpgrade = countsMatch;
     evidence.checks.rollbackVersionMatchesBaseline = evidence.checks.rollbackVersion === baselineVersion;
     evidence.checks.restoredCountsMatchPostUpgrade = JSON.stringify(evidence.restoredCounts) === JSON.stringify(evidence.postUpgradeCounts);
+    evidence.checks.credentialPresencePreservedAcrossUpgrade =
+      evidence.preUpgradeCredentialPresence.configured_count === evidence.postUpgradeCredentialPresence.configured_count
+      && evidence.postUpgradeCredentialPresence.provider_connection_ownership_mismatch_count === 0
+      && evidence.postUpgradeCredentialPresence.lifecycle_workspace_mismatch_count === 0
+      && evidence.postUpgradeCredentialPresence.lifecycle_event_count >= evidence.postUpgradeCredentialPresence.configured_count
+      && evidence.postUpgradeCredentialPresence.contains_secret_values === false;
+    evidence.checks.credentialPresencePreservedAcrossRestore =
+      JSON.stringify(evidence.restoredCredentialPresence) === JSON.stringify(evidence.postUpgradeCredentialPresence)
+      && evidence.restoredCredentialPresence.contains_secret_values === false;
+    evidence.checks.credentialPresencePreservedInRollbackSnapshot =
+      JSON.stringify(evidence.rollbackCredentialPresence) === JSON.stringify(evidence.preUpgradeCredentialPresence);
     evidence.checks.restoredRuntimeAuthorityPassed = evidence.restoreAuthority?.status === 'passed'
       && evidence.restoreAuthority.checks.every((check) => check.pass === true);
 
@@ -471,6 +579,15 @@ async function main() {
     }
     if (!evidence.checks.restoredCountsMatchPostUpgrade) {
       throw new Error('Restored database counts do not match post-upgrade counts');
+    }
+    if (!evidence.checks.credentialPresencePreservedAcrossUpgrade) {
+      throw new Error('Provider credential presence or lifecycle ownership did not survive upgrade');
+    }
+    if (!evidence.checks.credentialPresencePreservedAcrossRestore) {
+      throw new Error('Provider credential presence or lifecycle evidence did not survive restore');
+    }
+    if (!evidence.checks.credentialPresencePreservedInRollbackSnapshot) {
+      throw new Error('Provider credential presence did not survive rollback snapshot restore');
     }
     if (!evidence.checks.restoredRuntimeAuthorityPassed) {
       throw new Error('Restored database did not retain migration-built non-owner runtime authority');
@@ -503,6 +620,11 @@ async function main() {
     evidence.status = 'passed';
     fs.writeFileSync(outputPath, `${JSON.stringify(evidence, null, 2)}\n`, 'utf8');
     console.log(`Migration rehearsal completed. Evidence written to ${outputPath}`);
+  } catch (error) {
+    evidence.status = 'failed';
+    evidence.failure = { code: String(error?.code || 'MIGRATION_REHEARSAL_FAILED') };
+    fs.writeFileSync(outputPath, `${JSON.stringify(evidence, null, 2)}\n`, 'utf8');
+    throw error;
   } finally {
     try { await terminateAndDropDatabase(admin, restoredDb); } catch (_) {}
     try { await terminateAndDropDatabase(admin, rollbackDb); } catch (_) {}

@@ -1,21 +1,21 @@
 {
-  "generatedAt": "2026-12-01T05:18:32.915Z",
+  "generatedAt": "2026-12-02T07:29:36.158Z",
   "status": "passed",
   "certificationMode": "migration_chain_authority_after_init_sql_retirement",
   "authority": {
     "source": "append_only_migration_chain",
-    "database": "collectz_migration_authority_mx48xxio",
-    "expectedMigrationVersion": 161,
-    "appliedMigrationVersion": 161,
+    "database": "collectz_migration_authority_mx5t2bea",
+    "expectedMigrationVersion": 162,
+    "appliedMigrationVersion": 162,
     "fingerprintCounts": {
-      "relations": 152,
-      "columns": 1334,
-      "indexes": 370,
-      "constraints": 606,
-      "triggers": 83,
-      "functions": 104,
-      "scopeSecurity": 97,
-      "migrations": 161,
+      "relations": 153,
+      "columns": 1346,
+      "indexes": 373,
+      "constraints": 616,
+      "triggers": 85,
+      "functions": 106,
+      "scopeSecurity": 101,
+      "migrations": 162,
       "featureFlags": 8,
       "bootstrapRows": 10
     }
@@ -29,14 +29,14 @@
     {
       "id": "migration_chain_reaches_expected_version",
       "pass": true,
-      "expected": 161,
-      "actual": 161
+      "expected": 162,
+      "actual": 162
     },
     {
       "id": "migration_chain_contains_every_version",
       "pass": true,
-      "expectedCount": 161,
-      "actualCount": 161
+      "expectedCount": 162,
+      "actualCount": 162
     },
     {
       "id": "migration_authority_inventory_is_complete",
@@ -54,14 +54,14 @@
         "bootstrapRows"
       ],
       "counts": {
-        "relations": 152,
-        "columns": 1334,
-        "indexes": 370,
-        "constraints": 606,
-        "triggers": 83,
-        "functions": 104,
-        "scopeSecurity": 97,
-        "migrations": 161,
+        "relations": 153,
+        "columns": 1346,
+        "indexes": 373,
+        "constraints": 616,
+        "triggers": 85,
+        "functions": 106,
+        "scopeSecurity": 101,
+        "migrations": 162,
         "featureFlags": 8,
         "bootstrapRows": 10
       }

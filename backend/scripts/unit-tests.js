@@ -720,6 +720,9 @@ results.push(run('runtime database role is non-owner, verifier-provisioned, and 
   assert.ok(releasePreflightSource.includes('runtimeRoleInventory?.contractVersion'));
   assert.ok(releasePreflightSource.includes("runtimeAuthority.certificationMode === 'migration_built_runtime_authority'"));
   assert.ok(releasePreflightSource.includes("restoreAuthority.certificationMode === 'restored_migration_built_runtime_authority'"));
+  assert.ok(releasePreflightSource.includes('credentialPresencePreservedAcrossUpgrade'));
+  assert.ok(releasePreflightSource.includes('credentialPresencePreservedAcrossRestore'));
+  assert.ok(releasePreflightSource.includes('credentialPresencePreservedInRollbackSnapshot'));
   assert.ok(releasePreflightSource.includes("controlPlaneRuntimeEvidence.certificationMode === 'migration_built_control_plane_runtime_authority'"));
   const workflowSource = fs.readFileSync(path.resolve(__dirname, '..', '..', '.github', 'workflows', 'docker-publish.yml'), 'utf8');
   assert.ok(workflowSource.includes('Download runtime role certification evidence artifact'));
@@ -842,7 +845,7 @@ results.push(run('workspace ownership contract classifies every schema table, ro
   const contract = buildWorkspaceOwnershipContract();
   const snapshot = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config', 'workspace-ownership-contract.json'), 'utf8'));
   assert.deepStrictEqual(contract, snapshot);
-  assert.strictEqual(contract.tables.length, 93);
+  assert.strictEqual(contract.tables.length, 94);
   assert.ok(contract.tables.filter(t => t.name.startsWith('collectz_scope.')).every(t => t.category === 'authorization_control_plane'));
   assert.ok(contract.routes.length >= 300);
   assert.ok(contract.routes.filter((route) => route.authentication === 'required').length >= 300);
@@ -857,6 +860,7 @@ results.push(run('workspace ownership contract classifies every schema table, ro
     'provider_source_observations',
     'external_media_identities',
     'external_media_identity_events',
+    'integration_credential_lifecycle_events',
     'canonical_media_field_controls'
   ].includes(entry.name)).every((entry) => entry.category === 'workspace_owned'));
   assert.ok(contract.tables.some((entry) => (
@@ -6456,6 +6460,9 @@ results.push(run('migration authority evidence certifies fresh install after ini
   assert.ok(releasePreflightSource.includes("initParityEvidence.authority?.source === 'append_only_migration_chain'"));
   assert.ok(releasePreflightSource.includes("initParityEvidence.reference?.status === 'retired'"));
   assert.ok(releasePreflightSource.includes('initAuthorityChecks.every((check) => check.pass === true)'));
+  assert.ok(releasePreflightSource.includes('credentialPresencePreservedAcrossUpgrade'));
+  assert.ok(releasePreflightSource.includes('credentialPresencePreservedAcrossRestore'));
+  assert.ok(releasePreflightSource.includes('credentialPresencePreservedInRollbackSnapshot'));
   assert.ok(workflowSource.includes('Certify migration-chain fresh-install authority'));
   assert.ok(workflowSource.includes('npm run test:migration-authority'));
   assert.ok(workflowSource.includes("e.reference?.status!=='retired'"));

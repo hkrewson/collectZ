@@ -118,6 +118,18 @@ Recommended rehearsal:
 6. Copy uploaded image binaries into the test uploads volume or connect the test stack to the restored object-storage copy.
 7. Start backend and frontend in the test stack.
 8. Validate `/api/health`, backend logs, Help > Releases, sample library records, sample uploaded images, and at least one provider-linked record.
+9. Compare the value-redacted provider credential presence and lifecycle counts shown in Backup before and after the restore. The restored copy should retain the same configured-slot and lifecycle-event counts for the selected workspace.
+
+## Provider Credential Recovery
+
+CollectZ records provider credential lifecycle evidence without storing credential plaintext, ciphertext, masks, endpoint values, usernames, or request payloads in the lifecycle ledger. The Backup surface reports configured-slot and lifecycle-event counts only.
+
+Use one of these explicit recovery paths:
+
+1. **Verified database restore:** restore a trusted database backup, then confirm that the selected workspace has the expected credential-presence and lifecycle counts. Test the integration normally after the restore.
+2. **Credential re-entry:** obtain a current credential from the provider and save it through the owning integration settings. This creates or replaces the encrypted credential and records a new lifecycle event.
+
+Re-entry is not a restoration of the previous secret. Never attempt to reconstruct a credential from a masked suffix, audit entry, lifecycle event, screenshot, log, or backup-status marker. If presence counts decrease unexpectedly and there is no explicit `cleared` lifecycle event, treat the condition as a data-integrity incident: preserve the database backup and sanitized lifecycle evidence before changing the affected integration.
 
 Do not rehearse against the live database or live uploads volume. The app's Restore rehearsal readback is intentionally non-destructive and should be treated as a checklist, not as restore automation.
 

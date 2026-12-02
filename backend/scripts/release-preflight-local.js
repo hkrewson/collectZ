@@ -473,6 +473,11 @@ async function main() {
     && Number(migrationEvidence.latestVersion) === Number(initParityEvidence?.authority?.appliedMigrationVersion)
     && migrationEvidence.checks?.restoredCountsMatchPostUpgrade === true
     && migrationEvidence.checks?.restoredRuntimeAuthorityPassed === true
+    && migrationEvidence.checks?.credentialPresencePreservedAcrossUpgrade === true
+    && migrationEvidence.checks?.credentialPresencePreservedAcrossRestore === true
+    && migrationEvidence.checks?.credentialPresencePreservedInRollbackSnapshot === true
+    && migrationEvidence.postUpgradeCredentialPresence?.contains_secret_values === false
+    && migrationEvidence.restoredCredentialPresence?.contains_secret_values === false
     && restoredCountsMatch
     && restoreAuthority?.status === 'passed'
     && restoreAuthority.certificationMode === 'restored_migration_built_runtime_authority'

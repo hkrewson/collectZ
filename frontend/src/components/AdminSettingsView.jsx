@@ -5,22 +5,15 @@ const FEATURE_FLAG_LABELS = {
   events_enabled: 'Events Library',
   collectibles_enabled: 'Collectibles Library'
 };
-const SETTINGS_VISIBLE_FLAGS = [
-  'events_enabled',
-  'collectibles_enabled'
-];
+const SETTINGS_VISIBLE_FLAGS = ['events_enabled', 'collectibles_enabled'];
 
 function FeatureToggle({ feature, disabled, saving, onToggle }) {
   const enabled = Boolean(feature?.enabled);
   return (
     <div className="flex items-start justify-between gap-4 py-4">
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-ink">
-          {FEATURE_FLAG_LABELS[feature.key] || feature.key}
-        </p>
-        <p className="mt-1 text-sm text-ghost">
-          {feature.description || 'No description'}
-        </p>
+        <p className="text-sm font-medium text-ink">{FEATURE_FLAG_LABELS[feature.key] || feature.key}</p>
+        <p className="mt-1 text-sm text-ghost">{feature.description || 'No description'}</p>
       </div>
       <button
         type="button"
@@ -33,7 +26,7 @@ function FeatureToggle({ feature, disabled, saving, onToggle }) {
           'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-all duration-150',
           'focus:outline-none focus:ring-2 focus:ring-gold/30 focus:ring-offset-2 focus:ring-offset-surface',
           enabled ? 'border-gold/30 bg-gold/15' : 'border-edge bg-raised/80',
-          (disabled || saving) ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-muted'
+          disabled || saving ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-muted'
         ].join(' ')}
       >
         <span
@@ -48,7 +41,13 @@ function FeatureToggle({ feature, disabled, saving, onToggle }) {
   );
 }
 
-function ThemeSettingRow({ value, saving, onChange, label = 'Theme', description = 'Choose whether collectZ follows your system appearance or stays fixed to a light or dark theme.' }) {
+function ThemeSettingRow({
+  value,
+  saving,
+  onChange,
+  label = 'Theme',
+  description = 'Choose whether collectZ follows your system appearance or stays fixed to a light or dark theme.'
+}) {
   return (
     <div className="flex items-start justify-between gap-4 py-4">
       <div className="min-w-0 flex-1">
@@ -110,6 +109,7 @@ function BackupPortabilityCard({
   const guidance = Array.isArray(data?.restore_guidance) ? data.restore_guidance : [];
   const backupFreshness = data?.backup_freshness || null;
   const restoreRehearsal = data?.restore_rehearsal || null;
+  const credentialPresence = data?.credential_presence || null;
   const rehearsalSteps = Array.isArray(restoreRehearsal?.steps) ? restoreRehearsal.steps : [];
   const scope = data?.scope || {};
   const isWorkspaceScope = scope.type === 'workspace';
@@ -137,12 +137,8 @@ function BackupPortabilityCard({
     <div className="rounded-xl border border-edge bg-panel px-4 py-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-ink">
-            {title}
-          </p>
-          <p className="mt-1 text-sm text-ghost">
-            {description}
-          </p>
+          <p className="text-sm font-medium text-ink">{title}</p>
+          <p className="mt-1 text-sm text-ghost">{description}</p>
           {data ? <p className="mt-1 text-xs text-muted">Scope: {scopeLabel}</p> : null}
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
@@ -151,7 +147,9 @@ function BackupPortabilityCard({
           </button>
           {showExport ? (
             <>
-              <label className="sr-only" htmlFor="portability-export-format">Export format</label>
+              <label className="sr-only" htmlFor="portability-export-format">
+                Export format
+              </label>
               <select
                 id="portability-export-format"
                 className="form-select h-9 min-w-[136px] text-sm"
@@ -172,11 +170,7 @@ function BackupPortabilityCard({
         </div>
       </div>
 
-      {error ? (
-        <div className="mt-4 rounded-lg border border-err/30 bg-err/5 px-3 py-2 text-sm text-err">
-          {error}
-        </div>
-      ) : null}
+      {error ? <div className="mt-4 rounded-lg border border-err/30 bg-err/5 px-3 py-2 text-sm text-err">{error}</div> : null}
 
       {loading && !data ? (
         <div className="mt-4 flex items-center gap-3 text-sm text-ghost">
@@ -225,49 +219,60 @@ function BackupPortabilityCard({
           ) : null}
 
           {showBackup ? (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <div className="rounded-lg border border-edge/80 bg-raised/40 px-3 py-3">
-              <p className="text-sm font-medium text-ink">Database</p>
-              <p className="mt-1 text-sm text-ghost">
-                {data.database?.database || 'Unknown database'} on {data.database?.host || 'unknown host'}
-              </p>
-              <p className={`mt-2 text-sm font-medium ${data.database?.reachable ? 'text-ok' : 'text-err'}`}>
-                {data.database?.reachable ? 'Reachable' : 'Unavailable'}
-              </p>
-              {isWorkspaceScope ? <p className="mt-1 text-xs text-muted">Rows are filtered to this workspace.</p> : null}
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+              <div className="rounded-lg border border-edge/80 bg-raised/40 px-3 py-3">
+                <p className="text-sm font-medium text-ink">Database</p>
+                <p className="mt-1 text-sm text-ghost">
+                  {data.database?.database || 'Unknown database'} on {data.database?.host || 'unknown host'}
+                </p>
+                <p className={`mt-2 text-sm font-medium ${data.database?.reachable ? 'text-ok' : 'text-err'}`}>
+                  {data.database?.reachable ? 'Reachable' : 'Unavailable'}
+                </p>
+                {isWorkspaceScope ? <p className="mt-1 text-xs text-muted">Rows are filtered to this workspace.</p> : null}
+              </div>
+              <div className="rounded-lg border border-edge/80 bg-raised/40 px-3 py-3">
+                <p className="text-sm font-medium text-ink">Images</p>
+                <p className="mt-1 text-sm text-ghost">{data.storage?.location || 'Unknown storage location'}</p>
+                <p className={`mt-2 text-sm font-medium ${data.storage?.configured ? 'text-ok' : 'text-warn'}`}>
+                  {data.storage?.configured ? `${data.storage?.file_count ?? 'Unknown'} files` : 'Needs attention'}
+                </p>
+              </div>
+              <div className="rounded-lg border border-edge/80 bg-raised/40 px-3 py-3">
+                <p className="text-sm font-medium text-ink">Provider metadata</p>
+                <p className="mt-1 text-sm text-ghost">Identifiers and linked provider keys</p>
+                <p className={`mt-2 text-sm font-medium ${statusClass(data.export_capabilities?.provider_metadata?.status)}`}>
+                  {data.export_capabilities?.provider_metadata?.linked_records ?? 0} linked records
+                </p>
+              </div>
+              <div className="rounded-lg border border-edge/80 bg-raised/40 px-3 py-3">
+                <p className="text-sm font-medium text-ink">Backup freshness</p>
+                <p className="mt-1 text-sm text-ghost">
+                  {backupFreshness?.last_success_at
+                    ? `Last success ${new Date(backupFreshness.last_success_at).toLocaleString()}`
+                    : 'No scheduled backup marker connected'}
+                </p>
+                <p className={`mt-2 text-sm font-medium ${statusClass(backupFreshness?.status)}`}>
+                  {backupFreshness?.status || 'not configured'}
+                </p>
+              </div>
+              <div className="rounded-lg border border-edge/80 bg-raised/40 px-3 py-3">
+                <p className="text-sm font-medium text-ink">Provider credentials</p>
+                <p className="mt-1 text-sm text-ghost">Presence and lifecycle evidence only</p>
+                <p className={`mt-2 text-sm font-medium ${statusClass(data.export_capabilities?.credential_presence?.status)}`}>
+                  {credentialPresence?.configured_count ?? 0} configured · {credentialPresence?.lifecycle_event_count ?? 0} events
+                </p>
+                <p className="mt-1 text-xs text-muted">Credential values are never shown or exported.</p>
+              </div>
             </div>
-            <div className="rounded-lg border border-edge/80 bg-raised/40 px-3 py-3">
-              <p className="text-sm font-medium text-ink">Images</p>
-              <p className="mt-1 text-sm text-ghost">{data.storage?.location || 'Unknown storage location'}</p>
-              <p className={`mt-2 text-sm font-medium ${data.storage?.configured ? 'text-ok' : 'text-warn'}`}>
-                {data.storage?.configured ? `${data.storage?.file_count ?? 'Unknown'} files` : 'Needs attention'}
-              </p>
-            </div>
-            <div className="rounded-lg border border-edge/80 bg-raised/40 px-3 py-3">
-              <p className="text-sm font-medium text-ink">Provider metadata</p>
-              <p className="mt-1 text-sm text-ghost">Identifiers and linked provider keys</p>
-              <p className={`mt-2 text-sm font-medium ${statusClass(data.export_capabilities?.provider_metadata?.status)}`}>
-                {data.export_capabilities?.provider_metadata?.linked_records ?? 0} linked records
-              </p>
-            </div>
-            <div className="rounded-lg border border-edge/80 bg-raised/40 px-3 py-3">
-              <p className="text-sm font-medium text-ink">Backup freshness</p>
-              <p className="mt-1 text-sm text-ghost">
-                {backupFreshness?.last_success_at
-                  ? `Last success ${new Date(backupFreshness.last_success_at).toLocaleString()}`
-                  : 'No scheduled backup marker connected'}
-              </p>
-              <p className={`mt-2 text-sm font-medium ${statusClass(backupFreshness?.status)}`}>
-                {backupFreshness?.status || 'not configured'}
-              </p>
-            </div>
-          </div>
           ) : null}
 
           {showBackup && checks.length > 0 ? (
             <div className="space-y-2">
               {checks.map((check) => (
-                <div key={check.key} className="flex items-start justify-between gap-4 border-t border-edge/70 pt-3 first:border-t-0 first:pt-0">
+                <div
+                  key={check.key}
+                  className="flex items-start justify-between gap-4 border-t border-edge/70 pt-3 first:border-t-0 first:pt-0"
+                >
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-ink">{check.label}</p>
                     <p className="mt-1 text-sm text-ghost">{check.detail}</p>
@@ -286,9 +291,7 @@ function BackupPortabilityCard({
                   <p className="mt-1 text-sm text-ghost">{restoreRehearsal.summary}</p>
                   <p className="mt-1 text-xs text-muted">No live restore action is available here.</p>
                 </div>
-                <span className={`text-sm font-medium ${statusClass(restoreRehearsal.status)}`}>
-                  {restoreRehearsal.status || 'manual'}
-                </span>
+                <span className={`text-sm font-medium ${statusClass(restoreRehearsal.status)}`}>{restoreRehearsal.status || 'manual'}</span>
               </div>
               {rehearsalSteps.length > 0 ? (
                 <div className="mt-3 grid gap-2 md:grid-cols-2">
@@ -321,34 +324,34 @@ function BackupPortabilityCard({
           ) : null}
 
           {showBackup ? (
-          <div className="grid gap-4 lg:grid-cols-2">
-            <div>
-              <p className="text-sm font-medium text-ink">Restore guidance</p>
-              <ol className="mt-2 space-y-2 text-sm text-ghost">
-                {guidance.map((item, index) => (
-                  <li key={item} className="flex gap-2">
-                    <span className="text-muted">{index + 1}.</span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-ink">Runbook</p>
-              {docs.length > 0 ? (
-                <ul className="mt-2 space-y-2 text-sm text-ghost">
-                  {docs.map((doc) => (
-                    <li key={doc.path}>
-                      <span className="text-ink">{doc.label}</span>
-                      <span className="block font-mono text-xs text-muted">{doc.path}</span>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div>
+                <p className="text-sm font-medium text-ink">Restore guidance</p>
+                <ol className="mt-2 space-y-2 text-sm text-ghost">
+                  {guidance.map((item, index) => (
+                    <li key={item} className="flex gap-2">
+                      <span className="text-muted">{index + 1}.</span>
+                      <span>{item}</span>
                     </li>
                   ))}
-                </ul>
-              ) : (
-                <p className="mt-2 text-sm text-ghost">No runbook link is configured.</p>
-              )}
+                </ol>
+              </div>
+              <div>
+                <p className="text-sm font-medium text-ink">Runbook</p>
+                {docs.length > 0 ? (
+                  <ul className="mt-2 space-y-2 text-sm text-ghost">
+                    {docs.map((doc) => (
+                      <li key={doc.path}>
+                        <span className="text-ink">{doc.label}</span>
+                        <span className="block font-mono text-xs text-muted">{doc.path}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-2 text-sm text-ghost">No runbook link is configured.</p>
+                )}
+              </div>
             </div>
-          </div>
           ) : null}
         </div>
       ) : null}
@@ -393,10 +396,12 @@ export default function AdminSettingsView({
 
   useEffect(() => {
     if (!showGeneralSettings) return;
-    apiCall('get', generalSettingsEndpoint).then((data) => {
-      setSettings(data);
-      onSettingsChange?.(data);
-    }).catch(() => {});
+    apiCall('get', generalSettingsEndpoint)
+      .then((data) => {
+        setSettings(data);
+        onSettingsChange?.(data);
+      })
+      .catch(() => {});
   }, [apiCall, generalSettingsEndpoint, onSettingsChange, showGeneralSettings]);
 
   const loadFlags = useCallback(async () => {
@@ -411,11 +416,7 @@ export default function AdminSettingsView({
     setFlagsError('');
     try {
       const payload = await apiCall('get', featureFlagsEndpoint);
-      setFlags(
-        Array.isArray(payload?.flags)
-          ? payload.flags.filter((flag) => visibleFlagKeySet.has(flag?.key))
-          : []
-      );
+      setFlags(Array.isArray(payload?.flags) ? payload.flags.filter((flag) => visibleFlagKeySet.has(flag?.key)) : []);
       setFlagsReadOnly(Boolean(payload?.readOnly));
     } catch (error) {
       setFlagsError(error?.response?.data?.error || 'Failed to load feature settings');
@@ -452,45 +453,48 @@ export default function AdminSettingsView({
     loadPortabilityStatus();
   }, [loadPortabilityStatus]);
 
-  const downloadPortabilityExport = useCallback(async (format = 'json', fileKey = '') => {
-    if (!portabilityEndpoint) return;
-    const safeFormat = format === 'csv' ? 'csv' : 'json';
-    const safeFileKey = String(fileKey || '').trim();
-    if (safeFormat === 'csv' && !safeFileKey) {
-      const message = 'Choose a CSV file to download.';
-      setPortabilityError(message);
-      onToast(message, 'error');
-      return;
-    }
-    setExportingPortability(true);
-    setPortabilityError('');
-    try {
-      const requestBody = safeFormat === 'csv' ? { format: safeFormat, file: safeFileKey } : { format: safeFormat };
-      const response = await apiCall('post', `${portabilityEndpoint}/export`, requestBody, { responseType: 'blob', rawResponse: true });
-      const disposition = String(response?.headers?.['content-disposition'] || '');
-      const filenameMatch = disposition.match(/filename="?([^"]+)"?/i);
-      const filename = filenameMatch?.[1] || `collectz-export-${Date.now()}.${safeFormat === 'csv' ? 'csv' : 'json'}`;
-      const blob = response instanceof Blob ? response : response?.data;
-      if (!(blob instanceof Blob)) throw new Error('Export response was not a downloadable file');
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = filename;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
-      setLastPortabilityExportedAt(`${safeFormat.toUpperCase()} ${new Date().toLocaleString()}`);
-      onToast(`${safeFormat.toUpperCase()} export downloaded`);
-      await loadPortabilityStatus();
-    } catch (error) {
-      const message = error?.response?.data?.error || error?.message || 'Failed to download export';
-      setPortabilityError(message);
-      onToast(message, 'error');
-    } finally {
-      setExportingPortability(false);
-    }
-  }, [apiCall, loadPortabilityStatus, onToast, portabilityEndpoint]);
+  const downloadPortabilityExport = useCallback(
+    async (format = 'json', fileKey = '') => {
+      if (!portabilityEndpoint) return;
+      const safeFormat = format === 'csv' ? 'csv' : 'json';
+      const safeFileKey = String(fileKey || '').trim();
+      if (safeFormat === 'csv' && !safeFileKey) {
+        const message = 'Choose a CSV file to download.';
+        setPortabilityError(message);
+        onToast(message, 'error');
+        return;
+      }
+      setExportingPortability(true);
+      setPortabilityError('');
+      try {
+        const requestBody = safeFormat === 'csv' ? { format: safeFormat, file: safeFileKey } : { format: safeFormat };
+        const response = await apiCall('post', `${portabilityEndpoint}/export`, requestBody, { responseType: 'blob', rawResponse: true });
+        const disposition = String(response?.headers?.['content-disposition'] || '');
+        const filenameMatch = disposition.match(/filename="?([^"]+)"?/i);
+        const filename = filenameMatch?.[1] || `collectz-export-${Date.now()}.${safeFormat === 'csv' ? 'csv' : 'json'}`;
+        const blob = response instanceof Blob ? response : response?.data;
+        if (!(blob instanceof Blob)) throw new Error('Export response was not a downloadable file');
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = filename;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        URL.revokeObjectURL(url);
+        setLastPortabilityExportedAt(`${safeFormat.toUpperCase()} ${new Date().toLocaleString()}`);
+        onToast(`${safeFormat.toUpperCase()} export downloaded`);
+        await loadPortabilityStatus();
+      } catch (error) {
+        const message = error?.response?.data?.error || error?.message || 'Failed to download export';
+        setPortabilityError(message);
+        onToast(message, 'error');
+      } finally {
+        setExportingPortability(false);
+      }
+    },
+    [apiCall, loadPortabilityStatus, onToast, portabilityEndpoint]
+  );
 
   const updateTheme = async (theme) => {
     setSavingGeneral(true);
@@ -558,11 +562,7 @@ export default function AdminSettingsView({
               </div>
             )}
 
-            {flagsError && (
-              <div className="p-3 text-sm text-err">
-                {flagsError}
-              </div>
-            )}
+            {flagsError && <div className="p-3 text-sm text-err">{flagsError}</div>}
             {loadingFlags && (
               <div className="flex items-center gap-3 py-6 text-dim">
                 <Spinner size={16} /> Loading feature settings…
@@ -571,15 +571,16 @@ export default function AdminSettingsView({
             {!loadingFlags && flags.length === 0 && emptyFeatureFlagsMessage ? (
               <p className="py-6 text-sm text-ghost">{emptyFeatureFlagsMessage}</p>
             ) : null}
-            {!loadingFlags && flags.map((feature) => (
-              <FeatureToggle
-                key={feature.key}
-                feature={feature}
-                disabled={flagsReadOnly || feature.envOverride !== null}
-                saving={savingFlagKey === feature.key}
-                onToggle={toggleFeature}
-              />
-            ))}
+            {!loadingFlags &&
+              flags.map((feature) => (
+                <FeatureToggle
+                  key={feature.key}
+                  feature={feature}
+                  disabled={flagsReadOnly || feature.envOverride !== null}
+                  saving={savingFlagKey === feature.key}
+                  onToggle={toggleFeature}
+                />
+              ))}
           </div>
         ) : null}
       </section>

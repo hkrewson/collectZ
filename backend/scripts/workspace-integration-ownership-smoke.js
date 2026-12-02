@@ -10,11 +10,23 @@ const {
   loadWorkspaceOcrIntegrationConfig
 } = require('../services/integrations');
 const { createAuthorizedDurableRequestStore } = require('../services/durableJobs');
+const { createProviderConnectionService } = require('../services/providerConnections');
+const { createBookOrbitAdapterRegistry } = require('../services/bookOrbitIdentity');
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
+}
+
+async function assertRejects(work, pattern, message) {
+  try {
+    await work;
+  } catch (error) {
+    if (pattern.test(String(error?.message || error))) return;
+    throw error;
+  }
+  throw new Error(message);
 }
 
 class HttpClient {
@@ -72,6 +84,7 @@ async function main() {
     ebayA: `ebay-a-${suffix}`,
     visionA: `vision-a-${suffix}`,
     tmdbA: `tmdb-a-${suffix}`,
+    tmdbReplacementA: `tmdb-a-replacement-${suffix}`,
     plexA: `plex-a-${suffix}`,
     priceB: `price-b-${suffix}`,
     ebayB: `ebay-b-${suffix}`,
@@ -185,6 +198,128 @@ async function main() {
     assert(valuationA.priceChartingApiKey !== valuationB.priceChartingApiKey, 'PriceCharting credentials crossed workspace boundaries');
     assert(ocrA.visionApiKey !== ocrB.visionApiKey, 'OCR credentials crossed workspace boundaries');
 
+    await client.request(`/api/spaces/${spaceIds[0]}/integrations`, {
+      method: 'PUT',
+      withCsrf: true,
+      body: { tmdbApiKey: secrets.tmdbReplacementA }
+    });
+    await client.request(`/api/spaces/${spaceIds[0]}/integrations`, {
+      method: 'PUT',
+      withCsrf: true,
+      body: { clearPlexApiKey: true }
+    });
+    const lifecycleA = await withAuthorizedScopeTransaction(
+      pool,
+      { spaceId: spaceIds[0] },
+      userId,
+      (scopedClient) => scopedClient.query(
+        `SELECT provider, credential_kind, event_type, previous_present, current_present, reason
+           FROM integration_credential_lifecycle_events
+          WHERE space_id = $1
+          ORDER BY occurred_at, provider, credential_kind`,
+        [spaceIds[0]]
+      )
+    );
+    const lifecycleBVisibleFromA = await withAuthorizedScopeTransaction(
+      pool,
+      { spaceId: spaceIds[0] },
+      userId,
+      (scopedClient) => scopedClient.query(
+        'SELECT COUNT(*)::int AS count FROM integration_credential_lifecycle_events WHERE space_id = $1',
+        [spaceIds[1]]
+      )
+    );
+    assert(lifecycleA.rows.filter((row) => row.event_type === 'created').length === 5, 'Workspace A did not record every initial credential creation');
+    assert(lifecycleA.rows.some((row) => row.provider === 'tmdb' && row.event_type === 'replaced' && row.previous_present && row.current_present), 'TMDB replacement lifecycle evidence was not recorded');
+    assert(lifecycleA.rows.some((row) => row.provider === 'plex' && row.event_type === 'cleared' && row.previous_present && !row.current_present), 'Plex clear lifecycle evidence was not recorded');
+    assert(Number(lifecycleBVisibleFromA.rows[0]?.count || 0) === 0, 'Credential lifecycle evidence crossed workspace scope');
+    const serializedLifecycle = JSON.stringify(lifecycleA.rows);
+    for (const rawSecret of Object.values(secrets)) {
+      assert(!serializedLifecycle.includes(rawSecret), 'Credential lifecycle evidence exposed a raw provider secret');
+    }
+    const refreshedA = await loadScopedIntegrationConfig(spaceIds[0]);
+    assert(refreshedA.tmdbApiKey === secrets.tmdbReplacementA, 'TMDB replacement did not persist');
+    assert(!refreshedA.plexApiKey, 'Explicit Plex clear did not remove the stored key');
+    const lifecycleEventId = await withAuthorizedScopeTransaction(
+      pool,
+      { spaceId: spaceIds[0] },
+      userId,
+      async (scopedClient) => {
+        const result = await scopedClient.query(
+          'SELECT id FROM integration_credential_lifecycle_events WHERE space_id = $1 ORDER BY occurred_at LIMIT 1',
+          [spaceIds[0]]
+        );
+        return result.rows[0]?.id;
+      }
+    );
+    await assertRejects(
+      withAuthorizedScopeTransaction(pool, { spaceId: spaceIds[0] }, userId, (scopedClient) =>
+        scopedClient.query('UPDATE integration_credential_lifecycle_events SET reason = reason WHERE id = $1', [lifecycleEventId])),
+      /append-only|Database scope access denied/,
+      'Credential lifecycle update unexpectedly succeeded'
+    );
+    await assertRejects(
+      withAuthorizedScopeTransaction(pool, { spaceId: spaceIds[0] }, userId, (scopedClient) =>
+        scopedClient.query('DELETE FROM integration_credential_lifecycle_events WHERE id = $1', [lifecycleEventId])),
+      /append-only|Database scope access denied/,
+      'Credential lifecycle delete unexpectedly succeeded'
+    );
+
+    const providerConnections = createProviderConnectionService({
+      pool,
+      adapterRegistry: createBookOrbitAdapterRegistry()
+    });
+    const bookOrbitConnection = await providerConnections.create({
+      spaceId: spaceIds[0],
+      actorId: userId,
+      providerType: 'bookorbit',
+      name: 'Credential lifecycle smoke',
+      endpoint: 'https://bookorbit.example.test',
+      settings: {},
+      credentials: { username: 'fixture-user', password: `fixture-${suffix}` }
+    });
+    await providerConnections.setCredentials({
+      spaceId: spaceIds[0],
+      actorId: userId,
+      connectionId: bookOrbitConnection.id,
+      credentials: { username: 'fixture-user', password: `replacement-${suffix}` }
+    });
+    await withAuthorizedScopeTransaction(
+      pool,
+      { spaceId: spaceIds[0] },
+      userId,
+      (scopedClient) => scopedClient.query(
+        `UPDATE provider_connection_credentials
+            SET secret_payload_encrypted = 'invalid-fixture-payload'
+          WHERE space_id = $1 AND provider_connection_id = $2`,
+        [spaceIds[0], bookOrbitConnection.id]
+      )
+    );
+    await assertRejects(
+      providerConnections.loadRuntime({
+        spaceId: spaceIds[0],
+        actorId: userId,
+        connectionId: bookOrbitConnection.id,
+        providerType: 'bookorbit'
+      }),
+      /could not be loaded/,
+      'Undecryptable Provider Connection credential unexpectedly loaded'
+    );
+    const providerConnectionLifecycle = await withAuthorizedScopeTransaction(
+      pool,
+      { spaceId: spaceIds[0] },
+      userId,
+      (scopedClient) => scopedClient.query(
+        `SELECT event_type, provider, credential_kind
+           FROM integration_credential_lifecycle_events
+          WHERE space_id = $1 AND subject_type = 'provider_connection' AND subject_id = $2
+          ORDER BY occurred_at`,
+        [spaceIds[0], bookOrbitConnection.id]
+      )
+    );
+    assert(providerConnectionLifecycle.rows.map((row) => row.event_type).join(',') === 'created,replaced,undecryptable', 'Provider Connection credential lifecycle was incomplete');
+    assert(providerConnectionLifecycle.rows.every((row) => row.provider === 'bookorbit' && row.credential_kind === 'credential_payload'), 'Provider Connection lifecycle identity was incorrect');
+
     const durableJobs = createAuthorizedDurableRequestStore({
       pool,
       allowedJobTypes: ['bookorbit_sync']
@@ -261,7 +396,11 @@ async function main() {
             pool,
             { spaceId },
             userId,
-            (client) => client.query('DELETE FROM sync_jobs WHERE space_id = $1', [spaceId])
+            async (client) => {
+              await client.query('DELETE FROM sync_jobs WHERE space_id = $1', [spaceId]);
+              await client.query('DELETE FROM provider_connection_credentials WHERE space_id = $1', [spaceId]);
+              await client.query('DELETE FROM provider_connections WHERE space_id = $1', [spaceId]);
+            }
           ).catch(() => {});
         }
       }

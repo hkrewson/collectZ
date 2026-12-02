@@ -928,6 +928,19 @@
       ]
     },
     {
+      "name": "integration_credential_lifecycle_events",
+      "category": "workspace_owned",
+      "ownershipKey": "space_id",
+      "rationale": "Append-only value-redacted provider credential lifecycle evidence inherits the owning workspace.",
+      "sameWorkspaceForeignKeys": [
+        {
+          "column": "space_id",
+          "referencesTable": "spaces",
+          "expectation": "same_workspace"
+        }
+      ]
+    },
+    {
       "name": "invites",
       "category": "authorization_control_plane",
       "ownershipKey": "space_id",

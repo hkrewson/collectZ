@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-01T05:28:47.903Z",
+  "generatedAt": "2026-12-02T07:32:51.141Z",
   "status": "passed",
   "manifestSchemaVersion": 1,
   "baselineVersion": 127,
-  "latestVersion": 161,
+  "latestVersion": 162,
   "certifiedMigrationVersions": [
     128,
     129,
@@ -38,7 +38,8 @@
     158,
     159,
     160,
-    161
+    161,
+    162
   ],
   "selectorMatches": [
     {
@@ -152,6 +153,10 @@
     {
       "version": 161,
       "description": "Correct staged Apply ownership trigger row-shape handling"
+    },
+    {
+      "version": 162,
+      "description": "Add append-only integration credential lifecycle evidence"
     }
   ],
   "fixturePolicy": {
@@ -228,13 +233,13 @@
       {
         "id": 1,
         "user_id": 1,
-        "expires_at": "2026-12-08T05:28:48.929Z",
+        "expires_at": "2026-12-09T07:32:51.898Z",
         "storedCredentialPresent": true
       },
       {
         "id": 2,
         "user_id": 1,
-        "expires_at": "2026-12-08T05:28:48.930Z",
+        "expires_at": "2026-12-09T07:32:51.899Z",
         "storedCredentialPresent": true
       }
     ],
@@ -290,7 +295,7 @@
             "libraries:read"
           ],
           "revoked_at": null,
-          "expires_at": "2026-12-08T05:28:48.934Z",
+          "expires_at": "2026-12-09T07:32:51.902Z",
           "storedCredentialPresent": true
         }
       ],
@@ -306,7 +311,7 @@
             "/api/libraries"
           ],
           "revoked_at": null,
-          "expires_at": "2026-12-08T05:28:48.934Z",
+          "expires_at": "2026-12-09T07:32:51.903Z",
           "storedCredentialPresent": true
         }
       ]

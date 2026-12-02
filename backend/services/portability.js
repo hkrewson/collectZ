@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const pool = require('../db/pool');
 const appMeta = require('../app-meta.json');
+const { getCredentialPresenceInventory } = require('./integrationCredentialLifecycle');
 
 const UPLOADS_DIR = path.resolve(process.cwd(), 'uploads');
 
@@ -169,7 +170,7 @@ function scopedMediaIdentifierClause(scope) {
   };
 }
 
-function buildRestoreRehearsalReadback({ databaseOk, storage, backupFreshness, counts, scope } = {}) {
+function buildRestoreRehearsalReadback({ databaseOk, storage, backupFreshness, counts, scope, credentialPresence } = {}) {
   const totalPortableRows = Array.isArray(counts)
     ? counts.reduce((sum, item) => sum + (Number(item.count || 0) || 0), 0)
     : 0;
@@ -202,6 +203,14 @@ function buildRestoreRehearsalReadback({ databaseOk, storage, backupFreshness, c
           ? 'Export includes a storage manifest only; copy needed uploaded image binaries from the uploads volume or object storage separately.'
           : 'Export includes an uploads manifest only; copy the uploads volume or object storage separately.'
         : 'Uploads storage is not readable from this backend runtime.'
+    },
+    {
+      key: 'credential_presence',
+      label: 'Provider credential presence',
+      status: credentialPresence?.configured_count > 0 && credentialPresence?.lifecycle_event_count < 1 ? 'warn' : 'ok',
+      detail: credentialPresence?.configured_count > 0
+        ? `${credentialPresence.configured_count} configured credential slot(s) and ${credentialPresence.lifecycle_event_count} value-redacted lifecycle event(s) are visible. A restore must preserve both counts.`
+        : 'No configured provider credential slots are visible in this scope. Re-entry is required unless a verified database restore proves otherwise.'
     },
     {
       key: 'restore_dry_run',
@@ -464,7 +473,7 @@ async function getProviderLinkedCount(client, scope) {
   return Number(result.rows[0]?.count || 0);
 }
 
-function buildChecks({ databaseOk, storage, counts, providerLinkedCount, backupFreshness, scope }) {
+function buildChecks({ databaseOk, storage, counts, providerLinkedCount, backupFreshness, scope, credentialPresence }) {
   const totalPortableRows = counts.reduce((sum, item) => sum + (Number(item.count || 0) || 0), 0);
   return [
     {
@@ -496,6 +505,14 @@ function buildChecks({ databaseOk, storage, counts, providerLinkedCount, backupF
       detail: providerLinkedCount > 0
         ? `${providerLinkedCount} library records have provider or identifier metadata.`
         : 'No provider-linked media metadata is visible yet.'
+    },
+    {
+      key: 'credential_presence',
+      label: 'Provider credential evidence',
+      status: credentialPresence?.configured_count > 0 && credentialPresence?.lifecycle_event_count < 1 ? 'warn' : 'ok',
+      detail: credentialPresence?.configured_count > 0
+        ? `${credentialPresence.configured_count} configured slot(s) have ${credentialPresence.lifecycle_event_count} lifecycle event(s); no credential values are included.`
+        : 'No configured provider credentials are visible in this scope.'
     },
     {
       key: 'backup_freshness',
@@ -699,6 +716,8 @@ function buildRestoreGuidance(scope) {
       'If you run scheduled backups, write a JSON status marker and set COLLECTZ_BACKUP_STATUS_PATH so collectZ can report freshness.',
       'Rehearse restore in a separate test stack before trusting a backup plan.',
       'Restore workspace data only after confirming the target workspace and import plan.',
+      'Treat credential re-entry and verified database restore as different recovery paths: re-entry creates new encrypted values, while restore must prove the same presence and lifecycle counts without exposing values.',
+      'Never attempt to reconstruct a provider credential from a mask, suffix, audit entry, or lifecycle event.',
       'Validate with container health, backend logs, and a Help > Releases readback.'
     ];
   }
@@ -708,6 +727,8 @@ function buildRestoreGuidance(scope) {
     'If you run scheduled backups, write a JSON status marker and set COLLECTZ_BACKUP_STATUS_PATH so collectZ can report freshness.',
     'Rehearse restore in a separate test stack before trusting a backup plan.',
     'Restore into a stopped app runtime, then restart backend and frontend.',
+    'Compare value-redacted credential presence and lifecycle counts before and after restore; if they do not match, re-enter affected credentials explicitly.',
+    'Never attempt to reconstruct a provider credential from a mask, suffix, audit entry, or lifecycle event.',
     'Validate with container health, backend logs, and a Help > Releases readback.'
   ];
 }
@@ -809,18 +830,23 @@ async function buildPortabilityStatus(options = {}) {
   const dbInfo = parseDatabaseUrl(process.env.DATABASE_URL);
   const storage = await getStorageReadback();
   const backupFreshness = await getBackupFreshnessReadback();
-  const client = await pool.connect();
+  const client = options.databaseClient || await pool.connect();
+  const ownsClient = !options.databaseClient;
 
   try {
     const dbNow = await client.query('SELECT NOW() AS checked_at');
     const counts = await getPortableCounts(client, scope);
     const providerLinkedCount = await getProviderLinkedCount(client, scope);
+    const credentialPresence = await getCredentialPresenceInventory(client, {
+      spaceId: scope.type === 'workspace' ? scope.space_id : null
+    });
     const restoreRehearsal = buildRestoreRehearsalReadback({
       databaseOk: true,
       storage,
       backupFreshness,
       counts,
-      scope
+      scope,
+      credentialPresence
     });
     return {
       generated_at: new Date().toISOString(),
@@ -833,6 +859,7 @@ async function buildPortabilityStatus(options = {}) {
       },
       storage,
       backup_freshness: backupFreshness,
+      credential_presence: credentialPresence,
       restore_rehearsal: restoreRehearsal,
       export_capabilities: {
         manual_archive: {
@@ -856,6 +883,11 @@ async function buildPortabilityStatus(options = {}) {
         provider_metadata: {
           status: providerLinkedCount > 0 ? 'available' : 'limited',
           linked_records: providerLinkedCount
+        },
+        credential_presence: {
+          status: credentialPresence.configured_count > 0 && credentialPresence.lifecycle_event_count < 1 ? 'attention' : 'available',
+          ...credentialPresence,
+          note: 'Presence and lifecycle counts only; credential values and encrypted payloads are excluded.'
         }
       },
       restore_guidance: buildRestoreGuidance(scope),
@@ -865,10 +897,10 @@ async function buildPortabilityStatus(options = {}) {
           path: 'docs/wiki/08-Backup-and-Restore.md'
         }
       ],
-      checks: buildChecks({ databaseOk: true, storage, counts, providerLinkedCount, backupFreshness, scope })
+      checks: buildChecks({ databaseOk: true, storage, counts, providerLinkedCount, backupFreshness, scope, credentialPresence })
     };
   } finally {
-    client.release();
+    if (ownsClient) client.release();
   }
 }
 

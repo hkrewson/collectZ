@@ -245,6 +245,9 @@ test.describe('admin shell browser regressions', () => {
       expect(payload?.restore_rehearsal?.destructive).toBe(false);
       expect(Array.isArray(payload?.restore_rehearsal?.steps)).toBeTruthy();
       expect(payload.restore_rehearsal.steps.some((step) => step.key === 'restore_dry_run')).toBeTruthy();
+      expect(payload?.credential_presence?.contains_secret_values).toBe(false);
+      expect(typeof payload?.credential_presence?.configured_count).toBe('number');
+      expect(typeof payload?.credential_presence?.lifecycle_event_count).toBe('number');
       expect(payload?.export_capabilities?.manual_archive?.status).toBe('available');
       const exportResponse = await postWithCsrf(requestContext, '/api/admin/settings/portability/export', {});
       expect(exportResponse.ok()).toBeTruthy();
@@ -282,6 +285,8 @@ test.describe('admin shell browser regressions', () => {
     await expect(page.getByText('Database', { exact: true })).toBeVisible();
     await expect(page.getByText('Images', { exact: true })).toBeVisible();
     await expect(page.getByText('Provider metadata', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Provider credentials', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Credential values are never shown or exported.', { exact: true })).toBeVisible();
     await expect(page.getByText('Backup freshness', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Restore rehearsal', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Manual export', { exact: true })).toBeVisible();

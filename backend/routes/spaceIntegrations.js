@@ -61,6 +61,10 @@ const { createBookOrbitAdapterRegistry } = require('../services/bookOrbitIdentit
 const { createProviderSyncTargetStore } = require('../services/providerSyncTargets');
 const { createAuthorizedDurableRequestStore } = require('../services/durableJobs');
 const {
+  recordAppIntegrationCredentialTransitions,
+  recordAppIntegrationDecryptWarnings
+} = require('../services/integrationCredentialLifecycle');
+const {
   buildBookOrbitEndpoint,
   fetchBookOrbitOpdsItems,
   enrichBookOrbitRowsWithNativeMetadata
@@ -778,6 +782,16 @@ router.get('/spaces/:spaceId/integrations', authenticateToken, requireSessionAut
     const config = await loadScopedIntegrationConfig(spaceId);
     const valuationConfig = await loadWorkspaceValuationIntegrationConfig(spaceId);
     const ocrConfig = await loadWorkspaceOcrIntegrationConfig(spaceId);
+    if (workspaceRow?.id && config.decryptWarnings?.length) {
+      await withAuthorizedScopeTransaction(pool, { spaceId }, Number(req.user.id), async (scopedClient) => {
+        await recordAppIntegrationDecryptWarnings(scopedClient, {
+          spaceId,
+          actorUserId: Number(req.user.id),
+          integrationId: workspaceRow.id,
+          warnings: config.decryptWarnings
+        });
+      });
+    }
     res.json(buildSpaceIntegrationPayload(config, { workspaceRow, req, spaceId, valuationConfig, ocrConfig }));
   } finally {
     client.release();
@@ -1110,11 +1124,17 @@ router.get('/spaces/:spaceId/portability', authenticateToken, requireSessionAuth
     const space = await requireManageableSpace(client, req, spaceId);
     if (space === false) return res.status(403).json({ error: 'Workspace admin access required' });
     if (!space) return res.status(404).json({ error: 'Workspace not found' });
-    return res.json(await buildPortabilityStatus({
-      scope: 'workspace',
-      spaceId,
-      spaceName: space.name || space.slug || `Workspace ${spaceId}`
-    }));
+    return res.json(await withAuthorizedScopeTransaction(
+      pool,
+      { spaceId },
+      Number(req.user.id),
+      (scopedClient) => buildPortabilityStatus({
+        scope: 'workspace',
+        spaceId,
+        spaceName: space.name || space.slug || `Workspace ${spaceId}`,
+        databaseClient: scopedClient
+      })
+    ));
   } finally {
     client.release();
   }
@@ -1192,6 +1212,14 @@ router.put('/spaces/:spaceId/integrations', authenticateToken, requireSessionAut
         const inheritedRow = inheritedResult.rows[0] || null;
         const resolvedState = resolveNextSpaceIntegrationState(req.body || {}, inheritedRow || null);
         const saved = await upsertSpaceIntegrationState(scopedClient, spaceId, resolvedState);
+        await recordAppIntegrationCredentialTransitions(scopedClient, {
+          spaceId,
+          actorUserId: Number(req.user.id),
+          beforeRow: inheritedRow,
+          afterRow: saved,
+          keyUpdates: resolvedState.keyUpdates,
+          keyClears: resolvedState.keyClears
+        });
         if (String(resolvedState.comics_provider || '').trim().toLowerCase() === 'metron') {
           await providerIntegrationBindings.ensureMetronBinding({
             spaceId,
