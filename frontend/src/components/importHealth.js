@@ -1,4 +1,14 @@
-const IMPORT_PROVIDERS = new Set(['bookorbit', 'plex', 'kavita', 'cwa', 'cwa_opds', 'csv_generic', 'csv_calibre', 'csv_delicious']);
+const IMPORT_PROVIDERS = new Set([
+  'bookorbit',
+  'plex',
+  'kavita',
+  'cwa',
+  'cwa_opds',
+  'metron',
+  'csv_generic',
+  'csv_calibre',
+  'csv_delicious'
+]);
 
 function finiteCount(...values) {
   for (const value of values) {
@@ -165,6 +175,20 @@ function latestDashboardProvider(providers, id) {
   return providers.find((provider) => String(provider?.id || '').toLowerCase() === id) || null;
 }
 
+function formatCadenceInterval(value) {
+  const minutes = Number(value);
+  if (!Number.isFinite(minutes) || minutes <= 0) return 'the configured interval';
+  if (minutes % 1440 === 0) {
+    const days = minutes / 1440;
+    return `${days} day${days === 1 ? '' : 's'}`;
+  }
+  if (minutes % 60 === 0) {
+    const hours = minutes / 60;
+    return `${hours} hour${hours === 1 ? '' : 's'}`;
+  }
+  return `${minutes} minutes`;
+}
+
 export function buildConnectedSourcesCatalog({
   dashboardProviders = [],
   bookOrbitConnectionCount = 0,
@@ -181,7 +205,8 @@ export function buildConnectedSourcesCatalog({
         jobs
       }),
       description: 'Authoritative book and comic collection intake with stable provider identities.',
-      capability: 'Manual sync and durable job history'
+      capability: 'Manual sync and durable job history',
+      updateCadence: 'Manual sync; optional schedule per connection'
     },
     {
       ...buildImportSourceHealth({
@@ -192,6 +217,9 @@ export function buildConnectedSourcesCatalog({
       }),
       description: 'Movie, television, and audio collection intake with reconciliation support.',
       capability: plexProvider?.last_received_at ? 'Webhook activity and reconciliation' : 'Reconciliation and optional webhooks',
+      updateCadence: workspaceIntegrations?.plexReconciliationSyncSettings?.enabled
+        ? `Automatic every ${formatCadenceInterval(workspaceIntegrations.plexReconciliationSyncSettings.intervalMinutes)}`
+        : 'Manual reconciliation; webhooks can process events',
       lastEventAt: plexProvider?.last_received_at || null
     },
     {
@@ -202,9 +230,28 @@ export function buildConnectedSourcesCatalog({
         jobs
       }),
       description: 'Native book and comic collection intake from a workspace-owned Kavita server.',
-      capability: 'Provider-owned import workflow'
+      capability: 'Provider-owned import workflow',
+      updateCadence: 'Manual sync only'
     }
   ];
+
+  const metronConfigured = Boolean(
+    String(workspaceIntegrations?.comicsProvider || '').toLowerCase() === 'metron' && workspaceIntegrations?.comicsApiKeySet
+  );
+  const hasMetronJob = jobs.some((job) => String(job?.provider || '').toLowerCase() === 'metron');
+  if (metronConfigured || hasMetronJob) {
+    collectionSources.push({
+      ...buildImportSourceHealth({
+        id: 'metron',
+        label: 'Metron',
+        configured: metronConfigured,
+        jobs
+      }),
+      description: 'Comic collection intake and issue metadata from the configured Metron account.',
+      capability: 'Collection import and metadata enrichment',
+      updateCadence: 'Manual collection sync; metadata lookup on demand'
+    });
+  }
 
   const hasCwaJob = jobs.some((job) => ['cwa', 'cwa_opds'].includes(String(job?.provider || '').toLowerCase()));
   if (workspaceIntegrations || hasCwaJob) {
@@ -217,7 +264,8 @@ export function buildConnectedSourcesCatalog({
         providerIds: ['cwa', 'cwa_opds']
       }),
       description: 'Inbound OPDS collection intake kept separate from outbound catalog distribution.',
-      capability: 'Provider-owned OPDS import workflow'
+      capability: 'Provider-owned OPDS import workflow',
+      updateCadence: 'Manual sync only'
     });
   }
 

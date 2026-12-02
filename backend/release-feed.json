@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.33.11",
+      "version": "3.33.11",
+      "date": "2026-12-01",
+      "status": null,
+      "summary": "Makes collection-source update timing explicit and brings Metron collection activity into Connected Sources health and history.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Adds one compact `Update cadence` readback to each collection-source row.",
+            "Identifies Kavita and CWA as manual-only sources until durable scheduling exists.",
+            "Shows Metron as a collection source when the workspace uses Metron or recent Metron collection activity exists.",
+            "Includes Metron jobs in bounded source health, latest outcomes, and recent collection-source history.",
+            "Keeps BookOrbit and Plex descriptions aligned with their existing per-connection schedule, reconciliation, and webhook behavior."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.33.10",
       "version": "3.33.10",
       "date": "2026-12-01",
@@ -175,25 +194,6 @@
             "Cleans auxiliary containers and volumes after the rehearsal without removing retained application services or data.",
             "Captures the running backend's log-export configuration in memory and restores it after success or failure without writing its values into the release artifact.",
             "Adds regression coverage for the canonical topology contract."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.33.1",
-      "version": "3.33.1",
-      "date": "2026-11-30",
-      "status": null,
-      "summary": "Extends the read-only CollectZ MCP contract with safe provider-observation discovery and current metadata review planning while keeping every human review and canonical mutation inside the existing CollectZ workflow.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Adds `collectz_list_metadata_observations` for bounded, exact-library Source Observation comparisons and current review state.",
-            "Adds `collectz_plan_metadata_update` for a current Metadata Review Plan derived from existing field controls, human decisions, and reviewed Apply eligibility.",
-            "Reuses the existing provider-observation modules rather than adding an MCP-specific proposal, review, or identity model.",
-            "Omits raw provider facts, provider-connection ids, credentials, endpoints, actors, and internal implementation details from MCP planning output.",
-            "Extends the official-client contract smoke with active, missing, and sibling-scope observation coverage."
           ]
         }
       ]

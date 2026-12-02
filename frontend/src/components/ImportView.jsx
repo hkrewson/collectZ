@@ -622,7 +622,9 @@ export default function ImportView({
   );
   const collectionSourceHistory = useMemo(
     () =>
-      recentJobs.filter((job) => ['bookorbit', 'plex', 'kavita', 'cwa', 'cwa_opds'].includes(String(job?.provider || '').toLowerCase())),
+      recentJobs.filter((job) =>
+        ['bookorbit', 'plex', 'kavita', 'cwa', 'cwa_opds', 'metron'].includes(String(job?.provider || '').toLowerCase())
+      ),
     [recentJobs]
   );
   const openCaptureCount = Number(captureCounts?.all || 0);
@@ -966,6 +968,10 @@ export default function ImportView({
                               <div>
                                 <dt className="text-ghost">Supported activity</dt>
                                 <dd className="mt-0.5 text-dim">{source.capability}</dd>
+                              </div>
+                              <div>
+                                <dt className="text-ghost">Update cadence</dt>
+                                <dd className="mt-0.5 text-dim">{source.updateCadence}</dd>
                               </div>
                               <div>
                                 <dt className="text-ghost">Evidence time</dt>

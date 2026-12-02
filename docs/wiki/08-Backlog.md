@@ -2386,7 +2386,7 @@ Cairn for startup or ordinary self-hosted use.
 ### Backlog Item: Imports and Sync Cadence Expansion
 **Type:** Deferred milestone
 **Tags:** `imports`, `csv`, `calibre`, `kavita`, `metron`, `sync`
-**Status:** Active supporting backlog for non-Plex provider cadence and import domains outside the staged media contract. Supported-media CSV templates are promoted to `3.33.10`; Plex broad modernization remains closed and new Plex workflow refinements are tracked separately.
+**Status:** Active supporting backlog for non-Plex provider cadence and import domains outside the staged media contract. Supported-media CSV templates are promoted to `3.33.10`; truthful non-Plex cadence readback and Metron collection health are promoted to `3.33.11`; Plex broad modernization remains closed and new Plex workflow refinements are tracked separately.
 
 **Goal:** Expand import templates and synchronization cadence controls across the supported non-Plex import sources.
 
@@ -2402,6 +2402,7 @@ Cairn for startup or ordinary self-hosted use.
 
 **Promoted scope**
 - Roadmap milestone `3.33.10` owns downloadable staged-import templates for games, movies/TV, audio, and books/comics, plus the backward-compatible mixed-media template.
+- Roadmap milestone `3.33.11` owns read-only provider-specific cadence descriptions for current collection sources and Metron collection activity in Connected Sources.
 
 **Remaining scope**
 - Define import/template contracts for events and non-media collectibles against their actual canonical models instead of representing them as unsupported media types.
@@ -2412,7 +2413,7 @@ Cairn for startup or ordinary self-hosted use.
 
 **Remaining subtasks**
 - Inventory event and non-media collectible import mappings and identify the correct staging boundary for each domain.
-- Define per-provider cadence readback and controls for Calibre/CWA, Kavita, and Metron where applicable.
+- Define safe per-provider cadence controls for Calibre/CWA, Kavita, and Metron where durable scheduling is applicable after the `3.33.11` readback foundation.
 - Route failed/stale import cadence states into Dashboard/health or the future Unified Review Queue.
 - Keep provider-specific metadata behavior documented instead of hiding it behind one generic sync label.
 

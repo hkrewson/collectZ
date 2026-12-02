@@ -43,6 +43,14 @@ test.describe('import browser regressions', () => {
             created_at: '2026-11-29T17:00:00.000Z',
             updated_at: '2026-11-29T17:04:00.000Z',
             progress: { total: 8, processed: 8, created: 2, updated: 6, skipped: 0, errorCount: 0 }
+          },
+          {
+            id: 999996,
+            provider: 'metron',
+            status: 'succeeded',
+            created_at: '2026-11-29T16:00:00.000Z',
+            updated_at: '2026-11-29T16:04:00.000Z',
+            progress: { total: 6, processed: 6, created: 1, updated: 5, skipped: 0, errorCount: 0 }
           }
         ])
       });
@@ -70,6 +78,9 @@ test.describe('import browser regressions', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           cwaOpdsUrl: 'http://private-cwa.local/opds',
+          comicsProvider: 'metron',
+          comicsApiKeySet: true,
+          plexReconciliationSyncSettings: { enabled: true, intervalMinutes: 180 },
           tmdbApiKeySet: true,
           audioApiKeySet: false,
           gamesClientId: 'configured',
@@ -189,11 +200,16 @@ test.describe('import browser regressions', () => {
     await expect(page.getByText('Attention needed')).toHaveCount(2);
     await expect(page.getByRole('heading', { name: 'Collection sources', exact: true })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Collection sources' }).getByText('Kavita', { exact: true })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Collection sources' }).getByText('Metron', { exact: true })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Collection sources' }).getByText('CWA OPDS', { exact: true })).toBeVisible();
+    await expect(page.getByText('Automatic every 3 hours')).toBeVisible();
+    await expect(page.getByText('Manual sync only')).toHaveCount(2);
+    await expect(page.getByText('Manual collection sync; metadata lookup on demand')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Enrichment services', exact: true })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Enrichment services' }).getByText('TMDB', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Recent collection-source activity', exact: true })).toBeVisible();
     await expect(page.getByText('kavita · Job #999997')).toBeVisible();
+    await expect(page.getByText('metron · Job #999996')).toBeVisible();
     await expect(page.getByText('private-cwa.local')).toHaveCount(0);
     if (evidenceDir) {
       await page.setViewportSize({ width: 1440, height: 900 });

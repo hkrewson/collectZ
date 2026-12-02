@@ -88,6 +88,9 @@ describe('import health readback', () => {
       bookOrbitConnectionCount: 1,
       workspaceIntegrations: {
         cwaOpdsUrl: 'http://private-cwa.local/opds',
+        comicsProvider: 'metron',
+        comicsApiKeySet: true,
+        plexReconciliationSyncSettings: { enabled: true, intervalMinutes: 180 },
         tmdbApiKeySet: true,
         audioApiKeySet: false,
         gamesClientId: 'configured-client',
@@ -99,13 +102,21 @@ describe('import health readback', () => {
           ebayBrowse: { enabled: false, clientId: '', clientSecretSet: false }
         }
       },
-      jobs: [{ id: 40, provider: 'cwa_opds', status: 'succeeded', updated_at: '2026-11-29T19:00:00.000Z' }]
+      jobs: [
+        { id: 40, provider: 'cwa_opds', status: 'succeeded', updated_at: '2026-11-29T19:00:00.000Z' },
+        { id: 41, provider: 'metron', status: 'succeeded', updated_at: '2026-11-29T20:00:00.000Z' }
+      ]
     });
 
-    expect(catalog.collectionSources.map((source) => source.label)).toEqual(['BookOrbit', 'Plex', 'Kavita', 'CWA OPDS']);
+    expect(catalog.collectionSources.map((source) => source.label)).toEqual(['BookOrbit', 'Plex', 'Kavita', 'Metron', 'CWA OPDS']);
     expect(catalog.enrichmentServices.find((source) => source.id === 'tmdb')?.stateLabel).toBe('Configured');
     expect(catalog.enrichmentServices.find((source) => source.id === 'audio')?.stateLabel).toBe('Not configured');
     expect(catalog.collectionSources.find((source) => source.id === 'cwa')?.stateLabel).toBe('Healthy');
+    expect(catalog.collectionSources.find((source) => source.id === 'metron')).toMatchObject({
+      stateLabel: 'Healthy',
+      updateCadence: 'Manual collection sync; metadata lookup on demand'
+    });
+    expect(catalog.collectionSources.find((source) => source.id === 'plex')?.updateCadence).toBe('Automatic every 3 hours');
     expect(JSON.stringify(catalog)).not.toContain('private-plex.local');
     expect(JSON.stringify(catalog)).not.toContain('private-kavita.local');
     expect(JSON.stringify(catalog)).not.toContain('private-cwa.local');
