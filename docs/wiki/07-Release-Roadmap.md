@@ -11,7 +11,7 @@ The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, a
 ## 3.34.1 — Workspace Viewer Write Authorization
 
 **Goal:** Enforce the existing read-only workspace-viewer policy on server-side content mutations while preserving permitted reads and member/owner/admin behavior.
-**Status:** Implementation and canonical-stack verification complete locally on 2026-12-02. Release handoff remains blocked on fresh `3.34.1` observability evidence and hosted-only gates.
+**Status:** Complete locally on 2026-12-02. Release handoff remains pending hosted-only gates after an authorized push.
 
 ### Selected scope
 
@@ -39,7 +39,7 @@ The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, a
 - [x] Reproduce the confirmed defect with a deterministic canonical-container regression.
 - [x] Add and apply the shared workspace-content permission guard.
 - [x] Classify related media/import/upload routes and align viewer-facing controls.
-- [ ] Pass every release gate: focused, RBAC, migration/runtime, and maintained browser checks pass locally; fresh observability evidence and hosted-only gates remain blocked.
+- [ ] Pass every release gate: focused, RBAC, migration/runtime, observability, and maintained browser checks pass locally; hosted-only gates remain pending.
 - [x] Complete `3.34.1` version, release-note/feed, running-version, and Help > Releases alignment.
 
 ### Local closeout
@@ -47,17 +47,17 @@ The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, a
 - Roadmap slice: `3.34.1 — Workspace Viewer Write Authorization`.
 - Project docs/checklists used: `AGENTS.md`, `docs/wiki/07-Release-Roadmap.md`, `docs/wiki/08-Backlog.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, `docs/wiki/50-Local-CI-CD-Release-Gate.md`, `apps/apple/verification/2026-12-02.md`, and `docs/releases/v3.34.1.md`.
 - Runtime verification: canonical `collectz-private` backend/frontend rebuilt in place on port `3201`; `/api/health` reports `3.34.1`; focused current-membership authorization regression passes with viewer `403`, zero persisted/file side effects, viewer read/select access, sibling-scope denial, and existing-session promotion/demotion behavior; authenticated Help > Releases serves `3.34.1` first.
-- CI/checks run: backend unit `405/405` plus Node suites `69/69`, OpenAPI, workspace ownership `94` tables / `382` routes / `13` execution paths, RBAC regression, workspace authorization certification, cross-type isolation, migration-chain authority through `162`, migration rehearsal through `162`, runtime-role certification `32/32`, control-plane runtime authority `5/5`, maintained Playwright `65` passed / `6` edition skips with one unrelated cover-backdrop timing case passing on immediate focused retry, frontend unit/quality/build, dependency audits, CI prepare, and diff hygiene. The standard local gate passes every component except release preflight because the retained `11/11` observability artifact is for `3.33.14`, not `3.34.1`.
+- CI/checks run: backend unit `405/405` plus Node suites `69/69`, OpenAPI, workspace ownership `94` tables / `382` routes / `13` execution paths, RBAC regression, workspace authorization certification, cross-type isolation, migration-chain authority through `162`, migration rehearsal through `162`, runtime-role certification `32/32`, control-plane runtime authority `5/5`, observability release evidence `11/11`, maintained Playwright `65` passed / `6` edition skips with one unrelated cover-backdrop timing case passing on immediate focused retry, frontend unit/quality/build, dependency audits, CI prepare, release preflight, and diff hygiene. The standard local gate passes `14/14`.
 - Files changed: shared workspace-permission middleware; ten content-owning route modules; focused authorization smoke and hosted RBAC wiring; OpenAPI and unit contracts; Library, File Import, Capture Inbox, and dashboard role-aware UI; roadmap/backlog, Apple verification follow-up, version metadata, release note, and Help release feed.
-- Risks/follow-ups: existing historical records are not automatically classified as authorized or unauthorized. A fresh observability run uses isolated auxiliary collector projects and requires the policy-specific local exception; it was not started implicitly. Hosted `compose-smoke`, `rbac-regression`, `browser-regression`, Core/control-plane `runtime-smoke`, `dependency-scan`, `secret-scan`, and `image-security-and-sbom` remain pending until an authorized push.
-- What remains in the milestone: generate fresh `3.34.1` observability evidence or explicitly defer it to the hosted/release environment, then confirm the hosted gates. No source correction remains for the reproduced P0 defect.
+- Risks/follow-ups: existing historical records are not automatically classified as authorized or unauthorized. The authorized observability rehearsal created only its fixed auxiliary collector projects, removed their containers and volumes, restored the canonical backend configuration, and finished with a healthy `3.34.1` stack. Hosted `compose-smoke`, `rbac-regression`, `browser-regression`, Core/control-plane `runtime-smoke`, `dependency-scan`, `secret-scan`, and `image-security-and-sbom` remain pending until an authorized push.
+- What remains in the milestone: hosted gate confirmation only. No source correction or local release-evidence gate remains for the reproduced P0 defect.
 
 ---
 
 ## 3.34.0 — Server-Connected Mac App Foundation
 
 **Goal:** Provide a locally buildable native Mac app that opens an existing CollectZ server using its own web interface and authentication.
-**Status:** Blocked on a confirmed server authorization defect; native session checks remain in progress. The `0.1.1` build `2` Mac shell passes focused session/file-transfer checks; remaining authentication/permission cases, public distribution, and server release gates remain incomplete. This is a development preview, not release readiness.
+**Status:** Native session checks remain in progress. The server authorization defect is resolved and locally certified by `3.34.1`; the Mac app still needs member-positive/viewer-negative readback against that build. The `0.1.1` build `2` Mac shell passes focused session/file-transfer checks; remaining authentication/permission cases, public distribution, and hosted release gates remain incomplete. This is a development preview, not release readiness.
 
 ### Selected scope
 

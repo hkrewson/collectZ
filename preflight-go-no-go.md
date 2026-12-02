@@ -1,7 +1,7 @@
 # Local Release Go/No-Go Preflight
 
 - Version: `3.34.1`
-- Generated: `2026-12-02T18:33:01.123Z`
+- Generated: `2026-12-02T20:01:33.208Z`
 - Base URL: `http://localhost:3201`
 
 ## Gate Results
@@ -16,7 +16,7 @@
 - External identity registry certification evidence: PASS — passed 21 UUID, scope, lifecycle, and RLS checks through migration 162
 - Runtime role certification evidence: PASS — passed 32/32 checks with provisioning contract v1 and migration-built runtime authority through migration 162
 - Control-plane migration-built runtime authority evidence: PASS — passed 5/5 startup and platform-boundary checks through migration 162
-- Observability release evidence: FAIL — observability artifact missing, stale, or contains failed/blocked checks
+- Observability release evidence: PASS — observability artifact present for 3.34.1 with 11/11 checks passed
 - Compose smoke basics: BLOCKED — current local stack is not running with CI secure-cookie settings (SESSION_COOKIE_SECURE=false, NODE_ENV=development)
 - Secret scan: BLOCKED — CI-only gitleaks gate
 - Browser regression: BLOCKED — not run by this local preflight helper
