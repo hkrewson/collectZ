@@ -422,6 +422,52 @@ test.describe('integrations browser regressions', () => {
     }
   });
 
+  test('integration action results stay with the integration that produced them', async ({ page }) => {
+    const adminCredentials = await ensureSavedAdminCredentials();
+    await signInThroughUi(page, adminCredentials);
+    await page.goto('/workspace/settings');
+    await page.getByRole('button', { name: 'Integrations', exact: true }).click();
+
+    await page.route('**/api/spaces/*/integrations/test-tmdb', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ authenticated: true, detail: 'Received 3 result(s)' })
+      });
+    });
+    await page.route('**/api/spaces/*/integrations/test-games', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ authenticated: true, detail: 'Received 1 result(s)' })
+      });
+    });
+
+    const tmdbResult = page.getByText('TMDB: Connected — Received 3 result(s)', { exact: true });
+    const gamesResult = page.getByText('GAMES: Connected — Received 1 result(s)', { exact: true });
+    await openIntegrationsSection(page, 'TMDB');
+    await page.getByRole('button', { name: 'Test', exact: true }).click();
+    await expect(tmdbResult).toBeVisible();
+
+    for (const sectionName of ['Plex', 'Kavita']) {
+      await openIntegrationsSection(page, sectionName);
+      await expect(tmdbResult).toHaveCount(0);
+    }
+
+    await openIntegrationsSection(page, 'Games');
+    await expect(tmdbResult).toHaveCount(0);
+    await page.getByRole('button', { name: 'Test', exact: true }).click();
+    await expect(gamesResult).toBeVisible();
+
+    await openIntegrationsSection(page, 'Image OCR');
+    await expect(tmdbResult).toHaveCount(0);
+    await expect(gamesResult).toHaveCount(0);
+
+    await openIntegrationsSection(page, 'TMDB');
+    await expect(tmdbResult).toBeVisible();
+    await expect(gamesResult).toHaveCount(0);
+  });
+
   test('sensitive integration saves use a masked password dialog and retry after reauthentication', async ({ page }) => {
     const adminCredentials = await ensureSavedAdminCredentials();
     const runtimePasswordProof = randomBytes(24).toString('base64url');

@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.33.13",
+      "version": "3.33.13",
+      "date": "2026-12-02",
+      "status": null,
+      "summary": "Keeps integration test, save, import, and diagnostic results attached to the integration that produced them instead of displaying the last result on every integration tab.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Stores action results independently for each integration section.",
+            "Hides TMDB, Games, Plex, Kavita, OCR, and other provider results when a different integration is active.",
+            "Restores each integration's own most recent result when the user returns to that tab.",
+            "Adds browser coverage using two different provider tests and unrelated integration tabs.",
+            "Extends workspace integration certification to prove a section-only save preserves TMDB and Plex credentials and keeps credentials isolated by workspace."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.33.12",
       "version": "3.33.12",
       "date": "2026-12-02",
@@ -172,26 +191,6 @@
             "Shows mapped source values, normalized proposals, derivation labels, and all preserved source fields in the standard review drawer.",
             "Summarizes how many file columns are mapped versus preserved source-only, without claiming that preserved fields are already imported.",
             "Adds regression coverage with a 525-row Delicious export so final-page review and source-to-normalized evidence remain supported."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.33.3",
-      "version": "3.33.3",
-      "date": "2026-12-01",
-      "status": null,
-      "summary": "Reshapes staged file review into a bounded CollectZ workspace with compact status metrics, row filters, pagination, responsive row presentation, and a standard side drawer for reviewing one proposed record at a time.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Replaces the unbounded staged-import document with panelized mapping, row-review, and history regions that match the Dashboard and library design language.",
-            "Adds explicit counts for valid, attention, included, ready-to-apply, and applied rows.",
-            "Adds row search, review-state filters, and 25-row pagination instead of rendering an arbitrary 50-row wall.",
-            "Moves proposed-record editing and target selection into the standard responsive detail drawer so row context stays close to the list.",
-            "Uses the shared checkbox control, larger interaction targets, tabular counts, responsive mobile cards, and action labels that state exactly how many rows are ready.",
-            "Keeps parser, matching, authorization, idempotency, Apply, recovery, and retention behavior unchanged."
           ]
         }
       ]

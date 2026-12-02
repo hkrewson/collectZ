@@ -656,7 +656,11 @@ export default function AdminIntegrationsView({
     ebay: 'unknown'
   });
   const [testLoading, setTestLoading] = useState('');
-  const [testMsg, setTestMsg] = useState('');
+  const [testMessages, setTestMessages] = useState({});
+  const testMsg = testMessages[section] || '';
+  const setTestMsg = (message, messageSection = section) => {
+    setTestMessages((current) => ({ ...current, [messageSection]: message }));
+  };
   const [saving, setSaving] = useState(false);
   const [importingPlex, setImportingPlex] = useState(false);
   const [importingKavita, setImportingKavita] = useState(false);

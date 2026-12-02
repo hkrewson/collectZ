@@ -42,6 +42,26 @@ Explicit non-goals for this program:
 - Do not perform a big-bang RLS activation, frontend TypeScript conversion, route rewrite, or collection-schema replacement.
 - Do not let Cairn share or mutate the CollectZ database.
 
+### Backlog Item: Provider Credential Retention and Recovery Evidence
+**Type:** Data-integrity incident follow-up
+**Tags:** `integrations`, `credentials`, `workspace`, `backup`, `audit`, `recovery`
+**Priority:** `P1`
+**Status:** Production read-only inspection on 2026-12-02 confirmed that historical activity recorded Plex credential saves in February 2026, while neither current workspace integration row nor environment fallback contains Plex URL/token state and no explicit Plex clear is recorded. Current section-only saves preserve peer credentials and the configured encryption key reports no decryption warning, so the historical deletion mechanism is not yet proven.
+
+**Goal:** Make workspace provider-credential retention, deletion, backup, restore, and operator recovery independently auditable without exposing secret values.
+
+**Scope**
+- Identify the production transition or operation that removed the earlier Plex integration row/state using sanitized deployment, backup, migration, and activity evidence.
+- Add append-only credential lifecycle events for created, replaced, cleared, detached, restored, and undecryptable states, recording provider, workspace, actor, and reason without credential values.
+- Include credential-presence inventory and workspace ownership in backup/restore certification while keeping encrypted values and key material out of diagnostic artifacts.
+- Define an operator recovery path that distinguishes re-entry from verified restore and never attempts to reconstruct a secret from masked or audit data.
+
+**Acceptance Criteria**
+- Every credential disappearance has a sanitized lifecycle explanation or a blocking integrity alert.
+- Backup and restore rehearsal proves workspace credential presence and ownership survive without disclosing raw or encrypted secret payloads in evidence.
+- Cross-provider and cross-workspace saves cannot clear, replace, or inherit another credential without an explicit audited action.
+- Operators can identify affected workspace/provider pairs and choose safe re-entry or restore guidance.
+
 ### Backlog Item: Durable Workspace-Aware Job and Provider Adapter Contract
 **Type:** Runtime reliability architecture
 **Tags:** `jobs`, `integrations`, `providers`, `webhooks`, `imports`, `idempotency`, `workspace`

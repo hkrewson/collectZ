@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const pool = require('../db/pool');
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const {
+  loadScopedIntegrationConfig,
   loadWorkspaceValuationIntegrationConfig,
   loadWorkspaceOcrIntegrationConfig
 } = require('../services/integrations');
@@ -70,9 +71,13 @@ async function main() {
     priceA: `price-a-${suffix}`,
     ebayA: `ebay-a-${suffix}`,
     visionA: `vision-a-${suffix}`,
+    tmdbA: `tmdb-a-${suffix}`,
+    plexA: `plex-a-${suffix}`,
     priceB: `price-b-${suffix}`,
     ebayB: `ebay-b-${suffix}`,
-    visionB: `vision-b-${suffix}`
+    visionB: `vision-b-${suffix}`,
+    tmdbB: `tmdb-b-${suffix}`,
+    plexB: `plex-b-${suffix}`
   };
   let userId = null;
   const spaceIds = [];
@@ -117,6 +122,12 @@ async function main() {
         visionEnabled: true,
         visionPreset: 'ocrspace',
         visionApiKey: secrets[`vision${key}`],
+        tmdbPreset: 'tmdb',
+        tmdbApiKey: secrets[`tmdb${key}`],
+        plexPreset: 'plex',
+        plexApiUrl: `https://plex-${key.toLowerCase()}.example.test`,
+        plexApiKey: secrets[`plex${key}`],
+        plexLibrarySections: ['1'],
         priceChartingEnabled: true,
         priceChartingApiKey: secrets[`price${key}`],
         priceChartingRateLimitMs: 1100,
@@ -129,6 +140,14 @@ async function main() {
 
     const writeA = await writeWorkspace(spaceIds[0], 'A');
     await writeWorkspace(spaceIds[1], 'B');
+    await client.request(`/api/spaces/${spaceIds[0]}/integrations`, {
+      method: 'PUT',
+      withCsrf: true,
+      body: {
+        tmdbPreset: 'tmdb',
+        tmdbApiUrl: 'https://api.themoviedb.org/3/search/movie'
+      }
+    });
     const readA = await client.request(`/api/spaces/${spaceIds[0]}/integrations`);
     const serializedReadA = JSON.stringify(readA.data);
 
@@ -138,16 +157,25 @@ async function main() {
     assert(writeA.data?.valuationProviders?.pricecharting?.credentialSource === 'workspace', 'PriceCharting readback did not identify workspace credential ownership');
     assert(writeA.data?.valuationProviders?.ebayBrowse?.credentialSource === 'workspace', 'eBay readback did not identify workspace credential ownership');
     assert(writeA.data?.visionApiKeySet === true, 'OCR readback did not report its workspace key as configured');
+    assert(readA.data?.tmdbApiKeySet === true, 'A section-only TMDB save did not preserve the saved TMDB key');
+    assert(readA.data?.plexApiKeySet === true, 'A section-only TMDB save cleared the saved Plex key');
     assert(readA.data?.integrationScope?.sections?.vision?.effective_source === 'workspace', 'OCR source metadata was not workspace-owned');
     assert(readA.data?.integrationScope?.sections?.pricecharting?.effective_source === 'workspace', 'PriceCharting source metadata was not workspace-owned');
     assert(readA.data?.integrationScope?.sections?.ebay?.effective_source === 'workspace', 'eBay source metadata was not workspace-owned');
 
-    const [valuationA, valuationB, ocrA, ocrB] = await Promise.all([
+    const [integrationA, integrationB, valuationA, valuationB, ocrA, ocrB] = await Promise.all([
+      loadScopedIntegrationConfig(spaceIds[0]),
+      loadScopedIntegrationConfig(spaceIds[1]),
       loadWorkspaceValuationIntegrationConfig(spaceIds[0]),
       loadWorkspaceValuationIntegrationConfig(spaceIds[1]),
       loadWorkspaceOcrIntegrationConfig(spaceIds[0]),
       loadWorkspaceOcrIntegrationConfig(spaceIds[1])
     ]);
+    assert(integrationA.tmdbApiKey === secrets.tmdbA, 'Workspace A TMDB key did not survive a section-only update');
+    assert(integrationA.plexApiKey === secrets.plexA, 'Workspace A Plex key did not survive a TMDB-only update');
+    assert(integrationB.tmdbApiKey === secrets.tmdbB, 'Workspace B TMDB key did not resolve from workspace B');
+    assert(integrationB.plexApiKey === secrets.plexB, 'Workspace B Plex key did not resolve from workspace B');
+    assert(integrationA.plexApiKey !== integrationB.plexApiKey, 'Plex credentials crossed workspace boundaries');
     assert(valuationA.priceChartingApiKey === secrets.priceA, 'Workspace A PriceCharting key did not resolve from workspace A');
     assert(valuationA.eBayBrowseClientSecret === secrets.ebayA, 'Workspace A eBay secret did not resolve from workspace A');
     assert(valuationB.priceChartingApiKey === secrets.priceB, 'Workspace B PriceCharting key did not resolve from workspace B');
