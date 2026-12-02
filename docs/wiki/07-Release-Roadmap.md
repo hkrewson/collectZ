@@ -51,6 +51,12 @@ The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, a
 - What remains in the milestone: no local implementation work; only hosted certification after an authorized push.
 - Recommended commit message: `feat(release): ship 3.33.11 non-Plex source cadence readback and Metron import health`.
 
+### Hosted certification follow-up
+
+- Initial Build and Publish Images run `46818248679` passed prepare, secret scan, dependency scan, frontend quality, migration check, Compose smoke, Core runtime, and Core RBAC, then stopped in Core browser regression because the Homelab shared-workflow test still expected the pre-`3.33.10` template link name.
+- The application correctly exposed `Download Mixed media template`; the stale assertion expected `Download CollectZ template`. The corrective change aligns that shared Homelab route coverage with the maintained File Import contract without changing application behavior.
+- Core browser regression and all downstream image, image-security/SBOM, release-preflight, and auto-tag jobs must rerun after the corrective commit is pushed.
+
 ---
 
 ## 3.33.10 — Type-Specific File Import Templates

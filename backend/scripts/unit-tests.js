@@ -3534,7 +3534,7 @@ results.push(run('edition boundary source includes backend-owned homelab shell a
   assert.ok(homelabSharedBrowserSpecSource.includes('/dashboard?tab=library-import'));
   assert.ok(homelabSharedBrowserSpecSource.includes("name: 'File Import'"));
   assert.ok(homelabSharedBrowserSpecSource.includes("name: 'Choose CollectZ CSV file'"));
-  assert.ok(homelabSharedBrowserSpecSource.includes("name: 'Download CollectZ template'"));
+  assert.ok(homelabSharedBrowserSpecSource.includes("name: 'Download Mixed media template', exact: true"));
   assert.ok(homelabSharedBrowserSpecSource.includes('/dashboard?tab=profile'));
   assert.ok(homelabSharedBrowserSpecSource.includes('/api/profile'));
   assert.ok(homelabSharedBrowserSpecSource.includes('/dashboard?tab=admin-settings'));
