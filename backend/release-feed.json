@@ -10,11 +10,15 @@
         {
           "heading": "Highlights",
           "bullets": [
-            "Adds an Xcode-editable Swift package and a build script producing an ad-hoc signed `CollectZ.app` development bundle with native shell version `0.1.0`.",
+            "Adds an Xcode-editable Swift package and a build script producing an ad-hoc signed `CollectZ.app` development bundle with native shell version `0.1.1` (build `2`).",
             "Adds saved server profiles, per-profile persistent website data, connection switching, browser navigation, session clearing, and native file upload/download dialogs.",
             "Requires HTTPS for remote servers, permits HTTP only for explicit loopback development origins, rejects credentials in server URLs, and keeps main-window navigation on the selected origin.",
             "Adds tested connection validation, a macOS CI build/artifact workflow, and a bounded manual certification checklist.",
-            "Moves only the Mac foundation into the roadmap; iPhone/iPad clients, Mac standalone containers, and Apple TV remain unscheduled."
+            "Moves only the Mac foundation into the roadmap; iPhone/iPad clients, Mac standalone containers, and Apple TV remain unscheduled.",
+            "Fixes apparent session loss by starting through the protected dashboard, makes duplicate download destinations recoverable in the Save panel, and isolates stale file-transfer callbacks during connection changes.",
+            "Verifies same-origin profile isolation, cold relaunch, session clearing/removal boundaries, authenticated CSV/Blob downloads, staged CSV uploads, and cancellation against the retained server; both test batches were cancelled without Apply.",
+            "Adds native verification of expired-certificate rejection/recovery, password-confirmation cancellation, and generic invalid-login rejection using disposable profiles; existing production authentication remains intact.",
+            "Verifies distinct same-workspace user sessions across restart and member logout, and records a blocking server authorization failure: the approved workspace viewer could create a QA media record. The fixture is cleaned up; the permission correction remains pending."
           ]
         }
       ]

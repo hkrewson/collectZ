@@ -3,7 +3,7 @@ import WebKit
 import CollectZConnection
 
 @MainActor
-final class BrowserSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+final class BrowserSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, NSOpenSavePanelDelegate {
     @Published private(set) var webView: WKWebView?
     @Published private(set) var loading = false
     @Published private(set) var canGoBack = false
@@ -13,10 +13,13 @@ final class BrowserSession: NSObject, ObservableObject, WKNavigationDelegate, WK
     private var address: ServerAddress?
     private var observations: [NSKeyValueObservation] = []
     private var downloads: [WKDownload] = []
+    private var activePanels: [NSSavePanel] = []
     private var generation = UUID()
 
     func connect(_ profile: ServerProfile?) {
         generation = UUID()
+        activePanels.forEach { $0.cancel(nil) }
+        activePanels.removeAll()
         downloads.forEach { $0.cancel { _ in } }
         downloads.removeAll()
         observations.removeAll()
@@ -63,7 +66,7 @@ final class BrowserSession: NSObject, ObservableObject, WKNavigationDelegate, WK
                 }
             ]
             webView = view
-            view.load(URLRequest(url: address.url))
+            view.load(URLRequest(url: address.entryURL))
         } catch { message = "This saved server address is invalid. Remove the connection and add it again." }
     }
 
@@ -118,6 +121,7 @@ final class BrowserSession: NSObject, ObservableObject, WKNavigationDelegate, WK
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        guard webView === self.webView else { decisionHandler(.cancel); return }
         if response.isForMainFrame, !response.canShowMIMEType { decisionHandler(.download) }
         else { decisionHandler(.allow) }
     }
@@ -145,43 +149,62 @@ final class BrowserSession: NSObject, ObservableObject, WKNavigationDelegate, WK
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        guard webView === self.webView else { download.cancel { _ in }; return }
         downloads.append(download)
         download.delegate = self
     }
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        guard webView === self.webView else { download.cancel { _ in }; return }
         downloads.append(download)
         download.delegate = self
     }
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
                   suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+        guard downloads.contains(where: { $0 === download }) else { completionHandler(nil); return }
         let panel = NSSavePanel()
+        panel.delegate = self
+        activePanels.append(panel)
         panel.nameFieldStringValue = (suggestedFilename as NSString).lastPathComponent
         panel.canCreateDirectories = true
         let currentGeneration = generation
         panel.begin { [weak self] result in
-            guard self?.generation == currentGeneration else { completionHandler(nil); return }
-            // WebKit requires a nonexisting destination; never remove/overwrite a user file here.
-            guard result == .OK, let url = panel.url, !FileManager.default.fileExists(atPath: url.path) else {
+            self?.activePanels.removeAll { $0 === panel }
+            guard self?.generation == currentGeneration, result == .OK, let url = panel.url else {
                 completionHandler(nil)
                 return
             }
-            completionHandler(url)
+            // Revalidate after the dialog too, in case the destination changed while open.
+            do {
+                try DownloadDestination.validate(url)
+                completionHandler(url)
+            } catch {
+                self?.message = error.localizedDescription
+                completionHandler(nil)
+            }
         }
     }
+    func panel(_ sender: Any, validate url: URL) throws {
+        try DownloadDestination.validate(url)
+    }
+
     func downloadDidFinish(_ download: WKDownload) { downloads.removeAll { $0 === download } }
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        guard downloads.contains(where: { $0 === download }) else { return }
         downloads.removeAll { $0 === download }
         if (error as NSError).code != NSURLErrorCancelled { message = "Download failed. Retry the export from CollectZ." }
     }
 
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        guard webView === self.webView else { completionHandler(nil); return }
         let panel = NSOpenPanel()
+        activePanels.append(panel)
         panel.allowsMultipleSelection = parameters.allowsMultipleSelection
         panel.canChooseDirectories = parameters.allowsDirectories
         panel.canChooseFiles = true
         let currentGeneration = generation
         panel.begin { [weak self] result in
+            self?.activePanels.removeAll { $0 === panel }
             guard self?.generation == currentGeneration else { completionHandler(nil); return }
             completionHandler(result == .OK ? panel.urls : nil)
         }

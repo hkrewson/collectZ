@@ -20,6 +20,10 @@ public enum ConnectionError: LocalizedError {
 public struct ServerAddress: Equatable, Sendable {
     public let url: URL
 
+    // The origin root is CollectZ's explicit login page. Enter through the protected
+    // dashboard so the server can restore a valid cookie or redirect to login.
+    public var entryURL: URL { url.appendingPathComponent("dashboard") }
+
     public init(_ input: String) throws {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.contains(where: { $0.isWhitespace || $0.isNewline }),

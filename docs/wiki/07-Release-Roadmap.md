@@ -11,7 +11,7 @@ The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, a
 ## 3.34.0 — Server-Connected Mac App Foundation
 
 **Goal:** Provide a locally buildable native Mac app that opens an existing CollectZ server using its own web interface and authentication.
-**Status:** In progress. The `0.1.0` Mac shell builds and launches locally; authenticated workflow certification, public distribution, and server release gates remain incomplete. This is a development preview, not release readiness.
+**Status:** Blocked on a confirmed server authorization defect; native session checks remain in progress. The `0.1.1` build `2` Mac shell passes focused session/file-transfer checks; remaining authentication/permission cases, public distribution, and server release gates remain incomplete. This is a development preview, not release readiness.
 
 ### Selected scope
 
@@ -42,7 +42,11 @@ The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, a
 - [x] Implement native shell, connection persistence/partitioning, origin policy, file panels, and error recovery.
 - [x] Pass connection-policy tests and assemble/verify the local `.app`.
 - [x] Launch the app and observe canonical-server login and in-origin navigation.
-- [ ] Certify authenticated workflows, session persistence/isolation, file dialogs, failure recovery, and accessibility on the final build.
+- [x] Verify same-origin signed-in/signed-out isolation, cold relaunch, clear/remove boundaries, staging uploads, CSV/Blob downloads, cancellation, and duplicate-name recovery.
+- [x] Verify expired-certificate rejection/recovery, password-confirmation cancellation, invalid-login rejection, and temporary-profile cleanup without production mutations.
+- [x] Verify distinct same-workspace user identities across cold restart and member logout without revoking the other profile.
+- [ ] Resolve the P0 workspace-viewer media-create authorization failure and rerun member-positive/viewer-negative certification.
+- [ ] Certify clock-driven expiry, successful reauthentication, interrupted transfer, other TLS failures, and accessibility cases.
 - [x] Verify authenticated Help > Releases serves the new preview entry.
 - [ ] Rebuild in place and verify the running server version matches repository metadata.
 - [ ] Finish relevant canonical-container/hosted release gates and public signing/distribution decisions.
@@ -57,6 +61,9 @@ The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, a
 - CI/manual follow-up: run `apple-macos.yml`, the README's native workflow checklist, and the standard release gates before promotion. Do not substitute a parallel stack or weaken server security for evidence.
 - Files: `apps/apple/`, `.github/workflows/apple-macos.yml`, README and CI/release documentation, roadmap/backlog, app/package metadata, and release note/feed.
 - Commit status: staging/commit attempted with the message below, but this session cannot create `.git/index.lock` (Operation not permitted). Source changes remain uncommitted on `main`; nothing was pushed.
+- Focused follow-up: `apps/apple/verification/2026-12-02.md` records the live session/upload/download matrix. Root-route startup incorrectly showed login for valid sessions; protected-dashboard entry fixes it. Save-panel destination validation now explains existing-file rejection and permits retry, and detached transfer/panel callbacks are scoped to their originating connection. Swift policy/filesystem tests pass `11/11`; the feasible local gate subset passes `9/9`; authenticated Help > Releases readback shows the updated note and native version; both uploaded fixtures were cancelled with zero records applied and the disposable profile was removed. Native version is `0.1.1`, build `2`; server version is still `3.33.14`. The new app and ZIP are rebuilt; broader release blockers above remain.
+- Additional auth/TLS follow-up: the expired-certificate profile was rejected and switching back recovered the local authenticated session. An unchanged local integration action required password confirmation; cancelling dismissed it without submitting the save. A fresh profile rejected malformed login input and then correctly formatted nonexistent credentials with a generic error. Both QA profiles were removed; the existing production connection remained authenticated and its Movies view was restored. No new native defect or source change resulted. Two-account fixtures still require canonical-container provisioning or user-provided disposable sign-ins; credentials were not copied or weakened to bypass that blocker.
+- Two-user follow-up: supplied test profiles retain distinct identities after cold restart; member Sign out and Back do not restore authentication, while the viewer session remains valid. Both test accounts initially had member membership. With explicit user approval, the local viewer account was changed to workspace viewer and global user was retained. That profile could still create a uniquely named QA movie which survived Reload; an exact-title administrator search later confirmed cleanup. The P0 backlog item `Enforce Workspace Viewer Write Restrictions` is a blocking server dependency, not a passed native permission check. No production write or role change, backend patch, Cairn self-registration, or additional stack was introduced. The local viewer role remains viewer; QA member is signed out after testing.
 - What remains: unchecked certification items above; all later Apple phases remain backlog work. No milestone closure or release-ready claim.
 - Recommended commit message: `feat(apple): add server-connected Mac app foundation and 3.34.0 preview artifacts`.
 

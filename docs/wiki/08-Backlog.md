@@ -13,6 +13,41 @@ This file is the staging area for work that has not yet been assigned a release 
 - Keep the roadmap focused on milestone work only.
 - Update the roadmap, release notes, release feed, and verification steps together when a backlog item is promoted.
 
+## Confirmed Authorization Blocker
+
+### Backlog Item: Enforce Workspace Viewer Write Restrictions
+**Type:** Security and data-integrity defect
+**Tags:** `authorization`, `rbac`, `workspace`, `viewer`, `api`, `native-client`
+**Priority:** `P0`; blocks closing the Mac permission certification and any release-ready claim for the affected behavior.
+**Status:** Confirmed locally on 2026-12-02 against canonical `collectz-private`, running server `3.33.14`. Implementation is unscheduled; promote a bounded correction into a numbered roadmap slice before coding it. Cross-workspace access and production impact have not been tested.
+
+**Goal:** Enforce the existing read-only workspace viewer policy on server mutations rather than relying on UI labels, library membership, or the user's global `user` role.
+
+**Verified reproduction**
+- Two supplied local test accounts initially had workspace `member` membership and global `user` role. With explicit user authorization, only the viewer test account's localhost workspace membership was changed to `viewer`.
+- After switching back to that profile, the native app displayed `Library Viewer`; My Profile showed the intended distinct viewer test identity.
+- Movies still offered Add media. Submitting the unique test title `QA Mac viewer authorization 20261202` created an item which remained visible after a full native Reload. A later exact-title administrator search returned No items found, confirming cleanup. No production mutation was performed.
+- The live evidence is UI success plus persisted readback, not a captured HTTP status. Source maps this workflow to `POST /api/media`.
+
+**Source findings / bounded correction**
+- `backend/services/authorizationPolicy.js` excludes `workspace.content.manage` from workspace `viewer` permissions, while granting it to `member`.
+- `backend/routes/media.js` mounts authentication and `enforceScopeAccess`, then exposes its create handler without a workspace content-management permission guard. `backend/middleware/scopeAccess.js` proves scope membership but does not enforce a method's required permission.
+- Add a shared server-side permission check using the authenticated principal and resolved workspace membership. Require the existing manage permission for content mutations; preserve allowed reads and owner/admin/member behavior.
+- Audit related media/import/upload and domain mutation routes against `backend/config/workspace-ownership-contract.json` before claiming the gap is limited to create. Do not assume that every POST is a write; classify explicit read-only POST workflows separately.
+- Make viewer-facing edit controls reflect the same authority, while keeping API enforcement mandatory even when controls are hidden.
+
+**Required verification**
+- Canonical-container fixtures with global role `user` and contrasting workspace `member`/`viewer` memberships: member writes succeed; viewer create/update/delete/import/upload mutations return 403 without changing database or files; permitted reads still succeed.
+- Cover role changes on existing sessions, multiple same-origin native profiles, explicit scope hints, sibling workspaces/libraries, and permitted owner/admin paths without granting broader global roles.
+- Extend the maintained RBAC/runtime/browser checks; ensure the regression fails against the current handler before accepting the correction.
+- Docker socket access is denied in the current session, so a backend rebuild and in-container certification remain blocked. Do not run database tests on the host or claim a source-only patch is runtime-verified.
+
+**Acceptance Criteria**
+- The precise viewer create reproduction is rejected by the server with no record created.
+- Remaining mutation inventory is classified and every adopted permission check has positive member and negative viewer evidence, plus unchanged read/scope behavior.
+- Documentation, OpenAPI authorization expectations, runtime evidence, and native/web readback agree before the active Mac milestone can close.
+- Credentials, cookies, raw authenticated captures, and provider secrets are absent from test artifacts.
+
 ## Architecture Modernization Priorities
 
 These items capture the practical lessons from building CollectZ and TekDocs. They describe incremental improvements to the existing product, not permission to begin a broad rewrite. When an item is selected, move the selected slice into the roadmap and leave the rest here.

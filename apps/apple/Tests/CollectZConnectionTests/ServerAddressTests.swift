@@ -2,6 +2,16 @@ import XCTest
 @testable import CollectZConnection
 
 final class ServerAddressTests: XCTestCase {
+    func testEntryRestoresSessionsThroughProtectedDashboard() throws {
+        for origin in ["https://collectz.example.com", "http://localhost:3201"] {
+            let address = try ServerAddress(origin)
+            XCTAssertEqual(address.entryURL.path, "/dashboard")
+            XCTAssertTrue(address.contains(address.entryURL))
+            XCTAssertNil(address.entryURL.query)
+            XCTAssertNil(address.entryURL.fragment)
+        }
+    }
+
     func testNormalizesOriginAndDefaultPort() throws {
         XCTAssertEqual(try ServerAddress("  HTTPS://COLLECTZ.example.com:443  ").url.absoluteString,
                        "https://collectz.example.com/")

@@ -1,6 +1,6 @@
 # CollectZ for Mac — server-connected preview
 
-A native SwiftUI window around your server's existing CollectZ interface. This is a development preview, not a notarized public release. Native shell version: **0.1.0**, build **1**; shell updates are independent of the server's version.
+A native SwiftUI window around your server's existing CollectZ interface. This is a development preview, not a notarized public release. Native shell version: **0.1.1**, build **2**; shell updates are independent of the server's version.
 
 ## Build and open
 
@@ -21,10 +21,15 @@ To use the app, click **Add Server**, enter a name and the HTTPS origin you norm
 ## Connections and browser sessions
 
 - Saved profiles contain a name, validated origin, and random UUID in this app's UserDefaults domain (`org.collectz.mac`). No app-owned password/token fields are stored there.
+- Connections enter through `/dashboard`, allowing the server to restore an existing session or redirect to login. Opening the origin root would display the explicit login page even when a valid session cookie exists.
 - Each profile UUID identifies a separate persistent `WKWebsiteDataStore`, including cookies, local storage, and cache. Two profiles for the same origin can therefore use different accounts. These sessions are separate from Safari. Browser session data persists across app restarts.
 - **Clear Session** clears that profile's website data and reloads its login page. This is local sign-out, not a server-wide session revocation. Use the server's logout/security controls when revocation is required.
 - **Remove Connection** removes its profile and clears its website data without deleting server records. Quit the app before manually removing its preferences or WebKit data; do not remove another application's browser data.
-- Switch connections in the sidebar. Back, Forward, Reload, native file upload panels, and download Save panels are available. Downloads require a new destination filename and never silently overwrite a file. Downloads already saved remain on disk when you clear a session.
+- Switch connections in the sidebar. Back, Forward, Reload, native file upload panels, and download Save panels are available. Downloads require a new destination filename. Existing destinations are rejected with an explanation while the Save panel remains open; the target is never silently overwritten. Pending file dialogs are cancelled when changing connections. Downloads already saved remain on disk when you clear a session.
+
+## Known server authorization blocker
+
+Two independently signed-in localhost profiles passed identity, restart, and logout-isolation checks. However, a workspace `viewer` with global role `user` could create a test media record on the current local server, despite the read-only membership label. The fixture was cleaned up, and the viewer role was left as explicitly authorized. Treat read-only workspace enforcement as **unverified/failed**, not a certified property of this preview. This is a server permission defect tracked as P0 in `docs/wiki/08-Backlog.md`; hiding native controls alone would not repair it. See the verification record for the exact reproduction and remaining gates.
 
 ## Security and supported workflows
 
@@ -38,7 +43,9 @@ The server supplies the web UI and API together; server features update when the
 
 ## Verification and remaining gates
 
-Automated connection-policy tests cover origin normalization, loopback-only HTTP, origin/port/downgrade boundaries, rejection of secret-bearing addresses, profile identity, and validation on preference decoding. `apple-macos.yml` runs these tests, builds/verifies the app, and uploads a zipped development bundle on a macOS runner. It does not certify authenticated UI workflows or notarize the app.
+Focused server verification and remaining limitations are recorded in [verification/2026-12-02.md](verification/2026-12-02.md). Same-origin signed-in/signed-out isolation, cold relaunch, clearing/removal boundaries, authenticated CSV and Blob downloads, duplicate-name recovery, staging-only uploads, cancellation, expired-certificate rejection/recovery, reauthentication-prompt cancellation, and invalid-login rejection passed. The supplied-user follow-up also verifies two-account identity/persistence and member logout isolation; the viewer write test failed as described below, so this is not full permission or release certification.
+
+Automated connection-policy and filesystem tests cover origin normalization, loopback-only HTTP, origin/port/downgrade boundaries, rejection of secret-bearing addresses, profile identity, protected dashboard entry, validation on preference decoding, and non-destructive download destination validation (including dangling symlinks). `apple-macos.yml` runs these tests, builds/verifies the app, and uploads a zipped development bundle on a macOS runner. It does not certify authenticated UI workflows or notarize the app.
 
 Before calling the Mac phase complete, verify against the canonical `collectz-private` stack on port 3201:
 
