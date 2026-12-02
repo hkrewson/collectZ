@@ -164,12 +164,14 @@ test.describe('import browser regressions', () => {
     const deliciousPreset = page.getByRole('radio', { name: /^Delicious Library/ });
     await expect(collectzPreset).toBeChecked();
     await expect(page.getByRole('button', { name: 'Choose CollectZ CSV file', exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Download CollectZ template', exact: true })).toBeVisible();
+    await expect(page.getByLabel('Starter template')).toHaveValue('mixed');
+    await expect(page.getByRole('link', { name: 'Download Mixed media template', exact: true })).toBeVisible();
     await deliciousPreset.focus();
     await page.keyboard.press('Space');
     await expect(deliciousPreset).toBeChecked();
     await expect(page.getByRole('button', { name: 'Choose Delicious Library CSV file', exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Download CollectZ template', exact: true })).toHaveCount(0);
+    await expect(page.getByLabel('Starter template')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Download Mixed media template', exact: true })).toHaveCount(0);
     await expect(page.getByText('UPC, ISBN, ASIN, and provider identity before title fallback.')).toBeVisible();
     await page.getByText('CollectZ CSV', { exact: true }).click();
     if (evidenceDir) {

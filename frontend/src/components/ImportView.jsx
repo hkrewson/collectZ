@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FixedPageShell } from './app/AppPrimitives';
-import { FILE_IMPORT_PRESETS, fileImportPresetById } from './fileImportPresets';
+import { COLLECTZ_CSV_TEMPLATES, FILE_IMPORT_PRESETS, collectzCsvTemplateById, fileImportPresetById } from './fileImportPresets';
 import ImportWorkspaceHeader from './ImportWorkspaceHeader';
 import StagedImportReviewWorkspace from './StagedImportReviewWorkspace';
 import {
@@ -77,6 +77,7 @@ export default function ImportView({
   const [healthReadbackErrors, setHealthReadbackErrors] = useState([]);
   const [healthRefreshVersion, setHealthRefreshVersion] = useState(0);
   const [filePresetId, setFilePresetId] = useState('collectz');
+  const [collectzTemplateId, setCollectzTemplateId] = useState('mixed');
   const [stagedBatches, setStagedBatches] = useState([]);
   const [activeStagedBatch, setActiveStagedBatch] = useState(null);
   const [stagingLoading, setStagingLoading] = useState(false);
@@ -455,6 +456,7 @@ export default function ImportView({
   const hasActiveLibrary = Boolean(activeLibrary?.id);
   const activeSpaceId = Number(activeLibrary?.space_id || 0) || null;
   const selectedFilePreset = useMemo(() => fileImportPresetById(filePresetId), [filePresetId]);
+  const selectedCollectzTemplate = useMemo(() => collectzCsvTemplateById(collectzTemplateId), [collectzTemplateId]);
 
   useEffect(() => {
     if (section !== 'files' || !hasActiveLibrary) return () => {};
@@ -1203,9 +1205,30 @@ export default function ImportView({
                     {busy === 'staging' ? `Staging ${selectedFilePreset.label}…` : selectedFilePreset.chooseLabel}
                   </button>
                   {selectedFilePreset.templatePath ? (
-                    <a href={`${apiUrl}${selectedFilePreset.templatePath}`} className="btn-secondary w-full justify-center">
-                      <Icons.Download /> Download CollectZ template
-                    </a>
+                    <div className="space-y-2">
+                      <label htmlFor="collectz-csv-template" className="block text-xs text-ghost">
+                        Starter template
+                      </label>
+                      <select
+                        id="collectz-csv-template"
+                        value={selectedCollectzTemplate.id}
+                        onChange={(event) => setCollectzTemplateId(event.target.value)}
+                        className="input w-full"
+                      >
+                        {COLLECTZ_CSV_TEMPLATES.map((template) => (
+                          <option key={template.id} value={template.id}>
+                            {template.label}
+                          </option>
+                        ))}
+                      </select>
+                      <a
+                        href={`${apiUrl}${selectedFilePreset.templatePath}?template=${encodeURIComponent(selectedCollectzTemplate.id)}`}
+                        className="btn-secondary w-full justify-center"
+                        download
+                      >
+                        <Icons.Download /> Download {selectedCollectzTemplate.label} template
+                      </a>
+                    </div>
                   ) : null}
                   {!hasActiveLibrary ? <p className="text-xs text-warn">Choose a library before selecting an import file.</p> : null}
                 </div>

@@ -17,6 +17,52 @@ const { signInThroughUi } = require('../helpers/session');
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe('csv import browser regressions', () => {
+  test('CollectZ preset offers valid type-specific starter templates', async ({ page }) => {
+    const credentials = await createFreshUserCredentials();
+    const requestContext = await createAuthenticatedRequestContext(credentials);
+
+    try {
+      await signInThroughUi(page, credentials);
+      await page.goto('/library/import/files');
+
+      const templateSelect = page.getByLabel('Starter template');
+      await expect(templateSelect).toHaveValue('mixed');
+      await expect(templateSelect.locator('option')).toHaveText(['Mixed media', 'Movies and TV', 'Books and comics', 'Audio', 'Games']);
+      await templateSelect.selectOption('books-comics');
+
+      const downloadLink = page.getByRole('link', { name: 'Download Books and comics template' });
+      await expect(downloadLink).toHaveAttribute('href', /\/api\/media\/import\/template-csv\?template=books-comics$/);
+      const evidenceDir = path.resolve(__dirname, '..', '..', '..', 'artifacts', 'ui-evidence', 'file-import-templates-v3.33.10');
+      await fs.mkdir(evidenceDir, { recursive: true });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.screenshot({ path: path.join(evidenceDir, 'template-selector-desktop-1440x900.png') });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(templateSelect).toBeVisible();
+      await expect(downloadLink).toBeVisible();
+      await templateSelect.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(evidenceDir, 'template-selector-mobile-390x844.png') });
+
+      const response = await requestContext.get('/api/media/import/template-csv?template=books-comics');
+      expect(response.status()).toBe(200);
+      expect(response.headers()['content-type']).toContain('text/csv');
+      expect(response.headers()['content-disposition']).toContain('collectz-books-comics-template.csv');
+      const csv = await response.text();
+      expect(csv).toContain('title,media_type');
+      expect(csv).toContain('Groo: Death and Taxes 03,comic_book');
+
+      const backwardCompatible = await requestContext.get('/api/media/import/template-csv');
+      expect(backwardCompatible.status()).toBe(200);
+      expect(backwardCompatible.headers()['content-disposition']).toContain('collectz-mixed-media-template.csv');
+      expect(await backwardCompatible.text()).toContain('The Matrix,movie');
+
+      const unsupported = await requestContext.get('/api/media/import/template-csv?template=events');
+      expect(unsupported.status()).toBe(400);
+      expect((await unsupported.json()).error).toBe('Unknown CollectZ CSV template');
+    } finally {
+      await requestContext.dispose();
+    }
+  });
+
   test('Delicious staging normalizes source types and pages beyond 500 rows', async ({ page }) => {
     const credentials = await createFreshUserCredentials();
     const requestContext = await createAuthenticatedRequestContext(credentials);

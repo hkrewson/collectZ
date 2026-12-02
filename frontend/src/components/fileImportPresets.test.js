@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FILE_IMPORT_PRESETS, fileImportPresetById } from './fileImportPresets';
+import { COLLECTZ_CSV_TEMPLATES, FILE_IMPORT_PRESETS, collectzCsvTemplateById, fileImportPresetById } from './fileImportPresets';
 
 describe('file import presets', () => {
   it('preserves each existing endpoint and durable job provider', () => {
@@ -15,5 +15,11 @@ describe('file import presets', () => {
     expect(fileImportPresetById('calibre').templatePath).toBeNull();
     expect(fileImportPresetById('delicious').templatePath).toBeNull();
     expect(fileImportPresetById('unknown').id).toBe('collectz');
+  });
+
+  it('offers the supported staged-media template families with a stable mixed fallback', () => {
+    expect(COLLECTZ_CSV_TEMPLATES.map((template) => template.id)).toEqual(['mixed', 'movies-tv', 'books-comics', 'audio', 'games']);
+    expect(collectzCsvTemplateById('audio').label).toBe('Audio');
+    expect(collectzCsvTemplateById('unknown').id).toBe('mixed');
   });
 });

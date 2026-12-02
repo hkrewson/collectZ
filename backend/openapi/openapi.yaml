@@ -9924,6 +9924,55 @@
         }
       }
     },
+    "/api/media/import/template-csv": {
+      "get": {
+        "tags": ["Media"],
+        "summary": "Download a supported CollectZ staged-import CSV template",
+        "description": "Returns static example data for one supported staged-media template family. Omitting the selector preserves the mixed-media template.",
+        "security": [
+          { "cookieSession": [] },
+          { "bearerAuth": [] }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "template",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["mixed", "movies-tv", "books-comics", "audio", "games"],
+              "default": "mixed"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV template with a stable attachment filename",
+            "content": {
+              "text/csv": {
+                "schema": { "type": "string" }
+              }
+            }
+          },
+          "400": {
+            "description": "Unsupported template selector",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid authentication token",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/media/import-staging": {
       "get": {
         "tags": [

@@ -73,6 +73,7 @@ const { searchGamesByTitle } = require('../services/games');
 const { searchComicsByTitle, fetchMetronCollectionIssues, fetchMetronIssueDetails, pushMetronCollectionIssue } = require('../services/comics');
 const { parseCsvText } = require('../services/csv');
 const { prepareStaging, safeFilename, normalizeRow, validateNormalized, STAGED_IMPORT_FIELDS } = require('../services/importStaging');
+const { buildImportCsvTemplate } = require('../services/importCsvTemplates');
 const { buildStagedMatchSnapshot, candidateKeys } = require('../services/importStagingReview');
 const { buildStagedImportItem, ensureStagedNativeTargets, findSelectedCandidate, plannedActionFromKey, safeApplyFailure } = require('../services/importStagingApply');
 const { buildStagedEnrichmentPreview } = require('../services/importStagingEnrichment');
@@ -14858,15 +14859,12 @@ router.delete('/import-staging/:id', asyncHandler(async (req, res) => {
   res.json({ ok: true, batch });
 }));
 
-router.get('/import/template-csv', asyncHandler(async (_req, res) => {
-  const template = [
-    'title,media_type,year,owned_formats,format,director,cast,genre,rating,user_rating,runtime,upc,isbn,ean_upc,asin,signed_by,signed_role,signed_on,signed_at,signed_proof_path,location,notes',
-    '"The Matrix","movie",1999,"dvd|bluray|digital","Blu-ray","Lana Wachowski, Lilly Wachowski","Keanu Reeves, Laurence Fishburne","Science Fiction",8.7,4.5,136,085391163545,,,,,,,,"Living Room","Example row"',
-    '"Wool","book",2012,"paperback|digital","Paperback","Hugh Howey","Science Fiction",,4.5,,,9781476735402,,,Hugh Howey,author,2024-06-12,"Salt Lake City","Identifier-first matching example"'
-  ].join('\n');
+router.get('/import/template-csv', asyncHandler(async (req, res) => {
+  const template = buildImportCsvTemplate(req.query?.template || 'mixed');
+  if (!template) return res.status(400).json({ error: 'Unknown CollectZ CSV template' });
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', 'attachment; filename="collectz-template.csv"');
-  res.send(template);
+  res.setHeader('Content-Disposition', `attachment; filename="${template.filename}"`);
+  res.send(template.csv);
 }));
 
 router.post('/import-csv', tempUpload.single('file'), asyncHandler(async (req, res) => {

@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.33.10",
+      "version": "3.33.10",
+      "date": "2026-12-01",
+      "status": null,
+      "summary": "Adds concise starter CSV templates for every media family already supported by staged File Import.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Adds maintained mixed-media, movies/TV, books/comics, audio, and game template definitions.",
+            "Keeps the existing template URL backward compatible while allowing a stable template selector and filename.",
+            "Adds a compact template selector and contextual download action to the CollectZ CSV preset.",
+            "Verifies every example row through the same normalization and validation contract used by staged imports.",
+            "Rejects unsupported template identifiers instead of serving misleading content."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.33.9",
       "version": "3.33.9",
       "date": "2026-12-01",
@@ -175,26 +194,6 @@
             "Reuses the existing provider-observation modules rather than adding an MCP-specific proposal, review, or identity model.",
             "Omits raw provider facts, provider-connection ids, credentials, endpoints, actors, and internal implementation details from MCP planning output.",
             "Extends the official-client contract smoke with active, missing, and sibling-scope observation coverage."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.33.0",
-      "version": "3.33.0",
-      "date": "2026-11-30",
-      "status": null,
-      "summary": "Adds an optional, authenticated Model Context Protocol endpoint so approved assistants and automation clients can inspect the active CollectZ library through four tightly bounded read-only tools.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Adds stateless Streamable HTTP MCP at `/api/mcp` with a fresh official SDK server instance per request.",
-            "Adds the dedicated `mcp:read` personal-token and service-account scope plus `/api/mcp` service-account prefix permission.",
-            "Exposes context, authorized-library discovery, active-library search, and exact item detail with canonical Work, reviewed Edition, Owned Copy, identifier, provider-identity, and bounded provenance readback.",
-            "Keeps workspace/library scope server-selected and enforces existing membership, transaction-scope, and row-level security boundaries rather than accepting scope arguments from a client.",
-            "Publishes protected-resource metadata, OpenAPI documentation, client setup guidance, bounded activity evidence, endpoint rate limiting, and MCP-specific metrics.",
-            "Adds official-client and raw-request contract coverage for credential, Origin, exact-scope, malformed-id, audit, and revocation boundaries."
           ]
         }
       ]

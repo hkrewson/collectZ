@@ -61,6 +61,7 @@ function main() {
     '/api/media': ['get'],
     '/api/media/lookup/barcode': ['post'],
     '/api/media/import-barcode': ['post'],
+    '/api/media/import/template-csv': ['get'],
     '/api/media/import-staging': ['get', 'post'],
     '/api/media/import-staging/{id}': ['get', 'delete'],
     '/api/media/import-staging/{id}/rows/{rowId}': ['patch'],

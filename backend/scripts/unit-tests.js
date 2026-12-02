@@ -8,6 +8,7 @@ const path = require('path');
 const vm = require('vm');
 const { parseCsvText } = require('../services/csv');
 const { prepareStaging, safeFilename, mappingFor, normalizeRow } = require('../services/importStaging');
+const { buildImportCsvTemplate, listImportCsvTemplates } = require('../services/importCsvTemplates');
 const { normalizeBarcodeMatches } = require('../services/barcode');
 const {
   buildCaptureOcrCandidates
@@ -254,6 +255,7 @@ const {
 const captureItemsRoutesSource = fs.readFileSync(require.resolve('../routes/captureItems'), 'utf8');
 const captureImageOcrServiceSource = fs.readFileSync(require.resolve('../services/captureImageOcr'), 'utf8');
 const mediaRoutesSource = fs.readFileSync(require.resolve('../routes/media'), 'utf8');
+const importCsvTemplatesSource = fs.readFileSync(require.resolve('../services/importCsvTemplates'), 'utf8');
 const reviewCluesServiceSource = fs.readFileSync(require.resolve('../services/reviewClues'), 'utf8');
 const openApiSource = fs.readFileSync(require.resolve('../openapi/openapi.yaml'), 'utf8');
 const logExportSource = fs.readFileSync(require.resolve('../services/logExport'), 'utf8');
@@ -913,6 +915,30 @@ results.push(run('import staging normalizes known presets without retaining uplo
   assert.strictEqual(prepared.rows[0].normalizedData.identifiers.upc, '012345678905');
   assert.strictEqual(prepared.rows[1].errors[0].code, 'media_type_invalid');
   assert.strictEqual(safeFilename('../unsafe/<export>.csv'), '_export_.csv');
+}));
+
+results.push(run('CollectZ CSV templates expose stable supported-media choices and safe filenames', () => {
+  assert.deepStrictEqual(
+    listImportCsvTemplates().map(({ id, filename }) => ({ id, filename })),
+    [
+      { id: 'mixed', filename: 'collectz-mixed-media-template.csv' },
+      { id: 'movies-tv', filename: 'collectz-movies-tv-template.csv' },
+      { id: 'books-comics', filename: 'collectz-books-comics-template.csv' },
+      { id: 'audio', filename: 'collectz-audio-template.csv' },
+      { id: 'games', filename: 'collectz-games-template.csv' }
+    ]
+  );
+  assert.strictEqual(buildImportCsvTemplate('not-supported'), null);
+}));
+
+results.push(run('every CollectZ CSV template example stages as a valid reviewed media row', () => {
+  for (const descriptor of listImportCsvTemplates()) {
+    const template = buildImportCsvTemplate(descriptor.id);
+    const prepared = prepareStaging(Buffer.from(template.csv), 'collectz');
+    assert.ok(prepared.rows.length > 0, `${descriptor.id} should include an example row`);
+    assert.strictEqual(prepared.invalidCount, 0, `${descriptor.id} should not include invalid example rows`);
+    assert.strictEqual(prepared.validCount, prepared.rows.length, `${descriptor.id} should stage every example row`);
+  }
 }));
 
 results.push(run('import staging infers Calibre book and comic rows', () => {
@@ -1690,7 +1716,9 @@ results.push(run('mediaFormats.getOwnedFormatLabel maps canonical values to stab
 results.push(run('media routes expose explicit owned_formats import parsing for generic CSV rows', () => {
   assert.ok(mediaRoutesSource.includes('function parseOwnedFormatsInput('));
   assert.ok(mediaRoutesSource.includes("value('owned_formats') || value('owned formats')"));
-  assert.ok(mediaRoutesSource.includes('owned_formats,format'));
+  assert.ok(mediaRoutesSource.includes("require('../services/importCsvTemplates')"));
+  assert.ok(importCsvTemplatesSource.includes("'owned_formats'"));
+  assert.ok(importCsvTemplatesSource.includes("'format'"));
 }));
 
 results.push(run('media route source includes valuation refresh + media detail endpoints', () => {

@@ -1,3 +1,15 @@
+export const COLLECTZ_CSV_TEMPLATES = Object.freeze([
+  Object.freeze({ id: 'mixed', label: 'Mixed media', description: 'Movies, TV, books, comics, audio, and games.' }),
+  Object.freeze({ id: 'movies-tv', label: 'Movies and TV', description: 'Movies, TV series, and individual episodes.' }),
+  Object.freeze({ id: 'books-comics', label: 'Books and comics', description: 'Books, graphic novels, and comic issues.' }),
+  Object.freeze({ id: 'audio', label: 'Audio', description: 'Albums and other owned audio releases.' }),
+  Object.freeze({ id: 'games', label: 'Games', description: 'Physical and digital video game editions.' })
+]);
+
+export function collectzCsvTemplateById(id) {
+  return COLLECTZ_CSV_TEMPLATES.find((template) => template.id === id) || COLLECTZ_CSV_TEMPLATES[0];
+}
+
 export const FILE_IMPORT_PRESETS = Object.freeze([
   Object.freeze({
     id: 'collectz',

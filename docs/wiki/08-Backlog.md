@@ -635,7 +635,7 @@ These are product-level capability gaps discovered from the current shape of the
 ### Backlog Item: Import Workspace, Source Health, and Staged Review
 **Type:** Product workflow and import reliability program
 **Tags:** `imports`, `capture`, `review`, `integrations`, `sync`, `csv`, `health`, `provenance`
-**Status:** Active program. Milestones `3.32.0` through `3.32.6` completed the shared shell, operational readback, durable staging, editable review, and selected Apply/recovery. Staged-review alignment, Delicious normalization, shared field promotion, and compact proposal navigation shipped through `3.33.8`; provider-enrichment suggestions are promoted to `3.33.9`. Additional presets, cadence adoption, and broader queue unification remain unscheduled here.
+**Status:** Active program. Milestones `3.32.0` through `3.32.6` completed the shared shell, operational readback, durable staging, editable review, and selected Apply/recovery. Staged-review alignment, Delicious normalization, shared field promotion, compact proposal navigation, provider suggestions, and supported-media CSV templates shipped through `3.33.10`. Cadence adoption, event/collectible import contracts, and broader queue unification remain unscheduled here.
 
 **Goal:** Replace the button-oriented Import page with a route-aware workspace that explains intake health and activity, keeps unresolved decisions in one review queue, supports automated connected sources, and stages file imports for safe row-level review before mutation.
 
@@ -717,7 +717,8 @@ These are product-level capability gaps discovered from the current shape of the
 10. **Promoted to roadmap milestone `3.33.5`: Tabbed import row review and explicit target intent.** The roadmap owns the standard `Proposed`, `Source`, and `All Fields` comparison tabs plus the reviewed `New record` versus `Merge with existing` choice; matching and Apply semantics remain unchanged.
 11. **Promoted to roadmap milestone `3.33.8`: Compact proposal navigation and canonical editors.** The roadmap owns nested `Record`, `Metadata`, `Edition`, and `Identifiers` proposal tabs plus canonical media-type and format editing controls.
 12. **Promoted to roadmap milestone `3.33.9`: Staged import enrichment suggestions.** The roadmap owns on-demand single-row provider preview, field-level provenance/confidence, and explicit acceptance into the unsaved proposal without automatic Include, target selection, Save, or Apply.
-13. **Additional presets and cadence adoption:** promote remaining CSV templates and connected-source cadence controls only after the shared workspace proves the product model.
+13. **Promoted to roadmap milestone `3.33.10`: Type-specific File Import templates.** The roadmap owns mixed-media, movies/TV, books/comics, audio, and game templates for the media families already supported by staged import.
+14. **Cadence adoption and remaining domains:** promote connected-source cadence controls separately; define event and non-media collectible import contracts before offering templates for those canonical models.
 
 **Open product decisions for promotion**
 - Whether the user-facing label should remain `Review Queue` after usability testing or use a similarly action-oriented term; do not use `Recent Imports` for unresolved decisions.
@@ -2385,7 +2386,7 @@ Cairn for startup or ordinary self-hosted use.
 ### Backlog Item: Imports and Sync Cadence Expansion
 **Type:** Deferred milestone
 **Tags:** `imports`, `csv`, `calibre`, `kavita`, `metron`, `sync`
-**Status:** Active supporting backlog for non-Plex providers and CSV templates. Its user-facing capabilities should land through `Import Workspace, Source Health, and Staged Review`; Plex broad modernization remains closed and new Plex workflow refinements are tracked separately.
+**Status:** Active supporting backlog for non-Plex provider cadence and import domains outside the staged media contract. Supported-media CSV templates are promoted to `3.33.10`; Plex broad modernization remains closed and new Plex workflow refinements are tracked separately.
 
 **Goal:** Expand import templates and synchronization cadence controls across the supported non-Plex import sources.
 
@@ -2399,22 +2400,18 @@ Cairn for startup or ordinary self-hosted use.
 - Barcode/ISBN scanner API and Capture Inbox paths exist.
 - Multiple type-specific CSV templates and non-Plex cadence controls are not yet formalized as a shared import operating model.
 
-**Scope**
-- Add multiple CSV templates for:
-  - Games
-  - Movies / TV
-  - Audio
-  - Events
-  - Collectibles
-  - Books
+**Promoted scope**
+- Roadmap milestone `3.33.10` owns downloadable staged-import templates for games, movies/TV, audio, and books/comics, plus the backward-compatible mixed-media template.
+
+**Remaining scope**
+- Define import/template contracts for events and non-media collectibles against their actual canonical models instead of representing them as unsupported media types.
 - Define cadence for updates from:
   - Calibre
   - Kavita
   - Metron
 
 **Remaining subtasks**
-- Inventory existing CSV import mappings and identify gaps by media type.
-- Add template files, docs, and import smoke coverage for each supported CSV shape.
+- Inventory event and non-media collectible import mappings and identify the correct staging boundary for each domain.
 - Define per-provider cadence readback and controls for Calibre/CWA, Kavita, and Metron where applicable.
 - Route failed/stale import cadence states into Dashboard/health or the future Unified Review Queue.
 - Keep provider-specific metadata behavior documented instead of hiding it behind one generic sync label.
