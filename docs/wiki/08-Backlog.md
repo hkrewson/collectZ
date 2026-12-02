@@ -2117,31 +2117,60 @@ These tasks are intentionally ordered so quick hygiene work does not get buried 
 - Certificate or registry data never silently overwrites user-entered art details.
 
 
-### Backlog Item: Apple Platform App Contract Publishing
-**Type:** Deferred milestone
-**Tags:** `apple`, `ios`, `ipados`, `macos`, `tvos`, `openapi`, `releases`, `contract`
+### Backlog Item: Phased Apple Apps and Mac Standalone Distribution
+**Type:** Deferred product and distribution program
+**Tags:** `apple`, `ios`, `ipados`, `macos`, `tvos`, `openapi`, `releases`, `contract`, `containerization`
+**Status:** Unscheduled. Planning recorded on 2026-12-02; no Apple app or runtime compatibility is certified by this entry. Supersedes the separate-repository assumption in the former Apple Platform App Contract Publishing item while retaining its versioned API-contract requirements.
 
-**Goal:** Publish collectZ as a versioned backend contract and release artifact set so a separate SwiftUI Apple-platform repo can build and consume the API without depending on the web app repo layout or source tree.
+**Goal:** Offer easy-to-install CollectZ clients for Mac, iPhone, and iPad connected to an existing server, followed by optional Mac standalone operation and a focused Apple TV client.
 
-**Why this work exists**
-- The Apple app will live in its own repository and needs a stable way to consume collectZ API changes.
-- The Apple app should not depend on the web frontend build output or on direct source sharing from this repo.
-- Versioned contract artifacts give the Apple repo a pinned, reproducible input for Swift code generation and client integration.
+**Architecture and ownership**
+- Keep the Apple application in this repository, provisionally under `apps/apple/`, with an Xcode project and shared Swift packages where useful. A separate product repository is not required.
+- Reuse the existing web interface through `WKWebView` on Mac, iPhone, and iPad initially. Swift owns the native shell, connection settings, and selected device integrations; a full SwiftUI rewrite is not the assumed destination.
+- In server-connected mode, load the chosen server's interface so frontend and backend versions stay paired. The existing server remains authoritative for authentication, workspace/library authorization, data, integrations, and business rules. Clients never connect directly to PostgreSQL or need local containers in this mode.
+- Keep the existing backend and PostgreSQL for Mac standalone mode using Apple's Containerization tooling/framework on supported Apple silicon/macOS versions. Validate exact requirements when that phase is selected. Mobile and Apple TV clients do not run Linux containers.
+- Build a native SwiftUI interface for tvOS because the web-view approach is unavailable there; share API models and connection behavior where practical.
+- Produce separate macOS, iOS/iPadOS, and tvOS builds from the shared project. Evaluate signing, entitlements, notarization, TestFlight/App Store distribution, and universal purchase explicitly; do not assume the standalone runtime can ship through every distribution channel.
 
-**Scope**
-- Keep `backend/openapi/openapi.yaml` as the source-of-truth contract for backend behavior.
-- Publish the OpenAPI contract as a versioned artifact on tagged releases.
-- Keep the existing GHCR backend/frontend image publishing flow for deployable runtime images.
-- Expose a clear release package for other repos to consume, without splitting this repository into multiple source trees.
-- Document how a separate Apple repo should download the pinned contract artifact and generate Swift client types from it.
-- Decide whether GitHub Releases, release assets, or another versioned artifact host is the canonical distribution path for the contract.
+**Phased scope and exit criteria**
+
+1. **Server-connected Mac and iPhone/iPad apps**
+   - Create the shared project, native connection setup, saved server profiles, connection switching, and embedded server-hosted web interface.
+   - Verify HTTPS trust, login/logout, cookies, CSRF, session expiry, reauthentication, external authentication redirects where supported, and workspace/library boundaries without weakening server security for the wrapper.
+   - Adapt the existing web frontend for touch, safe areas, keyboard behavior, file selection/uploads, downloads, accessibility, and app suspension/resume. Bound optional camera/share-sheet features to selected workflows.
+   - Exit: signed test builds on Mac, iPhone, and iPad can connect, authenticate, browse, and perform representative authorized edits/uploads; server switching isolates sessions/data, and unreachable or unsupported servers produce actionable errors.
+
+2. **Mac standalone mode using Apple containers**
+   - Add an explicit local-collection option alongside saved remote connections; keep the two modes and their data separate without implying synchronization.
+   - Reuse matching frontend/backend OCI images and PostgreSQL. Implement networking, readiness, separate migration/provisioning, non-owner database access, start/stop, sanitized logs, and crash recovery in the launcher; do not assume Docker Compose runs unchanged on Apple's runtime.
+   - Store database, uploads, and configuration outside the application bundle; generate secrets securely and protect key material without leaking it into diagnostics.
+   - Add version-pinned update manifests, pre-update backups, migration failure recovery, and explicit export/import covering database, uploads, and required encryption keys. Preserve data across app replacement and document uninstall behavior.
+   - Exit: a supported clean Mac can install and launch a local collection without manually managing Docker; data survives restart/update, backup/restore and migration failure recovery are demonstrated, and local/remote switching keeps collections separate.
+
+3. **Apple TV client**
+   - Build native collection browsing, cover galleries, search, and item details using the existing server API and remote/focus navigation.
+   - Define TV-appropriate authentication/pairing without exposing credentials; preserve permissions and exact workspace/library scope.
+   - Treat full editing/admin tools and media playback as separate decisions. Collection browsing does not imply a Plex replacement or new playback capability.
+   - Exit: a signed tvOS test build can authenticate, browse/search the correct collection, display details, recover from connection/session loss, and work with the physical remote and accessibility controls.
+
+**Build alignment and API-contract work**
+- Keep `backend/openapi/openapi.yaml` as the source-of-truth API contract and publish a pinned, versioned contract artifact on tagged backend releases for native clients and other consumers.
+- Define supported client/server versions or capabilities, clear incompatibility handling, and native model generation/validation before API-backed screens ship. Support older self-hosted releases within a documented range rather than requiring lockstep upgrades.
+- Retain existing GHCR image publishing. Standalone manifests pin compatible frontend/backend images and the PostgreSQL major version instead of following `latest` blindly.
+- Add Apple build/signing jobs and focused simulator/device checks alongside existing CI. Re-run relevant backend/API, RBAC, browser, migration, and runtime gates when those surfaces change; retain Docker-first verification of the canonical development stack.
+- Keep native-shell releases independently versionable while recording the supported server range and standalone runtime version. Document signing ownership, distribution prerequisites, expected artifacts, and upgrade/recovery evidence for each promoted phase.
+
+**Out of scope**
+- No backend rewrite in Swift, replacement of PostgreSQL with SwiftData/Core Data, or automatic migration to a fully native interface.
+- No offline replica, queued remote edits, bidirectional local/server synchronization, conflict resolution, or iCloud data sharing. Offline features need their own ownership and synchronization design.
+- Recording this plan does not authorize implementation, a parallel development stack, a release assignment, or delivery-date commitments.
 
 **Acceptance Criteria**
-- A tagged backend release publishes a versioned API contract artifact.
-- The contract artifact can be consumed from a separate repository without checking out this repo.
-- The Apple repo can pin to a specific backend version and generate Swift client models from it.
-- Backend/frontend deployable images remain versioned and published as they are today.
-- The publication and consumption flow is documented clearly enough for a separate Apple app repo to implement it without guesswork.
+- Move each selected phase into a numbered roadmap milestone; leave unscheduled phases here.
+- Deliver server-connected Mac and iPhone/iPad apps before Mac standalone mode, followed by Apple TV, with the exit criteria above demonstrated before each closeout.
+- Preserve one backend/business-rule implementation and reuse the web interface wherever planned, with explicit native-only scope and compatibility evidence.
+- Users can distinguish local and remote collections, understand where data lives, and update or transfer standalone data safely without an implied synchronization promise.
+- API contracts, release manifests, platform documentation, signed builds, and relevant regression/recovery evidence stay aligned for each selected phase.
 
 ### Backlog Item: Canonical Public Core and Platform Extraction
 **Type:** Deferred infrastructure milestone
