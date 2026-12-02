@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.34.0",
+      "version": "3.34.0",
+      "date": "2026-12-02",
+      "status": null,
+      "summary": "Introduces a development preview of a native Mac client that opens an existing CollectZ server in a SwiftUI/WebKit window. The existing server continues supplying the interface, authentication, permissions, and collection storage.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Adds an Xcode-editable Swift package and a build script producing an ad-hoc signed `CollectZ.app` development bundle with native shell version `0.1.0`.",
+            "Adds saved server profiles, per-profile persistent website data, connection switching, browser navigation, session clearing, and native file upload/download dialogs.",
+            "Requires HTTPS for remote servers, permits HTTP only for explicit loopback development origins, rejects credentials in server URLs, and keeps main-window navigation on the selected origin.",
+            "Adds tested connection validation, a macOS CI build/artifact workflow, and a bounded manual certification checklist.",
+            "Moves only the Mac foundation into the roadmap; iPhone/iPad clients, Mac standalone containers, and Apple TV remain unscheduled."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.33.14",
       "version": "3.33.14",
       "date": "2026-12-02",
@@ -172,26 +191,6 @@
             "Removes implementation-oriented matching, audit, mapping, and row-revision notes from the end-user workflow.",
             "Removes helper sentences that repeat the meaning of `Proposed`, `Source`, `All Fields`, `New record`, `Merge with existing`, Save, and Apply.",
             "Keeps loading, error, stale-match, no-match, mapping-lock, expiry, Apply-history safety, and candidate-evidence text."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.33.5",
-      "version": "3.33.5",
-      "date": "2026-12-01",
-      "status": null,
-      "summary": "Reshapes staged import row review around CollectZ's standard tabbed comparison interface and makes the create-versus-existing target decision explicit before Apply.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Adds `Proposed`, `Source`, and `All Fields` tabs to the staged row-review drawer.",
-            "Keeps editable normalized values separate from source-to-normalized derivation evidence and complete preserved source fields.",
-            "Replaces the mixed target list with an explicit `New record` or `Merge with existing` decision.",
-            "Shows Work, Edition, and Owned Copy candidates only after the user chooses the existing-record path.",
-            "Preserves Include, lazy match loading, exact candidate keys, row revisions, Save, and Apply behavior.",
-            "Adds focused keyboard-tab, content-boundary, new-record, merge-target, and no-match regression coverage."
           ]
         }
       ]

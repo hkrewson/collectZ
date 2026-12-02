@@ -135,6 +135,10 @@ curl http://localhost:3000/api/health
 
 Release notes are also available in the app under Help/Releases.
 
+## Mac app development preview
+
+A server-connected Mac app is available to build from [apps/apple](apps/apple/README.md). It opens your existing CollectZ server in a native window with saved connections and separate browser sessions. This is an ad-hoc signed development preview; local containers, offline use, and public app distribution are deferred.
+
 ## Source Model
 
 collectZ is moving back to a canonical public-source model. The repository is intended to contain the open-source Core app for self-hosted collection management.

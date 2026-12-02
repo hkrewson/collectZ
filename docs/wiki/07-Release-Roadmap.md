@@ -8,6 +8,60 @@ The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, a
 
 ---
 
+## 3.34.0 — Server-Connected Mac App Foundation
+
+**Goal:** Provide a locally buildable native Mac app that opens an existing CollectZ server using its own web interface and authentication.
+**Status:** In progress. The `0.1.0` Mac shell builds and launches locally; authenticated workflow certification, public distribution, and server release gates remain incomplete. This is a development preview, not release readiness.
+
+### Selected scope
+
+- Move the Mac foundation out of the phased Apple apps backlog; keep iPhone/iPad, Mac standalone, and tvOS unscheduled there.
+- Add `apps/apple/` with a Swift package editable in Xcode, shared validated connection types, and a SwiftUI/WebKit Mac executable.
+- Build a real `.app` with its Info.plist, CollectZ icon, separate native version, and ad-hoc local signature.
+- Save server profiles with per-profile persistent WebKit partitions, connection switching, Back/Forward/Reload, session clearing, and connection removal.
+- Keep the server-hosted UI and existing backend authority; add native upload/download panels and safe origin/TLS boundaries without injected credentials or a JavaScript bridge.
+- Add connection-policy tests, macOS CI build artifacts, build instructions, and an explicit authenticated/manual certification checklist.
+
+### Explicit boundary
+
+- No new API endpoint, backend business rule, database schema, auth setting, or development stack.
+- No iOS/iPadOS/tvOS builds, container launcher, offline data store, synchronization, native collection screen rewrite, or automatic updater.
+- The local bundle is host-architecture-only and ad-hoc signed. Developer ID, notarization, App Store distribution, SSO callback support, and a supported client/server matrix remain unverified.
+
+### Acceptance criteria
+
+- The package builds into a launchable `.app`; URL validation rejects remote HTTP, embedded credentials, and non-origin addresses.
+- The app loads the canonical server and maintains safe in-origin navigation with history controls and actionable connection failures.
+- Per-profile cookies/cache/storage survive relaunch and stay isolated; clearing/removing one connection leaves other sessions and server records intact.
+- Login/logout, expiry, CSRF-protected edits, reauthentication, permissions, uploads/downloads, accessibility, and recovery are verified against authorized disposable fixtures in the canonical stack.
+- Release metadata, release feed, native build/signature, relevant CI checks, and exact blocked gates are recorded before milestone closure.
+
+### Checklist
+
+- [x] Promote only the Mac foundation and document later-phase boundaries.
+- [x] Implement native shell, connection persistence/partitioning, origin policy, file panels, and error recovery.
+- [x] Pass connection-policy tests and assemble/verify the local `.app`.
+- [x] Launch the app and observe canonical-server login and in-origin navigation.
+- [ ] Certify authenticated workflows, session persistence/isolation, file dialogs, failure recovery, and accessibility on the final build.
+- [x] Verify authenticated Help > Releases serves the new preview entry.
+- [ ] Rebuild in place and verify the running server version matches repository metadata.
+- [ ] Finish relevant canonical-container/hosted release gates and public signing/distribution decisions.
+
+### Local evidence and blockers
+
+- Docs/policies: `AGENTS.md`, `docs/wiki/07-Release-Roadmap.md`, `docs/wiki/08-Backlog.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, `docs/wiki/50-Local-CI-CD-Release-Gate.md`, `apps/apple/README.md`, and `docs/releases/v3.34.0.md`.
+- Host-tooling exception: Swift/AppKit/WebKit compilation, native policy tests, signing, and GUI inspection run on macOS; the application server stays on `collectz-private` at port `3201`.
+- Verified runtime: native app launch, saved local-development connection, server login screen at `3.33.14`, navigation to the privacy page, and Back returning to login. An authenticated session subsequently became available in the GUI; dashboard, Help, and Releases were observed, including the new `3.34.0` preview entry while Current build remained `3.33.14`. No login credentials were entered or copied by the assistant.
+- CI/checks run: Swift connection-policy tests `6/6`; release app compilation, plist validation, ad-hoc signature verification, archive inspection, shell syntax, added-source/artifact credential-pattern review, and `git diff --check`; Node `24.22.1` local-gate subset `9/9` covering package JSON, version alignment, release note/feed, CI prepare, frontend unit/quality/build, and diff hygiene. An initial frontend-unit attempt used legacy host Node `14` and failed before tests; rerunning with the required Node `24.22.1` passed. No backend/database test was moved to the host.
+- Blocked: terminal Docker socket access and terminal localhost networking are denied in this session. Canonical-container backend, RBAC, migration-chain/init-parity, Compose, Core/control-plane runtime, and rebuild/version checks must be rerun in an authorized runtime environment. The GUI can reach the retained stack; that does not establish controlled authentication/session-isolation certification or the new server version. The full standard local gate is blocked by container access; only the enumerated subset passed. Hosted `compose-smoke`, `rbac-regression`, `browser-regression`, Core/control-plane `runtime-smoke`, migration-chain/init-parity, `dependency-scan`, `secret-scan`, and `image-security-and-sbom` must still confirm release readiness.
+- CI/manual follow-up: run `apple-macos.yml`, the README's native workflow checklist, and the standard release gates before promotion. Do not substitute a parallel stack or weaken server security for evidence.
+- Files: `apps/apple/`, `.github/workflows/apple-macos.yml`, README and CI/release documentation, roadmap/backlog, app/package metadata, and release note/feed.
+- Commit status: staging/commit attempted with the message below, but this session cannot create `.git/index.lock` (Operation not permitted). Source changes remain uncommitted on `main`; nothing was pushed.
+- What remains: unchecked certification items above; all later Apple phases remain backlog work. No milestone closure or release-ready claim.
+- Recommended commit message: `feat(apple): add server-connected Mac app foundation and 3.34.0 preview artifacts`.
+
+---
+
 ## 3.33.14 — Provider Credential Lifecycle Evidence
 
 **Goal:** Make workspace provider-credential creation, replacement, clearing, decryption failure, backup presence, and recovery guidance independently auditable without retaining credential values.

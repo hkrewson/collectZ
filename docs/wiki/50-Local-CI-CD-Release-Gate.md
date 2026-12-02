@@ -94,3 +94,9 @@ Before pushing ordinary work, run the standard local gate or install the pre-pus
 Before pushing release-shaped work, run the full profile when practical, then account for any blocked heavy gates in the release closeout. GitHub Actions remains the final hosted confirmation for public CI, image publishing, and any gates that are unavailable locally; the hosted release preflight must pass on the `main` release-candidate run before auto-tagging proceeds.
 
 Do not commit local gate artifacts unless a future release evidence policy explicitly promotes them. They are working evidence for the local machine, not public release notes.
+
+## Apple Mac client checks
+
+For an Apple client slice, additionally run `apps/apple/scripts/test-macos.sh` and `apps/apple/scripts/build-macos.sh` on the Mac host. Swift/AppKit/WebKit and local signature verification are explicit host-tooling exceptions. Keep the application server on the canonical `collectz-private` stack at port `3201`; never add a parallel stack just to test the client.
+
+These commands prove origin-policy/profile validation, native compilation, and `.app` signature structure. They do not certify cookies/CSRF/RBAC in a logged-in WKWebView. Complete the authenticated workflow and per-profile isolation checklist in `apps/apple/README.md`, keeping credentials and browser data out of evidence. The hosted equivalent is `.github/workflows/apple-macos.yml`; it supplements existing server gates. Docker restrictions must be recorded as blocked container checks rather than silently falling back to host backend/database execution.

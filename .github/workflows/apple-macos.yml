@@ -1,0 +1,32 @@
+name: Apple macOS Client
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/apple/**', '.github/workflows/apple-macos.yml']
+  pull_request:
+    paths: ['apps/apple/**', '.github/workflows/apple-macos.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos-client:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: Report Swift toolchain
+        run: swift --version
+      - name: Test connection policy
+        run: apps/apple/scripts/test-macos.sh
+      - name: Build and verify local development app
+        run: apps/apple/scripts/build-macos.sh
+      - name: Archive application preserving bundle permissions
+        run: ditto -c -k --sequesterRsrc --keepParent apps/apple/dist/CollectZ.app apps/apple/dist/CollectZ-Mac-preview.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: collectz-mac-development-preview
+          path: apps/apple/dist/CollectZ-Mac-preview.zip
+          if-no-files-found: error

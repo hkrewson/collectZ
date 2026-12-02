@@ -2100,7 +2100,7 @@ These tasks are intentionally ordered so quick hygiene work does not get buried 
 ### Backlog Item: Phased Apple Apps and Mac Standalone Distribution
 **Type:** Deferred product and distribution program
 **Tags:** `apple`, `ios`, `ipados`, `macos`, `tvos`, `openapi`, `releases`, `contract`, `containerization`
-**Status:** Unscheduled. Planning recorded on 2026-12-02; no Apple app or runtime compatibility is certified by this entry. Supersedes the separate-repository assumption in the former Apple Platform App Contract Publishing item while retaining its versioned API-contract requirements.
+**Status:** Mac server-connected foundation moved to roadmap `3.34.0` on 2026-12-02; iPhone/iPad, Mac standalone, and Apple TV remain unscheduled. No later-phase runtime compatibility is certified by this entry. Supersedes the separate-repository assumption in the former Apple Platform App Contract Publishing item while retaining its versioned API-contract requirements.
 
 **Goal:** Offer easy-to-install CollectZ clients for Mac, iPhone, and iPad connected to an existing server, followed by optional Mac standalone operation and a focused Apple TV client.
 
@@ -2114,11 +2114,11 @@ These tasks are intentionally ordered so quick hygiene work does not get buried 
 
 **Phased scope and exit criteria**
 
-1. **Server-connected Mac and iPhone/iPad apps**
-   - Create the shared project, native connection setup, saved server profiles, connection switching, and embedded server-hosted web interface.
-   - Verify HTTPS trust, login/logout, cookies, CSRF, session expiry, reauthentication, external authentication redirects where supported, and workspace/library boundaries without weakening server security for the wrapper.
-   - Adapt the existing web frontend for touch, safe areas, keyboard behavior, file selection/uploads, downloads, accessibility, and app suspension/resume. Bound optional camera/share-sheet features to selected workflows.
-   - Exit: signed test builds on Mac, iPhone, and iPad can connect, authenticate, browse, and perform representative authorized edits/uploads; server switching isolates sessions/data, and unreachable or unsupported servers produce actionable errors.
+1. **Remaining server-connected iPhone/iPad apps**
+   - Build on the Mac foundation selected in roadmap `3.34.0`; the native Mac shell, saved connections, WebKit partitions, desktop navigation, and desktop file panels are owned there rather than duplicated here.
+   - Add the iOS/iPadOS app build and shared connection components. Verify HTTPS trust, login/logout, cookies, CSRF, expiry, reauthentication, supported external authentication redirects, and workspace/library boundaries on mobile without weakening server security.
+   - Adapt the existing web frontend for touch, safe areas, keyboard behavior, mobile file selection/uploads, downloads, accessibility, and app suspension/resume. Bound optional camera/share-sheet features to selected workflows.
+   - Exit: signed test builds on iPhone and iPad can connect, authenticate, browse, and perform representative authorized edits/uploads; switching servers isolates sessions/data, and unreachable or unsupported servers produce actionable errors.
 
 2. **Mac standalone mode using Apple containers**
    - Add an explicit local-collection option alongside saved remote connections; keep the two modes and their data separate without implying synchronization.
@@ -2147,7 +2147,7 @@ These tasks are intentionally ordered so quick hygiene work does not get buried 
 
 **Acceptance Criteria**
 - Move each selected phase into a numbered roadmap milestone; leave unscheduled phases here.
-- Deliver server-connected Mac and iPhone/iPad apps before Mac standalone mode, followed by Apple TV, with the exit criteria above demonstrated before each closeout.
+- Complete the selected server-connected Mac foundation and remaining iPhone/iPad clients before Mac standalone mode, followed by Apple TV, with each phase exit criterion demonstrated before closeout.
 - Preserve one backend/business-rule implementation and reuse the web interface wherever planned, with explicit native-only scope and compatibility evidence.
 - Users can distinguish local and remote collections, understand where data lives, and update or transfer standalone data safely without an implied synchronization promise.
 - API contracts, release manifests, platform documentation, signed builds, and relevant regression/recovery evidence stay aligned for each selected phase.
