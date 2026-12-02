@@ -351,6 +351,25 @@ export default function ImportView({
     }
   };
 
+  const previewStagedRowEnrichment = async (row) => {
+    if (!activeStagedBatch?.id || !row?.id) return null;
+    setBusy(`staged-row-enrichment:${row.id}`);
+    try {
+      const response = await apiCall('post', `/media/import-staging/${activeStagedBatch.id}/rows/${row.id}/enrichment-preview`, {
+        expectedRowRevision: row.rowRevision,
+        expectedMappingRevision: activeStagedBatch.mappingRevision,
+        proposed: row.proposed
+      });
+      return response?.preview || null;
+    } catch (error) {
+      const message = error?.response?.data?.error || 'Could not load provider suggestions';
+      onToast(message, 'error');
+      throw error;
+    } finally {
+      setBusy('');
+    }
+  };
+
   const saveStagingMapping = async () => {
     if (!activeStagedBatch?.id) return;
     setBusy('staging-mapping');
@@ -1220,6 +1239,7 @@ export default function ImportView({
                 onSaveMapping={saveStagingMapping}
                 onRefreshMatches={refreshStagedMatches}
                 onSaveRow={saveStagedRow}
+                onPreviewEnrichment={previewStagedRowEnrichment}
                 onApply={applyStagedRows}
                 onCancel={cancelStagedImport}
                 onLoadRows={loadStagedRows}

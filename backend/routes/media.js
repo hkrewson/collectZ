@@ -75,6 +75,7 @@ const { parseCsvText } = require('../services/csv');
 const { prepareStaging, safeFilename, normalizeRow, validateNormalized, STAGED_IMPORT_FIELDS } = require('../services/importStaging');
 const { buildStagedMatchSnapshot, candidateKeys } = require('../services/importStagingReview');
 const { buildStagedImportItem, ensureStagedNativeTargets, findSelectedCandidate, plannedActionFromKey, safeApplyFailure } = require('../services/importStagingApply');
+const { buildStagedEnrichmentPreview } = require('../services/importStagingEnrichment');
 const { fetchCwaOpdsItems } = require('../services/cwa');
 const {
   buildBookOrbitEndpoint,
@@ -14403,6 +14404,63 @@ router.get('/import-staging/:id/rows/:rowId', asyncHandler(async (req, res) => {
   });
   if (!result) return res.status(404).json({ error: 'Staged row not found' });
   res.json({ row: formatImportStagingBatch(result.batch, [result.row]).rows[0] });
+}));
+
+router.post('/import-staging/:id/rows/:rowId/enrichment-preview', asyncHandler(async (req, res) => {
+  const scope = requireExactImportScope(resolveScopeContext(req));
+  const expectedRowRevision = Number(req.body?.expectedRowRevision);
+  const expectedMappingRevision = Number(req.body?.expectedMappingRevision);
+  if (!Number.isInteger(expectedRowRevision) || !Number.isInteger(expectedMappingRevision)) {
+    return res.status(400).json({ error: 'Expected row and mapping revisions are required' });
+  }
+  const validated = validateNormalized(req.body?.proposed);
+  if (validated.errors.length) {
+    return res.status(400).json({ error: validated.errors[0].message, findings: validated.errors });
+  }
+  const current = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
+    const batch = await client.query("SELECT id,mapping_revision,status FROM import_staging_batches WHERE id=$1", [req.params.id]);
+    if (!batch.rowCount || batch.rows[0].status !== 'ready') return { missing: true };
+    if (Number(batch.rows[0].mapping_revision) !== expectedMappingRevision) return { conflict: 'mapping' };
+    const row = await client.query('SELECT id,row_revision,apply_status FROM import_staging_rows WHERE id=$1 AND batch_id=$2', [
+      req.params.rowId,
+      req.params.id
+    ]);
+    if (!row.rowCount) return { missing: true };
+    if (row.rows[0].apply_status === 'applied') return { applied: true };
+    if (Number(row.rows[0].row_revision) !== expectedRowRevision) return { conflict: 'row' };
+    return { row: row.rows[0] };
+  });
+  if (current.missing) return res.status(404).json({ error: 'Ready staged row not found' });
+  if (current.applied) return res.status(409).json({ error: 'Applied rows are immutable; review the import history instead' });
+  if (current.conflict) return res.status(409).json({ error: `Staged ${current.conflict} revision changed; reload before enrichment` });
+
+  const config = await loadScopedIntegrationConfig(scope.spaceId || null);
+  const item = buildStagedImportItem(validated.normalizedData, scope);
+  const identifiers = resolveImportIdentifiers(item, {
+    isbn: validated.normalizedData.identifiers?.isbn,
+    eanUpc: validated.normalizedData.identifiers?.upc,
+    asin: validated.normalizedData.identifiers?.asin
+  });
+  const enrichmentResult = await runImportEnrichmentPipeline(
+    item,
+    config,
+    { providerCache: new Map(), tmdbCache: new Map() },
+    identifiers
+  );
+  const preview = buildStagedEnrichmentPreview({
+    proposed: validated.normalizedData,
+    enrichedItem: enrichmentResult.item,
+    result: enrichmentResult,
+    config
+  });
+  await logActivity(req, 'media.import.staged_enrichment_previewed', 'import_staging_row', null, {
+    batchId: req.params.id,
+    rowId: req.params.rowId,
+    provider: preview.provider.id,
+    status: preview.status,
+    suggestionCount: preview.suggestions.length
+  });
+  res.json({ ok: true, preview });
 }));
 
 router.patch('/import-staging/:id/rows/:rowId', asyncHandler(async (req, res) => {

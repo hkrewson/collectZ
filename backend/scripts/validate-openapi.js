@@ -64,6 +64,7 @@ function main() {
     '/api/media/import-staging': ['get', 'post'],
     '/api/media/import-staging/{id}': ['get', 'delete'],
     '/api/media/import-staging/{id}/rows/{rowId}': ['patch'],
+    '/api/media/import-staging/{id}/rows/{rowId}/enrichment-preview': ['post'],
     '/api/media/import-staging/{id}/mapping': ['patch'],
     '/api/media/import-staging/{id}/refresh-matches': ['post'],
     '/api/media/import-staging/{id}/apply': ['post'],

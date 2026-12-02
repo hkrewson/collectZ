@@ -51,6 +51,19 @@ test.describe('csv import browser regressions', () => {
       expect(staged.rowPage).toMatchObject({ page: 1, pageSize: 25, pageCount: 21, totalRows: 525 });
       expect(staged.rows.slice(0, 4).map((row) => row.proposed.media_type)).toEqual(['movie', 'game', 'audio', 'book']);
 
+      const invalidPreview = await postWithCsrf(
+        requestContext,
+        `/api/media/import-staging/${batchId}/rows/${staged.rows[0].id}/enrichment-preview`,
+        {
+          expectedRowRevision: staged.rows[0].rowRevision,
+          expectedMappingRevision: staged.mappingRevision,
+          proposed: { ...staged.rows[0].proposed, title: '' }
+        },
+        400
+      );
+      expect(invalidPreview.status()).toBe(400);
+      expect((await invalidPreview.json()).error).toBe('A title is required.');
+
       const lastPageResponse = await requestContext.get(`/api/media/import-staging/${batchId}?page=21&pageSize=25`);
       expect(lastPageResponse.status()).toBe(200);
       const lastPage = (await lastPageResponse.json()).batch;
@@ -69,10 +82,13 @@ test.describe('csv import browser regressions', () => {
       await expect(drawer).not.toContainText('Choose whether Apply should create a new record');
       await expect(drawer).not.toContainText('Changes stay staged until Apply');
       const proposedTab = drawer.getByRole('tab', { name: 'Proposed' });
+      const suggestionsTab = drawer.getByRole('tab', { name: 'Suggestions' });
       const sourceTab = drawer.getByRole('tab', { name: 'Source' });
       const allFieldsTab = drawer.getByRole('tab', { name: 'All Fields' });
       await expect(proposedTab).toHaveAttribute('aria-selected', 'true');
       await proposedTab.press('ArrowRight');
+      await expect(suggestionsTab).toHaveAttribute('aria-selected', 'true');
+      await suggestionsTab.press('ArrowRight');
       await expect(sourceTab).toHaveAttribute('aria-selected', 'true');
       await expect(drawer).toContainText('item type: Movie → movie');
       await sourceTab.press('End');
@@ -139,6 +155,8 @@ test.describe('csv import browser regressions', () => {
       const importPayload = await importResponse.json();
       expect(importPayload?.batch?.id).toBeTruthy();
       expect(importPayload?.originalUploadRetained).toBe(false);
+      const evidenceDir = path.resolve(__dirname, '..', '..', '..', 'artifacts', 'ui-evidence', 'file-import-review-v3.33.9');
+      await fs.mkdir(evidenceDir, { recursive: true });
       await page.reload();
       await page.getByRole('button', { name: new RegExp(path.basename(csvPath)) }).click();
       const previewHeading = page.getByRole('heading', { name: path.basename(csvPath) });
@@ -159,6 +177,47 @@ test.describe('csv import browser regressions', () => {
       await expect(page.getByRole('heading', { name: 'Review proposed record' })).toBeVisible();
       const reviewDrawer = page.getByTestId('staged-row-review-drawer');
       await expect(reviewDrawer).toBeVisible();
+      await page.route(`**/api/media/import-staging/${importPayload.batch.id}/rows/*/enrichment-preview`, async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            ok: true,
+            preview: {
+              status: 'suggestions',
+              provider: { id: 'tmdb', label: 'TMDB' },
+              confidence: 'medium',
+              lookupPath: 'title_fallback',
+              lookupStatus: 'tmdb:hit',
+              providerItemId: 42,
+              sourceUrl: 'https://www.themoviedb.org/movie/42',
+              suggestions: [
+                {
+                  field: 'genre',
+                  label: 'Genre',
+                  currentValue: null,
+                  suggestedValue: 'Action, Adventure',
+                  provider: 'tmdb',
+                  providerLabel: 'TMDB',
+                  confidence: 'medium',
+                  lookupPath: 'title_fallback',
+                  sourceUrl: 'https://www.themoviedb.org/movie/42',
+                  providerItemId: 42
+                }
+              ]
+            }
+          })
+        });
+      });
+      const suggestionsTab = reviewDrawer.getByRole('tab', { name: 'Suggestions', exact: true });
+      await suggestionsTab.click();
+      await reviewDrawer.getByRole('button', { name: 'Find suggestions' }).click();
+      await expect(reviewDrawer.getByText('TMDB · medium confidence')).toBeVisible();
+      await expect(reviewDrawer.getByText('Action, Adventure', { exact: true })).toBeVisible();
+      await page.screenshot({ path: path.join(evidenceDir, 'provider-suggestions-desktop-1440x900.png') });
+      await reviewDrawer.getByRole('button', { name: 'Accept', exact: true }).click();
+      await expect(reviewDrawer.getByText('Accepted values are in the proposal. Save the row review to keep them.')).toBeVisible();
+      await reviewDrawer.getByRole('tab', { name: 'Proposed', exact: true }).click();
       const recordTab = reviewDrawer.getByRole('tab', { name: 'Record', exact: true });
       const metadataTab = reviewDrawer.getByRole('tab', { name: 'Metadata', exact: true });
       const editionTab = reviewDrawer.getByRole('tab', { name: 'Edition', exact: true });
@@ -184,6 +243,7 @@ test.describe('csv import browser regressions', () => {
       await expect(reviewDrawer.getByRole('button', { name: 'Digital', exact: true })).toHaveAttribute('aria-pressed', 'true');
       await recordTab.press('ArrowRight');
       await expect(metadataTab).toHaveAttribute('aria-selected', 'true');
+      await expect(reviewDrawer.getByLabel('Proposed Genre')).toHaveValue('Action, Adventure');
       await expect(reviewDrawer.getByLabel('Proposed Director')).toHaveValue('Reviewed Director');
       await expect(reviewDrawer.getByLabel('Proposed Your rating')).toHaveValue('9');
       await metadataTab.press('ArrowRight');
@@ -194,8 +254,6 @@ test.describe('csv import browser regressions', () => {
       await expect(reviewDrawer).not.toContainText('Source and ownership');
       await identifiersTab.press('Home');
       await expect(recordTab).toHaveAttribute('aria-selected', 'true');
-      const evidenceDir = path.resolve(__dirname, '..', '..', '..', 'artifacts', 'ui-evidence', 'file-import-review-v3.33.8');
-      await fs.mkdir(evidenceDir, { recursive: true });
       await page.screenshot({ path: path.join(evidenceDir, 'proposal-record-desktop-1440x900.png') });
       await page.getByLabel('Include row 2', { exact: true }).click();
       await expect(page.getByLabel('Include row 2', { exact: true })).toBeChecked();

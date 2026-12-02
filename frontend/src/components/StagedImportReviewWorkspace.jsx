@@ -83,6 +83,7 @@ const DETAIL_FIELDS = new Set([
 ]);
 const ROW_REVIEW_TABS = [
   { id: 'proposed', label: 'Proposed' },
+  { id: 'suggestions', label: 'Suggestions' },
   { id: 'source', label: 'Source' },
   { id: 'all-fields', label: 'All Fields' }
 ];
@@ -270,9 +271,12 @@ function ProposedField({ field, label, proposed, onChange }) {
   );
 }
 
-function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
+function RowReviewDrawer({ batch, busy, row, onChange, onClose, onPreviewEnrichment, onSave }) {
   const [activeReviewTab, setActiveReviewTab] = useState('proposed');
   const [activeProposedSection, setActiveProposedSection] = useState('record');
+  const [enrichmentPreview, setEnrichmentPreview] = useState(null);
+  const [enrichmentError, setEnrichmentError] = useState('');
+  const [acceptedSuggestionFields, setAcceptedSuggestionFields] = useState(() => new Set());
   const [targetMode, setTargetMode] = useState(() =>
     row?.selectedCandidateKey === 'create:new' ? 'new' : row?.selectedCandidateKey ? 'existing' : null
   );
@@ -282,6 +286,39 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
   const matchReady = Boolean(row.match?.evaluatedAt);
   const matchCandidates = row.match?.candidates || [];
   const reviewTabsId = `staged-row-review-${row.id}`;
+  const enrichmentLoading = busy === `staged-row-enrichment:${row.id}`;
+
+  const changeProposedField = (field, value) => {
+    setEnrichmentPreview(null);
+    setEnrichmentError('');
+    setAcceptedSuggestionFields(new Set());
+    onChange((current) => updateProposedField(current, field, value));
+  };
+
+  const previewEnrichment = async () => {
+    setEnrichmentError('');
+    try {
+      const preview = await onPreviewEnrichment(row);
+      setEnrichmentPreview(preview || null);
+      setAcceptedSuggestionFields(new Set());
+    } catch (error) {
+      setEnrichmentPreview(null);
+      setEnrichmentError(error?.response?.data?.error || 'Suggestions could not be loaded.');
+    }
+  };
+
+  const acceptSuggestion = (suggestion) => {
+    onChange((current) => updateProposedField(current, suggestion.field, suggestion.suggestedValue));
+    setAcceptedSuggestionFields((current) => new Set([...current, suggestion.field]));
+  };
+
+  const acceptAllSuggestions = () => {
+    const suggestions = enrichmentPreview?.suggestions || [];
+    onChange((current) =>
+      suggestions.reduce((next, suggestion) => updateProposedField(next, suggestion.field, suggestion.suggestedValue), current)
+    );
+    setAcceptedSuggestionFields(new Set(suggestions.map((suggestion) => suggestion.field)));
+  };
 
   const selectTargetMode = (mode) => {
     setTargetMode(mode);
@@ -346,17 +383,103 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onSave }) {
                 >
                   <div className={`grid gap-3 sm:grid-cols-2 ${group.id === 'identifiers' ? 'sm:grid-cols-3' : ''}`}>
                     {group.fields.map(([field, label]) => (
-                      <ProposedField
-                        key={field}
-                        field={field}
-                        label={label}
-                        proposed={row.proposed}
-                        onChange={(nextField, value) => onChange((current) => updateProposedField(current, nextField, value))}
-                      />
+                      <ProposedField key={field} field={field} label={label} proposed={row.proposed} onChange={changeProposedField} />
                     ))}
                   </div>
                 </SectionTabPanel>
               ))}
+            </SectionTabPanel>
+
+            <SectionTabPanel activeId={activeReviewTab} tabKey="suggestions" idBase={reviewTabsId} className="pt-4">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-ink">Provider suggestions</p>
+                    {enrichmentPreview ? (
+                      <p className="mt-0.5 text-xs text-ghost">
+                        {enrichmentPreview.provider?.label || 'Provider'} · {enrichmentPreview.confidence || 'review'} confidence
+                      </p>
+                    ) : null}
+                  </div>
+                  <button type="button" className="btn-secondary btn-sm" disabled={Boolean(busy)} onClick={previewEnrichment}>
+                    {enrichmentLoading ? 'Checking…' : enrichmentPreview ? 'Check again' : 'Find suggestions'}
+                  </button>
+                </div>
+
+                {enrichmentError ? (
+                  <p className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-xs text-danger">{enrichmentError}</p>
+                ) : null}
+
+                {enrichmentPreview?.status === 'provider_error' ? (
+                  <p className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2.5 text-xs text-warn">
+                    {enrichmentPreview.provider?.label || 'The provider'} could not complete this lookup. No staged values changed.
+                  </p>
+                ) : null}
+
+                {enrichmentPreview && enrichmentPreview.status !== 'provider_error' && !enrichmentPreview.suggestions?.length ? (
+                  <p className="rounded-lg border border-edge bg-raised/20 px-3 py-2.5 text-xs text-ghost">
+                    No additional metadata was found for this proposal.
+                  </p>
+                ) : null}
+
+                {enrichmentPreview?.suggestions?.length ? (
+                  <>
+                    <div className="flex items-center justify-between gap-3 rounded-lg border border-edge bg-raised/20 px-3 py-2.5">
+                      <p className="text-xs text-dim">
+                        {enrichmentPreview.suggestions.length} field{enrichmentPreview.suggestions.length === 1 ? '' : 's'} available
+                      </p>
+                      <button
+                        type="button"
+                        className="btn-ghost btn-sm"
+                        disabled={acceptedSuggestionFields.size === enrichmentPreview.suggestions.length}
+                        onClick={acceptAllSuggestions}
+                      >
+                        Accept all
+                      </button>
+                    </div>
+                    <div className="divide-y divide-edge/60 rounded-lg border border-edge bg-raised/20">
+                      {enrichmentPreview.suggestions.map((suggestion) => {
+                        const accepted = acceptedSuggestionFields.has(suggestion.field);
+                        return (
+                          <div key={suggestion.field} className="grid gap-2 px-3 py-3 sm:grid-cols-[8rem_1fr_auto] sm:items-center">
+                            <div>
+                              <p className="text-xs font-medium text-ink">{suggestion.label}</p>
+                              <p className="mt-0.5 text-[11px] text-ghost">{suggestion.providerLabel}</p>
+                            </div>
+                            <div className="min-w-0 text-xs">
+                              <p className="break-words text-ink">{displaySourceValue(suggestion.suggestedValue)}</p>
+                              {suggestion.currentValue !== null ? (
+                                <p className="mt-0.5 break-words text-ghost">Current: {displaySourceValue(suggestion.currentValue)}</p>
+                              ) : null}
+                            </div>
+                            <button
+                              type="button"
+                              className={accepted ? 'btn-ghost btn-sm text-ok' : 'btn-secondary btn-sm'}
+                              disabled={accepted}
+                              onClick={() => acceptSuggestion(suggestion)}
+                            >
+                              {accepted ? 'Accepted' : 'Accept'}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ghost">
+                      <span>{String(enrichmentPreview.lookupPath || 'none').replaceAll('_', ' ')}</span>
+                      {enrichmentPreview.sourceUrl ? (
+                        <a href={enrichmentPreview.sourceUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                          Open provider source
+                        </a>
+                      ) : null}
+                    </div>
+                    {acceptedSuggestionFields.size ? (
+                      <p className="rounded-lg border border-ok/30 bg-ok/10 px-3 py-2.5 text-xs text-ok">
+                        Accepted values are in the proposal. Save the row review to keep them.
+                      </p>
+                    ) : null}
+                  </>
+                ) : null}
+              </div>
             </SectionTabPanel>
 
             <SectionTabPanel activeId={activeReviewTab} tabKey="source" idBase={reviewTabsId} className="pt-4">
@@ -520,6 +643,7 @@ export default function StagedImportReviewWorkspace({
   onSaveMapping,
   onRefreshMatches,
   onSaveRow,
+  onPreviewEnrichment,
   onApply,
   onCancel,
   onLoadRows
@@ -892,7 +1016,16 @@ export default function StagedImportReviewWorkspace({
       </section>
 
       {rowReviewOpen ? (
-        <RowReviewDrawer batch={batch} busy={busy} row={rowDraft} onChange={setRowDraft} onClose={onCloseRow} onSave={onSaveRow} />
+        <RowReviewDrawer
+          key={`${rowDraft.id}:${rowDraft.rowRevision}`}
+          batch={batch}
+          busy={busy}
+          row={rowDraft}
+          onChange={setRowDraft}
+          onClose={onCloseRow}
+          onPreviewEnrichment={onPreviewEnrichment}
+          onSave={onSaveRow}
+        />
       ) : null}
     </>
   );

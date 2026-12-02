@@ -10215,6 +10215,36 @@
         }
       }
     },
+    "/api/media/import-staging/{id}/rows/{rowId}/enrichment-preview": {
+      "post": {
+        "tags": ["Media"],
+        "summary": "Preview provider enrichment suggestions for one staged row",
+        "description": "Runs the existing media-specific enrichment pipeline against the submitted staged proposal and returns field-level suggestions with provider, confidence, and lookup evidence. The operation is exact-library scoped and does not save the row, include it, choose a target, or mutate canonical records.",
+        "security": [{ "cookieSession": [], "csrfHeader": [] }, { "bearerAuth": [] }],
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "in": "path", "name": "rowId", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object",
+            "required": ["expectedRowRevision", "expectedMappingRevision", "proposed"],
+            "properties": {
+              "expectedRowRevision": { "type": "integer", "minimum": 1 },
+              "expectedMappingRevision": { "type": "integer", "minimum": 1 },
+              "proposed": { "type": "object", "additionalProperties": true }
+            }
+          } } }
+        },
+        "responses": {
+          "200": { "description": "Read-only field suggestions and lookup evidence", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } },
+          "400": { "description": "Proposal cannot be enriched until required staged values are valid", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "404": { "description": "Ready staged row not found in scope", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "409": { "description": "Row or mapping revision is stale, or the row was already applied", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
     "/api/media/import-staging/{id}/mapping": {
       "patch": {
         "tags": ["Media"],

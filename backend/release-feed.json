@@ -1,6 +1,27 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.33.9",
+      "version": "3.33.9",
+      "date": "2026-12-01",
+      "status": null,
+      "summary": "Adds an on-demand provider suggestion plan to staged file-import review so users can compare and selectively accept metadata before Save or Apply.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Adds an exact-library, optimistic-revision endpoint that previews enrichment for one submitted staged proposal without saving it.",
+            "Reuses the existing identifier-first and title/year fallback paths for TMDB, Google Books, Discogs, IGDB, and the configured comics provider.",
+            "Adds `Suggestions` to the standard staged row-review tabs.",
+            "Shows provider, confidence, lookup path, current value, suggested value, provider identity, and source link where available.",
+            "Supports accepting one field or all compatible fields into the browser-held proposal while keeping Save, Include, target choice, and Apply explicit.",
+            "Reports provider failure and no-match outcomes without changing staged or canonical data.",
+            "Updates `fast-xml-parser` to the patched `5.12.1` release after the release gate identified its attribute-scanner denial-of-service advisory."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.33.8",
       "version": "3.33.8",
       "date": "2026-12-01",
@@ -174,26 +195,6 @@
             "Keeps workspace/library scope server-selected and enforces existing membership, transaction-scope, and row-level security boundaries rather than accepting scope arguments from a client.",
             "Publishes protected-resource metadata, OpenAPI documentation, client setup guidance, bounded activity evidence, endpoint rate limiting, and MCP-specific metrics.",
             "Adds official-client and raw-request contract coverage for credential, Origin, exact-scope, malformed-id, audit, and revocation boundaries."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.32.6",
-      "version": "3.32.6",
-      "date": "2026-11-30",
-      "status": null,
-      "summary": "Applies only explicitly reviewed staged CSV rows, keeps successful rows committed when another row fails, and exposes durable per-row history with safe failed-row retry.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Adds exact-library Staged Apply Runs and per-row Apply Outcomes with idempotency, actor attribution, selected target, mapping revision, timestamps, safe failure evidence, and affected library record references.",
-            "Revalidates row revisions, mapping revision, selected candidates, and match fingerprints immediately before each canonical mutation.",
-            "Commits each selected row independently so a stale or conflicting row remains reviewable without erasing successful work.",
-            "Lets reviewers retry only failed rows and treats repeated completed requests as idempotent readback rather than duplicate creation.",
-            "Creates or reuses native Work, Edition, and Owned Copy targets only from reviewed evidence, and promotes reviewed ISBN, UPC, and ASIN values to Edition identifiers when an Edition exists.",
-            "Shows pending, applied, and failed state plus bounded Apply history in File Import, with explicit language that cancellation removes staging but does not undo library records."
           ]
         }
       ]
