@@ -52,6 +52,14 @@ The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, a
 - Risks/follow-ups: existing historical records are not automatically classified as authorized or unauthorized. The authorized observability rehearsal created only its fixed auxiliary collector projects, removed their containers and volumes, restored the canonical backend configuration, and finished with a healthy `3.34.1` stack. Hosted `compose-smoke`, `rbac-regression`, `browser-regression`, Core/control-plane `runtime-smoke`, `dependency-scan`, `secret-scan`, and `image-security-and-sbom` remain pending until an authorized push.
 - What remains in the milestone: hosted gate confirmation only. No source correction or local release-evidence gate remains for the reproduced P0 defect.
 
+### Hosted gate repair follow-up — 2026-12-02
+
+- Verified facts: the first hosted run passed prepare, migration, dependency, frontend-quality, secret, compose, Core runtime, CodeQL, and Apple checks. Core RBAC stopped in the saved-view isolation smoke because it still expected the pre-guard `404` for a viewer mutation. Core browser exposed thirteen Homelab failures because the local shell intentionally hides workspace membership details and the new UI capability check interpreted the absent role as read-only.
+- Correction: local Homelab `admin` and `user` accounts retain content-management controls when membership details are intentionally hidden; global `viewer` and `support_admin` accounts remain read-only. Platform behavior continues to require an explicit owner/admin/member workspace role. Saved-view certification now expects `403` for the current-workspace viewer and retains `404` for the authorized manager in a sibling workspace.
+- Runtime verification: rebuilt and recreated the canonical `collectz-private` backend/frontend in place on port `3201`; verified the shared capability derivation inside the canonical backend runtime; passed the corrected saved-view HTTP isolation smoke and Core RBAC inside the backend container.
+- CI/checks run: frontend unit `32/32`; backend source assertions `405/405` plus maintained Node tests `69/69`; OpenAPI; Core RBAC; saved-view HTTP isolation; focused Delicious staging, staged Apply, and multi-format library browser paths `4/4`; maintained Core browser `65` passed / `6` edition skips, with one unrelated comic pagination timing miss passing on immediate focused retry.
+- Remaining hosted evidence: `rbac-regression` and `browser-regression` must confirm this repair after an authorized push; downstream control-plane runtime, image security/SBOM, release preflight, and publication gates must then complete.
+
 ---
 
 ## 3.34.0 — Server-Connected Mac App Foundation

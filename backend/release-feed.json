@@ -16,7 +16,9 @@
             "Preserves explicitly classified read-only POST operations such as provider searches, previews, and library selection.",
             "Removes or disables primary viewer-facing Add, Edit, Delete, Apply, upload, and selection controls in Library, File Import, and Capture Inbox surfaces.",
             "Adds a canonical-container regression proving viewer denial, zero database/file side effects, permitted reads, sibling-scope isolation, and member/admin/owner success.",
-            "Adds that regression to the hosted RBAC gate and documents the media mutation contract in OpenAPI."
+            "Adds that regression to the hosted RBAC gate and documents the media mutation contract in OpenAPI.",
+            "Preserves Homelab content-management controls when the single-library shell intentionally omits workspace details, while keeping Homelab viewer accounts read-only.",
+            "Aligns saved-view isolation certification with the shared authorization boundary: a viewer mutation is denied with `403`, while a manager in a sibling workspace still receives `404` for an undisclosed record."
           ]
         }
       ]

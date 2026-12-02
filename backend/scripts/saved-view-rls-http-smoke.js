@@ -138,11 +138,11 @@ async function main() {
     assert(Number.isInteger(id),'Saved view id missing');
     const listed=await owner.request('/api/libraries/saved-views',{expected:200});
     assert(listed.data.views.some(v=>v.id===id),'Owner could not read saved view');
-    for(const c of [peer,outsider]) {
+    for(const [c, expectedMutationStatus] of [[peer, 403], [outsider, 404]]) {
       const list=await c.request('/api/libraries/saved-views',{expected:200});
       assert(!list.data.views.some(v=>v.id===id),'Foreign saved view leaked');
-      await c.request(`/api/libraries/saved-views/${id}`,{method:'PUT',csrf:true,expected:404,body:{name:'must not persist'}});
-      await c.request(`/api/libraries/saved-views/${id}`,{method:'DELETE',csrf:true,expected:404});
+      await c.request(`/api/libraries/saved-views/${id}`,{method:'PUT',csrf:true,expected:expectedMutationStatus,body:{name:'must not persist'}});
+      await c.request(`/api/libraries/saved-views/${id}`,{method:'DELETE',csrf:true,expected:expectedMutationStatus});
     }
     await owner.request(`/api/libraries/saved-views/${id}`,{method:'PUT',csrf:true,expected:200,body:{name:'RLS updated view'}});
     const updated=await owner.request('/api/libraries/saved-views',{expected:200});
@@ -164,4 +164,4 @@ async function main() {
     await pool.end();
   }
 }
-main().catch(()=>{console.error('FAIL: saved-view HTTP isolation smoke; inspect sanitized server diagnostics');process.exitCode=1;});
+main().catch((error)=>{console.error(`FAIL: saved-view HTTP isolation smoke: ${String(error?.message || 'unknown failure')}`);process.exitCode=1;});

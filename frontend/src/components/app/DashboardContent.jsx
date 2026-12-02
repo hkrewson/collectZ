@@ -15,7 +15,7 @@ import ArtView from '../ArtView';
 import ForbiddenView from '../ForbiddenView';
 import SpaceManagerView from '../SpaceManagerView';
 import HelpView from '../HelpView';
-import { isLocalProductEdition, SUPPORT_STAFF_ROLE } from './productEdition';
+import { canManageWorkspaceContent, isLocalProductEdition, SUPPORT_STAFF_ROLE } from './productEdition';
 
 const forcedMediaTypeByTab = {
   'library-movies': 'movie',
@@ -206,7 +206,11 @@ export default function DashboardContent({
   const localRuntime = isLocalProductEdition(productEdition);
   const coreRuntime = localRuntime || !platformBridgeEnabled;
   const integrationSpaceId = Number(activeSpaceId || activeLibrary?.space_id || 0) || null;
-  const canManageContent = ['owner', 'admin', 'member'].includes(String(activeMembershipRole || ''));
+  const canManageContent = canManageWorkspaceContent({
+    productEdition,
+    userRole: user?.role,
+    membershipRole: activeMembershipRole
+  });
   const supportAdminAllowedTabs = new Set(['help', 'profile']);
 
   React.useEffect(() => {

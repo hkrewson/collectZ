@@ -19,6 +19,20 @@ export function isLocalProductEdition(value) {
   return normalizeProductEdition(value) === LOCAL_PRODUCT_EDITION;
 }
 
+export function canManageWorkspaceContent({ productEdition, userRole, membershipRole } = {}) {
+  const normalizedMembershipRole = String(membershipRole || '')
+    .trim()
+    .toLowerCase();
+  if (normalizedMembershipRole) {
+    return ['owner', 'admin', 'member'].includes(normalizedMembershipRole);
+  }
+  if (!isLocalProductEdition(productEdition)) return false;
+  const normalizedUserRole = String(userRole || '')
+    .trim()
+    .toLowerCase();
+  return ['admin', 'user'].includes(normalizedUserRole);
+}
+
 export function getHelpSurfaceTitle(productEdition, isSupportStaff) {
   return 'Help';
 }
