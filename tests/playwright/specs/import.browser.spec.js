@@ -3,7 +3,7 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
-const { createFreshUserCredentials } = require('../helpers/auth');
+const { createAuthenticatedRequestContext, createFreshUserCredentials, postWithCsrf } = require('../helpers/auth');
 const { signInThroughUi } = require('../helpers/session');
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -11,6 +11,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 test.describe('import browser regressions', () => {
   test('end user moves among route-backed overview, review, source, and file import areas', async ({ page }) => {
     const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
+    const queuedSourceImports = [];
 
     await signInThroughUi(page, credentials);
     await page.route('**/api/media/sync-jobs?limit=50', async (route) => {
@@ -115,6 +116,22 @@ test.describe('import browser regressions', () => {
         body: JSON.stringify({ connections: [{ id: 'bookorbit-overview', displayName: 'BookOrbit' }] })
       });
     });
+    await page.route('**/api/media/import-kavita?async=true', async (route) => {
+      queuedSourceImports.push('kavita');
+      await route.fulfill({
+        status: 202,
+        contentType: 'application/json',
+        body: JSON.stringify({ job: { id: 1000001, provider: 'kavita', status: 'queued' } })
+      });
+    });
+    await page.route('**/api/media/import-comics?async=true', async (route) => {
+      queuedSourceImports.push('metron');
+      await route.fulfill({
+        status: 202,
+        contentType: 'application/json',
+        body: JSON.stringify({ job: { id: 1000002, provider: 'metron', status: 'queued' } })
+      });
+    });
     await page.evaluate(() => {
       localStorage.setItem(
         'collectz_import_jobs',
@@ -211,8 +228,18 @@ test.describe('import browser regressions', () => {
     await expect(page.getByText('kavita · Job #999997')).toBeVisible();
     await expect(page.getByText('metron · Job #999996')).toBeVisible();
     await expect(page.getByText('private-cwa.local')).toHaveCount(0);
+    const collectionSources = page.getByRole('list', { name: 'Collection sources' });
+    const kavitaSourceRow = collectionSources.getByRole('listitem').filter({ hasText: 'Kavita' });
+    const metronSourceRow = collectionSources.getByRole('listitem').filter({ hasText: 'Metron' });
+    await kavitaSourceRow.getByRole('button', { name: 'Sync now', exact: true }).click();
+    await expect.poll(() => queuedSourceImports).toContain('kavita');
+    await expect(kavitaSourceRow.getByText('Running', { exact: true })).toBeVisible();
+    await metronSourceRow.getByRole('button', { name: 'Sync now', exact: true }).click();
+    await expect.poll(() => queuedSourceImports).toEqual(['kavita', 'metron']);
+    await expect(metronSourceRow.getByText('Running', { exact: true })).toBeVisible();
     if (evidenceDir) {
       await page.setViewportSize({ width: 1440, height: 900 });
+      await kavitaSourceRow.scrollIntoViewIfNeeded();
       await page.waitForTimeout(400);
       await page.screenshot({ path: path.join(evidenceDir, 'sources-desktop-1440x900.png'), fullPage: true });
       await page.setViewportSize({ width: 390, height: 844 });
@@ -273,6 +300,53 @@ test.describe('import browser regressions', () => {
     await expect(page.getByText('No recent collection-source jobs', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Retry', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeDisabled();
+  });
+
+  test('manual source syncs stay behind workspace integration management', async ({ page }) => {
+    const credentials = await createFreshUserCredentials({ role: 'user', noCache: true });
+    const requestContext = await createAuthenticatedRequestContext(credentials);
+    try {
+      const response = await postWithCsrf(requestContext, '/api/media/import-comics?async=true', {}, 403);
+      await expect(response.json()).resolves.toMatchObject({ error: 'Metron collection import requires workspace admin access' });
+    } finally {
+      await requestContext.dispose();
+    }
+
+    await signInThroughUi(page, credentials);
+    await page.route('**/api/media/sync-jobs?limit=50', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{ id: 1000010, provider: 'metron', status: 'succeeded', created_at: '2026-12-02T01:00:00.000Z' }])
+      });
+    });
+    await page.route('**/api/dashboard/summary', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ providers: [{ id: 'kavita', label: 'Kavita', configured: true }] })
+      });
+    });
+    await page.route('**/api/capture-items?status=new&limit=1', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ review_counts: { all: 0 } }) });
+    });
+    await page.route('**/api/capture-batches?status=active', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ batches: [] }) });
+    });
+    await page.route('**/api/media/bookorbit-connections', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ connections: [] }) });
+    });
+
+    await page.goto('/library/import/sources');
+    const collectionSources = page.getByRole('list', { name: 'Collection sources' });
+    await expect(collectionSources.getByRole('listitem').filter({ hasText: 'Kavita' })).toBeVisible();
+    await expect(collectionSources.getByRole('listitem').filter({ hasText: 'Metron' })).toBeVisible();
+    await expect(
+      collectionSources.getByRole('listitem').filter({ hasText: 'Kavita' }).getByRole('button', { name: 'Sync now', exact: true })
+    ).toHaveCount(0);
+    await expect(
+      collectionSources.getByRole('listitem').filter({ hasText: 'Metron' }).getByRole('button', { name: 'Sync now', exact: true })
+    ).toHaveCount(0);
   });
 
   test('file preset keeps one staging action and reports a rejected file without canonical mutation', async ({ page }) => {

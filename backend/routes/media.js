@@ -17042,6 +17042,9 @@ router.post('/import-comics', asyncHandler(async (req, res) => {
   const scopeContext = resolveScopeContext(req);
   const valuationMode = resolveValuationExecutionMode(req);
   const useAsync = shouldQueueImportByDefault(req);
+  if (!await canManageWorkspaceIntegration(req, scopeContext?.spaceId || null)) {
+    return res.status(403).json({ error: 'Metron collection import requires workspace admin access' });
+  }
   const config = await loadScopedIntegrationConfig(scopeContext?.spaceId || null);
   if (String(config.comicsProvider || '').toLowerCase() !== 'metron') {
     return res.status(400).json({ error: 'Comics provider must be set to Metron for collection import' });

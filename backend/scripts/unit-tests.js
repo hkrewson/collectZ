@@ -4493,6 +4493,8 @@ results.push(run('kavita workspace-owned administration implementation is wired 
   assert.ok(spaceIntegrationsRoutesSource.includes('inherited_default'));
   assert.ok(spaceIntegrationsRoutesSource.includes('workspace_can_override'));
   assert.ok(mediaRoutesSource.includes("Kavita import requires workspace admin access"));
+  assert.ok(mediaRoutesSource.includes("Metron collection import requires workspace admin access"));
+  assert.ok(openApiSource.includes('"/api/media/import-comics"'));
   assert.ok(mediaRoutesSource.includes("Kavita is not configured for the active workspace"));
   assert.ok(mediaRoutesSource.includes('loadWorkspaceKavitaIntegrationConfig(row.space_id || scopeContext?.spaceId || null)'));
   assert.ok(spaceManagerViewSource.includes("'kavita'"));

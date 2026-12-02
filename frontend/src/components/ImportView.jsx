@@ -207,7 +207,9 @@ export default function ImportView({
         id: jobId,
         provider: 'plex',
         status: res?.job?.status || 'queued',
-        progress: res?.job?.progress || null
+        progress: res?.job?.progress || null,
+        created_at: res?.job?.created_at || new Date().toISOString(),
+        updated_at: res?.job?.updated_at || res?.job?.created_at || new Date().toISOString()
       });
       setResult(`Plex import queued (job #${jobId})`);
       onToast('Plex import started');
@@ -236,7 +238,9 @@ export default function ImportView({
         id: jobId,
         provider: 'bookorbit',
         status: response?.job?.status || 'queued',
-        progress: response?.job?.progress || null
+        progress: response?.job?.progress || null,
+        created_at: response?.job?.created_at || new Date().toISOString(),
+        updated_at: response?.job?.updated_at || response?.job?.created_at || new Date().toISOString()
       });
       setResult(`BookOrbit import queued (job #${jobId})`);
       onToast('BookOrbit import started');
@@ -248,6 +252,39 @@ export default function ImportView({
       setBusy('');
     }
   };
+
+  const runConnectedSourceImport = async ({ id, label, endpoint }) => {
+    if (!canManageIntegrations) return;
+    setBusy(id);
+    setResult('');
+    setAuditRows([]);
+    setAuditName('');
+    try {
+      const response = await apiCall('post', endpoint, {});
+      const jobId = response?.job?.id;
+      if (!jobId) throw new Error('Missing import job id');
+      onQueueJob?.({
+        id: jobId,
+        provider: id,
+        status: response?.job?.status || 'queued',
+        progress: response?.job?.progress || null,
+        created_at: response?.job?.created_at || new Date().toISOString(),
+        updated_at: response?.job?.updated_at || response?.job?.created_at || new Date().toISOString()
+      });
+      setResult(`${label} import queued (job #${jobId})`);
+      onToast(`${label} import started`);
+    } catch (error) {
+      const message = error?.response?.data?.error || `${label} import failed`;
+      setResult(message);
+      onToast(message, 'error');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const runKavitaImport = () => runConnectedSourceImport({ id: 'kavita', label: 'Kavita', endpoint: '/media/import-kavita?async=true' });
+
+  const runMetronImport = () => runConnectedSourceImport({ id: 'metron', label: 'Metron', endpoint: '/media/import-comics?async=true' });
 
   const runCsvImport = async (file, preset) => {
     if (!file) return;
@@ -558,7 +595,7 @@ export default function ImportView({
     () =>
       importJobs
         .filter((job) =>
-          ['bookorbit', 'plex', 'kavita', 'cwa', 'cwa_opds', 'csv_generic', 'csv_calibre', 'csv_delicious'].includes(job.provider)
+          ['bookorbit', 'plex', 'kavita', 'cwa', 'cwa_opds', 'metron', 'csv_generic', 'csv_calibre', 'csv_delicious'].includes(job.provider)
         )
         .sort((a, b) => Number(b?.id || 0) - Number(a?.id || 0))
         .slice(0, 30),
@@ -945,6 +982,8 @@ export default function ImportView({
                       const outcomes = source.latestJob ? importJobOutcomes(source.latestJob) : null;
                       const isBookOrbit = source.id === 'bookorbit';
                       const isPlex = source.id === 'plex';
+                      const isKavita = source.id === 'kavita';
+                      const isMetron = source.id === 'metron';
                       return (
                         <article key={source.id} role="listitem" className="grid gap-4 py-5 lg:grid-cols-[minmax(0,1fr)_15rem]">
                           <div className="min-w-0">
@@ -1029,6 +1068,26 @@ export default function ImportView({
                                 disabled={busy === 'plex'}
                               >
                                 {busy === 'plex' ? <Spinner size={14} /> : <Icons.Upload />}Sync now
+                              </button>
+                            ) : null}
+                            {isKavita && source.state !== 'not_configured' && canManageIntegrations ? (
+                              <button
+                                type="button"
+                                onClick={runKavitaImport}
+                                className="btn-secondary btn-sm w-full"
+                                disabled={busy === 'kavita'}
+                              >
+                                {busy === 'kavita' ? <Spinner size={14} /> : <Icons.Upload />}Sync now
+                              </button>
+                            ) : null}
+                            {isMetron && source.state !== 'not_configured' && canManageIntegrations ? (
+                              <button
+                                type="button"
+                                onClick={runMetronImport}
+                                className="btn-secondary btn-sm w-full"
+                                disabled={busy === 'metron'}
+                              >
+                                {busy === 'metron' ? <Spinner size={14} /> : <Icons.Upload />}Sync now
                               </button>
                             ) : null}
                             {source.latestJob ? (

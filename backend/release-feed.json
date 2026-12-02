@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.33.12",
+      "version": "3.33.12",
+      "date": "2026-12-02",
+      "status": null,
+      "summary": "Makes the manual Kavita and Metron collection workflows directly actionable from Connected Sources while preserving workspace authorization and the existing durable job lifecycle.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Adds `Sync now` to configured Kavita and Metron collection-source rows for workspace integration managers.",
+            "Queues both imports through the existing durable job polling, status dock, health, and recent-history flow.",
+            "Includes newly queued Metron jobs in the same immediate browser readback as other collection imports.",
+            "Enforces workspace integration-management authorization on direct Metron collection-import requests.",
+            "Keeps Kavita chapter fan-out, CWA import actions, and automatic scheduling outside this focused slice."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.33.11",
       "version": "3.33.11",
       "date": "2026-12-01",
@@ -173,27 +192,6 @@
             "Moves proposed-record editing and target selection into the standard responsive detail drawer so row context stays close to the list.",
             "Uses the shared checkbox control, larger interaction targets, tabular counts, responsive mobile cards, and action labels that state exactly how many rows are ready.",
             "Keeps parser, matching, authorization, idempotency, Apply, recovery, and retention behavior unchanged."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.33.2",
-      "version": "3.33.2",
-      "date": "2026-12-01",
-      "status": null,
-      "summary": "Repairs local observability release evidence so it operates against the retained canonical `collectz-private` development stack on port `3201`, fails before mutation when that topology is unavailable, and removes only the isolated collector resources it creates.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Defaults application checks and rebuilds to Compose project `collectz-private`, the local development override, and `http://localhost:3201`.",
-            "Preserves the canonical local/build/platform Compose override order so evidence rebuilds retain the expected CI image identity.",
-            "Adds a read-only canonical-stack preflight for the database, backend, frontend, application network, and health endpoint before any fixture or rebuild action.",
-            "Runs Prometheus/Grafana, Graylog, Loki, and syslog rehearsals under dedicated `collectz-observability-*` Compose projects with ephemeral host ports, so retained operator stacks can remain online.",
-            "Cleans auxiliary containers and volumes after the rehearsal without removing retained application services or data.",
-            "Captures the running backend's log-export configuration in memory and restores it after success or failure without writing its values into the release artifact.",
-            "Adds regression coverage for the canonical topology contract."
           ]
         }
       ]

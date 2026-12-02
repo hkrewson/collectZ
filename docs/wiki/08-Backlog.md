@@ -635,7 +635,7 @@ These are product-level capability gaps discovered from the current shape of the
 ### Backlog Item: Import Workspace, Source Health, and Staged Review
 **Type:** Product workflow and import reliability program
 **Tags:** `imports`, `capture`, `review`, `integrations`, `sync`, `csv`, `health`, `provenance`
-**Status:** Active program. Milestones `3.32.0` through `3.32.6` completed the shared shell, operational readback, durable staging, editable review, and selected Apply/recovery. Staged-review alignment, Delicious normalization, shared field promotion, compact proposal navigation, provider suggestions, and supported-media CSV templates shipped through `3.33.10`. Cadence adoption, event/collectible import contracts, and broader queue unification remain unscheduled here.
+**Status:** Active program. Milestones `3.32.0` through `3.32.6` completed the shared shell, operational readback, durable staging, editable review, and selected Apply/recovery. Staged-review alignment, Delicious normalization, shared field promotion, compact proposal navigation, provider suggestions, supported-media CSV templates, and non-Plex cadence readback shipped through `3.33.11`. Manual Kavita and Metron source actions are promoted to `3.33.12`; automatic scheduling, event/collectible import contracts, and broader queue unification remain unscheduled here.
 
 **Goal:** Replace the button-oriented Import page with a route-aware workspace that explains intake health and activity, keeps unresolved decisions in one review queue, supports automated connected sources, and stages file imports for safe row-level review before mutation.
 
@@ -718,7 +718,8 @@ These are product-level capability gaps discovered from the current shape of the
 11. **Promoted to roadmap milestone `3.33.8`: Compact proposal navigation and canonical editors.** The roadmap owns nested `Record`, `Metadata`, `Edition`, and `Identifiers` proposal tabs plus canonical media-type and format editing controls.
 12. **Promoted to roadmap milestone `3.33.9`: Staged import enrichment suggestions.** The roadmap owns on-demand single-row provider preview, field-level provenance/confidence, and explicit acceptance into the unsaved proposal without automatic Include, target selection, Save, or Apply.
 13. **Promoted to roadmap milestone `3.33.10`: Type-specific File Import templates.** The roadmap owns mixed-media, movies/TV, books/comics, audio, and game templates for the media families already supported by staged import.
-14. **Cadence adoption and remaining domains:** promote connected-source cadence controls separately; define event and non-media collectible import contracts before offering templates for those canonical models.
+14. **Promoted to roadmap milestone `3.33.12`: Manual Kavita and Metron sync controls.** The roadmap owns authorized `Sync now` actions that reuse the existing durable jobs and readback; CWA and automatic scheduling remain outside the slice.
+15. **Automatic cadence and remaining domains:** define durable provider-specific scheduling plus event and non-media collectible import contracts before adding those capabilities.
 
 **Open product decisions for promotion**
 - Whether the user-facing label should remain `Review Queue` after usability testing or use a similarly action-oriented term; do not use `Recent Imports` for unresolved decisions.
