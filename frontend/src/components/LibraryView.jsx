@@ -623,7 +623,11 @@ function MediaCard({
         // This wrapper prevents rating clicks from opening the card.
         // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
         <div onClick={(e) => e.stopPropagation()}>
-          <StarRating value={userRatingToStars(item.user_rating)} onChange={(r) => onRating(item.id, starsToUserRating(r))} />
+          <StarRating
+            value={userRatingToStars(item.user_rating)}
+            readOnly={!onRating}
+            onChange={onRating ? (r) => onRating(item.id, starsToUserRating(r)) : undefined}
+          />
         </div>
       }
     />
@@ -760,33 +764,43 @@ function MediaListRow({
       </div>
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
       <div onClick={(e) => e.stopPropagation()} className="sm:shrink-0">
-        <StarRating value={userRatingToStars(item.user_rating)} onChange={(r) => onRating(item.id, starsToUserRating(r))} />
+        <StarRating
+          value={userRatingToStars(item.user_rating)}
+          readOnly={!onRating}
+          onChange={onRating ? (r) => onRating(item.id, starsToUserRating(r)) : undefined}
+        />
       </div>
-      <div
-        className={cx(
-          'flex flex-wrap gap-2 transition-opacity duration-150 sm:shrink-0',
-          supportsHover ? 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100' : 'opacity-100'
-        )}
-      >
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onEdit(item);
-          }}
-          className="btn-ghost btn-sm"
+      {onEdit || onDelete ? (
+        <div
+          className={cx(
+            'flex flex-wrap gap-2 transition-opacity duration-150 sm:shrink-0',
+            supportsHover ? 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100' : 'opacity-100'
+          )}
         >
-          <Icons.Edit />
-        </button>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete(item.id);
-          }}
-          className="btn-ghost btn-sm text-err hover:bg-err/10"
-        >
-          <Icons.Trash />
-        </button>
-      </div>
+          {onEdit ? (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onEdit(item);
+              }}
+              className="btn-ghost btn-sm"
+            >
+              <Icons.Edit />
+            </button>
+          ) : null}
+          {onDelete ? (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(item.id);
+              }}
+              className="btn-ghost btn-sm text-err hover:bg-err/10"
+            >
+              <Icons.Trash />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </article>
   );
 }
@@ -3428,7 +3442,11 @@ function MediaDetail({
                 <div className="space-y-5">
                   <div>
                     <p className="label mb-2">Your Rating</p>
-                    <StarRating value={userRatingToStars(item.user_rating)} onChange={(r) => onRating(item.id, starsToUserRating(r))} />
+                    <StarRating
+                      value={userRatingToStars(item.user_rating)}
+                      readOnly={!onRating}
+                      onChange={onRating ? (r) => onRating(item.id, starsToUserRating(r)) : undefined}
+                    />
                     {showPlexWritebackControls ? (
                       <PlexWritebackControls
                         item={item}
@@ -3628,7 +3646,11 @@ function MediaDetail({
 
                 <div>
                   <p className="label mb-2">Your Rating</p>
-                  <StarRating value={userRatingToStars(item.user_rating)} onChange={(r) => onRating(item.id, starsToUserRating(r))} />
+                  <StarRating
+                    value={userRatingToStars(item.user_rating)}
+                    readOnly={!onRating}
+                    onChange={onRating ? (r) => onRating(item.id, starsToUserRating(r)) : undefined}
+                  />
                   {showPlexWritebackControls ? (
                     <PlexWritebackControls
                       item={item}
@@ -3662,23 +3684,27 @@ function MediaDetail({
             Find possible duplicates
           </button>
         ) : null}
-        <button onClick={() => onEdit(item)} className="btn-ghost flex-1" data-testid="media-detail-edit-button">
-          <Icons.Edit />
-          Edit
-        </button>
-        <button
-          onClick={() => {
-            if (window.confirm('Delete this item?')) {
-              onDelete(item.id);
-              onClose();
-            }
-          }}
-          className="btn-ghost text-err hover:bg-err/10"
-          aria-label="Delete media"
-          data-testid="media-detail-delete-button"
-        >
-          <Icons.Trash />
-        </button>
+        {onEdit ? (
+          <button onClick={() => onEdit(item)} className="btn-ghost flex-1" data-testid="media-detail-edit-button">
+            <Icons.Edit />
+            Edit
+          </button>
+        ) : null}
+        {onDelete ? (
+          <button
+            onClick={() => {
+              if (window.confirm('Delete this item?')) {
+                onDelete(item.id);
+                onClose();
+              }
+            }}
+            className="btn-ghost text-err hover:bg-err/10"
+            aria-label="Delete media"
+            data-testid="media-detail-delete-button"
+          >
+            <Icons.Trash />
+          </button>
+        ) : null}
       </div>
     </DetailDrawerShell>
   );
@@ -5860,7 +5886,8 @@ export default function LibraryView({
   initialSavedViewId = '',
   onSavedViewApplied = null,
   onFindPossibleDuplicates = null,
-  canWritePlex = false
+  canWritePlex = false,
+  canManageContent = true
 }) {
   const PAGE_SIZE_STORAGE_KEY = 'collectz_library_page_size';
   const VIEW_MODE_STORAGE_KEY = 'collectz_library_view_mode';
@@ -5935,6 +5962,15 @@ export default function LibraryView({
   const mediaViewRequestSeqRef = useRef(0);
   const collectionRequestSeqRef = useRef(0);
   const supportsHover = useMemo(() => window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches, []);
+
+  useEffect(() => {
+    if (canManageContent) return;
+    setAdding(false);
+    setEditing(null);
+    setEditingCollectionId(null);
+    setSelectedIds([]);
+  }, [canManageContent]);
+
   const addFormMediaType = useMemo(() => {
     if (forcedMediaType === 'tv') return 'tv_series';
     if (['movie', 'book', 'audio', 'game', 'comic_book'].includes(forcedMediaType)) return forcedMediaType;
@@ -6809,7 +6845,7 @@ export default function LibraryView({
   const allMatchingSelected = selectableResultTotal > 0 && selectedIds.length === selectableResultTotal;
   const showSelectAllMatchingPrompt = allVisibleSelected && selectableResultTotal > visibleSelectableIds.length && !allMatchingSelected;
   const canSelectVisiblePage = visibleSelectableIds.length > 0 && !allVisibleSelected;
-  const showSelectionControls = !isCollectionMode && !(isComicsLibrary && comicView === 'series');
+  const showSelectionControls = canManageContent && !isCollectionMode && !(isComicsLibrary && comicView === 'series');
   const showSelectionActionRow = showSelectionControls && selectedIds.length > 0;
   const selectionControlsPending = loading || filtersPending;
   const hasResultsTabs = supportsCollections || isComicsLibrary;
@@ -7151,7 +7187,7 @@ export default function LibraryView({
           setFilters((f) => ({ ...f, sortDir: f.sortDir === 'asc' ? 'desc' : 'asc' }));
           setPage(1);
         }}
-        onAdd={() => setAdding(true)}
+        onAdd={canManageContent ? () => setAdding(true) : null}
         addLabel="Add"
         addAriaLabel="Add media"
         Icons={Icons}
@@ -7332,6 +7368,7 @@ export default function LibraryView({
                       : 'Add your first title to get started'
                 }
                 action={
+                  canManageContent &&
                   !filters.search &&
                   filters.resolution === 'all' &&
                   filters.platform === 'all' &&
@@ -7406,19 +7443,23 @@ export default function LibraryView({
                         item={entry.item}
                         supportsHover={supportsHover}
                         onOpen={(row) => setViewingCollectionId(row.id)}
-                        onEdit={(id) => setEditingCollectionId(id)}
-                        onConvert={convertCollectionToTitles}
+                        onEdit={canManageContent ? (id) => setEditingCollectionId(id) : null}
+                        onConvert={canManageContent ? convertCollectionToTitles : null}
                       />
                     ) : (
                       <MediaCard
                         key={entry.id}
                         item={entry.item}
                         onOpen={() => setDetail(entry.item)}
-                        onEdit={() => setEditing(entry.item)}
-                        onDelete={(id) => {
-                          if (window.confirm('Delete this item?')) onDelete(id);
-                        }}
-                        onRating={rate}
+                        onEdit={canManageContent ? () => setEditing(entry.item) : null}
+                        onDelete={
+                          canManageContent
+                            ? (id) => {
+                                if (window.confirm('Delete this item?')) onDelete(id);
+                              }
+                            : null
+                        }
+                        onRating={canManageContent ? rate : null}
                         supportsHover={supportsHover}
                         selectionEnabled={true}
                         selected={selectedIdSet.has(Number(entry.item.id))}
@@ -7437,11 +7478,15 @@ export default function LibraryView({
                     key={item.id}
                     item={item}
                     onOpen={() => setDetail(item)}
-                    onEdit={() => setEditing(item)}
-                    onDelete={(id) => {
-                      if (window.confirm('Delete this item?')) onDelete(id);
-                    }}
-                    onRating={rate}
+                    onEdit={canManageContent ? () => setEditing(item) : null}
+                    onDelete={
+                      canManageContent
+                        ? (id) => {
+                            if (window.confirm('Delete this item?')) onDelete(id);
+                          }
+                        : null
+                    }
+                    onRating={canManageContent ? rate : null}
                     supportsHover={supportsHover}
                     selectionEnabled={true}
                     selected={selectedIdSet.has(Number(item.id))}
@@ -7547,15 +7592,23 @@ export default function LibraryView({
         <MediaDetail
           item={detail}
           onClose={() => setDetail(null)}
-          onEdit={(item) => {
-            setDetail(null);
-            setEditing(item);
-          }}
-          onDelete={(id) => {
-            onDelete(id);
-            setDetail(null);
-          }}
-          onRating={rate}
+          onEdit={
+            canManageContent
+              ? (item) => {
+                  setDetail(null);
+                  setEditing(item);
+                }
+              : null
+          }
+          onDelete={
+            canManageContent
+              ? (id) => {
+                  onDelete(id);
+                  setDetail(null);
+                }
+              : null
+          }
+          onRating={canManageContent ? rate : null}
           apiCall={apiCall}
           onValuationUpdated={refreshDetailItem}
           onMetadataApplied={refreshDetailItem}
@@ -7569,18 +7622,26 @@ export default function LibraryView({
           collectionId={viewingCollectionId}
           apiCall={apiCall}
           onClose={() => setViewingCollectionId(null)}
-          onEdit={() => {
-            const id = viewingCollectionId;
-            setViewingCollectionId(null);
-            setEditingCollectionId(id);
-          }}
-          onConvert={async () => {
-            await convertCollectionToTitles({ id: viewingCollectionId });
-            setViewingCollectionId(null);
-          }}
+          onEdit={
+            canManageContent
+              ? () => {
+                  const id = viewingCollectionId;
+                  setViewingCollectionId(null);
+                  setEditingCollectionId(id);
+                }
+              : null
+          }
+          onConvert={
+            canManageContent
+              ? async () => {
+                  await convertCollectionToTitles({ id: viewingCollectionId });
+                  setViewingCollectionId(null);
+                }
+              : null
+          }
         />
       )}
-      {editingCollectionId && (
+      {canManageContent && editingCollectionId && (
         <CollectionEditor
           collectionId={editingCollectionId}
           apiCall={apiCall}
@@ -7592,7 +7653,7 @@ export default function LibraryView({
           }}
         />
       )}
-      {(adding || editing) && (
+      {canManageContent && (adding || editing) && (
         <div className="fixed inset-0 z-50 flex">
           {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
           <div

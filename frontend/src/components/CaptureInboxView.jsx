@@ -122,7 +122,7 @@ function dateLabel(value) {
   return date.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onApply, onReload }) {
+function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onApply, onReload, canManageContent = true }) {
   const [tab, setTab] = useState('Editions');
   const [showFull, setShowFull] = useState(false);
   const [cursor, setCursor] = useState(0);
@@ -311,12 +311,17 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
                     <button
                       type="button"
                       className="btn-secondary btn-sm"
-                      disabled={working || item.decision === 'include' || !canIncludeBatchEdition(item)}
+                      disabled={working || !canManageContent || item.decision === 'include' || !canIncludeBatchEdition(item)}
                       onClick={() => onDecision(item, 'include')}
                     >
                       Include
                     </button>
-                    <button type="button" className="btn-ghost btn-sm" disabled={working} onClick={() => onDecision(item, 'skip')}>
+                    <button
+                      type="button"
+                      className="btn-ghost btn-sm"
+                      disabled={working || !canManageContent}
+                      onClick={() => onDecision(item, 'skip')}
+                    >
                       Skip
                     </button>
                   </div>
@@ -417,7 +422,7 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
             <button
               type="button"
               className="btn-primary btn-sm"
-              disabled={working || !traversalReady || !hasIncludedItems}
+              disabled={working || !traversalReady || !hasIncludedItems || !canManageContent}
               onClick={onApply}
             >
               {working ? 'Applying…' : 'Apply included items'}
@@ -966,7 +971,15 @@ function CaptureEditor({
   );
 }
 
-export default function CaptureInboxView({ apiCall, onToast, Icons, Spinner, importWorkspace = false, onNavigate }) {
+export default function CaptureInboxView({
+  apiCall,
+  onToast,
+  Icons,
+  Spinner,
+  importWorkspace = false,
+  onNavigate,
+  canManageContent = true
+}) {
   const editorRef = useRef(null);
   const [items, setItems] = useState([]);
   const [captureBatches, setCaptureBatches] = useState([]);
@@ -2202,6 +2215,7 @@ export default function CaptureInboxView({ apiCall, onToast, Icons, Spinner, imp
           onDecision={stageBatchDecision}
           onApply={applyCaptureBatch}
           onReload={() => batchDetail?.batch?.id && openCaptureBatch(batchDetail.batch.id)}
+          canManageContent={canManageContent}
         />
       ) : null}
     </FixedPageShell>

@@ -227,6 +227,7 @@ const authMiddlewareSource = fs.readFileSync(authModulePath, 'utf8');
 const { hasRecentReauthentication, REAUTH_MAX_AGE_MINUTES } = require('../middleware/auth');
 const validateMiddlewareSource = fs.readFileSync(require.resolve('../middleware/validate'), 'utf8');
 const scopeAccessSource = fs.readFileSync(require.resolve('../middleware/scopeAccess'), 'utf8');
+const workspacePermissionSource = fs.readFileSync(require.resolve('../middleware/workspacePermission'), 'utf8');
 const scopeContextSource = fs.readFileSync(require.resolve('../db/scopeContext'), 'utf8');
 const sessionsServiceSource = fs.readFileSync(require.resolve('../services/sessions'), 'utf8');
 const productEditionConfigSource = fs.readFileSync(require.resolve('../config/productEdition'), 'utf8');
@@ -253,6 +254,8 @@ const {
   dedupeCandidates
 } = require('../services/appleItunes');
 const captureItemsRoutesSource = fs.readFileSync(require.resolve('../routes/captureItems'), 'utf8');
+const captureBatchesRoutesSource = fs.readFileSync(require.resolve('../routes/captureBatches'), 'utf8');
+const workspaceViewerWriteAuthorizationSmokeSource = fs.readFileSync(require.resolve('../scripts/workspace-viewer-write-authorization-smoke'), 'utf8');
 const captureImageOcrServiceSource = fs.readFileSync(require.resolve('../services/captureImageOcr'), 'utf8');
 const mediaRoutesSource = fs.readFileSync(require.resolve('../routes/media'), 'utf8');
 const importCsvTemplatesSource = fs.readFileSync(require.resolve('../services/importCsvTemplates'), 'utf8');
@@ -891,6 +894,44 @@ results.push(run('stable permission keys preserve role bundles without authorizi
   assert.strictEqual(hasPermission({ membershipRole: 'viewer', permission: PERMISSIONS.WORKSPACE_CONTENT_MANAGE }), false);
   assert.strictEqual(hasPermission({ userRole: 'admin', permission: PERMISSIONS.PLATFORM_MANAGE }), true);
   assert.strictEqual(hasPermission({ userRole: 'admin', permission: 'workspace.future.unreviewed' }), false);
+}));
+
+results.push(run('workspace content mutation routers enforce the live workspace permission policy', () => {
+  assert.ok(workspacePermissionSource.includes('FROM space_memberships'));
+  assert.ok(workspacePermissionSource.includes('suspended_at IS NULL'));
+  assert.ok(workspacePermissionSource.includes('workspace_permission_required'));
+  assert.ok(workspacePermissionSource.includes('WORKSPACE_CONTENT_MANAGE'));
+
+  for (const [name, source] of [
+    ['capture batches', captureBatchesRoutesSource],
+    ['capture items', captureItemsRoutesSource],
+    ['collectible traits', collectibleTraitsRoutesSource],
+    ['collectibles', collectiblesRoutesSource],
+    ['dashboard review decisions', dashboardRoutesSource],
+    ['events', eventsRoutesSource],
+    ['libraries', librariesRoutesSource],
+    ['media', mediaRoutesSource],
+    ['object relationships', objectRelationshipsRoutesSource],
+    ['wishlist', wishlistRoutesSource]
+  ]) {
+    assert.ok(
+      source.includes('createRequireWorkspaceContentManageForMutation'),
+      `${name} does not mount workspace content permission enforcement`
+    );
+  }
+
+  assert.ok(mediaRoutesSource.includes('READ_ONLY_MEDIA_POST_PATTERNS'));
+  assert.ok(librariesRoutesSource.includes("/^\\/libraries\\/select$/"));
+  assert.ok(openApiSource.includes('Workspace viewers receive 403 and no record is created.'));
+  assert.ok(backendPackageJson.scripts['test:workspace-viewer-write-authorization']);
+  assert.ok(workspaceViewerWriteAuthorizationSmokeSource.includes('viewer create authorization regression'));
+  assert.ok(workspaceViewerWriteAuthorizationSmokeSource.includes('viewer staged import expected 403'));
+  assert.ok(workspaceViewerWriteAuthorizationSmokeSource.includes('existing-session viewer demotion expected 403'));
+  assert.ok(libraryViewSource.includes('onAdd={canManageContent ? () => setAdding(true) : null}'));
+  assert.ok(libraryViewSource.includes('canManageContent && (adding || editing)'));
+  assert.ok(importViewSource.includes('canManageContent = true'));
+  assert.ok(importViewSource.includes('Viewer access is read-only. Import controls are unavailable.'));
+  assert.ok(captureInboxViewSource.includes('working || !canManageContent'));
 }));
 
 results.push(run('csv.parseCsvText parses headers and rows', () => {

@@ -59,7 +59,8 @@ export default function ImportView({
   activeLibrary = null,
   section = 'overview',
   onNavigate,
-  canManageIntegrations = false
+  canManageIntegrations = false,
+  canManageContent = true
 }) {
   const [busy, setBusy] = useState('');
   const [result, setResult] = useState('');
@@ -1264,7 +1265,7 @@ export default function ImportView({
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     className="btn-primary w-full"
-                    disabled={Boolean(busy) || !hasActiveLibrary}
+                    disabled={Boolean(busy) || !hasActiveLibrary || !canManageContent}
                   >
                     {busy === 'staging' ? <Spinner size={14} /> : <Icons.Upload />}
                     {busy === 'staging' ? `Staging ${selectedFilePreset.label}…` : selectedFilePreset.chooseLabel}
@@ -1296,6 +1297,9 @@ export default function ImportView({
                     </div>
                   ) : null}
                   {!hasActiveLibrary ? <p className="text-xs text-warn">Choose a library before selecting an import file.</p> : null}
+                  {!canManageContent ? (
+                    <p className="text-xs text-ghost">Viewer access is read-only. Import controls are unavailable.</p>
+                  ) : null}
                 </div>
               </div>
               <input
@@ -1312,7 +1316,7 @@ export default function ImportView({
               />
             </section>
 
-            {activeStagedBatch ? (
+            {activeStagedBatch && canManageContent ? (
               <StagedImportReviewWorkspace
                 key={activeStagedBatch.id}
                 batch={activeStagedBatch}
@@ -1332,6 +1336,13 @@ export default function ImportView({
                 onCancel={cancelStagedImport}
                 onLoadRows={loadStagedRows}
               />
+            ) : activeStagedBatch ? (
+              <section className="rounded-lg border border-edge bg-surface/40 p-4">
+                <h3 className="text-sm font-semibold text-ink">{activeStagedBatch.filename}</h3>
+                <p className="mt-1 text-xs text-ghost">
+                  Viewer access can inspect staged history but cannot change mappings, review decisions, or Apply records.
+                </p>
+              </section>
             ) : null}
 
             <section aria-labelledby="staged-history-heading">

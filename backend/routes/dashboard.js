@@ -3,6 +3,7 @@ const pool = require('../db/pool');
 const { asyncHandler } = require('../middleware/errors');
 const { authenticateToken } = require('../middleware/auth');
 const { enforceScopeAccess } = require('../middleware/scopeAccess');
+const { createRequireWorkspaceContentManageForMutation } = require('../middleware/workspacePermission');
 const { validate, dashboardReviewDecisionSchema } = require('../middleware/validate');
 const { resolveScopeContext, appendScopeSql } = require('../db/scopeContext');
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
@@ -15,9 +16,11 @@ const {
 } = require('../services/reviewClues');
 
 const router = express.Router();
+const requireWorkspaceContentManageForMutation = createRequireWorkspaceContentManageForMutation({ pool });
 
 router.use('/dashboard', authenticateToken);
 router.use('/dashboard', enforceScopeAccess({ allowedHintRoles: ['admin'] }));
+router.use('/dashboard', requireWorkspaceContentManageForMutation);
 
 function firstNumber(...values) {
   for (const value of values) {

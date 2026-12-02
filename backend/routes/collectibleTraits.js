@@ -3,6 +3,7 @@ const pool = require('../db/pool');
 const { asyncHandler } = require('../middleware/errors');
 const { authenticateToken } = require('../middleware/auth');
 const { enforceScopeAccess } = require('../middleware/scopeAccess');
+const { createRequireWorkspaceContentManageForMutation } = require('../middleware/workspacePermission');
 const { resolveScopeContext } = require('../db/scopeContext');
 const { logActivity } = require('../services/audit');
 const {
@@ -13,9 +14,11 @@ const {
 } = require('../services/collectibleTraitRecords');
 
 const router = express.Router();
+const requireWorkspaceContentManageForMutation = createRequireWorkspaceContentManageForMutation({ pool });
 
 router.use('/collectible-traits', authenticateToken);
 router.use('/collectible-traits', enforceScopeAccess());
+router.use('/collectible-traits', requireWorkspaceContentManageForMutation);
 
 const resolveOwnerFromRequest = async (req) => resolveTraitOwner(pool, {
   ownerType: req.params.ownerType || req.body?.owner_type,

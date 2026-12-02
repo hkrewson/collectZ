@@ -5,6 +5,7 @@ const pool = require('../db/pool');
 const { asyncHandler } = require('../middleware/errors');
 const { authenticateToken } = require('../middleware/auth');
 const { enforceScopeAccess } = require('../middleware/scopeAccess');
+const { createRequireWorkspaceContentManageForMutation } = require('../middleware/workspacePermission');
 const { resolveScopeContext } = require('../db/scopeContext');
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const { logActivity } = require('../services/audit');
@@ -13,11 +14,13 @@ const captureItemsRouter = require('./captureItems');
 const { collectionStatusPolicy } = require('../services/bluRayCollectionStatus');
 
 const router = express.Router();
+const requireWorkspaceContentManageForMutation = createRequireWorkspaceContentManageForMutation({ pool });
 const BATCH_STATUSES = new Set(['collecting', 'paused', 'ready']);
 const PROVIDER = 'blu-ray.com';
 
 router.use('/capture-batches', authenticateToken);
 router.use('/capture-batches', enforceScopeAccess({ allowedHintRoles: ['admin'] }));
+router.use('/capture-batches', requireWorkspaceContentManageForMutation);
 
 function clean(value, max = 500) {
   const text = String(value ?? '')

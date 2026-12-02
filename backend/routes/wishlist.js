@@ -3,6 +3,7 @@ const pool = require('../db/pool');
 const { asyncHandler } = require('../middleware/errors');
 const { authenticateToken } = require('../middleware/auth');
 const { enforceScopeAccess } = require('../middleware/scopeAccess');
+const { createRequireWorkspaceContentManageForMutation } = require('../middleware/workspacePermission');
 const { resolveScopeContext, appendScopeSql } = require('../db/scopeContext');
 const { logActivity } = require('../services/audit');
 const {
@@ -16,9 +17,11 @@ const {
 } = require('../services/appleItunes');
 
 const router = express.Router();
+const requireWorkspaceContentManageForMutation = createRequireWorkspaceContentManageForMutation({ pool });
 
 router.use('/wishlist', authenticateToken);
 router.use('/wishlist', enforceScopeAccess({ allowedHintRoles: ['admin'] }));
+router.use('/wishlist', requireWorkspaceContentManageForMutation);
 
 function parseBoolean(value, fallback = false) {
   if (value === undefined || value === null || value === '') return fallback;

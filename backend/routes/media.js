@@ -203,6 +203,7 @@ const { createKavitaImportIdentityModule } = require('../services/kavitaImportId
 const { createBookOrbitAdapterRegistry } = require('../services/bookOrbitIdentity');
 const { createProviderConnectionService } = require('../services/providerConnections');
 const { enforceScopeAccess } = require('../middleware/scopeAccess');
+const { createRequireWorkspaceContentManageForMutation } = require('../middleware/workspacePermission');
 const { ensureUserDefaultScope } = require('../services/libraries');
 const { refreshMediaValuation } = require('../services/valuations');
 const {
@@ -224,6 +225,19 @@ const { createDurableJobWorker } = require('../services/durableJobWorker');
 const { createProviderSyncTargetStore } = require('../services/providerSyncTargets');
 
 const router = express.Router();
+const READ_ONLY_MEDIA_POST_PATTERNS = Object.freeze([
+  /^\/[^/]+\/kavita-writeback-preview$/,
+  /^\/merge-preview$/,
+  /^\/search-tmdb$/,
+  /^\/tmdb\/trace-match$/,
+  /^\/enrich\/(book|audio|game|comic)\/search$/,
+  /^\/lookup-upc$/,
+  /^\/import-staging\/[^/]+\/rows\/[^/]+\/enrichment-preview$/
+]);
+const requireWorkspaceContentManageForMutation = createRequireWorkspaceContentManageForMutation({
+  pool,
+  readOnlyPostPatterns: READ_ONLY_MEDIA_POST_PATTERNS
+});
 const metronImportIdentity = createMetronImportIdentityModule({ pool });
 const cwaImportIdentity = createCwaImportIdentityModule({ pool });
 const plexImportIdentity = createPlexImportIdentityModule({ pool });
@@ -9744,6 +9758,7 @@ router.post('/lookup/barcode', authenticateToken, enforceScopeAccess({ allowedHi
 // All routes require auth
 router.use(authenticateToken);
 router.use(enforceScopeAccess({ allowedHintRoles: ['admin'] }));
+router.use(requireWorkspaceContentManageForMutation);
 
 router.get('/feature-flags', asyncHandler(async (req, res) => {
   res.set('Cache-Control', 'no-store');

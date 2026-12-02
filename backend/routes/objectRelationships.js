@@ -3,6 +3,7 @@ const pool = require('../db/pool');
 const { asyncHandler } = require('../middleware/errors');
 const { authenticateToken } = require('../middleware/auth');
 const { enforceScopeAccess } = require('../middleware/scopeAccess');
+const { createRequireWorkspaceContentManageForMutation } = require('../middleware/workspacePermission');
 const { resolveScopeContext } = require('../db/scopeContext');
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const { logActivity } = require('../services/audit');
@@ -15,9 +16,11 @@ const {
 } = require('../services/objectRelationships');
 
 const router = express.Router();
+const requireWorkspaceContentManageForMutation = createRequireWorkspaceContentManageForMutation({ pool });
 
 router.use('/object-relationships', authenticateToken);
 router.use('/object-relationships', enforceScopeAccess());
+router.use('/object-relationships', requireWorkspaceContentManageForMutation);
 
 const resolveOwnerFromRequest = async (req, db = pool) => resolveRelationshipOwner(db, {
   ownerType: req.params.ownerType || req.body?.owner_type,

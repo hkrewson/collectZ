@@ -4,6 +4,7 @@ const pool = require('../db/pool');
 const { asyncHandler } = require('../middleware/errors');
 const { authenticateToken } = require('../middleware/auth');
 const { enforceScopeAccess } = require('../middleware/scopeAccess');
+const { createRequireWorkspaceContentManageForMutation } = require('../middleware/workspacePermission');
 const {
   validate,
   eventCreateSchema,
@@ -56,6 +57,13 @@ const {
 } = require('../services/exclusiveSources');
 
 const router = express.Router();
+const requireWorkspaceContentManageForMutation = createRequireWorkspaceContentManageForMutation({
+  pool,
+  readOnlyPostPatterns: [
+    /^\/events\/[^/]+\/schedule-change-preview$/,
+    /^\/[^/]+\/schedule-change-preview$/
+  ]
+});
 const SINGLE_FILE_UPLOAD_LIMITS = {
   fileSize: 10 * 1024 * 1024,
   files: 1,
@@ -76,6 +84,7 @@ const ALLOWED_IMAGE_MIME_TYPES = new Set([
 
 router.use('/events', authenticateToken);
 router.use('/events', enforceScopeAccess({ allowedHintRoles: ['admin'] }));
+router.use('/events', requireWorkspaceContentManageForMutation);
 router.use('/events', asyncHandler(async (req, res, next) => {
   const scopeContext = resolveScopeContext(req);
   const enabled = await isFeatureEnabledForSpace(scopeContext?.spaceId || null, 'events_enabled', false);

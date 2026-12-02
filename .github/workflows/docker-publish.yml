@@ -668,6 +668,7 @@ jobs:
           docker compose -p "${CI_PROJECT}" --env-file .env.ci exec -T -e BASE_URL=http://frontend:3000 backend node scripts/cross-type-isolation-check.js
           docker compose -p "${CI_PROJECT}" --env-file .env.ci exec -T backend node scripts/workspace-ownership-certification.js
           docker compose -p "${CI_PROJECT}" --env-file .env.ci exec -T -e BASE_URL=http://frontend:3000 backend node scripts/workspace-authorization-certification-smoke.js
+          docker compose -p "${CI_PROJECT}" --env-file .env.ci exec -T -e BASE_URL=http://frontend:3000 backend node scripts/workspace-viewer-write-authorization-smoke.js
           docker compose -p "${CI_PROJECT}" --env-file .env.ci exec -T backend node scripts/sensitive-operation-certification.js
           docker compose -p "${CI_PROJECT}" --env-file .env.ci exec -T -e BASE_URL=http://frontend:3000 -e VERIFY_REAUTH_RATE_LIMIT=true backend node scripts/sensitive-operation-smoke.js
           docker compose -p "${CI_PROJECT}" --env-file .env.ci restart backend

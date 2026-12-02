@@ -4,6 +4,7 @@ const pool = require('../db/pool');
 const { asyncHandler } = require('../middleware/errors');
 const { authenticateToken } = require('../middleware/auth');
 const { enforceScopeAccess } = require('../middleware/scopeAccess');
+const { createRequireWorkspaceContentManageForMutation } = require('../middleware/workspacePermission');
 const {
   validate,
   collectibleCreateSchema,
@@ -40,6 +41,7 @@ const { loadTraitRecords, loadTraitRecordsForOwner } = require('../services/coll
 const { isFeatureEnabledForSpace } = require('../services/featureFlags');
 
 const router = express.Router();
+const requireWorkspaceContentManageForMutation = createRequireWorkspaceContentManageForMutation({ pool });
 const SINGLE_FILE_UPLOAD_LIMITS = {
   fileSize: 10 * 1024 * 1024,
   files: 1,
@@ -80,6 +82,7 @@ const appendSubtypeScope = (where, params, subtype, column = 'c.subtype') => {
 
 router.use(COLLECTIBLE_ROUTE_PATHS, authenticateToken);
 router.use(COLLECTIBLE_ROUTE_PATHS, enforceScopeAccess());
+router.use(COLLECTIBLE_ROUTE_PATHS, requireWorkspaceContentManageForMutation);
 router.use(COLLECTIBLE_ROUTE_PATHS, asyncHandler(async (req, res, next) => {
   const scopeContext = resolveScopeContext(req);
   const enabled = await isFeatureEnabledForSpace(scopeContext?.spaceId || null, 'collectibles_enabled', false);

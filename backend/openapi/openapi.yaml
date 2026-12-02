@@ -9832,6 +9832,50 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": ["Media"],
+        "summary": "Create a media record in the active workspace and library",
+        "description": "Requires workspace.content.manage from the caller's current, non-suspended workspace membership. Workspace viewers receive 403 and no record is created.",
+        "security": [
+          { "cookieSession": [], "csrfHeader": [] },
+          { "bearerAuth": [] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": { "type": "string" },
+                  "media_type": { "type": "string" },
+                  "format": { "type": ["string", "null"] }
+                },
+                "required": ["title"],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Media record created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MediaDetailResponse" }
+              }
+            }
+          },
+          "403": {
+            "description": "Current workspace membership does not grant workspace.content.manage",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
       }
     },
     "/api/media/bulk-delete": {
@@ -9870,6 +9914,14 @@
           },
           "401": {
             "description": "Missing or invalid authentication token",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Current workspace membership does not grant workspace.content.manage",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Error" }
@@ -10086,6 +10138,14 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            }
+          },
+          "403": {
+            "description": "Current workspace membership does not grant workspace.content.manage",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
               }
             }
           }
@@ -12589,6 +12649,54 @@
               }
             }
           }
+        }
+      },
+      "patch": {
+        "tags": ["Media"],
+        "summary": "Update a media record in the active workspace and library",
+        "description": "Requires workspace.content.manage from the caller's current workspace membership.",
+        "security": [
+          { "cookieSession": [], "csrfHeader": [] },
+          { "bearerAuth": [] }
+        ],
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1 } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "additionalProperties": true }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Media record updated" },
+          "403": {
+            "description": "Current workspace membership does not grant workspace.content.manage",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "404": { "description": "Media item not found in the active scope" }
+        }
+      },
+      "delete": {
+        "tags": ["Media"],
+        "summary": "Delete a media record from the active workspace and library",
+        "description": "Requires workspace.content.manage from the caller's current workspace membership.",
+        "security": [
+          { "cookieSession": [], "csrfHeader": [] },
+          { "bearerAuth": [] }
+        ],
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1 } }
+        ],
+        "responses": {
+          "200": { "description": "Media record deleted" },
+          "403": {
+            "description": "Current workspace membership does not grant workspace.content.manage",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "404": { "description": "Media item not found in the active scope" }
         }
       }
     },

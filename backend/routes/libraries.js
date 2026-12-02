@@ -15,6 +15,7 @@ const {
   savedLibraryViewUpdateSchema
 } = require('../middleware/validate');
 const { enforceScopeAccess } = require('../middleware/scopeAccess');
+const { createRequireWorkspaceContentManageForMutation } = require('../middleware/workspacePermission');
 const { resolveScopeContext, appendScopeSql } = require('../db/scopeContext');
 const { logActivity } = require('../services/audit');
 const {
@@ -27,6 +28,13 @@ const {
 const { getProductEdition, stripHomelabSpaceContext, resolvePersistedActiveSpaceId } = require('../config/productEdition');
 
 const router = express.Router();
+const requireWorkspaceContentManageForMutation = createRequireWorkspaceContentManageForMutation({
+  pool,
+  readOnlyPostPatterns: [
+    /^\/libraries\/select$/,
+    /^\/select$/
+  ]
+});
 
 function normalizeSavedViewMediaType(value) {
   const normalized = String(value || '').trim();
@@ -85,6 +93,7 @@ function savedViewsWhere(params, req, options = {}) {
 
 router.use('/libraries', authenticateToken);
 router.use('/libraries', enforceScopeAccess({ allowedHintRoles: ['admin'] }));
+router.use('/libraries', requireWorkspaceContentManageForMutation);
 
 router.get('/libraries', asyncHandler(async (req, res) => {
   if (req.authContext?.scopes?.includes('tv:read')) {

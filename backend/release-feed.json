@@ -1,6 +1,27 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.34.1",
+      "version": "3.34.1",
+      "date": "2026-12-02",
+      "status": null,
+      "summary": "Closes a confirmed authorization gap that allowed a workspace viewer with a normal global user role to create media. Content mutation authority is now checked from the viewer's current workspace membership on every protected request, while read access and library selection remain available.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Adds one shared server-side `workspace.content.manage` guard for canonical workspace-content mutation routers.",
+            "Reads the current, non-suspended workspace membership for every protected operation so promotion and demotion take effect without requiring a new login.",
+            "Denies viewer media create, update, delete, import, upload, collection, capture, wishlist, event, collectible, relationship, and related dashboard mutations.",
+            "Preserves explicitly classified read-only POST operations such as provider searches, previews, and library selection.",
+            "Removes or disables primary viewer-facing Add, Edit, Delete, Apply, upload, and selection controls in Library, File Import, and Capture Inbox surfaces.",
+            "Adds a canonical-container regression proving viewer denial, zero database/file side effects, permitted reads, sibling-scope isolation, and member/admin/owner success.",
+            "Adds that regression to the hosted RBAC gate and documents the media mutation contract in OpenAPI."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.34.0",
       "version": "3.34.0",
       "date": "2026-12-02",
@@ -18,7 +39,7 @@
             "Fixes apparent session loss by starting through the protected dashboard, makes duplicate download destinations recoverable in the Save panel, and isolates stale file-transfer callbacks during connection changes.",
             "Verifies same-origin profile isolation, cold relaunch, session clearing/removal boundaries, authenticated CSV/Blob downloads, staged CSV uploads, and cancellation against the retained server; both test batches were cancelled without Apply.",
             "Adds native verification of expired-certificate rejection/recovery, password-confirmation cancellation, and generic invalid-login rejection using disposable profiles; existing production authentication remains intact.",
-            "Verifies distinct same-workspace user sessions across restart and member logout, and records a blocking server authorization failure: the approved workspace viewer could create a QA media record. The fixture is cleaned up; the permission correction remains pending."
+            "Verifies distinct same-workspace user sessions across restart and member logout, and records the server authorization failure discovered during certification. The fixture was cleaned up; the server correction is shipped by the `3.34.1` point revision."
           ]
         }
       ]
@@ -177,24 +198,6 @@
             "Applies reviewed values to compatible canonical media fields, type details, native Editions, Owned Copies, and Edition identifiers.",
             "Creates a native Edition when reviewed format or release evidence exists, rather than requiring only an edition label or identifier.",
             "Adds sanitized Owned Copy detail readback to the existing Edition endpoint so reviewed location and acquisition notes remain verifiable after Apply."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.33.6",
-      "version": "3.33.6",
-      "date": "2026-12-01",
-      "status": null,
-      "summary": "Removes redundant instructional copy from the Import workspace so labels, tabs, visible state, and actions carry the interface without unnecessary explanation.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Removes the generic Import page subtitle and the large editable-review-plan explainer.",
-            "Removes implementation-oriented matching, audit, mapping, and row-revision notes from the end-user workflow.",
-            "Removes helper sentences that repeat the meaning of `Proposed`, `Source`, `All Fields`, `New record`, `Merge with existing`, Save, and Apply.",
-            "Keeps loading, error, stale-match, no-match, mapping-lock, expiry, Apply-history safety, and candidate-evidence text."
           ]
         }
       ]

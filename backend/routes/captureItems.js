@@ -4,6 +4,7 @@ const pool = require('../db/pool');
 const { asyncHandler } = require('../middleware/errors');
 const { authenticateToken } = require('../middleware/auth');
 const { enforceScopeAccess } = require('../middleware/scopeAccess');
+const { createRequireWorkspaceContentManageForMutation } = require('../middleware/workspacePermission');
 const { resolveScopeContext, appendScopeSql } = require('../db/scopeContext');
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const { logActivity } = require('../services/audit');
@@ -15,9 +16,11 @@ const { buildBrowserCaptureMapping, applyBrowserCaptureMapping } = require('../s
 const mediaRouter = require('./media');
 
 const router = express.Router();
+const requireWorkspaceContentManageForMutation = createRequireWorkspaceContentManageForMutation({ pool });
 
 router.use('/capture-items', authenticateToken);
 router.use('/capture-items', enforceScopeAccess({ allowedHintRoles: ['admin'] }));
+router.use('/capture-items', requireWorkspaceContentManageForMutation);
 
 const SINGLE_FILE_UPLOAD_LIMITS = {
   fileSize: 10 * 1024 * 1024,

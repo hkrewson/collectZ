@@ -1,6 +1,6 @@
 {
   "name": "collectz-backend",
-  "version": "3.34.0",
+  "version": "3.34.1",
   "description": "collectZ Backend API",
   "main": "server.js",
   "engines": {
@@ -51,6 +51,7 @@
     "test:platform-edition-boundary": "node scripts/platform-edition-boundary-smoke.js",
     "test:csv-import": "node scripts/csv-parse-smoke.js",
     "test:rbac-regression": "node scripts/rbac-regression-check.js",
+    "test:workspace-viewer-write-authorization": "node scripts/workspace-viewer-write-authorization-smoke.js",
     "test:auth-token-abuse-smoke": "node scripts/auth-token-abuse-smoke.js",
     "test:invite-token-inventory": "node scripts/invite-token-inventory.js",
     "test:import-normalization-smoke": "node scripts/import-normalization-smoke.js",

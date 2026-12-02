@@ -206,6 +206,7 @@ export default function DashboardContent({
   const localRuntime = isLocalProductEdition(productEdition);
   const coreRuntime = localRuntime || !platformBridgeEnabled;
   const integrationSpaceId = Number(activeSpaceId || activeLibrary?.space_id || 0) || null;
+  const canManageContent = ['owner', 'admin', 'member'].includes(String(activeMembershipRole || ''));
   const supportAdminAllowedTabs = new Set(['help', 'profile']);
 
   React.useEffect(() => {
@@ -402,6 +403,7 @@ export default function DashboardContent({
               : null
           }
           canWritePlex={user?.role === 'admin' ? plexWritebackSettings : false}
+          canManageContent={canManageContent}
         />
       );
     }
@@ -423,6 +425,7 @@ export default function DashboardContent({
           section="overview"
           onNavigate={setActiveTab}
           canManageIntegrations={canManageActiveSpace || user?.role === 'admin'}
+          canManageContent={canManageContent}
         />
       );
     case 'library-capture':
@@ -436,6 +439,7 @@ export default function DashboardContent({
           Spinner={Spinner}
           importWorkspace
           onNavigate={setActiveTab}
+          canManageContent={canManageContent}
         />
       );
     case 'library-import-sources':
@@ -457,6 +461,7 @@ export default function DashboardContent({
           section={activeTab === 'library-import-sources' ? 'sources' : 'files'}
           onNavigate={setActiveTab}
           canManageIntegrations={canManageActiveSpace || user?.role === 'admin'}
+          canManageContent={canManageContent}
         />
       );
     case 'profile':
