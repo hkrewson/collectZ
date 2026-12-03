@@ -1849,6 +1849,46 @@ These are product-level capability gaps discovered from the current shape of the
 
 These are unscheduled security-maintenance tasks discovered from advisory scanning and release-gate follow-through. Keep them versionless until selected and moved into the roadmap as numbered milestones.
 
+### Backlog Item: Cryptographic Inventory and Post-Quantum Readiness
+**Type:** Security architecture and migration readiness
+**Tags:** `cryptography`, `post-quantum`, `tls`, `signing`, `backups`, `updates`, `apple`, `saas-readiness`
+**Priority:** `P1`, with the first complete readiness and remediation slice targeted no later than **2027-01-31**.
+**Status:** Unscheduled but time-bounded. NIST transition guidance and the December 2026 government/industry acceleration call make inventory and cryptographic agility near-term work. No verified evidence currently indicates that CollectZ's AES-256-GCM secret storage, bcrypt password hashing, or high-entropy token generation is broken. The production edge's actual post-quantum or hybrid TLS capability remains unverified.
+
+**Goal:** Identify every cryptographic dependency and trust boundary used by CollectZ, make application-owned formats and workflows algorithm-agile, and produce an evidence-backed migration plan before the end of January 2027 without introducing custom or prematurely PQ-only cryptography.
+
+**Why this work exists**
+- Public-key cryptography used by TLS, SSH, certificates, code signing, container/update signatures, and device pairing needs a planned transition to standardized post-quantum or hybrid algorithms.
+- Long-lived encrypted traffic and backups face “harvest now, decrypt later” risk even before a cryptographically relevant quantum computer exists.
+- The server-connected Apple client, future Mac standalone runtime, hosted SaaS planning, self-hosted deployment, browser extension, and release supply chain depend on different vendors and cryptographic owners; CollectZ must know which changes it controls and which it inherits.
+- Cryptographic agility is the immediate product requirement: stored envelopes, manifests, certificates, and verification paths must identify versions and algorithms so later transitions do not require destructive data conversion or trust bypasses.
+
+**Initial scope due by 2027-01-31**
+- Inventory TLS, SSH, certificate, password, token, field-encryption, backup/export, code-signing, extension-signing, OCI image, update-manifest, webhook-signature, and device-pairing boundaries. Record the active algorithm/protocol, key length, library/provider, owner, rotation path, stored format, compatibility requirement, and data-longevity risk for each.
+- Verify the production ingress path rather than inferring from repository Nginx examples: record the client-visible TLS versions, certificate/signature chain, key exchange, CDN/reverse-proxy ownership, and whether a standards-based hybrid TLS 1.3 group such as ECDHE with ML-KEM is negotiated or available.
+- Classify dependencies and runtimes including Apple/WebKit, Node/OpenSSL, Nginx or the selected edge provider, PostgreSQL, SSH, GitHub, GHCR/OCI, Chrome Web Store signing, Apple Developer ID/notarization, and future standalone runtime distribution.
+- Define a versioned encryption envelope and key-rotation contract for application-owned encrypted integration credentials and future encrypted backups. Preserve AES-256 authenticated encryption unless reviewed evidence requires a change; add algorithm/key versioning, rotation/re-encryption behavior, and failure-safe read compatibility.
+- Define a signed update/runtime manifest contract that supports an algorithm identifier, key identifier, expiration, content digests, rollback protection, and overlapping signatures during migration. Do not invent a CollectZ-specific post-quantum primitive.
+- Add a compatibility and rollout plan for hybrid TLS, including self-hosted environments whose proxy or client does not yet support the selected group. Do not require PQ-only transport in the first slice.
+- Record prioritized remediation slices, owners, dependencies, test evidence, deprecation dates, and vendor-blocked items. Promote concrete implementation into numbered roadmap milestones rather than implementing the entire migration under this backlog entry.
+
+**Explicit boundaries**
+- Do not claim that current asymmetric cryptography is already practically broken without verifiable public evidence.
+- Do not replace AES-256-GCM, bcrypt, SHA-256 integrity fingerprints, or high-entropy random tokens solely because of post-quantum headlines; assess each primitive according to its actual purpose and threat model.
+- Do not implement ML-KEM, ML-DSA, SLH-DSA, hybrid TLS, certificate validation, or signing primitives directly in application code when maintained platform/runtime implementations exist.
+- Do not weaken TLS validation, accept self-signed production certificates, silently downgrade transport, or bypass Apple/browser trust handling to improve compatibility.
+- Do not treat repository Nginx configuration as proof of the production edge configuration.
+- Do not widen this readiness item into public SaaS launch, Mac standalone delivery, or comprehensive privacy-erasure work; provide requirements and dependencies to those programs.
+
+**Acceptance Criteria**
+- A versioned, non-secret cryptographic inventory covers every maintained application, deployment, release, backup, and client boundary and names an accountable owner for each entry.
+- Live production-edge evidence identifies the negotiated TLS/key-exchange behavior and distinguishes supported, enabled, unavailable, and vendor-blocked hybrid PQ capability.
+- Every application-owned encrypted or signed persistent format has either a documented algorithm/key version and rotation path or a numbered remediation milestone with a January target decision.
+- The plan prioritizes long-lived sensitive data and externally exposed key exchange/signature paths without misclassifying symmetric encryption, password hashing, or content fingerprints.
+- Compatibility tests cover current and selected hybrid-capable clients/servers, downgrade and failure behavior, certificate validation, key rotation, rollback rejection, backup restore, and unreadable-key recovery without exposing credentials.
+- Mac standalone and public SaaS release criteria reference the resulting TLS, update-signature, backup-encryption, and key-lifecycle requirements before either program can claim production readiness.
+- The initial inventory, production-edge verification, risk register, and selected remediation roadmap are completed by **January 31, 2027**; any externally blocked migration records the exact vendor dependency and next review date.
+
 ### Backlog Item: CodeQL Baseline Remediation
 **Status:** Active remediation is being promoted into numbered roadmap slices, including `3.16.21 — CodeQL Backend Input Boundary Hardening`, `3.16.22 — CodeQL SQL and URL Host Remediation`, `3.16.23 — CodeQL Log Hygiene and Unused Finding Triage`, `3.16.24 — CodeQL Sanitizer and Runtime Helper Remediation`, `3.16.26 — CodeQL Media Title Sanitizer Precision`, `3.16.27 — CodeQL Request Forgery Boundary Triage`, `3.16.28 — CodeQL Clean-Checkout Baseline Parity Policy`, `3.16.29 — CodeQL Maintained-Source Unused Finding Triage`, `3.16.30 — CodeQL Maintained-Source Quality Finding Triage`, `3.16.31 — CodeQL File, Template, and Connector Boundary Hardening`, `3.16.32 — CodeQL Graylog Digest Boundary Hardening`, `3.16.33 — CodeQL Registration Boundary Hardening`, `3.16.34 — CodeQL CSRF Middleware Modeling`, and `3.16.35 — CodeQL HTTP-to-File Disposition`.
 
