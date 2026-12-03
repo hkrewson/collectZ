@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.34.2",
+      "version": "3.34.2",
+      "date": "2026-12-03",
+      "status": null,
+      "summary": "Closes the `3.34.x` Mac companion release line by ordering the new clock-driven session-expiry certification before the existing reauthentication rate-limit proof intentionally exhausts the shared login limiter. The release preserves both security checks and adds a fast CI invariant preventing the unsafe order from returning.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Moves `session-expiry-smoke.js` ahead of the reauthentication smoke's deliberate login-limiter exhaustion in hosted Core RBAC.",
+            "Adds a CI preparation check that fails immediately if either check is missing or session expiry is ordered after rate-limit exhaustion.",
+            "Preserves the backend restart before the separate auth-token abuse limiter proof.",
+            "Carries the completed Mac companion foundation and triggers a fresh Apple hosted build after the previous macOS job was cancelled before runner assignment.",
+            "Adds the January 2027 P1 cryptographic inventory and post-quantum readiness target to the security backlog."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.34.1",
       "version": "3.34.1",
       "date": "2026-12-02",
@@ -182,26 +201,6 @@
             "Presents primary format as a single select and owned formats as a bounded multi-select.",
             "Reconciles primary and owned formats when the reviewer changes media type or format so incompatible values cannot survive an edit.",
             "Extends focused browser coverage for nested keyboard navigation, canonical selectors, and desktop/mobile evidence."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.33.7",
-      "version": "3.33.7",
-      "date": "2026-12-01",
-      "status": null,
-      "summary": "Promotes the richer CollectZ CSV and Delicious Library field contracts into the durable staged-review workflow so users can inspect and edit source metadata before Apply without losing fields the older direct importers already understood.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Expands the shared staged record with original and release titles/dates, owned formats, descriptive metadata, ratings, runtime, source links, artwork, edition details, location, and signing facts.",
-            "Reuses Delicious Library normalization for item type, platform-bearing titles, EAN, Amazon identifier, release date, rating, and signing evidence.",
-            "Groups the larger mapping and Proposed review surfaces into record, metadata, edition, identifier, and ownership sections.",
-            "Applies reviewed values to compatible canonical media fields, type details, native Editions, Owned Copies, and Edition identifiers.",
-            "Creates a native Edition when reviewed format or release evidence exists, rather than requiring only an edition label or identifier.",
-            "Adds sanitized Owned Copy detail readback to the existing Edition endpoint so reviewed location and acquisition notes remain verifiable after Apply."
           ]
         }
       ]

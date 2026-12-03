@@ -76,6 +76,16 @@ if (backendDeps.redis || backendDeps['connect-redis']) {
   fail('Forbidden backend deps found (redis/connect-redis).');
 }
 
+const publishWorkflow = fs.readFileSync(path.join(repoRoot, '.github/workflows/docker-publish.yml'), 'utf8');
+const sessionExpiryCheck = publishWorkflow.indexOf('node scripts/session-expiry-smoke.js');
+const reauthRateLimitCheck = publishWorkflow.indexOf('VERIFY_REAUTH_RATE_LIMIT=true');
+if (sessionExpiryCheck < 0 || reauthRateLimitCheck < 0) {
+  fail('Core RBAC workflow is missing the session-expiry or reauthentication rate-limit check.');
+}
+if (sessionExpiryCheck > reauthRateLimitCheck) {
+  fail('Session-expiry smoke must run before the reauthentication rate-limit smoke exhausts the shared login limiter.');
+}
+
 const appFile = path.join(repoRoot, 'frontend/src/App.jsx');
 const exceptionFile = path.join(repoRoot, '.ci/exceptions/app-shell-budget.json');
 const hardBudget = 550;
