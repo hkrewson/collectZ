@@ -39,12 +39,15 @@ private struct ContentView: View {
                         Label(profile.name, systemImage: "server.rack")
                             .tag(profile.id)
                             .help(profile.address)
+                            .accessibilityLabel("\(profile.name) server")
+                            .accessibilityValue(profile.address)
                             .contextMenu {
                                 Button("Remove Connection…", role: .destructive) { removing = profile }
                             }
                     }
                 }
             }
+            .accessibilityIdentifier("serverList")
             .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 320)
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -70,7 +73,10 @@ private struct ContentView: View {
                             connections.storageError = nil
                         } label: { Image(systemName: "xmark") }
                         .buttonStyle(.borderless).accessibilityLabel("Dismiss message")
-                    }.padding().background(.yellow.opacity(0.12))
+                    }
+                    .padding().background(.yellow.opacity(0.12))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Connection status: \(message)")
                 }
                 if let webView = browser.webView {
                     WebContent(webView: webView)
@@ -95,15 +101,19 @@ private struct ContentView: View {
                 ToolbarItemGroup {
                     Button { browser.webView?.goBack() } label: { Image(systemName: "chevron.left") }
                         .disabled(!browser.canGoBack).help("Back").accessibilityLabel("Back")
+                        .accessibilityIdentifier("backServer")
                     Button { browser.webView?.goForward() } label: { Image(systemName: "chevron.right") }
                         .disabled(!browser.canGoForward).help("Forward").accessibilityLabel("Forward")
+                        .accessibilityIdentifier("forwardServer")
                     Button { browser.reload() } label: { Image(systemName: "arrow.clockwise") }
                         .disabled(connections.selected == nil).help("Reload server").accessibilityLabel("Reload server")
+                        .accessibilityIdentifier("reloadServer")
                     Menu {
                         Button("Clear Session…", role: .destructive) { resetting = true }
                         Button("Remove Connection…", role: .destructive) { removing = connections.selected }
                     } label: { Image(systemName: "ellipsis.circle") }
                     .disabled(connections.selected == nil).accessibilityLabel("Connection options")
+                    .accessibilityIdentifier("connectionOptions")
                 }
             }
         }
@@ -173,6 +183,9 @@ private struct AddServerView: View {
 
 private struct WebContent: NSViewRepresentable {
     let webView: WKWebView
-    func makeNSView(context: Context) -> WKWebView { webView }
+    func makeNSView(context: Context) -> WKWebView {
+        webView.setAccessibilityLabel("CollectZ server content")
+        return webView
+    }
     func updateNSView(_ nsView: WKWebView, context: Context) {}
 }

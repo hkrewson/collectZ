@@ -1,6 +1,6 @@
 # CollectZ for Mac — server-connected preview
 
-A native SwiftUI window around your server's existing CollectZ interface. This is a development preview, not a notarized public release. Native shell version: **0.1.1**, build **2**; shell updates are independent of the server's version.
+A native SwiftUI window around your server's existing CollectZ interface. This is a development preview, not a notarized public release. Native shell version: **0.1.2**, build **3**; shell updates are independent of the server's version.
 
 ## Build and open
 
@@ -27,9 +27,9 @@ To use the app, click **Add Server**, enter a name and the HTTPS origin you norm
 - **Remove Connection** removes its profile and clears its website data without deleting server records. Quit the app before manually removing its preferences or WebKit data; do not remove another application's browser data.
 - Switch connections in the sidebar. Back, Forward, Reload, native file upload panels, and download Save panels are available. Downloads require a new destination filename. Existing destinations are rejected with an explanation while the Save panel remains open; the target is never silently overwritten. Pending file dialogs are cancelled when changing connections. Downloads already saved remain on disk when you clear a session.
 
-## Known server authorization blocker
+## Server authorization certification
 
-Two independently signed-in localhost profiles passed identity, restart, and logout-isolation checks. However, a workspace `viewer` with global role `user` could create a test media record on the current local server, despite the read-only membership label. The fixture was cleaned up, and the viewer role was left as explicitly authorized. Treat read-only workspace enforcement as **unverified/failed**, not a certified property of this preview. This is a server permission defect tracked as P0 in `docs/wiki/08-Backlog.md`; hiding native controls alone would not repair it. See the verification record for the exact reproduction and remaining gates.
+Two independently signed-in localhost profiles passed identity, restart, and logout-isolation checks. The original workspace-viewer write failure is preserved in the verification history, and server point revision `3.34.1` repairs it with a shared server-side permission guard. Native readback against `3.34.1` now shows mutation controls for the writable local session and no Add or rating mutation controls for the same-workspace viewer; the canonical regression independently proves viewer writes return `403` with no persisted or file side effects.
 
 ## Security and supported workflows
 
@@ -43,19 +43,19 @@ The server supplies the web UI and API together; server features update when the
 
 ## Verification and remaining gates
 
-Focused server verification and remaining limitations are recorded in [verification/2026-12-02.md](verification/2026-12-02.md). Same-origin signed-in/signed-out isolation, cold relaunch, clearing/removal boundaries, authenticated CSV and Blob downloads, duplicate-name recovery, staging-only uploads, cancellation, expired-certificate rejection/recovery, reauthentication-prompt cancellation, and invalid-login rejection passed. The supplied-user follow-up also verifies two-account identity/persistence and member logout isolation; the viewer write test failed as described below, so this is not full permission or release certification.
+Focused server verification and its 2026-12-03 closeout are recorded in [verification/2026-12-02.md](verification/2026-12-02.md). Same-origin signed-in/signed-out isolation, cold relaunch, clearing/removal boundaries, authenticated CSV and Blob downloads, duplicate-name recovery, staging-only uploads, cancellation, certificate rejection/recovery, reauthentication, invalid-login rejection, clock-driven expiry, and member/viewer authorization now have recorded evidence. Connection-generation tests prove interrupted callbacks cannot attach to a replacement profile, and the native shell exposes labeled controls and keyboard-reachable server content.
 
 Automated connection-policy and filesystem tests cover origin normalization, loopback-only HTTP, origin/port/downgrade boundaries, rejection of secret-bearing addresses, profile identity, protected dashboard entry, validation on preference decoding, and non-destructive download destination validation (including dangling symlinks). `apple-macos.yml` runs these tests, builds/verifies the app, and uploads a zipped development bundle on a macOS runner. It does not certify authenticated UI workflows or notarize the app.
 
-Before calling the Mac phase complete, verify against the canonical `collectz-private` stack on port 3201:
+The completed foundation was verified against the canonical `collectz-private` stack on port 3201 using this matrix:
 
 1. Login/logout, CSRF-protected edits, expiry, recent reauthentication, and workspace/library permissions with authorized disposable fixtures.
 2. Two profiles for one server and profiles for two servers: cookies, local storage, history, and downloads must not cross connections. Confirm persistence after quitting/reopening, clearing one session, and removing one profile.
 3. Representative CSV import/file upload and file/blob exports through the native dialogs, including cancel, existing filename, interrupted download, and connection switching during a dialog.
 4. Bad certificate rejection, unreachable-server retry, HTTP rejection for non-loopback hosts, external links, and blocked sign-in redirects. Do not weaken TLS or server auth to make a test pass.
-5. macOS accessibility, keyboard navigation, app suspension/relaunch, and another supported Mac/toolchain. Archive/sign with Developer ID and notarize only after choosing a public distribution channel and provisioning the proper account.
+5. macOS accessibility labels, keyboard navigation, app suspension/relaunch, and the hosted macOS toolchain. The selected distribution boundary is a downloadable development artifact only: Developer ID signing, notarization, automatic updates, and App Store distribution remain a later Apple distribution phase.
 
-Record pass/fail evidence without credentials, cookie values, sensitive query strings, or authenticated screenshots. Existing release gates remain required for server releases; this workflow supplements them.
+Record pass/fail evidence without credentials, cookie values, sensitive query strings, or authenticated screenshots. Existing release gates remain required for server releases; this workflow supplements them. Public distribution must not reuse the current ad-hoc signature.
 
 ## Deferred phases
 

@@ -33,7 +33,7 @@
         {
           "heading": "Highlights",
           "bullets": [
-            "Adds an Xcode-editable Swift package and a build script producing an ad-hoc signed `CollectZ.app` development bundle with native shell version `0.1.1` (build `2`).",
+            "Adds an Xcode-editable Swift package and a build script producing an ad-hoc signed `CollectZ.app` development bundle, completed at native shell version `0.1.2` (build `3`).",
             "Adds saved server profiles, per-profile persistent website data, connection switching, browser navigation, session clearing, and native file upload/download dialogs.",
             "Requires HTTPS for remote servers, permits HTTP only for explicit loopback development origins, rejects credentials in server URLs, and keeps main-window navigation on the selected origin.",
             "Adds tested connection validation, a macOS CI build/artifact workflow, and a bounded manual certification checklist.",
@@ -41,7 +41,9 @@
             "Fixes apparent session loss by starting through the protected dashboard, makes duplicate download destinations recoverable in the Save panel, and isolates stale file-transfer callbacks during connection changes.",
             "Verifies same-origin profile isolation, cold relaunch, session clearing/removal boundaries, authenticated CSV/Blob downloads, staged CSV uploads, and cancellation against the retained server; both test batches were cancelled without Apply.",
             "Adds native verification of expired-certificate rejection/recovery, password-confirmation cancellation, and generic invalid-login rejection using disposable profiles; existing production authentication remains intact.",
-            "Verifies distinct same-workspace user sessions across restart and member logout, and records the server authorization failure discovered during certification. The fixture was cleaned up; the server correction is shipped by the `3.34.1` point revision."
+            "Verifies distinct same-workspace user sessions across restart and member logout, and records the server authorization failure discovered during certification. The fixture was cleaned up; the server correction is shipped by the `3.34.1` point revision.",
+            "Closes native permission readback against `3.34.1`, adds clock-driven session-expiry certification, proves successful recent reauthentication and sibling-session isolation, and makes TLS/interrupted-transfer recovery behavior directly testable.",
+            "Adds stable accessibility identifiers and labels for server profiles, navigation controls, connection status, and hosted server content."
           ]
         }
       ]

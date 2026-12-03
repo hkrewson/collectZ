@@ -116,6 +116,7 @@
     "test:workspace-ownership-certification": "node scripts/workspace-ownership-certification.js",
     "test:sensitive-operation-certification": "node scripts/sensitive-operation-certification.js",
     "test:sensitive-operation-smoke": "node scripts/sensitive-operation-smoke.js",
+    "test:session-expiry-smoke": "node scripts/session-expiry-smoke.js",
     "test:workspace-authorization-certification-smoke": "node scripts/workspace-authorization-certification-smoke.js",
     "test:init-parity": "node scripts/check-init-parity.js",
     "test:migration-authority": "node scripts/check-init-parity.js",

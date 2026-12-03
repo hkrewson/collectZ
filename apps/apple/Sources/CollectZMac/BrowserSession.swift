@@ -14,10 +14,10 @@ final class BrowserSession: NSObject, ObservableObject, WKNavigationDelegate, WK
     private var observations: [NSKeyValueObservation] = []
     private var downloads: [WKDownload] = []
     private var activePanels: [NSSavePanel] = []
-    private var generation = UUID()
+    private var generation = ConnectionGeneration()
 
     func connect(_ profile: ServerProfile?) {
-        generation = UUID()
+        generation.invalidate()
         activePanels.forEach { $0.cancel(nil) }
         activePanels.removeAll()
         downloads.forEach { $0.cancel { _ in } }
@@ -79,10 +79,10 @@ final class BrowserSession: NSObject, ObservableObject, WKNavigationDelegate, WK
     func clearSession() async {
         guard let profile else { return }
         connect(nil)
-        let currentGeneration = generation
+        let currentGeneration = generation.snapshot
         let store = WKWebsiteDataStore(forIdentifier: profile.id)
         await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
-        guard generation == currentGeneration else { return }
+        guard generation.isCurrent(currentGeneration) else { return }
         connect(profile)
     }
 
@@ -137,15 +137,9 @@ final class BrowserSession: NSObject, ObservableObject, WKNavigationDelegate, WK
     }
     private func showFailure(_ error: Error) {
         let code = (error as NSError).code
-        guard code != NSURLErrorCancelled else { return }
+        guard let failureMessage = ConnectionFailureMessage.message(forURLErrorCode: code) else { return }
         loading = false
-        switch code {
-        case NSURLErrorServerCertificateUntrusted, NSURLErrorServerCertificateHasBadDate,
-             NSURLErrorServerCertificateHasUnknownRoot, NSURLErrorSecureConnectionFailed:
-            message = "The server's secure connection could not be verified. Check its certificate and your Mac's trust settings."
-        default:
-            message = "Could not load this server. Check its address, network connection, and whether CollectZ is running, then retry."
-        }
+        message = failureMessage
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
@@ -166,10 +160,10 @@ final class BrowserSession: NSObject, ObservableObject, WKNavigationDelegate, WK
         activePanels.append(panel)
         panel.nameFieldStringValue = (suggestedFilename as NSString).lastPathComponent
         panel.canCreateDirectories = true
-        let currentGeneration = generation
+        let currentGeneration = generation.snapshot
         panel.begin { [weak self] result in
             self?.activePanels.removeAll { $0 === panel }
-            guard self?.generation == currentGeneration, result == .OK, let url = panel.url else {
+            guard self?.generation.isCurrent(currentGeneration) == true, result == .OK, let url = panel.url else {
                 completionHandler(nil)
                 return
             }
@@ -202,10 +196,10 @@ final class BrowserSession: NSObject, ObservableObject, WKNavigationDelegate, WK
         panel.allowsMultipleSelection = parameters.allowsMultipleSelection
         panel.canChooseDirectories = parameters.allowsDirectories
         panel.canChooseFiles = true
-        let currentGeneration = generation
+        let currentGeneration = generation.snapshot
         panel.begin { [weak self] result in
             self?.activePanels.removeAll { $0 === panel }
-            guard self?.generation == currentGeneration else { completionHandler(nil); return }
+            guard self?.generation.isCurrent(currentGeneration) == true else { completionHandler(nil); return }
             completionHandler(result == .OK ? panel.urls : nil)
         }
     }
