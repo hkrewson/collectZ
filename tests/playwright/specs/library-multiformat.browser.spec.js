@@ -827,11 +827,13 @@ test.describe('library multi-format browser regressions', () => {
       showPartialCoverState = true;
       await page.reload();
       await getLibrarySearchInput(page).fill(title);
-      await page
+      const reloadedResultCard = page
         .locator('article')
         .filter({ has: page.getByText(title, { exact: true }) })
-        .first()
-        .click();
+        .first();
+      await expect(reloadedResultCard).toBeVisible();
+      await reloadedResultCard.click();
+      await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
       await expect(page.getByText('Cover unavailable', { exact: true })).toBeVisible();
       await expect(page.getByText('No cover set', { exact: true })).toBeVisible();
     } finally {
