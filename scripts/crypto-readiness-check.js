@@ -91,7 +91,7 @@ for (const pattern of [
 }
 
 if (edge.origin !== 'https://collect.krewson.org') fail('Production edge evidence origin is unexpected');
-if (edge.client_to_edge?.tls_1_3?.key_exchange_group !== 'X25519MLKEM768') {
+if (edge.client_to_edge?.tls_1_3?.negotiated_group !== 'X25519MLKEM768') {
   fail('Production edge evidence must record the observed X25519MLKEM768 hybrid group');
 }
 if (edge.edge_to_origin?.verified !== false) {
@@ -113,13 +113,13 @@ function liveTlsCheck() {
         authorized: socket.authorized,
         protocol: socket.getProtocol(),
         cipher: socket.getCipher()?.standardName || socket.getCipher()?.name || null,
-        key_exchange_group: socket.getEphemeralKeyInfo()?.name || null,
+        negotiated_group: socket.getEphemeralKeyInfo()?.name || null,
         certificate_valid_to: socket.getPeerCertificate()?.valid_to || null
       };
       if (!result.authorized) fail('Live production certificate was not authorized');
       if (result.protocol !== 'TLSv1.3') fail(`Live production TLS protocol was ${result.protocol || 'unknown'}`);
-      if (result.key_exchange_group !== 'X25519MLKEM768') {
-        fail(`Live production TLS group was ${result.key_exchange_group || 'unknown'}, expected X25519MLKEM768`);
+      if (result.negotiated_group !== 'X25519MLKEM768') {
+        fail(`Live production TLS group was ${result.negotiated_group || 'unknown'}, expected X25519MLKEM768`);
       }
       console.log(JSON.stringify({ live_production_edge: result }, null, 2));
       socket.end();

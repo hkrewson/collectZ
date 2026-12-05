@@ -15,13 +15,13 @@
     "tls_1_3": {
       "verified": true,
       "cipher": "TLS_AES_256_GCM_SHA384",
-      "key_exchange_group": "X25519MLKEM768",
+      "negotiated_group": "X25519MLKEM768",
       "post_quantum_hybrid": true
     },
     "tls_1_2": {
       "verified": true,
       "cipher": "ECDHE-ECDSA-CHACHA20-POLY1305",
-      "key_exchange_group": "X25519",
+      "negotiated_group": "X25519",
       "post_quantum_hybrid": false
     },
     "http": {
