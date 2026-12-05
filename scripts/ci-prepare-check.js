@@ -118,4 +118,5 @@ const ownerLc = owner.toLowerCase();
 if (owner && owner !== ownerLc && ownerLc.length === 0) fail('Unable to derive lowercase owner.');
 
 execFileSync('git', ['diff', '--check'], { cwd: repoRoot, stdio: 'inherit' });
+execFileSync(process.execPath, ['scripts/crypto-readiness-check.js'], { cwd: repoRoot, stdio: 'inherit' });
 console.log(`CI prepare check passed for ${version}.`);

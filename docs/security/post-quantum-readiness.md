@@ -1,0 +1,80 @@
+# CollectZ Post-Quantum Readiness Baseline
+
+## Recommendation
+
+CollectZ should treat cryptographic agility—not a wholesale primitive replacement—as the immediate objective. Keep current symmetric encryption, password hashing, token generation, and integrity fingerprints. Prioritize application-owned format versioning, production origin verification, long-lived backup/export protection, and release/update authenticity while adopting PQ algorithms only through maintained platforms and vendors.
+
+This baseline reflects repository revision `702196e2a06cde43032eeca6971a16bb574d9a11` and live public-edge observation on December 4, 2026. The machine-readable inventory is `docs/security/cryptographic-inventory-v1.json`.
+
+## External guidance
+
+- NIST's migration guidance starts with cryptographic discovery/inventory, risk prioritization, and crypto agility: <https://pages.nist.gov/nccoe-migration-post-quantum-cryptography/>.
+- NIST IR 8547 identifies public-key key establishment and signatures as the transition target and notes that symmetric standards do not require replacement solely for PQ migration: <https://csrc.nist.gov/pubs/ir/8547/final>.
+- NIST's crypto-agility guidance defines the operational ability to replace algorithms without breaking security or continuity: <https://csrc.nist.gov/pubs/cswp/39/upd1/considerations-for-achieving-crypto-agility/final>.
+- Cloudflare documents standardized hybrid `X25519MLKEM768` support for TLS 1.3 and separate client-to-edge versus edge-to-origin boundaries: <https://developers.cloudflare.com/ssl/post-quantum-cryptography/>.
+
+## Architecture and trust boundaries
+
+Protected assets include account credentials, provider credentials, bearer capabilities, collection/export data, database backups, release artifacts, update authority, and administrative access. The relevant boundaries are:
+
+1. Browser/native client to public or self-hosted edge.
+2. Cloudflare edge to the production origin.
+3. Backend to PostgreSQL and external providers.
+4. Application-owned encrypted database fields and plaintext portability exports.
+5. Maintainer/GitHub/registry/store/Apple release supply chains.
+6. Future standalone launcher to downloaded runtime and update metadata.
+
+Realistic attackers include a passive network collector preserving long-lived ciphertext, a stolen backup reader, a compromised release mirror or registry credential, an attacker with a leaked bearer token, and a future attacker able to break classical public-key key establishment or signatures. This baseline does not assume compromise of Cloudflare, GitHub, Apple, Google, or a deployment operator; those are vendor/operational dependencies whose capabilities must be observed and monitored.
+
+## Verified facts
+
+- Production client-to-edge TLS negotiated TLS 1.3, `TLS_AES_256_GCM_SHA384`, and hybrid `X25519MLKEM768`. TLS 1.2 with classical X25519 remains available. The observed public certificate uses ECDSA P-256/SHA-256. See `docs/security/production-edge-evidence-2026-12-04.json`.
+- The canonical backend runs Node `24.22.1` with OpenSSL `3.5.9`; the frontend Nginx runtime is `1.31.10` with OpenSSL `3.5.9`; PostgreSQL is `16.11` with `scram-sha-256` password encryption.
+- Integration credentials use AES-256-GCM, but the persistent tuple does not identify its format, algorithm, or key.
+- Passwords use bcrypt cost 12. Session, one-time, API, mobile, display, webhook, and device tokens use high-entropy randomness and stored SHA-256 digests.
+- Portability JSON/CSV exports are plaintext after download. Whole-database and uploads backup encryption is operator-owned and not evidenced by the application.
+- OCI releases have content digests, scanning, and SBOMs but no CollectZ-enforced image-signature policy. The Chrome fallback ZIP has a SHA-256 checksum but no CollectZ signature/expiry/rollback contract. The current Mac artifact is ad-hoc signed and explicitly development-only.
+
+## Inference and unknowns
+
+- Cloudflare owns the observed public edge. Public observation cannot establish the edge-to-origin TLS group, origin certificate validation mode, Tunnel use, or origin-side signature. Those remain operator-verification items.
+- Provider TLS, SSH, GitHub, GHCR, Chrome Web Store, and future Apple signing transitions depend on vendor/runtime support and account configuration not fully represented in this repository.
+- Canonical local PostgreSQL has TLS disabled on its private Compose network. That does not establish production network exposure, but standalone and multi-host designs must make the database transport boundary explicit.
+
+## Prioritized risk register
+
+| ID | Priority | Risk | Current control | Required decision |
+| --- | --- | --- | --- | --- |
+| PQ-01 | P1 | Cloudflare-to-origin key agreement and authentication are unknown, leaving end-to-end PQ claims incomplete. | Client-to-edge hybrid TLS is verified; strict public certificate validation works. | Verify zone/origin configuration and origin logs by 2027-01-31; prefer Automatic key exchange or Tunnel where compatible. |
+| PQ-02 | P1 | Integration ciphertext cannot name its algorithm/key or support bounded rotation. | AES-256-GCM provides authenticated encryption and failures do not return plaintext. | Implement `collectz.encrypted-secret.v1`, legacy read compatibility, and atomic rotation in `3.35.1`. |
+| PQ-03 | P1 | Long-lived backups and downloaded exports may be plaintext at rest. | Credential fields remain encrypted; exports redact credential values. | Design and implement opt-in encrypted export/backup handling with explicit key-loss behavior in `3.35.3`. |
+| PQ-04 | P1 | First-party fallback/update/runtime artifacts lack an application signature, expiry, and rollback contract. | Vendor stores/registry TLS and OCI/checksum digests provide partial integrity. | Implement the signed manifest and release signing/attestation policy in `3.35.2` before standalone delivery. |
+| PQ-05 | P1 | Release/admin trust depends on vendor-managed GitHub, registry, SSH, Chrome, and future Apple algorithms. | Account controls and vendor signing exist at separate boundaries. | Record account-level algorithms/capabilities and vendor review dates in `3.35.4`; do not create replacement crypto. |
+| PQ-06 | P2 | Self-hosted proxy/provider/database transport varies by operator and may not be hybrid-capable. | Remote Apple clients require HTTPS and reject bad certificates; local containers are not publicly exposed by default. | Publish compatibility tests and a no-downgrade deployment profile in `3.35.4`. |
+| PQ-07 | Monitor | Current symmetric primitives, password hashing, random tokens, and SHA-256 integrity identifiers may be incorrectly replaced in reaction to PQ headlines. | Purpose-specific implementations are established and tested. | Retain them; revisit only with reviewed evidence or a purpose change. |
+
+## Remediation roadmap
+
+### 3.35.1 — Credential envelope and origin verification
+
+- Implement the versioned AES-256-GCM envelope, key registry/configuration, legacy reader, atomic re-encryption, recovery behavior, and credential-lifecycle evidence.
+- Verify the production edge-to-origin transport using Cloudflare zone/origin evidence without recording private keys or credentials.
+
+### 3.35.2 — Release and update authenticity
+
+- Implement the signed manifest verifier/publisher using maintained platform primitives, rollback state, expiry, overlapping keys/signatures, negative tests, and release evidence.
+- Decide OCI signing/attestation, browser fallback, GitHub tag, and Apple distribution ownership without conflating their vendor trust roots.
+
+### 3.35.3 — Encrypted backup and export design
+
+- Add an opt-in versioned encrypted portability/archive format, authenticated manifest, restore verification, rotation/recovery documentation, and explicit key-loss behavior.
+- Keep plaintext portability as an explicit compatibility choice and never claim recoverability without the required key/passphrase.
+
+### 3.35.4 — Transport and vendor compatibility profile
+
+- Add repeatable hybrid/classical TLS probes, certificate-failure and downgrade tests, self-hosted proxy guidance, provider capability tracking, and SSH/vendor review dates.
+- Make Mac standalone and public SaaS readiness depend on this profile, the signed-manifest contract, backup encryption decisions, and key lifecycle evidence.
+
+## Acceptance boundary for 3.35.0
+
+This milestone is complete when the inventory and live edge evidence are versioned and validated, the two application-owned format contracts are documented, the risk register assigns every gap to a numbered remediation slice or vendor review, and Mac standalone/public SaaS criteria reference these results. It does not deploy new cryptography, claim end-to-end PQ transport, or weaken compatibility and certificate validation.

@@ -1,0 +1,80 @@
+# CollectZ Cryptographic Agility Contracts v1
+
+These contracts describe future application-owned formats. They do not activate a new cipher, signing key, update channel, or backup format in `3.35.0`.
+
+## Encrypted secret envelope
+
+`collectz.encrypted-secret.v1` wraps existing AES-256-GCM credential ciphertext with explicit metadata:
+
+```json
+{
+  "format": "collectz.encrypted-secret.v1",
+  "algorithm": "A256GCM",
+  "key_id": "deployment-primary-2027-01",
+  "iv": "base64url",
+  "ciphertext": "base64url",
+  "tag": "base64url",
+  "created_at": "RFC3339 timestamp",
+  "context": "workspace-integration:provider:credential-kind"
+}
+```
+
+Required behavior:
+
+- `algorithm` and `key_id` are allowlisted identifiers, never executable configuration.
+- The authenticated context binds workspace/provider/credential purpose and is reproduced exactly during decryption.
+- Writers emit the newest supported envelope. Readers accept the current envelope and the legacy `iv:tag:ciphertext` tuple during a bounded migration window.
+- Rotation decrypts with the identified old key, re-encrypts with a fresh IV and the active key, verifies readback, and commits atomically with credential-lifecycle evidence.
+- Unknown algorithms, unknown keys, malformed payloads, authentication failure, or context mismatch fail closed without clearing or overwriting ciphertext.
+- Key material remains deployment configuration or a future KMS reference. It is never stored in the envelope, inventory, logs, backup manifest, or audit record.
+- AES-256-GCM remains the first implementation. This contract supplies agility; it does not claim a need to replace the symmetric primitive for PQ readiness.
+
+## Encrypted backup/export envelope
+
+An opt-in `collectz.encrypted-export.v1` may later wrap a portability archive. It must use a reviewed password-based or recipient-key mechanism supplied by a maintained platform/library, include algorithm/KDF identifiers and parameters, authenticate the complete manifest, and retain the plaintext export as an explicit compatibility option. The design must define recovery and key-loss behavior before implementation; CollectZ cannot promise recovery of a forgotten passphrase or unavailable recipient key.
+
+## Signed update/runtime manifest
+
+`collectz.signed-update-manifest.v1` is the future authenticity contract for first-party downloads or a Mac standalone runtime:
+
+```json
+{
+  "format": "collectz.signed-update-manifest.v1",
+  "product": "collectz",
+  "channel": "latest",
+  "version": "X.Y.Z",
+  "release_sequence": 1,
+  "issued_at": "RFC3339 timestamp",
+  "expires_at": "RFC3339 timestamp",
+  "minimum_launcher_version": "X.Y.Z",
+  "artifacts": [
+    {
+      "name": "artifact-name",
+      "media_type": "application/octet-stream",
+      "size": 0,
+      "digest": {"algorithm": "sha256", "value": "hex"}
+    }
+  ],
+  "signatures": [
+    {"algorithm": "platform-approved-identifier", "key_id": "release-key-id", "value": "base64url"}
+  ]
+}
+```
+
+Required behavior:
+
+- Verification covers a deterministic canonical encoding of every field except `signatures`.
+- The verifier requires an allowlisted algorithm/key pair, an unexpired manifest, matching product/channel, artifact size and digest, and a strictly non-decreasing persisted release sequence.
+- A lower sequence, expired manifest, unknown algorithm, unknown/revoked key, missing required signature, or digest mismatch fails closed.
+- Key rotation uses overlapping signatures and a separately reviewed trust update. A manifest cannot silently add its own trusted key.
+- The signature list permits a classical signature and a future platform-supported PQ signature to overlap during migration. No CollectZ-specific signature construction is permitted.
+- OCI registry digests, Chrome Web Store signing, Apple Developer ID/notarization, and GitHub attestations remain distinct vendor trust boundaries; this manifest supplements rather than impersonates them.
+
+## Compatibility and rollout
+
+1. Inventory and monitor before enforcement.
+2. Add readers/verifiers and negative tests before changing writers or release publication.
+3. Dual-read legacy and versioned encrypted credentials during a measured migration; never dual-write two authoritative ciphertexts.
+4. Introduce signed manifests in report-only mode, then require signatures only for channels whose publishers and clients have completed key provisioning.
+5. Keep TLS hybrid deployment opportunistic until every supported proxy/client path is observed; never fall back by disabling certificate validation.
+6. Record vendor-blocked capabilities and a review date rather than implementing PQ primitives in application code.

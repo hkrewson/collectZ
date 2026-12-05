@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-04T21:13:11-06:00",
+  "origin": "https://collect.krewson.org",
+  "observer": {
+    "node": "24.22.1",
+    "node_openssl": "3.5.9",
+    "openssl_cli": "3.6.0"
+  },
+  "routing": {
+    "provider": "Cloudflare",
+    "evidence": ["Cloudflare server response header", "Cloudflare cf-ray response header", "Cloudflare anycast address ranges"]
+  },
+  "client_to_edge": {
+    "tls_1_3": {
+      "verified": true,
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "key_exchange_group": "X25519MLKEM768",
+      "post_quantum_hybrid": true
+    },
+    "tls_1_2": {
+      "verified": true,
+      "cipher": "ECDHE-ECDSA-CHACHA20-POLY1305",
+      "key_exchange_group": "X25519",
+      "post_quantum_hybrid": false
+    },
+    "http": {
+      "http_2": true,
+      "http_3_advertised": true
+    },
+    "certificate": {
+      "subject_common_name": "krewson.org",
+      "issuer": "Google Trust Services WE1",
+      "not_before": "2026-11-06T07:55:33Z",
+      "not_after": "2027-02-04T08:54:20Z",
+      "signature": "ecdsa_secp256r1_sha256",
+      "sha256_fingerprint": "10:81:37:60:7D:4C:54:68:7E:0E:3C:B0:35:A0:8A:49:1C:53:9E:83:C0:6E:6D:A1:A4:BB:2E:FA:33:A7:CC:9D",
+      "validation": "authorized"
+    }
+  },
+  "edge_to_origin": {
+    "verified": false,
+    "status": "not_observable_from_public_client",
+    "required_follow_up": "Inspect the Cloudflare zone origin mode, Automatic key exchange or Tunnel status, origin certificate/signature, and origin-side TLS logs without recording private key material."
+  },
+  "limitations": [
+    "The public handshake cannot prove the Cloudflare-to-origin key exchange or certificate validation mode.",
+    "The probe proves TLS 1.2 and TLS 1.3 availability, not the configured minimum TLS version for every client class.",
+    "A hybrid key agreement protects key establishment; the observed certificate signature remains classical ECDSA."
+  ],
+  "references": [
+    "https://developers.cloudflare.com/ssl/post-quantum-cryptography/",
+    "https://developers.cloudflare.com/ssl/origin-configuration/automatic-key-exchange/"
+  ]
+}
