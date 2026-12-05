@@ -9,7 +9,7 @@ The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, a
 ## 3.35.0 — Cryptographic Inventory and Post-Quantum Readiness Baseline
 
 **Goal:** Inventory every maintained cryptographic boundary, verify the public production edge, define algorithm-agile application contracts, and assign each material gap to a bounded remediation slice before January 31, 2027.
-**Status:** Implemented and locally certified on 2026-12-04; hosted release certification is required on the exact release commit.
+**Status:** Complete and hosted-certified on 2026-12-04. Release workflow `47478593511` and CodeQL workflow `47478593449` passed; tag `v3.35.0` resolves to release commit `c45200b1c29c7860335d9c6d9112993ddf8439aa`.
 
 ### Selected scope
 
@@ -41,7 +41,7 @@ The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, a
 - [x] Define the encrypted-secret and signed-update manifest agility contracts.
 - [x] Assign the risk register to `3.35.1` through `3.35.4` and dependent product programs.
 - [x] Complete version, canonical-stack, Help > Releases, regression, and local release-gate certification.
-- [ ] Confirm hosted certification and tag after an authorized push.
+- [x] Confirm hosted certification and tag after an authorized push.
 
 ### Local closeout
 
@@ -50,8 +50,14 @@ The `3.27.x` architecture line, the `3.28.x` provider-job, BookOrbit metadata, a
 - Runtime verification used: canonical `collectz-private` backend/frontend rebuilt and recreated in place on port `3201`; `/api/health` reports frontend, backend, and build `3.35.0`; authenticated Help > Releases serves `3.35.0` first; live production client-to-edge TLS negotiates TLS 1.3, `TLS_AES_256_GCM_SHA384`, and `X25519MLKEM768`; control-plane migration-built authority passed `5/5`; observability release evidence passed `11/11` and restored the healthy canonical stack.
 - CI/checks run: cryptographic inventory validation and live edge probe; CI prepare; backend unit `405/405` plus `69/69` Node tests; OpenAPI; frontend unit, changed-file quality, and production build; backend/frontend dependency audits; Core RBAC; maintained Core browser `65` passed / `6` edition skips with each isolated timing failure passing immediately on focused rerun; version and release-feed synchronization; Help release smoke; control-plane runtime authority; release preflight; diff hygiene; and the standard local release gate `14/14`.
 - Files changed: version and package metadata; release note/feed, roadmap/backlog, preflight, observability, and control-plane evidence; versioned cryptographic inventory and production-edge evidence; cryptographic agility and readiness documentation; CI preparation; and the new readiness validator.
-- Risks or follow-ups: the private Cloudflare-to-origin leg remains unverified and is assigned to `3.35.1`; no new crypto format is active in this release. The retained development stack cannot execute the fresh-install Core runtime smoke because public registration correctly requires configured verification delivery, and its non-secure local cookie mode cannot satisfy hosted Compose smoke. Local Gitleaks and Trivy/SBOM tooling are unavailable. Hosted `compose-smoke`, `rbac-regression`, `browser-regression`, Core `runtime-smoke`, control-plane evidence validation, `dependency-scan`, `secret-scan`, `image-security-and-sbom`, release preflight, publication, and auto-tag remain authoritative after an authorized push.
-- What remains in the milestone: authorized push, hosted gate confirmation, `v3.35.0` tag/readback, and operator verification of the edge-to-origin transport in `3.35.1`. No local implementation or standard release-gate work remains.
+- Risks or follow-ups: the private Cloudflare-to-origin leg remains unverified and is assigned to `3.35.1`; no new crypto format is active in this release. The retained development stack cannot execute the fresh-install Core runtime smoke because public registration correctly requires configured verification delivery, and its non-secure local cookie mode cannot satisfy hosted Compose smoke. Local Gitleaks and Trivy/SBOM tooling are unavailable; their hosted equivalents passed on the release commit.
+- What remains in the milestone: none. Operator verification of the edge-to-origin transport begins the separate `3.35.1` milestone.
+
+### Hosted closeout — 2026-12-04
+
+- Build and Publish Images run `47478593511` passed prepare, frontend quality, secret and dependency scans, migration, Compose, Core RBAC, Core runtime, Core browser, backend/frontend publication, image security/SBOM, release preflight, and auto-tag.
+- CodeQL run `47478593449` passed on the exact release commit.
+- Tag `v3.35.0` resolves to release commit `c45200b1c29c7860335d9c6d9112993ddf8439aa`; no hosted gate remains open for this milestone.
 
 ---
 
