@@ -1,6 +1,6 @@
 const nodemailer = require('nodemailer');
 const pool = require('../db/pool');
-const { encryptSecret, decryptSecretWithStatus } = require('./crypto');
+const { encryptSecret, decryptSecretWithStatus, SMTP_PASSWORD_CONTEXT } = require('./crypto');
 
 function parseBoolean(raw, fallback = false) {
   const value = String(raw ?? '').trim().toLowerCase();
@@ -62,7 +62,7 @@ async function loadStoredSmtpOverride() {
     return { enabled: false, config: null, decryptWarning: null };
   }
 
-  const passwordDecrypt = decryptSecretWithStatus(row.smtp_password_encrypted, 'smtp_password_encrypted');
+  const passwordDecrypt = decryptSecretWithStatus(row.smtp_password_encrypted, SMTP_PASSWORD_CONTEXT);
   return {
     enabled: true,
     config: {
@@ -171,7 +171,7 @@ async function updateSmtpSettings({
   const previousPassword = existing.rows[0]?.smtp_password_encrypted || null;
   const nextPasswordEncrypted = password === '__KEEP_EXISTING__'
     ? previousPassword
-    : (String(password || '').trim() ? encryptSecret(String(password || '').trim()) : null);
+    : (String(password || '').trim() ? encryptSecret(String(password || '').trim(), SMTP_PASSWORD_CONTEXT) : null);
 
   await pool.query(
     `INSERT INTO app_settings (

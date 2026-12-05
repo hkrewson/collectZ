@@ -13,7 +13,7 @@ const {
   normalizePlexReadbackRefreshSettings,
   normalizePlexWritebackSettings
 } = require('../services/integrations');
-const { encryptSecret, maskSecret } = require('../services/crypto');
+const { encryptSecret, maskSecret, appIntegrationSecretContext } = require('../services/crypto');
 const { buildObservabilityRuntimeDiagnostics } = require('../services/observabilityRuntime');
 const {
   resolveExportConfig,
@@ -328,13 +328,13 @@ function resolveNextAdminValuationState(body = {}, existing = null) {
   const nextPriceChartingApiKey = body.clearPriceChartingApiKey
     ? null
     : (body.priceChartingApiKey
-      ? encryptSecret(body.priceChartingApiKey)
+      ? encryptSecret(body.priceChartingApiKey, appIntegrationSecretContext(existing?.space_id || 0, 'pricecharting', 'api_key'))
       : existing?.pricecharting_api_key_encrypted || null);
 
   const nextEbayClientSecret = body.clearEBayBrowseClientSecret
     ? null
     : (body.eBayBrowseClientSecret
-      ? encryptSecret(body.eBayBrowseClientSecret)
+      ? encryptSecret(body.eBayBrowseClientSecret, appIntegrationSecretContext(existing?.space_id || 0, 'ebay_browse', 'client_secret'))
       : existing?.ebay_browse_client_secret_encrypted || null);
 
   return {
@@ -837,7 +837,7 @@ sharedRouter.put('/admin/settings/integrations', authenticateToken, requireSessi
   const nextPlexApiKey = req.body.clearPlexApiKey
     ? null
     : (req.body.plexApiKey
-      ? encryptSecret(req.body.plexApiKey)
+      ? encryptSecret(req.body.plexApiKey, appIntegrationSecretContext(existing?.space_id || 0, 'plex', 'api_key'))
       : existing?.plex_api_key_encrypted || null);
   const nextPlexLibrarySections = req.body.plexLibrarySections !== undefined
     ? (Array.isArray(req.body.plexLibrarySections)
@@ -870,7 +870,7 @@ sharedRouter.put('/admin/settings/integrations', authenticateToken, requireSessi
   const nextBooksApiKey = req.body.clearBooksApiKey
     ? null
     : (req.body.booksApiKey
-      ? encryptSecret(req.body.booksApiKey)
+      ? encryptSecret(req.body.booksApiKey, appIntegrationSecretContext(existing?.space_id || 0, 'books', 'api_key'))
       : existing?.books_api_key_encrypted || null);
   const requestsKavitaUpdate =
     req.body.kavitaBaseUrl !== undefined
@@ -883,7 +883,7 @@ sharedRouter.put('/admin/settings/integrations', authenticateToken, requireSessi
   const nextKavitaApiKey = req.body.clearKavitaApiKey
     ? null
     : (req.body.kavitaApiKey
-      ? encryptSecret(req.body.kavitaApiKey)
+      ? encryptSecret(req.body.kavitaApiKey, appIntegrationSecretContext(existing?.space_id || 0, 'kavita', 'api_key'))
       : existing?.kavita_api_key_encrypted || null);
   const nextKavitaTimeoutMs = Math.max(
     1000,

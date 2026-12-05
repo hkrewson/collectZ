@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.35.1",
+      "version": "3.35.1",
+      "date": "2026-12-05",
+      "status": null,
+      "summary": "Activates a versioned, context-bound AES-256-GCM credential envelope and a fail-closed key-rotation workflow while verifying that the production Cloudflare Tunnel now authenticates its HTTPS origin certificate.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "New credential writes use `collectz.encrypted-secret.v1` with an explicit algorithm, key ID, creation time, base64url payload fields, and authenticated workspace/provider/purpose context.",
+            "Existing `iv:tag:ciphertext` values remain readable while a bounded previous-key registry supports staged rotation.",
+            "Adds aggregate-only rotation planning and atomic Apply operations with readback verification and append-only `rotated` lifecycle evidence.",
+            "Binds workspace integrations, provider connections, stored SMTP credentials, and personal ICS feed URLs to stable encryption contexts.",
+            "Adds operator guidance for rotation, rollback, key retention, backup dependency, and unrecoverable key-loss behavior.",
+            "Records the corrected production Tunnel origin name, trusted certificate chain, TLS 1.3 capability, and enabled certificate validation without claiming unverified strict Tunnel post-quantum transport."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.35.0",
       "version": "3.35.0",
       "date": "2026-12-04",
@@ -180,25 +200,6 @@
             "Shows Metron as a collection source when the workspace uses Metron or recent Metron collection activity exists.",
             "Includes Metron jobs in bounded source health, latest outcomes, and recent collection-source history.",
             "Keeps BookOrbit and Plex descriptions aligned with their existing per-connection schedule, reconciliation, and webhook behavior."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.33.10",
-      "version": "3.33.10",
-      "date": "2026-12-01",
-      "status": null,
-      "summary": "Adds concise starter CSV templates for every media family already supported by staged File Import.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Adds maintained mixed-media, movies/TV, books/comics, audio, and game template definitions.",
-            "Keeps the existing template URL backward compatible while allowing a stable template selector and filename.",
-            "Adds a compact template selector and contextual download action to the CollectZ CSV preset.",
-            "Verifies every example row through the same normalization and validation contract used by staged imports.",
-            "Rejects unsupported template identifiers instead of serving misleading content."
           ]
         }
       ]

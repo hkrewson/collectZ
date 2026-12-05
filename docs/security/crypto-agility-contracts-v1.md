@@ -1,6 +1,6 @@
 # CollectZ Cryptographic Agility Contracts v1
 
-These contracts describe future application-owned formats. They do not activate a new cipher, signing key, update channel, or backup format in `3.35.0`.
+These contracts define application-owned formats. `collectz.encrypted-secret.v1` is active as of `3.35.1`; the backup/export and signed-update formats remain future contracts.
 
 ## Encrypted secret envelope
 

@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-02T07:29:36.158Z",
+  "generatedAt": "2026-12-05T09:01:46.159Z",
   "status": "passed",
   "certificationMode": "migration_chain_authority_after_init_sql_retirement",
   "authority": {
     "source": "append_only_migration_chain",
-    "database": "collectz_migration_authority_mx5t2bea",
-    "expectedMigrationVersion": 162,
-    "appliedMigrationVersion": 162,
+    "database": "collectz_migration_authority_mxa6oemn",
+    "expectedMigrationVersion": 163,
+    "appliedMigrationVersion": 163,
     "fingerprintCounts": {
       "relations": 153,
       "columns": 1346,
@@ -15,7 +15,7 @@
       "triggers": 85,
       "functions": 106,
       "scopeSecurity": 101,
-      "migrations": 162,
+      "migrations": 163,
       "featureFlags": 8,
       "bootstrapRows": 10
     }
@@ -29,14 +29,14 @@
     {
       "id": "migration_chain_reaches_expected_version",
       "pass": true,
-      "expected": 162,
-      "actual": 162
+      "expected": 163,
+      "actual": 163
     },
     {
       "id": "migration_chain_contains_every_version",
       "pass": true,
-      "expectedCount": 162,
-      "actualCount": 162
+      "expectedCount": 163,
+      "actualCount": 163
     },
     {
       "id": "migration_authority_inventory_is_complete",
@@ -61,7 +61,7 @@
         "triggers": 85,
         "functions": 106,
         "scopeSecurity": 101,
-        "migrations": 162,
+        "migrations": 163,
         "featureFlags": 8,
         "bootstrapRows": 10
       }

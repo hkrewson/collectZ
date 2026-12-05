@@ -2,7 +2,7 @@
 
 const crypto = require('crypto');
 const dns = require('dns');
-const { encryptSecret, decryptSecretWithStatus } = require('./crypto');
+const { encryptSecret, decryptSecretWithStatus, eventPersonalIcsSecretContext } = require('./crypto');
 const {
   parseHttpUrl,
   isLocalhostName,
@@ -271,7 +271,7 @@ async function loadPersonalIcsSource(pool, { eventId, userId }) {
 }
 
 async function upsertPersonalIcsSource(pool, { eventId, userId, feedUrl }) {
-  const encryptedUrl = encryptSecret(feedUrl);
+  const encryptedUrl = encryptSecret(feedUrl, eventPersonalIcsSecretContext(eventId, userId));
   const result = await pool.query(
     `INSERT INTO event_personal_ics_sources (event_id, user_id, provider, feed_url_encrypted, status, sync_status)
      VALUES ($1, $2, $3, $4, 'active', 'idle')
@@ -365,7 +365,7 @@ async function linkPersonalPlansToCatalogSessions(pool, { eventId, userId = null
 async function syncPersonalIcsSource(pool, { source, eventId, userId, fetchImpl = fetch, fetchOptions = {} }) {
   const sourceId = Number(source?.id || 0);
   if (!sourceId) throw new Error('Missing personal ICS source');
-  const decrypted = decryptSecretWithStatus(source.feed_url_encrypted, 'event_personal_ics_sources.feed_url_encrypted');
+  const decrypted = decryptSecretWithStatus(source.feed_url_encrypted, eventPersonalIcsSecretContext(eventId, userId));
   if (decrypted.error || !decrypted.value) {
     await pool.query(
       `UPDATE event_personal_ics_sources

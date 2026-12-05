@@ -1,5 +1,5 @@
 const pool = require('../db/pool');
-const { decryptSecretWithStatus } = require('./crypto');
+const { decryptSecretWithStatus, appIntegrationSecretContext } = require('./crypto');
 const { resolveBarcodePreset } = require('./barcode');
 const { resolveTmdbPreset } = require('./tmdb');
 const { resolvePlexPreset } = require('./plex');
@@ -125,19 +125,23 @@ const normalizeIntegrationRecord = (row) => {
   const comicsPreset = resolveComicsPreset(row?.comics_preset || envComicsPreset);
   const visionPreset = normalizeVisionPreset(row?.vision_preset || envVisionPreset);
 
-  const barcodeDecrypt = decryptSecretWithStatus(row?.barcode_api_key_encrypted, 'barcode_api_key_encrypted');
-  const tmdbDecrypt = decryptSecretWithStatus(row?.tmdb_api_key_encrypted, 'tmdb_api_key_encrypted');
-  const plexDecrypt = decryptSecretWithStatus(row?.plex_api_key_encrypted, 'plex_api_key_encrypted');
-  const booksDecrypt = decryptSecretWithStatus(row?.books_api_key_encrypted, 'books_api_key_encrypted');
-  const audioDecrypt = decryptSecretWithStatus(row?.audio_api_key_encrypted, 'audio_api_key_encrypted');
-  const gamesDecrypt = decryptSecretWithStatus(row?.games_api_key_encrypted, 'games_api_key_encrypted');
-  const gamesClientSecretDecrypt = decryptSecretWithStatus(row?.games_client_secret_encrypted, 'games_client_secret_encrypted');
-  const comicsDecrypt = decryptSecretWithStatus(row?.comics_api_key_encrypted, 'comics_api_key_encrypted');
-  const visionDecrypt = decryptSecretWithStatus(row?.vision_api_key_encrypted, 'vision_api_key_encrypted');
-  const cwaPasswordDecrypt = decryptSecretWithStatus(row?.cwa_password_encrypted, 'cwa_password_encrypted');
-  const kavitaApiKeyDecrypt = decryptSecretWithStatus(row?.kavita_api_key_encrypted, 'kavita_api_key_encrypted');
-  const priceChartingDecrypt = decryptSecretWithStatus(row?.pricecharting_api_key_encrypted, 'pricecharting_api_key_encrypted');
-  const ebayClientSecretDecrypt = decryptSecretWithStatus(row?.ebay_browse_client_secret_encrypted, 'ebay_browse_client_secret_encrypted');
+  const secret = (value, provider, kind) => decryptSecretWithStatus(
+    value,
+    appIntegrationSecretContext(row?.space_id || 0, provider, kind)
+  );
+  const barcodeDecrypt = secret(row?.barcode_api_key_encrypted, 'barcode', 'api_key');
+  const tmdbDecrypt = secret(row?.tmdb_api_key_encrypted, 'tmdb', 'api_key');
+  const plexDecrypt = secret(row?.plex_api_key_encrypted, 'plex', 'api_key');
+  const booksDecrypt = secret(row?.books_api_key_encrypted, 'books', 'api_key');
+  const audioDecrypt = secret(row?.audio_api_key_encrypted, 'audio', 'api_key');
+  const gamesDecrypt = secret(row?.games_api_key_encrypted, 'games', 'api_key');
+  const gamesClientSecretDecrypt = secret(row?.games_client_secret_encrypted, 'games', 'client_secret');
+  const comicsDecrypt = secret(row?.comics_api_key_encrypted, 'comics', 'api_key');
+  const visionDecrypt = secret(row?.vision_api_key_encrypted, 'vision', 'api_key');
+  const cwaPasswordDecrypt = secret(row?.cwa_password_encrypted, 'cwa', 'password');
+  const kavitaApiKeyDecrypt = secret(row?.kavita_api_key_encrypted, 'kavita', 'api_key');
+  const priceChartingDecrypt = secret(row?.pricecharting_api_key_encrypted, 'pricecharting', 'api_key');
+  const ebayClientSecretDecrypt = secret(row?.ebay_browse_client_secret_encrypted, 'ebay_browse', 'client_secret');
 
   const barcodeApiKey = barcodeDecrypt.value || process.env.BARCODE_API_KEY || '';
   const tmdbApiKey = tmdbDecrypt.value || process.env.TMDB_API_KEY || '';
@@ -370,11 +374,11 @@ const buildWorkspaceValuationIntegrationConfig = (row, spaceId) => {
   const numericSpaceId = requireWorkspaceId(spaceId);
   const priceChartingSecret = decryptSecretWithStatus(
     row?.pricecharting_api_key_encrypted,
-    'pricecharting_api_key_encrypted'
+    appIntegrationSecretContext(numericSpaceId, 'pricecharting', 'api_key')
   );
   const ebaySecret = decryptSecretWithStatus(
     row?.ebay_browse_client_secret_encrypted,
-    'ebay_browse_client_secret_encrypted'
+    appIntegrationSecretContext(numericSpaceId, 'ebay_browse', 'client_secret')
   );
 
   return {
@@ -409,7 +413,7 @@ const loadWorkspaceValuationIntegrationConfig = async (spaceId) => {
 const buildWorkspaceOcrIntegrationConfig = (row, spaceId) => {
   const numericSpaceId = requireWorkspaceId(spaceId);
   const preset = normalizeVisionPreset(row?.vision_preset || row?.vision_provider || 'ocrspace');
-  const visionSecret = decryptSecretWithStatus(row?.vision_api_key_encrypted, 'vision_api_key_encrypted');
+  const visionSecret = decryptSecretWithStatus(row?.vision_api_key_encrypted, appIntegrationSecretContext(numericSpaceId, 'vision', 'api_key'));
 
   return {
     spaceId: numericSpaceId,
@@ -441,7 +445,7 @@ const loadWorkspaceOcrIntegrationConfig = async (spaceId) => {
 const buildWorkspaceComicsIntegrationConfig = (row, spaceId) => {
   const numericSpaceId = requireWorkspaceId(spaceId);
   const preset = resolveComicsPreset(row?.comics_preset || row?.comics_provider || 'metron');
-  const comicsSecret = decryptSecretWithStatus(row?.comics_api_key_encrypted, 'comics_api_key_encrypted');
+  const comicsSecret = decryptSecretWithStatus(row?.comics_api_key_encrypted, appIntegrationSecretContext(numericSpaceId, 'comics', 'api_key'));
   return {
     spaceId: numericSpaceId,
     comicsPreset: preset.preset,
@@ -469,7 +473,7 @@ const loadWorkspaceComicsIntegrationConfig = async (spaceId) => {
 const loadWorkspaceKavitaIntegrationConfig = async (spaceId) => {
   const row = await loadIntegrationConfigRow(spaceId, { allowFallback: false });
   const normalized = normalizeIntegrationRecord(row || null);
-  const kavitaDecrypt = decryptSecretWithStatus(row?.kavita_api_key_encrypted, 'kavita_api_key_encrypted');
+  const kavitaDecrypt = decryptSecretWithStatus(row?.kavita_api_key_encrypted, appIntegrationSecretContext(spaceId, 'kavita', 'api_key'));
   const decryptWarnings = (normalized.decryptWarnings || [])
     .filter((warning) => warning?.provider !== 'kavita');
   if (row?.kavita_api_key_encrypted && kavitaDecrypt.error) {

@@ -28,7 +28,7 @@ const {
   hashNowPlayingDisplayToken,
   shapeNowPlayingDisplayTokenStatus
 } = require('../services/plexNowPlayingDisplay');
-const { encryptSecret, maskSecret } = require('../services/crypto');
+const { encryptSecret, maskSecret, appIntegrationSecretContext } = require('../services/crypto');
 const { buildIntegrationResponse } = require('../services/integrationResponse');
 const { resolveBarcodePreset } = require('../services/barcode');
 const { resolveTmdbPreset, searchTmdbMovie } = require('../services/tmdb');
@@ -342,7 +342,7 @@ function buildSpaceIntegrationPayload(config, {
   };
 }
 
-function resolveNextSpaceIntegrationState(body = {}, existing = null) {
+function resolveNextSpaceIntegrationState(body = {}, existing = null, spaceId = 0) {
   const {
     barcodePreset, barcodeProvider, barcodeApiUrl,
     barcodeApiKey, clearBarcodeApiKey,
@@ -381,45 +381,46 @@ function resolveNextSpaceIntegrationState(body = {}, existing = null) {
   const selectedComicsPreset = resolveComicsPreset(comicsPreset || existing?.comics_preset || 'metron');
   const selectedVisionPreset = normalizeVisionPreset(visionPreset || visionProvider || existing?.vision_preset || 'ocrspace');
 
+  const encryptCredential = (value, provider, kind) => encryptSecret(value, appIntegrationSecretContext(spaceId, provider, kind));
   const finalBarcodeApiKey = clearBarcodeApiKey
     ? null
-    : (barcodeApiKey ? encryptSecret(barcodeApiKey) : existing?.barcode_api_key_encrypted || null);
+    : (barcodeApiKey ? encryptCredential(barcodeApiKey, 'barcode', 'api_key') : existing?.barcode_api_key_encrypted || null);
   const finalTmdbApiKey = clearTmdbApiKey
     ? null
-    : (tmdbApiKey ? encryptSecret(tmdbApiKey) : existing?.tmdb_api_key_encrypted || null);
+    : (tmdbApiKey ? encryptCredential(tmdbApiKey, 'tmdb', 'api_key') : existing?.tmdb_api_key_encrypted || null);
   const finalPlexApiKey = clearPlexApiKey
     ? null
-    : (plexApiKey ? encryptSecret(plexApiKey) : existing?.plex_api_key_encrypted || null);
+    : (plexApiKey ? encryptCredential(plexApiKey, 'plex', 'api_key') : existing?.plex_api_key_encrypted || null);
   const finalBooksApiKey = clearBooksApiKey
     ? null
-    : (booksApiKey ? encryptSecret(booksApiKey) : existing?.books_api_key_encrypted || null);
+    : (booksApiKey ? encryptCredential(booksApiKey, 'books', 'api_key') : existing?.books_api_key_encrypted || null);
   const finalAudioApiKey = clearAudioApiKey
     ? null
-    : (audioApiKey ? encryptSecret(audioApiKey) : existing?.audio_api_key_encrypted || null);
+    : (audioApiKey ? encryptCredential(audioApiKey, 'audio', 'api_key') : existing?.audio_api_key_encrypted || null);
   const finalGamesApiKey = clearGamesApiKey
     ? null
-    : (gamesApiKey ? encryptSecret(gamesApiKey) : existing?.games_api_key_encrypted || null);
+    : (gamesApiKey ? encryptCredential(gamesApiKey, 'games', 'api_key') : existing?.games_api_key_encrypted || null);
   const finalGamesClientSecret = clearGamesClientSecret
     ? null
-    : (gamesClientSecret ? encryptSecret(gamesClientSecret) : existing?.games_client_secret_encrypted || null);
+    : (gamesClientSecret ? encryptCredential(gamesClientSecret, 'games', 'client_secret') : existing?.games_client_secret_encrypted || null);
   const finalComicsApiKey = clearComicsApiKey
     ? null
-    : (comicsApiKey ? encryptSecret(comicsApiKey) : existing?.comics_api_key_encrypted || null);
+    : (comicsApiKey ? encryptCredential(comicsApiKey, 'comics', 'api_key') : existing?.comics_api_key_encrypted || null);
   const finalCwaPassword = clearCwaPassword
     ? null
-    : (cwaPassword ? encryptSecret(cwaPassword) : existing?.cwa_password_encrypted || null);
+    : (cwaPassword ? encryptCredential(cwaPassword, 'cwa', 'password') : existing?.cwa_password_encrypted || null);
   const finalKavitaApiKey = clearKavitaApiKey
     ? null
-    : (kavitaApiKey ? encryptSecret(kavitaApiKey) : existing?.kavita_api_key_encrypted || null);
+    : (kavitaApiKey ? encryptCredential(kavitaApiKey, 'kavita', 'api_key') : existing?.kavita_api_key_encrypted || null);
   const finalVisionApiKey = clearVisionApiKey
     ? null
-    : (visionApiKey ? encryptSecret(visionApiKey) : existing?.vision_api_key_encrypted || null);
+    : (visionApiKey ? encryptCredential(visionApiKey, 'vision', 'api_key') : existing?.vision_api_key_encrypted || null);
   const finalPriceChartingApiKey = clearPriceChartingApiKey
     ? null
-    : (priceChartingApiKey ? encryptSecret(priceChartingApiKey) : existing?.pricecharting_api_key_encrypted || null);
+    : (priceChartingApiKey ? encryptCredential(priceChartingApiKey, 'pricecharting', 'api_key') : existing?.pricecharting_api_key_encrypted || null);
   const finalEbayBrowseClientSecret = clearEBayBrowseClientSecret
     ? null
-    : (eBayBrowseClientSecret ? encryptSecret(eBayBrowseClientSecret) : existing?.ebay_browse_client_secret_encrypted || null);
+    : (eBayBrowseClientSecret ? encryptCredential(eBayBrowseClientSecret, 'ebay_browse', 'client_secret') : existing?.ebay_browse_client_secret_encrypted || null);
 
   const resolvedCwaOpdsUrl = pick(cwaOpdsUrl, existing?.cwa_opds_url, '');
   const resolvedCwaBaseUrl = deriveCwaBaseUrl(resolvedCwaOpdsUrl);
@@ -1210,7 +1211,7 @@ router.put('/spaces/:spaceId/integrations', authenticateToken, requireSessionAut
           [spaceId]
         );
         const inheritedRow = inheritedResult.rows[0] || null;
-        const resolvedState = resolveNextSpaceIntegrationState(req.body || {}, inheritedRow || null);
+        const resolvedState = resolveNextSpaceIntegrationState(req.body || {}, inheritedRow || null, spaceId);
         const saved = await upsertSpaceIntegrationState(scopedClient, spaceId, resolvedState);
         await recordAppIntegrationCredentialTransitions(scopedClient, {
           spaceId,

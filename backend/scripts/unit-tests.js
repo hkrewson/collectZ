@@ -8691,7 +8691,7 @@ results.push(run('personal Sched ICS sync contract is wired for 3.4.31', () => {
   assert.ok(eventsRoutesSource.includes("router.post('/events/:id/personal-ics-source/sync'"));
   assert.ok(eventsRoutesSource.includes('events.personal_ics_source.sync.success'));
   assert.ok(schedIcsSyncSource.includes('function parseIcsEvents'));
-  assert.ok(schedIcsSyncSource.includes('encryptSecret(feedUrl)'));
+  assert.ok(schedIcsSyncSource.includes('encryptSecret(feedUrl, eventPersonalIcsSecretContext(eventId, userId))'));
   assert.ok(schedIcsSyncSource.includes('source_type = $3'));
   assert.ok(schedIcsSyncSource.includes('source_categories'));
   assert.ok(migrationsSource.includes('Add richer personal ICS schedule detail fields'));

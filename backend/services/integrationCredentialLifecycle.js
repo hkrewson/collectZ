@@ -143,6 +143,23 @@ async function recordUndecryptableEvent(client, {
   return true;
 }
 
+async function recordCredentialRotation(client, {
+  spaceId, subjectType, subjectId, provider, credentialKind
+}) {
+  return insertEvent(client, {
+    spaceId,
+    subjectType,
+    subjectId,
+    provider,
+    credentialKind,
+    eventType: 'rotated',
+    previousPresent: true,
+    currentPresent: true,
+    actorUserId: null,
+    reason: 'encryption_key_rotation'
+  });
+}
+
 async function recordAppIntegrationDecryptWarnings(client, {
   spaceId,
   actorUserId,
@@ -222,6 +239,7 @@ module.exports = {
   APP_INTEGRATION_CREDENTIALS,
   recordAppIntegrationCredentialTransitions,
   recordProviderConnectionCredentialTransition,
+  recordCredentialRotation,
   recordUndecryptableEvent,
   recordAppIntegrationDecryptWarnings,
   getCredentialPresenceInventory

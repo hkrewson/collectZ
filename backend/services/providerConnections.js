@@ -71,8 +71,10 @@ function publicConnection(row) {
 
 function createProviderConnectionService({ pool, adapterRegistry, encrypt, decrypt } = {}) {
   if (!pool || !adapterRegistry) throw new TypeError('Provider connection service requires a pool and adapter registry');
-  const encryptValue = encrypt || ((value) => require('./crypto').encryptSecret(value));
-  const decryptValue = decrypt || ((value) => require('./crypto').decryptSecret(value, 'provider connection credentials'));
+  const encryptValue = encrypt || ((value, context) => require('./crypto').encryptSecret(value, context));
+  const decryptValue = decrypt || ((value, context) => require('./crypto').decryptSecret(value, context));
+  const credentialContext = (spaceId, connectionId, provider) =>
+    require('./crypto').providerConnectionSecretContext(spaceId, connectionId, provider);
 
   async function withCredentialState(client, row) {
     if (!row) return null;
@@ -110,7 +112,10 @@ function createProviderConnectionService({ pool, adapterRegistry, encrypt, decry
       );
       const connection = result.rows[0];
       if (validatedCredentials) {
-        const encrypted = encryptValue(JSON.stringify(validatedCredentials));
+        const encrypted = encryptValue(
+          JSON.stringify(validatedCredentials),
+          credentialContext(spaceId, connection.id, validated.providerType)
+        );
         await client.query(
           `INSERT INTO provider_connection_credentials
              (provider_connection_id, space_id, secret_payload_encrypted, updated_by)
@@ -225,7 +230,10 @@ function createProviderConnectionService({ pool, adapterRegistry, encrypt, decry
       );
       if (!current.rows[0]) return false;
       const validated = adapterRegistry.validateCredentials(current.rows[0].provider_type, credentials).credentials;
-      const encrypted = encryptValue(JSON.stringify(validated));
+      const encrypted = encryptValue(
+        JSON.stringify(validated),
+        credentialContext(spaceId, id, current.rows[0].provider_type)
+      );
       await client.query(
         `INSERT INTO provider_connection_credentials
            (provider_connection_id, space_id, secret_payload_encrypted, updated_by)
@@ -289,7 +297,10 @@ function createProviderConnectionService({ pool, adapterRegistry, encrypt, decry
         }
         let decryptedText;
         try {
-          decryptedText = decryptValue(row.secret_payload_encrypted);
+          decryptedText = decryptValue(
+            row.secret_payload_encrypted,
+            credentialContext(spaceId, id, row.provider_type)
+          );
         } catch (_) {
           decryptedText = '';
         }

@@ -271,6 +271,19 @@ async function seedLegacyFixture(client, baselineVersion) {
       WHERE id = 1`,
     [spaceId, credentialFixture]
   );
+  if (baselineVersion >= 162) {
+    await client.query(
+      `INSERT INTO integration_credential_lifecycle_events
+         (space_id, subject_type, subject_id, provider, credential_kind, event_type,
+          previous_present, current_present, actor_user_id, reason)
+       VALUES
+         ($1, 'app_integration', '1', 'tmdb', 'api_key', 'created', false, true, $2,
+          'migration_rehearsal_fixture'),
+         ($1, 'app_integration', '1', 'plex', 'api_key', 'created', false, true, $2,
+          'migration_rehearsal_fixture')`,
+      [spaceId, userId]
+    );
+  }
   await client.query(
     `INSERT INTO space_memberships (space_id, user_id, role, created_by)
      VALUES ($1, $2, 'owner', $2)`,
@@ -290,6 +303,16 @@ async function seedLegacyFixture(client, baselineVersion) {
        VALUES ($1, $2, $3, $4)`,
       [connection.rows[0].id, spaceId, credentialFixture, userId]
     );
+    if (baselineVersion >= 162) {
+      await client.query(
+        `INSERT INTO integration_credential_lifecycle_events
+           (space_id, subject_type, subject_id, provider, credential_kind, event_type,
+            previous_present, current_present, actor_user_id, reason)
+         VALUES ($1, 'provider_connection', $2, 'bookorbit', 'credential_payload',
+                 'created', false, true, $3, 'migration_rehearsal_fixture')`,
+        [spaceId, connection.rows[0].id, userId]
+      );
+    }
   }
   const library = await client.query(
     `INSERT INTO libraries (name, created_by, space_id)

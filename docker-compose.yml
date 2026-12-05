@@ -38,6 +38,122 @@ services:
     healthcheck:
       disable: true
 
+  credential-rotation-plan:
+    image: ghcr.io/hkrewson/collectz-backend:latest
+    profiles: ["operations"]
+    restart: "no"
+    command: ["node", "scripts/rotate-credential-envelopes.js"]
+    environment:
+      DATABASE_SSL: ${DATABASE_SSL:-false}
+      DATABASE_MIGRATION_URL: postgresql://${DB_USER:-collectz}:${DB_PASSWORD}@db:5432/${POSTGRES_DB:-collectz}
+      INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY:-}
+      INTEGRATION_ENCRYPTION_KEY_ID: ${INTEGRATION_ENCRYPTION_KEY_ID:-primary}
+      INTEGRATION_ENCRYPTION_PREVIOUS_KEYS: ${INTEGRATION_ENCRYPTION_PREVIOUS_KEYS:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+
+  credential-rotation-apply:
+    image: ghcr.io/hkrewson/collectz-backend:latest
+    profiles: ["operations"]
+    restart: "no"
+    command: ["node", "scripts/rotate-credential-envelopes.js", "--apply"]
+    environment:
+      DATABASE_SSL: ${DATABASE_SSL:-false}
+      DATABASE_MIGRATION_URL: postgresql://${DB_USER:-collectz}:${DB_PASSWORD}@db:5432/${POSTGRES_DB:-collectz}
+      INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY:-}
+      INTEGRATION_ENCRYPTION_KEY_ID: ${INTEGRATION_ENCRYPTION_KEY_ID:-primary}
+      INTEGRATION_ENCRYPTION_PREVIOUS_KEYS: ${INTEGRATION_ENCRYPTION_PREVIOUS_KEYS:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+
+  migration-authority-check:
+    image: ghcr.io/hkrewson/collectz-backend:latest
+    profiles: ["certification"]
+    restart: "no"
+    command: ["node", "scripts/check-init-parity.js"]
+    environment:
+      DATABASE_SSL: ${DATABASE_SSL:-false}
+      MIGRATION_AUTHORITY_ADMIN_URL: postgresql://${DB_USER:-collectz}:${DB_PASSWORD}@db:5432/postgres
+      DB_RUNTIME_USER: ${DB_RUNTIME_USER:-collectz_app}
+      DB_RUNTIME_PASSWORD: ${DB_RUNTIME_PASSWORD:?Set DB_RUNTIME_PASSWORD for release certification}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+
+  migration-rehearsal-check:
+    image: ghcr.io/hkrewson/collectz-backend:latest
+    profiles: ["certification"]
+    restart: "no"
+    command: ["node", "scripts/migration-rehearsal.js"]
+    environment:
+      DATABASE_SSL: ${DATABASE_SSL:-false}
+      MIGRATION_REHEARSAL_ADMIN_URL: postgresql://${DB_USER:-collectz}:${DB_PASSWORD}@db:5432/postgres
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+
+  identity-upgrade-certification:
+    image: ghcr.io/hkrewson/collectz-backend:latest
+    profiles: ["certification"]
+    restart: "no"
+    command: ["node", "scripts/identity-upgrade-certification.js"]
+    environment:
+      DATABASE_SSL: ${DATABASE_SSL:-false}
+      IDENTITY_CERTIFICATION_ADMIN_URL: postgresql://${DB_USER:-collectz}:${DB_PASSWORD}@db:5432/postgres
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+
+  external-identity-certification:
+    image: ghcr.io/hkrewson/collectz-backend:latest
+    profiles: ["certification"]
+    restart: "no"
+    command: ["node", "scripts/external-identity-certification.js"]
+    environment:
+      DATABASE_SSL: ${DATABASE_SSL:-false}
+      DATABASE_URL: postgresql://${DB_RUNTIME_USER:-collectz_app}:${DB_RUNTIME_PASSWORD:?Set DB_RUNTIME_PASSWORD for release certification}@db:5432/${POSTGRES_DB:-collectz}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [internal]
+
+  runtime-role-certification:
+    image: ghcr.io/hkrewson/collectz-backend:latest
+    profiles: ["certification"]
+    restart: "no"
+    command: ["node", "scripts/runtime-role-certification.js"]
+    environment:
+      DATABASE_SSL: ${DATABASE_SSL:-false}
+      RUNTIME_ROLE_CERT_ADMIN_URL: postgresql://${DB_USER:-collectz}:${DB_PASSWORD}@db:5432/postgres
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+
+  control-plane-runtime-authority-check:
+    image: ghcr.io/hkrewson/collectz-backend:latest
+    profiles: ["certification"]
+    restart: "no"
+    command: ["node", "scripts/control-plane-runtime-authority-certification.js"]
+    environment:
+      DATABASE_SSL: ${DATABASE_SSL:-false}
+      CONTROL_PLANE_AUTHORITY_ADMIN_URL: postgresql://${DB_USER:-collectz}:${DB_PASSWORD}@db:5432/postgres
+      SESSION_SECRET: ${SESSION_SECRET}
+      INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY:-}
+      INTEGRATION_ENCRYPTION_KEY_ID: ${INTEGRATION_ENCRYPTION_KEY_ID:-primary}
+      INTEGRATION_ENCRYPTION_PREVIOUS_KEYS: ${INTEGRATION_ENCRYPTION_PREVIOUS_KEYS:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+
   backend:
     image: ghcr.io/hkrewson/collectz-backend:latest
     restart: unless-stopped
@@ -52,6 +168,8 @@ services:
       DATABASE_RUNTIME_ROLE_POLICY: ${DATABASE_RUNTIME_ROLE_POLICY:-enforce}
       SESSION_SECRET: ${SESSION_SECRET}
       INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY:-}
+      INTEGRATION_ENCRYPTION_KEY_ID: ${INTEGRATION_ENCRYPTION_KEY_ID:-primary}
+      INTEGRATION_ENCRYPTION_PREVIOUS_KEYS: ${INTEGRATION_ENCRYPTION_PREVIOUS_KEYS:-}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
       BROWSER_COMPANION_CHROME_STORE_URL: ${BROWSER_COMPANION_CHROME_STORE_URL:-}
       RATE_LIMIT_WINDOW_MINUTES: ${RATE_LIMIT_WINDOW_MINUTES:-}

@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-05",
+  "scope": "cloudflare_edge_to_collectz_origin",
+  "hostname": "collect.krewson.org",
+  "verified": {
+    "cloudflare_zone_mode": "full_strict",
+    "tunnel_status": "healthy",
+    "origin_service_scheme": "https",
+    "origin_service_address": "private_address_redacted",
+    "origin_server_name": "kartserve.synology.me",
+    "origin_certificate_verification_disabled": false,
+    "origin_certificate_chain": "publicly_trusted_lets_encrypt",
+    "origin_certificate_names": ["kartserve.synology.me", "*.kartserve.synology.me"],
+    "origin_certificate_validity": {
+      "not_before": "2026-11-17",
+      "not_after": "2027-02-15"
+    },
+    "direct_origin_probe": {
+      "protocol": "TLSv1.3",
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "hostname_verification": "passed_for_configured_origin_server_name"
+    },
+    "cloudflare_automatic_key_exchange": "enabled"
+  },
+  "negative_evidence": {
+    "public_hostname_used_as_origin_sni": "failed_with_502_due_to_certificate_name_mismatch",
+    "certificate_verification_disabled": "previously_required_before_origin_server_name_was_corrected"
+  },
+  "post_quantum_transport": {
+    "policy": "opportunistic_compatibility_first",
+    "quic_udp_buffer_warning_observed": true,
+    "current_quic_registration_evidenced": false,
+    "strict_post_quantum_claim": false,
+    "note": "The buffer warning proves the QUIC implementation attempted startup, not that current Tunnel connections registered with protocol=quic. Capture registration logs or tunnel metrics before making a Tunnel PQ claim."
+  },
+  "sources": [
+    "operator Cloudflare SSL/TLS, DNS, and Tunnel route screenshots",
+    "operator-confirmed healthy route after setting the certificate hostname and enabling validation",
+    "direct TLS certificate and hostname probe from the trusted deployment network"
+  ],
+  "contains_secrets": false,
+  "contains_private_addresses": false
+}

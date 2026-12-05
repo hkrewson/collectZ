@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-02T07:33:20.577Z",
+  "generated_at": "2026-12-05T09:17:05.306Z",
   "certification": "runtime-role",
-  "latest_migration": 162,
-  "legacy_baseline": 161,
+  "latest_migration": 163,
+  "legacy_baseline": 162,
   "runtime_role": "ephemeral (redacted)",
   "provisioning_inventory": {
     "contractVersion": 1,
@@ -95,22 +95,22 @@
     "brokerMappingCount": 1
   },
   "runtime_authority": {
-    "generatedAt": "2026-12-02T07:33:21.485Z",
+    "generatedAt": "2026-12-05T09:17:06.033Z",
     "status": "passed",
     "certificationMode": "migration_built_runtime_authority",
     "authority": {
       "source": "append_only_migration_chain",
       "databaseOrigin": "empty_database",
-      "expectedMigrationVersion": 162,
-      "appliedMigrationVersion": 162,
-      "appliedMigrationCount": 162,
+      "expectedMigrationVersion": 163,
+      "appliedMigrationVersion": 163,
+      "appliedMigrationCount": 163,
       "everyMigrationApplied": true
     },
     "runtime": {
       "role": "ephemeral_or_runtime_credential_redacted",
       "nonOwner": true,
       "migrationsMode": "external",
-      "edition": "platform"
+      "edition": "homelab"
     },
     "bootstrap": {
       "featureFlags": 8,
@@ -131,14 +131,14 @@
       {
         "id": "migration_chain_reaches_expected_version",
         "pass": true,
-        "expected": 162,
-        "actual": 162
+        "expected": 163,
+        "actual": 163
       },
       {
         "id": "migration_chain_contains_every_version",
         "pass": true,
-        "expected": 162,
-        "actual": 162
+        "expected": 163,
+        "actual": 163
       },
       {
         "id": "required_bootstrap_rows_present",
@@ -162,7 +162,7 @@
       "label": "legacy baseline migrated with seeded row",
       "pass": true,
       "detail": {
-        "baseline": 161
+        "baseline": 162
       }
     },
     {
@@ -181,7 +181,7 @@
       "label": "runtime role verifies schema current",
       "pass": true,
       "detail": {
-        "version": 162
+        "version": 163
       }
     },
     {
@@ -200,7 +200,7 @@
       "pass": true,
       "detail": {
         "certificationMode": "migration_built_runtime_authority",
-        "migrationVersion": 162
+        "migrationVersion": 163
       }
     },
     {
