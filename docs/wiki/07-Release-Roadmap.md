@@ -6,15 +6,26 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.0 — Library Consolidation Preview
+
+- Pilot read-only duplicate discovery in the movie Library. Enter from movie details or compare exactly two selected movies.
+- Rank shared reviewed identifiers and provider IDs above title evidence, honor dismissed pairs, and restrict discovery and comparison to one authorized library.
+- Let reviewers choose the proposed surviving movie. For the distinct-Editions decision, show both current records, Work field and identifier conflicts, and the proposed Edition hierarchy with every existing Owned Copy.
+- Keep legacy format labels visible for future review. Work and Edition Apply, undo, and other media types remain unscheduled.
+
+The canonical stack verified same-library discovery and comparison, cross-library denial, both Library entry points, and keyboard focus return. A rollback-only backend fixture preserved two Editions and both Owned Copies and surfaced an exclusive Work identifier conflict. Backend unit tests, OpenAPI, RBAC, migration authority through schema 163, Platform runtime authority, all 11 observability checks, and release readback passed. The full browser run had 68 passes, six edition-specific skips, and one provider-history card timeout. The test now opens that card with its keyboard action, and the changed check and consolidation regression passed twice on the final stack. CodeQL found zero active findings.
+
+Verification and release notes use `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.0.md`.
+
 ## 3.35.5 — Transport and Vendor Compatibility
 
 - Add explicit hybrid TLS 1.3, classical TLS 1.3, and TLS 1.2 probe profiles with hostname and chain verification. Verify that a hybrid-only check fails on classical-only and TLS 1.2-only servers and rejects invalid certificates.
 - Publish the Cloudflare Tunnel, self-hosted proxy, and provider compatibility runbook. Record the public edge, operator-confirmed Tunnel policy, and authenticated origin connection separately.
 - Keep production Mac standalone and public SaaS rollout dependent on the transport checks, signed release trust, backup recovery, and key lifecycle evidence. Review deployment SSH, private providers, database transport, and distribution vendors by January 31, 2027.
 
-The canonical backend verified all three public-edge profiles and passed all four loopback transport tests. The development browser run passed 68 checks with six edition-specific skips. RBAC, migration authority through schema 163, Platform runtime authority, and the authenticated release feed passed. Observability passed all 11 checks. The standard local release gate and dependency audits passed. CodeQL reported zero active findings. Hosted CI still needs to certify the clean Core runtime, secure-cookie Compose, Gitleaks, and image/SBOM gates.
+The canonical backend verified all three public-edge profiles and passed all four loopback transport tests. The development browser run passed 68 checks with six edition-specific skips. RBAC, migration authority through schema 163, Platform runtime authority, and the authenticated release feed passed. Observability passed all 11 checks. The standard local release gate and dependency audits passed. Hosted publication run `47611507421` and CodeQL run `47611507285` passed on the commit tagged `v3.35.5`.
 
-Verification and release notes use `docs/security/transport-compatibility-profile.md`, `docs/security/post-quantum-readiness.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.35.5.md`. Hosted certification is pending.
+Verification and release notes use `docs/security/transport-compatibility-profile.md`, `docs/security/post-quantum-readiness.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.35.5.md`.
 
 ## 3.35.4 — Encrypted Portability Downloads
 

@@ -32,6 +32,7 @@ import {
 } from './app/AppPrimitives';
 import { buildLoanMetadata, buildObjectDrawerMetadataRecords } from './app/drawerMetadata';
 import SignatureManager from './app/SignatureManager';
+import LibraryConsolidationDrawer from './LibraryConsolidationDrawer';
 import { getOwnedFormatLabels, getOwnedFormatOptions, normalizeOwnedFormats, sortOwnedFormats } from './app/mediaFormats';
 import { compareComicIssueOrder, getComicSeriesName } from '../lib/comicIssueOrder';
 import { getLibraryDisplayedTotal } from '../lib/libraryPagination';
@@ -3673,13 +3674,7 @@ function MediaDetail({
           Close
         </button>
         {onFindPossibleDuplicates ? (
-          <button
-            onClick={() => {
-              onFindPossibleDuplicates(item);
-              onClose();
-            }}
-            className="btn-ghost"
-          >
+          <button onClick={() => onFindPossibleDuplicates(item)} className="btn-ghost">
             <Icons.Link />
             Find possible duplicates
           </button>
@@ -5886,6 +5881,7 @@ export default function LibraryView({
   initialSavedViewId = '',
   onSavedViewApplied = null,
   onFindPossibleDuplicates = null,
+  canPreviewConsolidation = false,
   canWritePlex = false,
   canManageContent = true
 }) {
@@ -5929,6 +5925,7 @@ export default function LibraryView({
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(null);
   const [detail, setDetail] = useState(null);
+  const [consolidation, setConsolidation] = useState(null);
   const [collectionMode, setCollectionMode] = useState('all');
   const [collectionRows, setCollectionRows] = useState([]);
   const [collectionLoading, setCollectionLoading] = useState(false);
@@ -7269,6 +7266,15 @@ export default function LibraryView({
               {showSelectionActionRow && (
                 <div className="hidden flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:flex lg:justify-end">
                   <span className="font-medium text-ink">{selectedIds.length} selected</span>
+                  {canPreviewConsolidation && forcedMediaType === 'movie' && selectedIds.length === 2 && (
+                    <button
+                      type="button"
+                      onClick={() => setConsolidation({ mediaId: selectedIds[0], candidateId: selectedIds[1] })}
+                      className="inline-flex items-center text-xs text-dim underline-offset-4 hover:text-ink hover:underline"
+                    >
+                      Compare records
+                    </button>
+                  )}
                   {canSelectVisiblePage ? (
                     <button
                       type="button"
@@ -7613,10 +7619,20 @@ export default function LibraryView({
           onValuationUpdated={refreshDetailItem}
           onMetadataApplied={refreshDetailItem}
           onToast={onToast}
-          onFindPossibleDuplicates={onFindPossibleDuplicates}
+          onFindPossibleDuplicates={
+            canPreviewConsolidation && detail.media_type === 'movie'
+              ? (item) => setConsolidation({ mediaId: item.id })
+              : onFindPossibleDuplicates
+                ? (item) => {
+                    setDetail(null);
+                    onFindPossibleDuplicates(item);
+                  }
+                : null
+          }
           canWritePlex={canWritePlex}
         />
       )}
+      {consolidation && <LibraryConsolidationDrawer {...consolidation} apiCall={apiCall} onClose={() => setConsolidation(null)} />}
       {viewingCollectionId && (
         <CollectionDetail
           collectionId={viewingCollectionId}

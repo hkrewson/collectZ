@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.0",
+      "version": "3.36.0",
+      "date": "2026-12-05",
+      "status": null,
+      "summary": "Find possible movie duplicates and compare records without leaving the Library. Preview keeping one Work and retaining the distinct Editions and Owned Copies from both records.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Find possible duplicates from a movie drawer, or compare two selected movie records.",
+            "Review title, release, identifier, and provenance evidence and choose the proposed surviving record.",
+            "Preview the Edition hierarchy with existing Owned Copies and highlight conflicting Work identifiers and legacy format labels."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.35.5",
       "version": "3.35.5",
       "date": "2026-12-05",
@@ -166,31 +183,6 @@
             "Adds that regression to the hosted RBAC gate and documents the media mutation contract in OpenAPI.",
             "Preserves Homelab content-management controls when the single-library shell intentionally omits workspace details, while keeping Homelab viewer accounts read-only.",
             "Aligns saved-view isolation certification with the shared authorization boundary: a viewer mutation is denied with `403`, while a manager in a sibling workspace still receives `404` for an undisclosed record."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.34.0",
-      "version": "3.34.0",
-      "date": "2026-12-02",
-      "status": null,
-      "summary": "Introduces a development preview of a native Mac client that opens an existing CollectZ server in a SwiftUI/WebKit window. The existing server continues supplying the interface, authentication, permissions, and collection storage.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Adds an Xcode-editable Swift package and a build script producing an ad-hoc signed `CollectZ.app` development bundle, completed at native shell version `0.1.2` (build `3`).",
-            "Adds saved server profiles, per-profile persistent website data, connection switching, browser navigation, session clearing, and native file upload/download dialogs.",
-            "Requires HTTPS for remote servers, permits HTTP only for explicit loopback development origins, rejects credentials in server URLs, and keeps main-window navigation on the selected origin.",
-            "Adds tested connection validation, a macOS CI build/artifact workflow, and a bounded manual certification checklist.",
-            "Moves only the Mac foundation into the roadmap; iPhone/iPad clients, Mac standalone containers, and Apple TV remain unscheduled.",
-            "Fixes apparent session loss by starting through the protected dashboard, makes duplicate download destinations recoverable in the Save panel, and isolates stale file-transfer callbacks during connection changes.",
-            "Verifies same-origin profile isolation, cold relaunch, session clearing/removal boundaries, authenticated CSV/Blob downloads, staged CSV uploads, and cancellation against the retained server; both test batches were cancelled without Apply.",
-            "Adds native verification of expired-certificate rejection/recovery, password-confirmation cancellation, and generic invalid-login rejection using disposable profiles; existing production authentication remains intact.",
-            "Verifies distinct same-workspace user sessions across restart and member logout, and records the server authorization failure discovered during certification. The fixture was cleaned up; the server correction is shipped by the `3.34.1` point revision.",
-            "Closes native permission readback against `3.34.1`, adds clock-driven session-expiry certification, proves successful recent reauthentication and sibling-session isolation, and makes TLS/interrupted-transfer recovery behavior directly testable.",
-            "Adds stable accessibility identifiers and labels for server profiles, navigation controls, connection status, and hosted server content."
           ]
         }
       ]

@@ -157,7 +157,7 @@ Explicit non-goals for this program:
 **Type:** Product, identity, and data-repair program
 **Tags:** `library`, `merge`, `dedupe`, `identity`, `works`, `editions`, `owned-copies`, `provenance`, `revert`
 **Priority:** `P2` under `Work, Edition, Owned Copy, and External Observation Model`
-**Status:** Unscheduled. The operator/admin pairwise media merge workflow, repair history, revert path, recommendation outcomes, and provider-alias preservation shipped through `3.2.x`. Work/Edition/Owned Copy records and reviewed Blu-ray identity promotion shipped through `3.31.x`. The remaining product work is to bring consolidation into the Library and make it understand those layers instead of treating every case as two flat media rows.
+**Status:** Read-only movie discovery and comparison moved to roadmap 3.36.0. Work and Edition Apply, undo, and broader adoption remain unscheduled. The operator/admin pairwise media merge workflow, repair history, revert path, recommendation outcomes, and provider-alias preservation shipped through `3.2.x`. Work/Edition/Owned Copy records and reviewed Blu-ray identity promotion shipped through `3.31.x`. The remaining product work is to bring consolidation into the Library and make it understand those layers instead of treating every case as two flat media rows.
 
 **Goal:** Let an authorized reviewer resolve duplicate-looking Library records where the collection is understood, while preserving distinct Editions, every Owned Copy, provider identities, observations, relationships, and a reversible audit trail.
 
@@ -183,26 +183,7 @@ Explicit non-goals for this program:
 - Keep the existing admin/operator Merge Review available during rollout until the Library workflow proves feature parity and recovery safety.
 - Use the `300` production shape as a regression scenario: two historical 2007 movie rows, one older DVD-shaped record, one Blu-ray/Digital-shaped record, and a reviewed Blu-ray.com Edition with its own Owned Copy and identifiers.
 
-**Candidate delivery slices and tasks**
-
-1. **Domain contract and consolidation planner**
-   - Define the supported decisions: `same_work_distinct_editions`, `same_edition`, `same_owned_copy`, `canonical_duplicate`, and `not_duplicates`.
-   - Define canonical-selection rules without making the older row, newest row, or most populated row automatically authoritative.
-   - Produce a read-only plan that names the surviving Work and shows every affected Work, Edition, Owned Copy, identifier, observation, variant, relationship, list/collection membership, watch state, valuation, asset, and compatibility field.
-   - Mark every proposed action as move, preserve, fill, choose, conflict, or no-op.
-
-2. **Library candidate discovery and entry points**
-   - Add `Find possible duplicate` and `Consolidate records` actions to the Library record drawer and supported multi-select surfaces.
-   - Search only within the active exact library and the same supported media family in the first slice.
-   - Rank exclusive identifiers and provider identities above normalized title/year evidence; expose the reason and confidence instead of a generic duplicate score.
-   - Reuse suppressed/rejected recommendation history so dismissed pairs stay quiet unless materially stronger evidence arrives.
-
-3. **Comparison and preview experience**
-   - Compare the proposed surviving record and candidate side by side, including covers, canonical metadata, identifiers, Editions, Owned Copies, acquisition/condition/location, watch state, valuation, relationships, provider sources, and merge history.
-   - Let the reviewer distinguish `one Work with multiple Editions` from `duplicate Edition` before any apply action is available.
-   - Show the exact post-consolidation hierarchy and dependent rewiring count.
-   - Require an explicit confirmation containing the operation and affected counts; never label a multi-record mutation with only a generic `Merge` button.
-   - Meet keyboard, screen-reader, mobile drawer, focus-return, and reduced-motion expectations.
+**Remaining delivery slices and tasks**
 
 4. **Work consolidation apply and revert**
    - Reuse or extend the authorized merge transaction so the surviving Canonical Object retains moved External Identities, aliases, field controls, relationships, and repair history.
@@ -249,9 +230,9 @@ Explicit non-goals for this program:
     - Compare Library and existing Merge Review plans/results during a transition period.
     - Retire or redirect the Workspace Merge Review entry only after Library parity, operator recovery, and provider re-sync durability are proven in the running stack.
 
-**Open product decisions for promotion**
-- Whether the first Library action remains admin/support-admin only or is also available to library owners/managers.
-- Whether field-level winner selection is required in the first slice or the first slice allows only conflict-free/fill-only plans.
+**Open product decisions for Apply**
+- Whether to expand authority from preview administrators and support administrators to library owners or managers.
+- Whether Apply requires field-level winner selection or supports only conflict-free and fill-only plans initially.
 - How to represent legacy ownership when an old media row implies a format but does not identify an exact Edition or physical copy.
 - Whether normal users may view consolidation history and suggestions even when they cannot apply or revert them.
 - Whether revert remains available indefinitely or becomes restricted after later dependent changes, with operator-assisted recovery thereafter.

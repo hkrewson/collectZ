@@ -12700,6 +12700,52 @@
         }
       }
     },
+    "/api/media/{id}/consolidation": {
+      "get": {
+        "tags": ["Media"],
+        "summary": "Find movie duplicates or preview a Library consolidation",
+        "description": "Admin or support-admin session. Both records must belong to the selected movie's exact library and the authorized active scope. Discovery provides ranked evidence and omits dismissed pairs. Passing candidate_id previews keeping the path record as the Work and preserving both sets of Editions and Owned Copies. This endpoint performs no collection mutations.",
+        "security": [{ "cookieSession": [] }],
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647 } },
+          { "in": "query", "name": "candidate_id", "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Candidate list or read-only distinct-Editions plan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    { "type": "object", "required": ["record", "candidates"], "properties": {
+                      "record": { "type": "object" },
+                      "candidates": { "type": "array", "maxItems": 20, "items": {
+                        "type": "object", "required": ["id", "title", "evidence", "confidence"],
+                        "properties": {
+                          "id": { "type": "integer" },
+                          "title": { "type": "string" },
+                          "evidence": { "type": "array", "items": { "type": "string" } },
+                          "confidence": { "type": "string", "enum": ["identifier match", "title and year", "title only"] }
+                        }
+                      } }
+                    } },
+                    { "type": "object", "required": ["survivor", "comparison", "plan"], "properties": {
+                      "survivor": { "type": "object" },
+                      "comparison": { "type": "object" },
+                      "plan": { "type": "object", "required": ["decision", "survivor_id", "editions", "edition_count", "owned_copy_count", "warnings", "legacy_record_ids"] }
+                    } }
+                  ]
+                }
+              }
+            }
+          },
+          "400": { "description": "Invalid record pair" },
+          "401": { "description": "Session required" },
+          "403": { "description": "Reviewer role required" },
+          "404": { "description": "Movie record is outside the active exact library or does not exist" }
+        }
+      }
+    },
     "/api/media/{id}/editions": {
       "get": {
         "tags": ["Media"],

@@ -14,6 +14,7 @@ const {
   requestWithCsrf
 } = require('../helpers/auth');
 const { getWorkspaceIntegrationSettings, updateWorkspaceIntegrationSettings } = require('../helpers/integrations');
+const { createLibraryInActiveScope } = require('../helpers/support');
 const { deleteMediaByExactTitle, findExactMediaByTitle } = require('../helpers/media');
 
 const PLAYWRIGHT_BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3000';
@@ -60,6 +61,76 @@ async function openAddMediaDrawer(page, buttonName) {
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe('library multi-format browser regressions', () => {
+  test('movie duplicate preview stays in the Library and rejects sibling-library records', async ({ page, request }) => {
+    const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
+    const context = await createAuthenticatedRequestContext(credentials);
+    const title = `Playwright Library Consolidation ${Date.now()}`;
+    const ids = [];
+    let siblingLibrary;
+    let siblingId;
+    let homeLibrary;
+    const createMovie = async (format) => {
+      const response = await postWithCsrf(context, '/api/media', { title, year: 2007, media_type: 'movie', owned_formats: [format] }, 201);
+      return (await response.json()).id;
+    };
+
+    try {
+      siblingLibrary = await createLibraryInActiveScope(context, `${title} sibling`);
+      siblingId = await createMovie('digital');
+      homeLibrary = await createLibraryInActiveScope(context, `${title} home`);
+      const anchor = await createMovie('dvd');
+      ids.push(anchor);
+      ids.push(await createMovie('bluray'));
+
+      const endpoint = `/api/media/${anchor}/consolidation`;
+      const response = await context.get(endpoint);
+      expect(response.status()).toBe(200);
+      expect((await response.json()).candidates.map((candidate) => candidate.id)).toEqual([ids[1]]);
+      expect((await context.get(`${endpoint}?candidate_id=${siblingId}`)).status()).toBe(404);
+      expect((await context.get(`${endpoint}?candidate_id=2147483648`)).status()).toBe(400);
+      expect((await request.get(endpoint)).status()).toBe(401);
+
+      await page.context().addCookies((await context.storageState()).cookies);
+      await page.goto('/dashboard?tab=library-movies');
+      await getLibrarySearchInput(page).fill(title);
+      await page.locator('article').filter({ hasText: title }).first().click();
+      const trigger = page.getByRole('button', { name: 'Find possible duplicates' });
+      await trigger.click();
+      const drawer = page.getByRole('dialog', { name: 'Library Consolidation' });
+      await expect(drawer.getByText('Matching title and year', { exact: false })).toBeVisible();
+      await drawer.getByRole('button', { name: /Compare/ }).click();
+      await expect(drawer.getByRole('heading', { name: 'One Work with distinct Editions' })).toBeVisible();
+      await expect(drawer.getByText('Legacy formats need review', { exact: false })).toBeVisible();
+      await drawer.getByRole('button', { name: 'Keep the other record' }).click();
+      await expect(drawer.getByRole('heading', { name: 'One Work with distinct Editions' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(drawer).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+      await expect(page).toHaveURL(/\/library\/movies$/);
+      await page.getByTestId('media-detail-drawer').getByRole('button', { name: 'Close', exact: true }).click();
+      const selectors = page.getByRole('button', { name: `Select ${title}`, exact: true });
+      await expect(selectors).toHaveCount(2);
+      await selectors.first().click();
+      await selectors.last().click();
+      await page.getByRole('button', { name: 'Compare records' }).click();
+      await expect(drawer.getByRole('heading', { name: 'One Work with distinct Editions' })).toBeVisible();
+      await drawer.getByRole('button', { name: 'Close', exact: true }).click();
+      for (const id of ids) expect((await context.get(`/api/media/${id}`)).status()).toBe(200);
+    } finally {
+      try {
+        for (const id of ids)
+          await requestWithCsrf(context, 'DELETE', `/api/media/${id}?library_id=${homeLibrary.id}`, undefined, [200, 404]);
+        if (siblingId)
+          await requestWithCsrf(context, 'DELETE', `/api/media/${siblingId}?library_id=${siblingLibrary.id}`, undefined, [200, 404]);
+        for (const library of [homeLibrary, siblingLibrary].filter(Boolean)) {
+          await postWithCsrf(context, `/api/libraries/${library.id}/archive`, { confirm_name: library.name }, 200);
+        }
+      } finally {
+        await context.dispose();
+      }
+    }
+  });
+
   test('movie aggregate count stays authoritative through deletion and stale collection responses', async ({ page }) => {
     const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
     const requestContext = await createAuthenticatedRequestContext(credentials);
@@ -748,7 +819,7 @@ test.describe('library multi-format browser regressions', () => {
         .filter({ has: page.getByText(title, { exact: true }) })
         .first();
       await expect(resultCard).toBeVisible();
-      await resultCard.click();
+      await resultCard.press('Enter');
 
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
       await expect(page.getByText('Provider history', { exact: true })).toBeVisible();

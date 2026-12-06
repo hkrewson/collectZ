@@ -164,6 +164,12 @@ const {
 } = require('../services/mediaFormats');
 const { formatSyncJob } = require('../services/syncJobs');
 const { listReviewedEditions } = require('../services/editionReadback');
+const {
+  summarizeRecord: summarizeConsolidationRecord,
+  findLibraryDuplicateCandidates,
+  readConsolidationSide,
+  buildDistinctEditionsPlan
+} = require('../services/libraryConsolidation');
 const { logError, logActivity } = require('../services/audit');
 const {
   recordImportJobEvent,
@@ -2873,8 +2879,8 @@ function buildManualMergeFieldComparisons(canonical = {}, duplicate = {}) {
     .filter(Boolean);
 }
 
-async function loadManualMergeDependentSummary(duplicateMediaId) {
-  const result = await pool.query(
+async function loadManualMergeDependentSummary(duplicateMediaId, db = pool) {
+  const result = await db.query(
     `SELECT
        (SELECT COUNT(*)::int FROM collection_items WHERE media_id = $1) AS collection_item_count,
        (SELECT COUNT(*)::int FROM media_variants WHERE media_id = $1) AS variant_count,
@@ -18356,5 +18362,44 @@ router.lookupScannerBarcodeCandidates = async function lookupScannerBarcodeCandi
     request: providerRequest
   };
 };
+
+router.get('/:id/consolidation', requireSessionAuth, requireRole('admin', 'support_admin'), asyncHandler(async (req, res) => {
+  const scope = resolveScopeContext(req);
+  const id = Number(req.params.id);
+  const candidate = req.query.candidate_id === undefined ? null : Number(req.query.candidate_id);
+  const isMediaId = (value) => Number.isInteger(value) && value >= 1 && value <= 2147483647;
+  if (!isMediaId(id) || (candidate !== null && (!isMediaId(candidate) || candidate === id))) {
+    return res.status(400).json({ error: 'Choose two different movie records to compare.' });
+  }
+  if (!scope.spaceId) return res.status(404).json({ error: 'Movie record not found in the active library.' });
+  const anchor = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (db) => {
+    const record = await loadScopedMediaItem(id, scope, db);
+    if (!record?.library_id || record.media_type !== 'movie') return null;
+    return { spaceId: Number(record.space_id), libraryId: Number(record.library_id) };
+  });
+  if (!anchor) return res.status(404).json({ error: 'Movie record not found in the active library.' });
+  const payload = await withAuthorizedScopeTransaction(pool, anchor, req.user.id, async (db) => {
+    const current = await loadScopedMediaItem(id, anchor, db);
+    if (current?.media_type !== 'movie') return null;
+    if (candidate === null) return {
+      record: summarizeConsolidationRecord(current),
+      candidates: await findLibraryDuplicateCandidates(db, current)
+    };
+    const other = await loadScopedMediaItem(candidate, anchor, db);
+    if (other?.media_type !== 'movie') return null;
+    const leftCounts = await loadManualMergeDependentSummary(current.id, db);
+    const rightCounts = await loadManualMergeDependentSummary(other.id, db);
+    const survivor = await readConsolidationSide(db, current, leftCounts, req.user.id);
+    const comparison = await readConsolidationSide(db, other, rightCounts, req.user.id);
+    return {
+      survivor: { ...survivor, editions: undefined },
+      comparison: { ...comparison, editions: undefined },
+      plan: buildDistinctEditionsPlan(survivor, comparison)
+    };
+  });
+
+  if (!payload) return res.status(404).json({ error: 'Movie record not found in the active library.' });
+  return res.json(payload);
+}));
 
 module.exports = router;

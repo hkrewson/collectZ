@@ -395,6 +395,7 @@ export default function DashboardContent({
           focusTarget={timelineFocus?.entityType === 'media' ? timelineFocus : null}
           initialSavedViewId={pendingLibrarySavedViewId}
           onSavedViewApplied={() => setPendingLibrarySavedViewId('')}
+          canPreviewConsolidation={['admin', 'support_admin'].includes(user?.role)}
           onFindPossibleDuplicates={
             user?.role === 'admin'
               ? (item) => {

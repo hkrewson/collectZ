@@ -5975,6 +5975,20 @@
       "locality": "core_local"
     },
     {
+      "id": "media.js:router:GET:'/:id/consolidation':126",
+      "module": "media.js",
+      "router": "router",
+      "method": "GET",
+      "routeExpression": "'/:id/consolidation'",
+      "ownership": "workspace",
+      "permission": "workspace.content.read",
+      "scopeSource": "active_workspace_library",
+      "authentication": "required",
+      "csrf": "not_applicable",
+      "reauthentication": "session_credential_required",
+      "locality": "core_local"
+    },
+    {
       "id": "mobileAuth.js:router:POST:'/auth/login':1",
       "module": "mobileAuth.js",
       "router": "router",

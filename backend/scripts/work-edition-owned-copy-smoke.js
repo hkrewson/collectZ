@@ -5,6 +5,7 @@ const pool = require('../db/pool');
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const { buildBrowserCaptureMapping, applyBrowserCaptureMapping } = require('../services/browserCaptureMapping');
 const { listReviewedEditions } = require('../services/editionReadback');
+const { findLibraryDuplicateCandidates, readConsolidationSide, buildDistinctEditionsPlan } = require('../services/libraryConsolidation');
 
 function fixtureMapping(usedAmount = 14.99) {
   return buildBrowserCaptureMapping({
@@ -253,6 +254,46 @@ async function main() {
           [conflictMedia.rows[0].id]
         );
         assert.strictEqual(rejectedWork.rows[0].works, 0);
+
+        const original = (await client.query('SELECT * FROM media WHERE id = $1', [media.rows[0].id])).rows[0];
+        const legacy = (await client.query(
+          `INSERT INTO media (title, year, media_type, format, owned_formats, library_id, space_id, added_by)
+           VALUES ($1,$2,'movie','DVD',ARRAY['dvd'],$3,$4,$5) RETURNING *`,
+          [original.title, original.year, scope.library_id, scope.space_id, scope.actor_id]
+        )).rows[0];
+        const candidates = await findLibraryDuplicateCandidates(client, legacy);
+        assert(candidates.some((candidate) => candidate.id === original.id));
+        assert(!candidates.some((candidate) => candidate.id === siblingMedia.rows[0].id));
+        const readSide = (record) => readConsolidationSide(client, record, {}, scope.actor_id);
+        const legacySide = await readSide(legacy);
+        const nativeSide = await readSide(original);
+        const consolidation = buildDistinctEditionsPlan(legacySide, nativeSide);
+        assert.strictEqual(consolidation.survivor_id, legacy.id);
+        assert.strictEqual(consolidation.edition_count, 1);
+        assert.strictEqual(consolidation.owned_copy_count, 1);
+        assert.deepStrictEqual(consolidation.legacy_record_ids, [legacy.id]);
+        assert.strictEqual(consolidation.editions[0].action, 'move');
+        assert(consolidation.editions[0].identifiers.some((identifier) => identifier.scheme === 'bluray.product'));
+        assert.strictEqual(nativeSide.evidence.edition_observations, 1);
+        const afterPreview = await listReviewedEditions(client, {
+          mediaId: original.id, spaceId: scope.space_id, libraryId: scope.library_id
+        });
+        assert.strictEqual(afterPreview[0].id, consolidation.editions[0].id);
+
+        conflictMapping.identifiers.imdb_id = 'tt7601243';
+        conflictMapping.variant.raw_json.identifiers.imdb_id = 'tt7601243';
+        await applyBrowserCaptureMapping({
+          db: client,
+          mediaId: conflictMedia.rows[0].id,
+          mapping: conflictMapping,
+          captureItemId: conflictCapture.rows[0].id,
+          actorUserId: Number(scope.actor_id)
+        });
+        const secondMovie = (await client.query('SELECT * FROM media WHERE id = $1', [conflictMedia.rows[0].id])).rows[0];
+        const twoEditions = buildDistinctEditionsPlan(nativeSide, await readSide(secondMovie));
+        assert.deepStrictEqual(twoEditions.editions.map(({ action }) => action), ['preserve', 'move']);
+        assert.strictEqual(twoEditions.owned_copy_count, 2);
+        assert(twoEditions.warnings.some((warning) => warning.includes('imdb.title')));
 
         const changed = await applyBrowserCaptureMapping({ ...args, mapping: fixtureMapping(15.99) });
         assert.strictEqual(changed.ownership?.observation?.created, true);

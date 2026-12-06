@@ -61,3 +61,10 @@ Before import, the Capture Inbox names the planned Work, Edition, and collection
 - Backfill or automatic splitting of existing `media_variants`.
 - Work sharing across libraries or adoption by books, games, audio, comics, or other providers.
 - Removal of compatibility projections.
+
+
+## Library consolidation preview
+
+The movie Library can preview one Work with distinct Editions. Both records must belong to the same authorized library and media family. The reviewer chooses the proposed surviving record. The plan carries forward every reviewed Edition, Owned Copy, and Edition identifier under its existing Edition. Edition records from the compared Work are marked for reassignment in the hypothetical hierarchy. A legacy format label alone establishes neither an exact Edition nor an Owned Copy.
+
+Work-level exclusive identifier disagreements remain explicit conflicts. Provider and Edition Source Observations retain their provenance, and the preview shows their counts alongside legacy dependencies. This read-only endpoint performs no redirects or data mutation. Future Apply must independently validate authorization, compare revisions, and preserve the complete dependent set and revert history.
