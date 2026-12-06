@@ -1,19 +1,35 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.35.4",
+      "version": "3.35.4",
+      "date": "2026-12-05",
+      "status": null,
+      "summary": "Adds opt-in encrypted JSON and CSV downloads and verified offline recovery. Plaintext downloads remain available.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Encrypts redacted exports in the browser with an independent export passphrase and an authenticated versioned envelope.",
+            "Recovers the exact original JSON or CSV bytes with the offline verifier.",
+            "Runs the hosted local-edition browser check through Admin Settings. The workspace-route check runs on Platform."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.35.3",
       "version": "3.35.3",
       "date": "2026-12-05",
       "status": null,
-      "summary": "Adds opt-in encrypted PostgreSQL backups and JSON/CSV downloads, with authenticated recovery.",
+      "summary": "Adds opt-in encrypted PostgreSQL backups and an authenticated restore workflow for a new database.",
       "details": [
         {
           "heading": "Highlights",
           "bullets": [
             "Streams custom-format PostgreSQL dumps into a versioned AES-256-GCM archive using scrypt and a separately managed passphrase.",
             "Verifies the full archive before it releases decrypted bytes to the PostgreSQL restore command.",
-            "Provides a scratch rehearsal that checks migrated schema, fixture rows and binary values, and rejects wrong passphrases, tampering and truncation.",
-            "Encrypts JSON and individual CSV exports in the browser with a passphrase. The offline recovery command verifies the file and returns the original bytes."
+            "Provides a scratch rehearsal that checks migrated schema, fixture rows and binary values, and rejects wrong passphrases, tampering and truncation."
           ]
         }
       ]
@@ -178,26 +194,6 @@
             "Adds workspace-scoped backup readback for configured credential slots, lifecycle event counts, clear events, and decryption failures.",
             "Extends migration rehearsal evidence to prove credential presence and lifecycle ownership survive upgrade, restore, and rollback-snapshot paths.",
             "Documents verified restore and explicit re-entry as separate recovery paths and forbids reconstruction from masks, audit records, logs, or lifecycle evidence."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.33.13",
-      "version": "3.33.13",
-      "date": "2026-12-02",
-      "status": null,
-      "summary": "Keeps integration test, save, import, and diagnostic results attached to the integration that produced them instead of displaying the last result on every integration tab.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Stores action results independently for each integration section.",
-            "Hides TMDB, Games, Plex, Kavita, OCR, and other provider results when a different integration is active.",
-            "Restores each integration's own most recent result when the user returns to that tab.",
-            "Adds browser coverage using two different provider tests and unrelated integration tabs.",
-            "Extends workspace integration certification to prove a section-only save preserves TMDB and Plex credentials and keeps credentials isolated by workspace.",
-            "Records an unscheduled Apple apps backlog plan: server-connected Mac and iPhone/iPad clients first, then Mac standalone containers and a native Apple TV client. No Apple app ships in this release."
           ]
         }
       ]

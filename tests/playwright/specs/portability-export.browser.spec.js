@@ -6,13 +6,24 @@ const { spawnSync } = require('node:child_process');
 const { mkdtempSync, readFileSync, unlinkSync, rmdirSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
-const { createDirectUser, createDirectSpace } = require('../helpers/auth');
+const { createDirectUser, createDirectSpace, ensureSavedAdminCredentials, getCurrentUser } = require('../helpers/auth');
 const { signInThroughUi } = require('../helpers/session');
 
 // The passphrase and original export bytes are intentionally absent from browser test artifacts.
 test.use({ trace: 'off', screenshot: 'off', video: 'off', storageState: { cookies: [], origins: [] } });
 
-test('workspace JSON and CSV exports recover the exact downloaded bytes with optional browser encryption', async ({ page }) => {
+test('Admin Settings JSON and CSV exports recover the exact downloaded bytes', async ({ page }) => {
+  await signInThroughUi(page, await ensureSavedAdminCredentials());
+  await page.goto('/dashboard?tab=admin-settings');
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  await verifyExportDownloads(page, '/api/admin/settings/portability/export');
+});
+
+test('platform workspace JSON and CSV exports recover the exact downloaded bytes', async ({ page }) => {
+  await signInThroughUi(page, await ensureSavedAdminCredentials());
+  const runtime = await getCurrentUser(page.request);
+  test.skip(!runtime.runtime_contract?.workspace_surface, 'Workspace settings are specific to the Platform edition');
+  await page.context().clearCookies();
   const suffix = randomBytes(8).toString('hex');
   const credentials = {
     email: `playwright-export-${suffix}@example.com`,
@@ -31,6 +42,10 @@ test('workspace JSON and CSV exports recover the exact downloaded bytes with opt
   const exportTab = page.getByRole('button', { name: 'Export', exact: true });
   await expect(exportTab).toBeVisible();
   await exportTab.click();
+  await verifyExportDownloads(page, `/api/spaces/${workspace.id}/portability/export`);
+});
+
+async function verifyExportDownloads(page, endpoint) {
   const encrypt = page.getByRole('checkbox', { name: 'Encrypt download' });
   await expect(encrypt).not.toBeChecked();
 
@@ -40,13 +55,13 @@ test('workspace JSON and CSV exports recover the exact downloaded bytes with opt
   const passphrase = ` ${randomBytes(24).toString('base64url')} café `;
   const cli = resolve(__dirname, '../../../backend/scripts/encrypted-postgres-backup.js');
   function recover(archive, mode, key = keyFile) {
-    return spawnSync(process.execPath, [cli, mode, key], { input: archive });
+    return spawnSync(process.execPath, [cli, mode, key], { input: archive, maxBuffer: 65 * 1024 ** 2 });
   }
 
   async function fetchDownload(button, format, file) {
     const matchingResponse = page.waitForResponse((response) => {
       const request = response.request();
-      if (!response.url().endsWith(`/api/spaces/${workspace.id}/portability/export`) || request.method() !== 'POST') return false;
+      if (!response.url().endsWith(endpoint) || request.method() !== 'POST') return false;
       const body = request.postDataJSON();
       return body.format === format && body.file === file;
     });
@@ -116,4 +131,4 @@ test('workspace JSON and CSV exports recover the exact downloaded bytes with opt
     unlinkSync(wrongKeyFile);
     rmdirSync(directory);
   }
-});
+}

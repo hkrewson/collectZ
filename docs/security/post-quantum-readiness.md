@@ -49,8 +49,8 @@ Realistic attackers include a passive network collector preserving long-lived ci
 | PQ-02 | Resolved | Legacy ciphertext could not name its algorithm/key or support bounded rotation. | `3.35.1` activates `collectz.encrypted-secret.v1`, context authentication, bounded previous keys, legacy reads, atomic rewrap, and lifecycle evidence. | Retain the compatibility reader through the measured migration window and use the documented plan/Apply workflow. |
 | PQ-03 | Operator choice | Plaintext remains available for compatibility, so storage protection depends on the chosen export and backup mode. | The opt-in PostgreSQL backup and browser JSON/CSV workflows use authenticated encryption and verified recovery. | Keep passphrases separate from archives and rehearse recovery with the deployed version. |
 | PQ-04 | P1 before standalone | First-party fallback/update/runtime clients still need production trust provisioning. | `3.35.2` provides signed manifests, expiry and persistent rollback verification. Vendor signing and OCI digests remain separate. | Provision publisher keys and client trust before enabling enforcement on a production channel. |
-| PQ-05 | P1 | Release/admin trust depends on vendor-managed GitHub, registry, SSH, Chrome, and future Apple algorithms. | Account controls and vendor signing exist at separate boundaries. | Record account-level algorithms/capabilities and vendor review dates in `3.35.4`; do not create replacement crypto. |
-| PQ-06 | P2 | Self-hosted proxy/provider/database transport varies by operator and may not be hybrid-capable. | Remote Apple clients require HTTPS and reject bad certificates; local containers are not publicly exposed by default. | Publish compatibility tests and a no-downgrade deployment profile in `3.35.4`. |
+| PQ-05 | P1 | Release/admin trust depends on vendor-managed GitHub, registry, SSH, Chrome, and future Apple algorithms. | Account controls and vendor signing exist at separate boundaries. | Record account-level algorithms/capabilities and vendor review dates in `3.35.5`; do not create replacement crypto. |
+| PQ-06 | P2 | Self-hosted proxy/provider/database transport varies by operator and may not be hybrid-capable. | Remote Apple clients require HTTPS and reject bad certificates; local containers are not publicly exposed by default. | Publish compatibility tests and a no-downgrade deployment profile in `3.35.5`. |
 | PQ-07 | Monitor | Current symmetric primitives, password hashing, random tokens, and SHA-256 integrity identifiers may be incorrectly replaced in reaction to PQ headlines. | Purpose-specific implementations are established and tested. | Retain them; revisit only with reviewed evidence or a purpose change. |
 
 ## Remediation roadmap
@@ -65,12 +65,12 @@ Realistic attackers include a passive network collector preserving long-lived ci
 - Implement the signed manifest verifier/publisher using maintained platform primitives, rollback state, expiry, overlapping keys/signatures, negative tests, and release evidence.
 - Decide OCI signing/attestation, browser fallback, GitHub tag, and Apple distribution ownership without conflating their vendor trust roots.
 
-### 3.35.3 — Encrypted backup and export design
+### 3.35.3–3.35.4 — Encrypted backups and exports
 
 - Add an opt-in versioned encrypted portability/archive format, authenticated manifest, restore verification, rotation/recovery documentation, and explicit key-loss behavior.
 - Keep plaintext portability as an explicit compatibility choice and never claim recoverability without the required key/passphrase.
 
-### 3.35.4 — Transport and vendor compatibility profile
+### 3.35.5 — Transport and vendor compatibility profile
 
 - Add repeatable hybrid/classical TLS probes, certificate-failure and downgrade tests, self-hosted proxy guidance, provider capability tracking, and SSH/vendor review dates.
 - Make Mac standalone and public SaaS readiness depend on this profile, the signed-manifest contract, backup encryption decisions, and key lifecycle evidence.

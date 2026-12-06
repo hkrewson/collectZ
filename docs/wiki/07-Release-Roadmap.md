@@ -6,7 +6,15 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
-## 3.35.3 — Encrypted Backups and Exports
+## 3.35.4 — Encrypted Portability Downloads
+
+- The hosted 3.35.3 follow-up stopped in Core browser regression because the new test used the Platform-only workspace route. Core omits workspace context. Exercise the shared Admin Settings export controls in both editions and the workspace controls on Platform.
+- The existing `v3.35.3` Git tag and exact GHCR image tags identify the backup-only build. Publish the export follow-up under `3.35.4` so the original pin is preserved.
+- Transport and vendor compatibility moves to `3.35.5`. Its scope is unchanged.
+
+Both export surfaces passed byte-for-byte recovery checks on the canonical development stack. The maintained browser run had 67 passes, six edition skips, and a valuation drawer timeout that passed on focused rerun. Backend unit and OpenAPI, RBAC, migration authority through schema 163, control-plane runtime, and release readback passed. CodeQL found zero active results. The hosted Core browser job must verify the corrected edition routing on the new commit.
+
+## 3.35.3 — Encrypted PostgreSQL Backups
 
 ### PostgreSQL backup and restore
 
@@ -20,19 +28,19 @@ Project docs and gates: `docs/security/crypto-agility-contracts-v1.md`, `docs/se
 
 The backend unit suite, OpenAPI, RBAC, control-plane runtime, focused browser auth, dependency audits, standard local gate and observability evidence passed. CodeQL reported zero active findings. The full hosted browser suite, fresh Core runtime, secure-cookie Compose, Gitleaks, and image/SBOM gates remain for release certification. This local slice exercises the offline tools and adds no web route or schema migration.
 
-### JSON and CSV export closeout
+### JSON and CSV export follow-up
 
 - Workspace and platform export settings offer opt-in encryption using Web Crypto. The passphrase stays in the browser and the underlying export requests, redaction, access control, and plaintext downloads retain their existing behavior.
 - The offline recovery CLI authenticates the entire archive and recovers the exact JSON or CSV bytes. It separates portability archives from the PostgreSQL restore mode.
 - The authenticated workspace browser test compares both plaintext and recovered downloads against the exact export response. It verifies the request contains only the existing format and file fields, checks the ciphertext payload type, and rejects wrong passphrases and tampered files with zero recovered bytes.
-- The PostgreSQL scratch restore rehearsal, backend unit suite, OpenAPI, RBAC, control-plane runtime, dependency audits, local release gate and Help > Releases passed. The maintained browser run finished with 67 passes and six edition-specific skips. CodeQL reported zero active findings. No schema migration or API change was required. The local development topology cannot provide fresh Core runtime or production secure-cookie Compose evidence. Secret scan and image security/SBOM remain hosted gates.
+- The local export verification passed on Platform. The edition-specific browser correction and publication are tracked in `3.35.4`.
 
 ## 3.35.2 — Release and Update Authenticity
 
 - Ship the offline signed manifest publisher and verifier with artifact integrity, expiration, launcher compatibility, overlapping Ed25519 signatures, and persistent rollback checks.
 - Verify positive and negative cases with ephemeral keys and document trust provisioning, rotation, and recovery before a production channel adopts enforcement.
 - Keep the first-party manifest policy separate from GHCR OCI digests, GitHub tags and attestations, Chrome Web Store signing, and Apple distribution signing.
-- Production signing-key provisioning and native launcher integration are rollout work. Encrypted archives and transport compatibility remain scheduled for `3.35.3` and `3.35.4`.
+- Production signing-key provisioning and native launcher integration are rollout work. Encrypted archives span `3.35.3` and `3.35.4`. Transport compatibility is scheduled for `3.35.5`.
 
 ### Local closeout
 
@@ -84,7 +92,7 @@ The backend unit suite, OpenAPI, RBAC, control-plane runtime, focused browser au
 - Runtime verification used: canonical `collectz-private` database migrated through `163`; backend/frontend remained healthy on port `3201` and reported `3.35.1`; Help > Releases served `3.35.1` first; credential rotation planning inspected the retained credential set without mutation and reported aggregate-only blockers; migration authority, rehearsal, identity, external-identity, runtime-role, and control-plane authority evidence all passed through `163`; observability evidence passed `11/11` and restored the healthy canonical stack.
 - CI/checks run: credential envelope and rotation tests; backend unit `405/405` plus Node test `78/78`; OpenAPI; frontend unit, changed-file quality, and production build; backend/frontend dependency audits; cryptographic inventory validation; migration authority and upgrade/restore/rollback rehearsal; identity, external-identity, runtime-role, and control-plane authority certification; Core RBAC regression; maintained Core browser `66` passed / `6` edition skips; Core runtime smoke; CodeQL maintained-source analysis with `0` active results; observability `11/11`; release preflight; diff hygiene; and the standard local release gate `14/14`.
 - Files changed: credential encryption, context binding, rotation, and lifecycle services; migration `163`; container operations/certification services; unit and rehearsal coverage; key-rotation, origin, cryptographic inventory, and post-quantum documentation; version/release metadata and Help release feed; and refreshed release evidence artifacts.
-- Risks or follow-ups: the retained development database contains two deliberately malformed smoke-fixture credentials, so an operator Apply remains blocked until their owning fixtures are removed or repaired; no credential rewrite was performed. Tunnel QUIC registration remains unverified and belongs to `3.35.4`. Local secure-cookie Compose proof is blocked by the retained development configuration, and local Gitleaks and Trivy/SBOM tools are unavailable; hosted `compose-smoke`, `secret-scan`, `image-security-and-sbom`, and the remaining publication gates remain authoritative.
+- Risks or follow-ups: the retained development database contains two deliberately malformed smoke-fixture credentials, so an operator Apply remains blocked until their owning fixtures are removed or repaired; no credential rewrite was performed. The transport profile now scheduled for `3.35.5` owns the QUIC and vendor closeout. Local secure-cookie Compose proof is blocked by the retained development configuration, and local Gitleaks and Trivy/SBOM tools are unavailable; hosted `compose-smoke`, `secret-scan`, `image-security-and-sbom`, and the remaining publication gates remain authoritative.
 - What remains in the milestone: hosted dependency, secret, Compose, RBAC, browser, Core runtime, image/SBOM, release-preflight, publication, tag, and running-release confirmation after an authorized push. No implementation work remains in `3.35.1`.
 
 ---

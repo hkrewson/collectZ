@@ -98,7 +98,7 @@
       "agility_status": "adequate",
       "risk_priority": "P2",
       "evidence": ["backend/db/runtimeRole.js#buildScramSha256Verifier", "backend/db/scopeBroker.js#brokerCredentials", "docker-compose.yml#db"],
-      "next_action": {"milestone": "3.35.4", "status": "planned", "owner": "Deployment operator", "due_by": "2027-01-31"}
+      "next_action": {"milestone": "3.35.5", "status": "planned", "owner": "Deployment operator", "due_by": "2027-01-31"}
     },
     {
       "id": "transport.production-client-to-edge",
@@ -116,7 +116,7 @@
       "agility_status": "vendor_managed",
       "risk_priority": "P1",
       "evidence": ["docs/security/production-edge-evidence-2026-12-04.json", "https://developers.cloudflare.com/ssl/post-quantum-cryptography/"],
-      "next_action": {"milestone": "3.35.4", "status": "monitor_vendor_signature_transition", "owner": "Production operator", "due_by": "2027-01-31"}
+      "next_action": {"milestone": "3.35.5", "status": "monitor_vendor_signature_transition", "owner": "Production operator", "due_by": "2027-01-31"}
     },
     {
       "id": "transport.production-edge-to-origin",
@@ -134,7 +134,7 @@
       "agility_status": "origin_authentication_verified_pq_transport_pending",
       "risk_priority": "P1",
       "evidence": ["docs/security/production-edge-evidence-2026-12-04.json", "docs/security/production-origin-evidence-2026-12-05.json", "https://developers.cloudflare.com/tunnel/troubleshooting/https-origins/"],
-      "next_action": {"milestone": "3.35.4", "status": "capture_quic_registration_or_metrics", "owner": "Production operator", "due_by": "2027-01-31"}
+      "next_action": {"milestone": "3.35.5", "status": "capture_quic_registration_or_metrics", "owner": "Production operator", "due_by": "2027-01-31"}
     },
     {
       "id": "transport.self-hosted-ingress",
@@ -152,7 +152,7 @@
       "agility_status": "gap",
       "risk_priority": "P2",
       "evidence": ["docs/public/01-install-and-update.md", "apps/apple/Sources/CollectZConnection/ServerProfile.swift", "frontend/Dockerfile"],
-      "next_action": {"milestone": "3.35.4", "status": "planned", "owner": "CollectZ docs and self-hosted operator", "due_by": "2027-01-31"}
+      "next_action": {"milestone": "3.35.5", "status": "planned", "owner": "CollectZ docs and self-hosted operator", "due_by": "2027-01-31"}
     },
     {
       "id": "transport.outbound-provider-tls",
@@ -170,7 +170,7 @@
       "agility_status": "vendor_managed",
       "risk_priority": "P2",
       "evidence": ["backend/Dockerfile", "backend/services/tmdb.js", "backend/services/opdsTransport.js"],
-      "next_action": {"milestone": "3.35.4", "status": "inventory_provider_capability", "owner": "CollectZ backend", "due_by": "2027-01-31"}
+      "next_action": {"milestone": "3.35.5", "status": "inventory_provider_capability", "owner": "CollectZ backend", "due_by": "2027-01-31"}
     },
     {
       "id": "transport.operator-ssh",
@@ -188,7 +188,7 @@
       "agility_status": "gap",
       "risk_priority": "P1",
       "evidence": ["docs/wiki/10-CI-CD-and-Registry-Deploy.md"],
-      "next_action": {"milestone": "3.35.4", "status": "operator_inventory_required", "owner": "Maintainer and deployment operator", "due_by": "2027-01-31"}
+      "next_action": {"milestone": "3.35.5", "status": "operator_inventory_required", "owner": "Maintainer and deployment operator", "due_by": "2027-01-31"}
     },
     {
       "id": "storage.database-backups",
@@ -224,7 +224,7 @@
       "agility_status": "versioned_algorithm_and_kdf_identifiers",
       "risk_priority": "P1",
       "evidence": ["frontend/src/lib/encryptedPortabilityExport.js", "tests/playwright/specs/portability-export.browser.spec.js", "docs/wiki/08-Backup-and-Restore.md"],
-      "next_action": {"milestone": "3.35.3", "status": "portability_encryption_implemented", "owner": "CollectZ maintainers and exporting user", "due_by": "2027-01-31"}
+      "next_action": {"milestone": "3.35.4", "status": "portability_encryption_implemented", "owner": "CollectZ maintainers and exporting user", "due_by": "2027-01-31"}
     },
     {
       "id": "integrity.content-and-plan-fingerprints",
