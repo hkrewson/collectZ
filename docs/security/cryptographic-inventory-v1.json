@@ -321,18 +321,18 @@
       "boundary": "Future Mac standalone runtime and first-party update metadata",
       "category": "release_supply_chain",
       "purpose": "Artifact authenticity, expiry, rollback prevention, and algorithm transition",
-      "current_cryptography": ["Not implemented"],
-      "implementation": "Contract defined in docs/security/crypto-agility-contracts-v1.md",
+      "current_cryptography": ["Ed25519", "SHA-256"],
+      "implementation": "Offline publisher and opt-in verifier in backend/scripts/release-manifest.js",
       "accountable_owner": "CollectZ release tooling and future standalone launcher",
       "key_lifecycle": "Must support key identifiers, overlap, revocation, and multiple signatures",
-      "persistent_format": "collectz.signed-update-manifest.v1 (design contract only)",
+      "persistent_format": "collectz.signed-update-manifest.v1",
       "compatibility": "Classical and future platform-supported PQ signatures may overlap; unknown algorithms must fail closed",
       "data_longevity": "Release and rollback window",
-      "pq_exposure": "not_implemented",
-      "agility_status": "gap",
+      "pq_exposure": "classical_signatures_until_platform_supported_transition",
+      "agility_status": "versioned_algorithm_and_key_identifiers",
       "risk_priority": "P1_before_standalone_or_first_party_updates",
-      "evidence": ["docs/security/crypto-agility-contracts-v1.md", "docs/security/post-quantum-readiness.md", "docs/wiki/08-Backlog.md#phased-apple-apps-and-mac-standalone-distribution"],
-      "next_action": {"milestone": "3.35.2", "status": "planned", "owner": "CollectZ release tooling", "due_by": "2027-01-31"}
+      "evidence": ["docs/security/crypto-agility-contracts-v1.md", "docs/security/release-manifest.md", "backend/scripts/signed-update-manifest-tests.js"],
+      "next_action": {"milestone": "3.35.2", "status": "tooling_implemented_production_keys_pending", "owner": "CollectZ release tooling", "due_by": "2027-01-31"}
     }
   ]
 }

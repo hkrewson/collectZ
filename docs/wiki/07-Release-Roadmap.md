@@ -6,6 +6,20 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.35.2 — Release and Update Authenticity
+
+- Ship the offline signed manifest publisher and verifier with artifact integrity, expiration, launcher compatibility, overlapping Ed25519 signatures, and persistent rollback checks.
+- Verify positive and negative cases with ephemeral keys and document trust provisioning, rotation, and recovery before a production channel adopts enforcement.
+- Keep the first-party manifest policy separate from GHCR OCI digests, GitHub tags and attestations, Chrome Web Store signing, and Apple distribution signing.
+- Production signing-key provisioning and native launcher integration are rollout work. Encrypted archives and transport compatibility remain scheduled for `3.35.3` and `3.35.4`.
+
+### Local closeout
+
+- Project docs: `docs/security/crypto-agility-contracts-v1.md`, `docs/security/post-quantum-readiness.md`, `docs/security/release-manifest.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/wiki/50-Local-CI-CD-Release-Gate.md`.
+- The canonical `collectz-private` stack serves `3.35.2` in health and authenticated Help > Releases. An ephemeral signing rehearsal verified the bundled Browser Companion ZIP. Fresh migration authority, restore rehearsal, and control-plane runtime authority passed through schema `163`. No migration was added.
+- Backend unit tests (405 assertions and 82 Node tests), OpenAPI, RBAC, frontend quality/build, production dependency audits, local release preflight, and observability (11/11) passed. CodeQL reported zero active findings after correcting a configuration-file read race. The maintained browser suite passed 65 tests with six edition skips. One cover-detail test timed out in the full run and passed on immediate focused rerun.
+- Hosted verification remains required for the fresh Core runtime, secure-cookie Compose smoke, secret scan, image security/SBOM, and publication. The edition-separated fresh Core workflow requires an empty database and is reserved for hosted CI. Production signing remains opt-in.
+
 ## 3.35.1 — Credential Envelope and Origin Verification
 
 **Goal:** Make stored credentials algorithm- and key-identifiable, safely rotatable, and context-bound while closing the production edge-to-origin certificate-verification gap.

@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.35.2",
+      "version": "3.35.2",
+      "date": "2026-12-05",
+      "status": null,
+      "summary": "Adds a publisher and verifier for signed first-party release manifests.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Signs versioned manifests with Ed25519 and checks artifact size and SHA-256.",
+            "Validates product, channel, launcher compatibility, validity window and independently configured signer trust.",
+            "Supports overlapping signer keys and optional mandatory signer IDs.",
+            "Persists the highest accepted release version and sequence after every successful stateful check."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.35.1",
       "version": "3.35.1",
       "date": "2026-12-05",
@@ -181,25 +199,6 @@
             "Includes newly queued Metron jobs in the same immediate browser readback as other collection imports.",
             "Enforces workspace integration-management authorization on direct Metron collection-import requests.",
             "Keeps Kavita chapter fan-out, CWA import actions, and automatic scheduling outside this focused slice."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.33.11",
-      "version": "3.33.11",
-      "date": "2026-12-01",
-      "status": null,
-      "summary": "Makes collection-source update timing explicit and brings Metron collection activity into Connected Sources health and history.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Adds one compact `Update cadence` readback to each collection-source row.",
-            "Identifies Kavita and CWA as manual-only sources until durable scheduling exists.",
-            "Shows Metron as a collection source when the workspace uses Metron or recent Metron collection activity exists.",
-            "Includes Metron jobs in bounded source health, latest outcomes, and recent collection-source history.",
-            "Keeps BookOrbit and Plex descriptions aligned with their existing per-connection schedule, reconciliation, and webhook behavior."
           ]
         }
       ]

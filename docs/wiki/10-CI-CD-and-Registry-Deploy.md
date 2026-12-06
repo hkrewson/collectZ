@@ -181,6 +181,8 @@ docker compose --env-file .env up -d
 
 ## Maintainer Release Process
 
+For provisioned first-party download channels, follow the [signed release manifest operator guide](../security/release-manifest.md). Backend unit checks exercise signing and verification with ephemeral keys. Retain the report-only verifier result and exit status for a signing rehearsal. Production signing keys belong on the signing machine under operator control.
+
 1. Update `app-meta.json` version.
 2. Run `node scripts/sync-app-meta.js` to sync backend/frontend package versions.
 3. Run `node backend/scripts/export-release-feed.js` so the in-app `Help > Releases` snapshot includes the new semver.

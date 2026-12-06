@@ -1,6 +1,6 @@
 # CollectZ Cryptographic Agility Contracts v1
 
-These contracts define application-owned formats. `collectz.encrypted-secret.v1` is active as of `3.35.1`; the backup/export and signed-update formats remain future contracts.
+These contracts define application-owned formats. `collectz.encrypted-secret.v1` is active as of `3.35.1`. The signed-update CLI ships in `3.35.2` with opt-in channel provisioning. The backup/export format remains a future contract.
 
 ## Encrypted secret envelope
 
@@ -35,7 +35,7 @@ An opt-in `collectz.encrypted-export.v1` may later wrap a portability archive. I
 
 ## Signed update/runtime manifest
 
-`collectz.signed-update-manifest.v1` is the future authenticity contract for first-party downloads or a Mac standalone runtime:
+`collectz.signed-update-manifest.v1` authenticates first-party downloads and can serve a future standalone launcher:
 
 ```json
 {
@@ -56,7 +56,7 @@ An opt-in `collectz.encrypted-export.v1` may later wrap a portability archive. I
     }
   ],
   "signatures": [
-    {"algorithm": "platform-approved-identifier", "key_id": "release-key-id", "value": "base64url"}
+    {"algorithm": "Ed25519", "key_id": "release-key-id", "value": "base64url"}
   ]
 }
 ```
@@ -64,11 +64,14 @@ An opt-in `collectz.encrypted-export.v1` may later wrap a portability archive. I
 Required behavior:
 
 - Verification covers a deterministic canonical encoding of every field except `signatures`.
+- V1 signs UTF-8 JSON with lexically sorted object keys at each depth, preserved array order, and no whitespace between tokens. The exact schema allows bounded ASCII tokens, plain semver, safe integers, and UTC timestamps in JavaScript ISO format with milliseconds. SHA-256 digests are lowercase hexadecimal and Ed25519 signatures use unpadded canonical base64url.
 - The verifier requires an allowlisted algorithm/key pair, an unexpired manifest, matching product/channel, artifact size and digest, and a strictly non-decreasing persisted release sequence.
 - A lower sequence, expired manifest, unknown algorithm, unknown/revoked key, missing required signature, or digest mismatch fails closed.
 - Key rotation uses overlapping signatures and a separately reviewed trust update. A manifest cannot silently add its own trusted key.
 - The signature list permits a classical signature and a future platform-supported PQ signature to overlap during migration. No CollectZ-specific signature construction is permitted.
 - OCI registry digests, Chrome Web Store signing, Apple Developer ID/notarization, and GitHub attestations remain distinct vendor trust boundaries; this manifest supplements rather than impersonates them.
+
+See the [release manifest operator guide](release-manifest.md) for CLI inputs, rollback state, and key rotation.
 
 ## Compatibility and rollout
 
