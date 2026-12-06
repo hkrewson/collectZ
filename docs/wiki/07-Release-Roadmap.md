@@ -20,9 +20,12 @@ Project docs and gates: `docs/security/crypto-agility-contracts-v1.md`, `docs/se
 
 The backend unit suite, OpenAPI, RBAC, control-plane runtime, focused browser auth, dependency audits, standard local gate and observability evidence passed. CodeQL reported zero active findings. The full hosted browser suite, fresh Core runtime, secure-cookie Compose, Gitleaks, and image/SBOM gates remain for release certification. This local slice exercises the offline tools and adds no web route or schema migration.
 
-### Remaining scope
+### JSON and CSV export closeout
 
-- Add opt-in encryption to the workspace and platform JSON/CSV portability export workflow, with protected recovery and unchanged plaintext compatibility.
+- Workspace and platform export settings offer opt-in encryption using Web Crypto. The passphrase stays in the browser and the underlying export requests, redaction, access control, and plaintext downloads retain their existing behavior.
+- The offline recovery CLI authenticates the entire archive and recovers the exact JSON or CSV bytes. It separates portability archives from the PostgreSQL restore mode.
+- The authenticated workspace browser test compares both plaintext and recovered downloads against the exact export response. It verifies the request contains only the existing format and file fields, checks the ciphertext payload type, and rejects wrong passphrases and tampered files with zero recovered bytes.
+- The PostgreSQL scratch restore rehearsal, backend unit suite, OpenAPI, RBAC, control-plane runtime, dependency audits, local release gate and Help > Releases passed. The maintained browser run finished with 67 passes and six edition-specific skips. CodeQL reported zero active findings. No schema migration or API change was required. The local development topology cannot provide fresh Core runtime or production secure-cookie Compose evidence. Secret scan and image security/SBOM remain hosted gates.
 
 ## 3.35.2 — Release and Update Authenticity
 

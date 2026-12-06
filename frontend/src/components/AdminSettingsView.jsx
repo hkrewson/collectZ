@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { CheckboxControl } from './app/AppPrimitives';
+import { encryptPortabilityExport, supportsEncryptedExport, validExportPassphrase } from '../lib/encryptedPortabilityExport';
 
 const FEATURE_FLAG_LABELS = {
   self_registration_enabled: 'Self-Registration',
@@ -91,6 +93,22 @@ function BackupPortabilityCard({
   onExportFormatChange,
   Spinner
 }) {
+  const [encrypted, setEncrypted] = useState(false);
+  const [passphrase, setPassphrase] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const encryptionAvailable = supportsEncryptedExport();
+  const validPassphrase = encrypted && validExportPassphrase(passphrase) && confirmation === passphrase;
+  const downloadDisabled = loading || exporting || (encrypted && (!encryptionAvailable || !validPassphrase));
+  const clearPassphrase = () => {
+    setPassphrase('');
+    setConfirmation('');
+  };
+  const download = (format, fileKey) => {
+    if (downloadDisabled) return;
+    const requestedPassphrase = encrypted ? passphrase : null;
+    clearPassphrase();
+    void onExport(format, fileKey, requestedPassphrase);
+  };
   const checks = Array.isArray(data?.checks) ? data.checks : [];
   const coverage = Array.isArray(data?.export_capabilities?.database_records?.coverage)
     ? data.export_capabilities.database_records.coverage
@@ -161,8 +179,8 @@ function BackupPortabilityCard({
                 <option value="csv">CSV files</option>
               </select>
               {exportFormat === 'json' ? (
-                <button type="button" className="btn-primary btn-sm" onClick={() => onExport('json')} disabled={loading || exporting}>
-                  {exporting ? <Spinner size={14} /> : 'Download JSON'}
+                <button type="button" className="btn-primary btn-sm" onClick={() => download('json')} disabled={downloadDisabled}>
+                  {exporting ? <Spinner size={14} /> : encrypted ? 'Download encrypted JSON' : 'Download JSON'}
                 </button>
               ) : null}
             </>
@@ -171,6 +189,63 @@ function BackupPortabilityCard({
       </div>
 
       {error ? <div className="mt-4 rounded-lg border border-err/30 bg-err/5 px-3 py-2 text-sm text-err">{error}</div> : null}
+
+      {showExport ? (
+        <fieldset className="mt-4 space-y-3 border-t border-edge pt-3" disabled={loading || exporting}>
+          <CheckboxControl
+            checked={encrypted}
+            disabled={!encryptionAvailable || loading || exporting}
+            onChange={(event) => {
+              setEncrypted(event.target.checked);
+              clearPassphrase();
+            }}
+          >
+            Encrypt download
+          </CheckboxControl>
+          {!encryptionAvailable ? <p className="text-xs text-muted">Encryption requires HTTPS or localhost.</p> : null}
+          {encrypted ? (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="grid gap-1 text-sm text-ink">
+                  Export passphrase
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    className="input"
+                    value={passphrase}
+                    maxLength={1024}
+                    onChange={(event) => setPassphrase(event.target.value)}
+                  />
+                </label>
+                <label className="grid gap-1 text-sm text-ink">
+                  Confirm export passphrase
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    className="input"
+                    value={confirmation}
+                    maxLength={1024}
+                    onChange={(event) => setConfirmation(event.target.value)}
+                  />
+                </label>
+              </div>
+              <p className="text-xs text-muted">
+                Use a unique passphrase of at least 12 bytes. Keep it separately from the file for offline recovery.
+              </p>
+              {confirmation && confirmation !== passphrase ? (
+                <p className="text-xs text-err" role="status">
+                  The passphrases do not match.
+                </p>
+              ) : null}
+              {passphrase && !validExportPassphrase(passphrase) ? (
+                <p className="text-xs text-err" role="status">
+                  Enter between 12 and 1,024 UTF-8 bytes.
+                </p>
+              ) : null}
+            </>
+          ) : null}
+        </fieldset>
+      ) : null}
 
       {loading && !data ? (
         <div className="mt-4 flex items-center gap-3 text-sm text-ghost">
@@ -206,8 +281,8 @@ function BackupPortabilityCard({
                       type="button"
                       key={file.key}
                       className="btn-secondary btn-sm justify-between"
-                      onClick={() => onExport('csv', file.key)}
-                      disabled={loading || exporting}
+                      onClick={() => download('csv', file.key)}
+                      disabled={downloadDisabled}
                     >
                       <span className="truncate">{file.label}</span>
                       {typeof file.count === 'number' ? <span className="text-muted">{file.count}</span> : null}
@@ -454,7 +529,7 @@ export default function AdminSettingsView({
   }, [loadPortabilityStatus]);
 
   const downloadPortabilityExport = useCallback(
-    async (format = 'json', fileKey = '') => {
+    async (format = 'json', fileKey = '', passphrase = null) => {
       if (!portabilityEndpoint) return;
       const safeFormat = format === 'csv' ? 'csv' : 'json';
       const safeFileKey = String(fileKey || '').trim();
@@ -474,16 +549,19 @@ export default function AdminSettingsView({
         const filename = filenameMatch?.[1] || `collectz-export-${Date.now()}.${safeFormat === 'csv' ? 'csv' : 'json'}`;
         const blob = response instanceof Blob ? response : response?.data;
         if (!(blob instanceof Blob)) throw new Error('Export response was not a downloadable file');
-        const url = URL.createObjectURL(blob);
+        const encrypted = passphrase !== null;
+        const downloadBlob = encrypted ? await encryptPortabilityExport(blob, safeFormat, passphrase) : blob;
+        const url = URL.createObjectURL(downloadBlob);
         const anchor = document.createElement('a');
         anchor.href = url;
-        anchor.download = filename;
+        anchor.download = encrypted ? `${filename}.czb` : filename;
         document.body.appendChild(anchor);
         anchor.click();
         anchor.remove();
         URL.revokeObjectURL(url);
-        setLastPortabilityExportedAt(`${safeFormat.toUpperCase()} ${new Date().toLocaleString()}`);
-        onToast(`${safeFormat.toUpperCase()} export downloaded`);
+        const formatLabel = `${encrypted ? 'Encrypted ' : ''}${safeFormat.toUpperCase()}`;
+        setLastPortabilityExportedAt(`${formatLabel} ${new Date().toLocaleString()}`);
+        onToast(`${formatLabel} export downloaded`);
         await loadPortabilityStatus();
       } catch (error) {
         const message = error?.response?.data?.error || error?.message || 'Failed to download export';
@@ -534,6 +612,7 @@ export default function AdminSettingsView({
         {description ? <p className="text-sm text-ghost">{description}</p> : null}
         {portabilityEndpoint ? (
           <BackupPortabilityCard
+            key={portabilityEndpoint}
             data={portabilityStatus}
             loading={loadingPortability}
             error={portabilityError}

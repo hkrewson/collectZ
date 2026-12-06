@@ -1,23 +1,28 @@
-const { randomBytes, scrypt, createCipheriv, createDecipheriv } = require('node:crypto');
+const { randomBytes, scrypt, pbkdf2, createCipheriv, createDecipheriv } = require('node:crypto');
 const { promisify } = require('node:util');
 const { pipeline } = require('node:stream/promises');
 
 const derive = promisify(scrypt);
+const derivePortability = promisify(pbkdf2);
 const MAGIC = Buffer.from('CZB1');
 const TAG_BYTES = 16;
 const LIMIT = 32 * 1024 ** 3;
 const KDF = Object.freeze({ name: 'scrypt', N: 131072, r: 8, p: 1 });
+const PORTABILITY_LIMIT = 64 * 1024 ** 2;
+const PORTABILITY_KDF = Object.freeze({ name: 'PBKDF2', hash: 'SHA-256', iterations: 600000 });
+const POSTGRES = 'postgresql-custom';
+const PORTABILITY = ['portability-json', 'portability-csv'];
 
 function failure(code) {
   return Object.assign(new Error(code), { backupError: true });
 }
 
-function metadata(salt, nonce) {
+function metadata(salt, nonce, payload = POSTGRES) {
   return {
     format: 'collectz.encrypted-export.v1',
-    payload: 'postgresql-custom',
+    payload,
     cipher: 'A256GCM',
-    kdf: KDF,
+    kdf: payload === POSTGRES ? KDF : PORTABILITY_KDF,
     salt,
     nonce
   };
@@ -34,7 +39,9 @@ async function keyFor(passphrase, fields) {
   if (!Buffer.isBuffer(passphrase) || passphrase.length < 12 || passphrase.length > 1024) {
     throw failure('invalid_passphrase_length');
   }
-  return derive(passphrase, Buffer.from(fields.salt, 'hex'), 32, { ...KDF, maxmem: 192 * 1024 ** 2 });
+  const salt = Buffer.from(fields.salt, 'hex');
+  if (fields.payload !== POSTGRES) return derivePortability(passphrase, salt, PORTABILITY_KDF.iterations, 32, 'sha256');
+  return derive(passphrase, salt, 32, { ...KDF, maxmem: 192 * 1024 ** 2 });
 }
 
 async function* boundedDump(source) {
@@ -71,7 +78,7 @@ async function encryptBackup(input, output, passphrase, signal) {
 }
 
 // Keep one chunk of lookahead so the final authentication tag is never decrypted as ciphertext.
-async function* decryptChunks(source, passphrase) {
+async function* decryptChunks(source, passphrase, allowedPayloads, limit) {
   let buffered = Buffer.alloc(0);
   let decipher;
   let size = 0;
@@ -94,7 +101,8 @@ async function* decryptChunks(source, passphrase) {
         || typeof parsed.nonce !== 'string' || !/^[a-f0-9]{24}$/.test(parsed.nonce)) {
         throw failure('invalid_archive_header');
       }
-      const fields = metadata(parsed.salt, parsed.nonce);
+      if (!allowedPayloads.includes(parsed.payload)) throw failure('unexpected_archive_payload');
+      const fields = metadata(parsed.salt, parsed.nonce, parsed.payload);
       if (!header(fields).equals(prefix)) throw failure('unsupported_archive_header');
       const key = await keyFor(passphrase, fields);
       try {
@@ -108,7 +116,7 @@ async function* decryptChunks(source, passphrase) {
     if (buffered.length <= TAG_BYTES) continue;
     const ciphertext = buffered.subarray(0, buffered.length - TAG_BYTES);
     size += ciphertext.length;
-    if (size > LIMIT) throw failure('archive_too_large');
+    if (size > limit) throw failure('archive_too_large');
     yield decipher.update(ciphertext);
     buffered = buffered.subarray(ciphertext.length);
   }
@@ -125,7 +133,7 @@ async function* decryptChunks(source, passphrase) {
 async function authenticateBackup(input, privateSink, passphrase, signal) {
   let prefix = Buffer.alloc(0);
   await pipeline(input, async function* (source) {
-    for await (const chunk of decryptChunks(source, passphrase)) {
+    for await (const chunk of decryptChunks(source, passphrase, [POSTGRES], LIMIT)) {
       if (prefix.length < 5) prefix = Buffer.concat([prefix, chunk.subarray(0, 5 - prefix.length)]);
       yield chunk;
     }
@@ -133,4 +141,9 @@ async function authenticateBackup(input, privateSink, passphrase, signal) {
   if (!prefix.equals(Buffer.from('PGDMP'))) throw failure('invalid_postgres_dump');
 }
 
-module.exports = { encryptBackup, authenticateBackup, failure };
+async function authenticatePortabilityExport(input, privateSink, passphrase, signal) {
+  await pipeline(input, source => decryptChunks(source, passphrase, PORTABILITY, PORTABILITY_LIMIT),
+    privateSink, { signal });
+}
+
+module.exports = { encryptBackup, authenticateBackup, authenticatePortabilityExport, failure };

@@ -5,14 +5,15 @@
       "version": "3.35.3",
       "date": "2026-12-05",
       "status": null,
-      "summary": "Adds opt-in encrypted PostgreSQL backups and an authenticated restore workflow for a new database.",
+      "summary": "Adds opt-in encrypted PostgreSQL backups and JSON/CSV downloads, with authenticated recovery.",
       "details": [
         {
           "heading": "Highlights",
           "bullets": [
             "Streams custom-format PostgreSQL dumps into a versioned AES-256-GCM archive using scrypt and a separately managed passphrase.",
             "Verifies the full archive before it releases decrypted bytes to the PostgreSQL restore command.",
-            "Provides a scratch rehearsal that checks migrated schema, fixture rows and binary values, and rejects wrong passphrases, tampering and truncation."
+            "Provides a scratch rehearsal that checks migrated schema, fixture rows and binary values, and rejects wrong passphrases, tampering and truncation.",
+            "Encrypts JSON and individual CSV exports in the browser with a passphrase. The offline recovery command verifies the file and returns the original bytes."
           ]
         }
       ]

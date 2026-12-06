@@ -55,6 +55,30 @@ The archive contains one database dump. Back up media files or object storage, c
 
 Maintainers can run `bash ops/backup/rehearse-encrypted-postgres.sh` against the canonical `collectz-private` stack. It creates two scratch databases inside the existing PostgreSQL container, restores a migration-built fixture, checks binary values and schema readback, then exercises wrong-passphrase, tampering, and truncation rejection. It removes the scratch databases and temporary files on exit.
 
+## Recover encrypted JSON and CSV exports
+
+In **Settings → Export**, choose JSON or a CSV file. Select **Encrypt download**, enter a unique passphrase twice, and download the selected file. Each CSV file is encrypted separately. The export passphrase stays in the browser and is separate from the database backup passphrase and integration encryption key. HTTPS or localhost is required for browser encryption. Plaintext remains available through the same controls when encryption is unchecked.
+
+Encrypted exports end in `.json.czb` or `.csv.czb`. They contain the same redacted export data as the corresponding plaintext file. Browser encryption supports files up to 64 MiB. Use a smaller CSV selection when a file exceeds that limit.
+
+To recover offline, put the exact UTF-8 passphrase in a private file outside the checkout, with permissions `0600` or stricter. Avoid adding a newline unless it was part of the passphrase. Use a protected working directory and set `TMPDIR` to protected encrypted storage or a RAM-backed filesystem. The recovery tool authenticates the entire file before writing recovered content to standard output.
+
+```bash
+(
+set -euo pipefail
+umask 077
+passphrase_file=/path/to/private/export-passphrase
+archive=/path/to/collectz-export.json.czb
+output=collectz-recovered.json
+staged=$(mktemp "./.collectz-recover.XXXXXXXX")
+trap 'rm -f -- "$staged"' EXIT
+node backend/scripts/encrypted-postgres-backup.js recover-export "$passphrase_file" < "$archive" > "$staged"
+node -e 'require("node:fs").linkSync(process.argv[1], process.argv[2])' "$staged" "$output"
+)
+```
+
+For CSV, choose the `.csv.czb` input and a `.csv` output name. Use `verify-export` with the same passphrase file and encrypted input to check authentication without producing plaintext. A lost passphrase makes the encrypted file unrecoverable.
+
 ## Plaintext backup
 
 From repo root on your Docker host:

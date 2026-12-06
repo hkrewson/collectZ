@@ -4,7 +4,9 @@ const { pipeline } = require('node:stream/promises');
 const { Writable } = require('node:stream');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
-const { encryptBackup, authenticateBackup, failure } = require('../services/encrypted-postgres-backup');
+const {
+  encryptBackup, authenticateBackup, authenticatePortabilityExport, failure
+} = require('../services/encrypted-postgres-backup');
 
 async function readPassphrase(path) {
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -25,12 +27,12 @@ async function readPassphrase(path) {
   }
 }
 
-async function restore(passphrase, signal) {
+async function recover(authenticate, passphrase, signal) {
   const scratch = await mkdtemp(join(tmpdir(), 'collectz-restore-'));
-  const dump = join(scratch, 'authenticated.dump');
+  const dump = join(scratch, 'authenticated.data');
   try {
     const staging = createWriteStream(dump, { flags: 'wx', mode: 0o600 });
-    await authenticateBackup(process.stdin, staging, passphrase, signal);
+    await authenticate(process.stdin, staging, passphrase, signal);
     await pipeline(createReadStream(dump), process.stdout, { signal });
   } finally {
     try {
@@ -45,19 +47,21 @@ async function restore(passphrase, signal) {
 
 async function main(args, signal) {
   const [mode, keyPath] = args;
-  if (args.length !== 2 || !['encrypt', 'verify', 'recover'].includes(mode)) {
-    throw failure('usage_encrypted_postgres_backup_encrypt_verify_recover_passphrase_file');
+  if (args.length !== 2 || !['encrypt', 'verify', 'recover', 'verify-export', 'recover-export'].includes(mode)) {
+    throw failure('usage_encrypt_verify_recover_verify-export_recover-export_passphrase_file');
   }
   const passphrase = await readPassphrase(keyPath);
   try {
+    const portability = mode.endsWith('-export');
+    const authenticate = portability ? authenticatePortabilityExport : authenticateBackup;
     if (mode === 'encrypt') {
       await encryptBackup(process.stdin, process.stdout, passphrase, signal);
-    } else if (mode === 'recover') {
-      await restore(passphrase, signal);
+    } else if (mode.startsWith('recover')) {
+      await recover(authenticate, passphrase, signal);
     } else {
-      await authenticateBackup(process.stdin, new Writable({ write(chunk, encoding, next) { next(); } }),
+      await authenticate(process.stdin, new Writable({ write(chunk, encoding, next) { next(); } }),
         passphrase, signal);
-      console.log(JSON.stringify({ status: 'verified', payload: 'postgresql-custom' }));
+      console.log(JSON.stringify({ status: 'verified', payload: portability ? 'portability-export' : 'postgresql-custom' }));
     }
   } finally {
     passphrase.fill(0);
