@@ -745,9 +745,9 @@ results.push(run('runtime database role is non-owner, verifier-provisioned, and 
 results.push(run('sensitive operations require a machine-checked session-bound recent password proof', () => {
   const certified = certifySensitiveOperationContract();
   assert.deepStrictEqual(certified, {
-    operationCount: 22,
+    operationCount: 24,
     unavailableCount: 2,
-    recentProtectedCount: 13,
+    recentProtectedCount: 15,
     safeReadbackCount: 4
   });
   const now = Date.now();
@@ -848,7 +848,7 @@ results.push(run('workspace ownership contract classifies every schema table, ro
   const contract = buildWorkspaceOwnershipContract();
   const snapshot = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config', 'workspace-ownership-contract.json'), 'utf8'));
   assert.deepStrictEqual(contract, snapshot);
-  assert.strictEqual(contract.tables.length, 94);
+  assert.strictEqual(contract.tables.length, 95);
   assert.ok(contract.tables.filter(t => t.name.startsWith('collectz_scope.')).every(t => t.category === 'authorization_control_plane'));
   assert.ok(contract.routes.length >= 300);
   assert.ok(contract.routes.filter((route) => route.authentication === 'required').length >= 300);

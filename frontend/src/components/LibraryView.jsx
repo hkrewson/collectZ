@@ -33,6 +33,7 @@ import {
 import { buildLoanMetadata, buildObjectDrawerMetadataRecords } from './app/drawerMetadata';
 import SignatureManager from './app/SignatureManager';
 import LibraryConsolidationDrawer from './LibraryConsolidationDrawer';
+import EditionConsolidationDrawer from './EditionConsolidationDrawer';
 import { getOwnedFormatLabels, getOwnedFormatOptions, normalizeOwnedFormats, sortOwnedFormats } from './app/mediaFormats';
 import { compareComicIssueOrder, getComicSeriesName } from '../lib/comicIssueOrder';
 import { getLibraryDisplayedTotal } from '../lib/libraryPagination';
@@ -1048,13 +1049,25 @@ function ReviewedEditionReadback({ editions = [] }) {
       ) : null}
       {activeTab === 'source' ? (
         <div className="space-y-5">
+          {selected.contributing_sources?.length > 0 && (
+            <div>
+              <p className="label mb-2">Contributing sources</p>
+              <ul className="space-y-1 text-sm text-dim">
+                {selected.contributing_sources.map((source) => (
+                  <li key={JSON.stringify([source.provider, source.provider_item_id])}>
+                    {[source.edition_name, source.provider, source.provider_item_id].filter(Boolean).join(' · ')}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div>
             <p className="label mb-2">Reviewed identifiers</p>
             {identifiers.length > 0 ? (
               <div className="grid gap-2 md:grid-cols-2">
-                {identifiers.map((identifier) => (
+                {identifiers.map((identifier, index) => (
                   <div
-                    key={`${identifier.target}:${identifier.scheme}:${identifier.normalized_value}`}
+                    key={`${identifier.target}:${identifier.scheme}:${identifier.normalized_value}:${index}`}
                     className="border-b border-edge/60 pb-2"
                   >
                     <p className="text-xs uppercase tracking-wide text-ghost">
@@ -1085,8 +1098,8 @@ function ReviewedEditionReadback({ editions = [] }) {
                     .join(' · ')}
                 </p>
                 <p className="mt-2 text-xs text-ghost">
-                  This is source-specific asking-price evidence from {selected.provider}, not a confirmed sale or authoritative market
-                  value.
+                  This is source-specific asking-price evidence from {selected.latest_source_evidence?.provider || selected.provider}, not a
+                  confirmed sale or authoritative market value.
                 </p>
               </div>
             ) : (
@@ -1107,7 +1120,8 @@ function ReviewedEditionReadback({ editions = [] }) {
               <p className="text-sm text-ghost">No source rating evidence supplied.</p>
             )}
             <p className="mt-2 text-xs text-ghost">
-              Source ratings are evidence from {selected.provider}; they do not replace your rating.
+              Source ratings are evidence from {selected.latest_source_evidence?.provider || selected.provider}; they do not replace your
+              rating.
             </p>
           </div>
         </div>
@@ -1127,10 +1141,13 @@ function MediaDetail({
   onMetadataApplied,
   onToast,
   onFindPossibleDuplicates,
+  canConsolidateEditions = false,
   canWritePlex = false
 }) {
   const [variants, setVariants] = useState([]);
   const [reviewedEditions, setReviewedEditions] = useState([]);
+  const [editionConsolidationOpen, setEditionConsolidationOpen] = useState(false);
+  const [editionRevision, setEditionRevision] = useState(0);
   const [collectionUserState, setCollectionUserState] = useState(null);
   const [variantLoading, setVariantLoading] = useState(false);
   const [mergeDetails, setMergeDetails] = useState(null);
@@ -2164,28 +2181,31 @@ function MediaDetail({
       .finally(() => {
         if (active) setVariantLoading(false);
       });
-    if (item.media_type === 'movie') {
-      apiCall('get', `/media/${item.id}/editions`)
-        .then((payload) => {
-          if (active) {
-            setReviewedEditions(Array.isArray(payload?.editions) ? payload.editions : []);
-            setCollectionUserState(payload?.user_state || null);
-          }
-        })
-        .catch(() => {
-          if (active) {
-            setReviewedEditions([]);
-            setCollectionUserState(null);
-          }
-        });
-    } else {
-      setReviewedEditions([]);
-      setCollectionUserState(null);
-    }
     return () => {
       active = false;
     };
   }, [apiCall, item?.id, item?.media_type]);
+
+  useEffect(() => {
+    if (!item?.id || item.media_type !== 'movie') return;
+    let active = true;
+    apiCall('get', `/media/${item.id}/editions`)
+      .then((payload) => {
+        if (active) {
+          setReviewedEditions(Array.isArray(payload?.editions) ? payload.editions : []);
+          setCollectionUserState(payload?.user_state || null);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setReviewedEditions([]);
+          setCollectionUserState(null);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [apiCall, item?.id, item?.media_type, editionRevision]);
 
   useEffect(() => {
     if (!item?.id) {
@@ -3610,7 +3630,15 @@ function MediaDetail({
                           })()}
                       </div>
                     ) : item.media_type === 'movie' && reviewedEditions.length > 0 ? (
-                      <ReviewedEditionReadback editions={reviewedEditions} />
+                      <div className="space-y-4">
+                        {canConsolidateEditions &&
+                          (reviewedEditions.length > 1 || reviewedEditions.some((edition) => edition.consolidated)) && (
+                            <button type="button" className="btn-secondary" onClick={() => setEditionConsolidationOpen(true)}>
+                              Consolidate Editions
+                            </button>
+                          )}
+                        <ReviewedEditionReadback editions={reviewedEditions} />
+                      </div>
                     ) : (
                       <div className="space-y-2">
                         {variants
@@ -3701,6 +3729,14 @@ function MediaDetail({
           </button>
         ) : null}
       </div>
+      {editionConsolidationOpen && (
+        <EditionConsolidationDrawer
+          mediaId={item.id}
+          apiCall={apiCall}
+          onClose={() => setEditionConsolidationOpen(false)}
+          onChanged={() => setEditionRevision((value) => value + 1)}
+        />
+      )}
     </DetailDrawerShell>
   );
 }
@@ -7619,6 +7655,7 @@ export default function LibraryView({
           onValuationUpdated={refreshDetailItem}
           onMetadataApplied={refreshDetailItem}
           onToast={onToast}
+          canConsolidateEditions={canPreviewConsolidation}
           onFindPossibleDuplicates={
             canPreviewConsolidation && detail.media_type === 'movie'
               ? (item) => setConsolidation({ mediaId: item.id })

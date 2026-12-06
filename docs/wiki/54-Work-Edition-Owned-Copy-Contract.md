@@ -75,3 +75,10 @@ Work-level exclusive identifier disagreements remain explicit conflicts. Provide
 Apply keeps the selected movie as the compatibility record, retains its conflicting canonical field values, and reassigns the reviewed Editions at their existing IDs. Owned Copies, per-Edition identifiers, and immutable observations stay attached to their Edition. The repair receipt retains the original Work and exact moved rows. Undo restores the compared record and moves only recorded links back, leaving later Editions on the surviving Work.
 
 Movie identity disagreements, overlapping exclusive Work identifiers or watch states, and attached records with unsupported lifecycle rules require prior review. Apply binds to the current preview and runs in the same exact-library transaction as the repair. Undo binds to the recorded operation and rejects conflicting edits. Both mutations use an authorized, recently reauthenticated session. A legacy format with no reviewed Edition remains a format label.
+
+## Same-release Edition consolidation
+
+- Start in the movie’s Editions section. Compare two reviewed Editions of the same Work, choose which Edition remains visible, and confirm both describe the same release. Incompatible physical formats, conflicting product identifiers, different known markets, and active grouping on either Edition stop Apply.
+- Apply records one exact-library receipt bound to the reviewed Edition and evidence fingerprint. The visible Edition includes the copies and identifiers from both source rows. Copies, their individual conditions and locations, source evidence, and provider keys keep their existing IDs and write-side ownership.
+- Undo uses the recorded receipt to restore the separate Edition entries. Edits and additions made to either source Edition during consolidation stay with that Edition. A Work operation that would move grouped Editions requires Undo first.
+- The regression fixture uses two distinct Owned Copies of one 300 Blu-ray release and a separate DVD. Apply must show two copies on the Blu-ray and one on the DVD. Undo must restore the two Blu-ray Edition entries, one original copy each, and the same DVD Edition and copy.

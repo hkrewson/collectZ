@@ -6,6 +6,19 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.2 — Edition Consolidation Apply and Undo
+
+- Consolidate reviewed movie Editions from the same Work in the active library after explicit same-release confirmation. Show copy counts, source evidence, and identity or physical-format conflicts before Apply.
+- Project both source Editions under the selected survivor. Preserve every original Owned Copy and immutable observation. Undo restores the previous grouping while retaining later edits on their source records.
+- Verify two Owned Copies of the same 300 Blu-ray release plus a separate DVD Edition. Require recent session reauthentication for both mutations.
+- Migration 164 adds exact-library grouping receipts and a security-invoker Edition projection. Legacy adoption and overlapping consolidation groups remain future work.
+
+The canonical development stack verified the 300 scenario in a rollback-only backend fixture and through the Editions drawer. Both Blu-ray copy IDs and both source observations survived Apply and Undo, and the DVD kept its own Edition and copy throughout. The backend fixture also checked incompatible formats, conflicting UPCs, stale previews, safe retries, and staged import matching against the grouped Edition.
+
+Migration authority, restoration, runtime role and Platform authority certification passed through schema 164. RBAC, the OpenAPI and ownership contracts, the MCP read contract, Help > Releases, the standard local gate, and all 11 observability checks passed. CodeQL found zero active findings. The final local browser run recorded 70 passes, one provider-history check that passed on retry, and six edition-specific skips. Hosted Core runtime, secure-cookie Compose smoke, secret scan, and image/SBOM evidence remain pending.
+
+Project references include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.2.md`.
+
 ## 3.36.1 — Work Consolidation Apply and Undo
 
 - Apply and undo exact-library movie Work consolidation with reviewed distinct Editions. Preserve every existing Edition, Owned Copy, and source observation by keeping their identifiers and reassigning the Work parent.

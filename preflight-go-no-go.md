@@ -1,22 +1,22 @@
 # Local Release Go/No-Go Preflight
 
-- Version: `3.36.1`
-- Generated: `2026-12-06T06:56:52.410Z`
+- Version: `3.36.2`
+- Generated: `2026-12-06T20:54:37.567Z`
 - Base URL: `http://localhost:3201`
 
 ## Gate Results
 
-- Version metadata sync: PASS — all manifests aligned on 3.36.1
-- Release note presence: PASS — docs/releases/v3.36.1.md
+- Version metadata sync: PASS — all manifests aligned on 3.36.2
+- Release note presence: PASS — docs/releases/v3.36.2.md
 - Backend dependency audit: PASS — low=0 moderate=0 high=0 critical=0
 - Frontend dependency audit: PASS — low=0 moderate=0 high=0 critical=0
-- Migration authority and rehearsal evidence: PASS — migration chain certified as fresh-install and restored-runtime authority through 163
-- Identity upgrade certification evidence: PASS — passed for migration chain through 163
+- Migration authority and rehearsal evidence: PASS — migration chain certified as fresh-install and restored-runtime authority through 164
+- Identity upgrade certification evidence: PASS — passed for migration chain through 164
 - Saved-view RLS certification evidence: PASS — passed 17 live isolation and restore checks
-- External identity registry certification evidence: PASS — passed 21 UUID, scope, lifecycle, and RLS checks through migration 163
-- Runtime role certification evidence: PASS — passed 32/32 checks with provisioning contract v1 and migration-built runtime authority through migration 163
-- Control-plane migration-built runtime authority evidence: PASS — passed 5/5 startup and platform-boundary checks through migration 163
-- Observability release evidence: PASS — observability artifact present for 3.36.1 with 11/11 checks passed
+- External identity registry certification evidence: PASS — passed 21 UUID, scope, lifecycle, and RLS checks through migration 164
+- Runtime role certification evidence: PASS — passed 32/32 checks with provisioning contract v1 and migration-built runtime authority through migration 164
+- Control-plane migration-built runtime authority evidence: PASS — passed 5/5 startup and platform-boundary checks through migration 164
+- Observability release evidence: PASS — observability artifact present for 3.36.2 with 11/11 checks passed
 - Compose smoke basics: BLOCKED — current local stack is not running with CI secure-cookie settings (SESSION_COOKIE_SECURE=false, NODE_ENV=development)
 - Secret scan: BLOCKED — CI-only gitleaks gate
 - Browser regression: BLOCKED — not run by this local preflight helper
@@ -37,7 +37,7 @@
 
 ## Release Note
 
-- `docs/releases/v3.36.1.md`: present
+- `docs/releases/v3.36.2.md`: present
 - Security triage markers: present
 
 ## Blocking Criteria

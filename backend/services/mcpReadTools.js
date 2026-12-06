@@ -316,11 +316,12 @@ async function getItem(principal, { id } = {}) {
           libraryId: scope.libraryId
         }),
         client.query(
-          `SELECT oc.id, oc.edition_id, oc.ownership_status, oc.source_kind,
+          `SELECT oc.id, member.edition_id, oc.ownership_status, oc.source_kind,
                   oc.condition_label, oc.location, oc.acquired_at, oc.created_at, oc.updated_at
              FROM owned_copies oc
+             JOIN collection_edition_membership member ON member.source_id = oc.edition_id
              JOIN collection_editions ce
-               ON ce.id = oc.edition_id AND ce.space_id = oc.space_id AND ce.library_id = oc.library_id
+               ON ce.id = member.edition_id AND ce.space_id = oc.space_id AND ce.library_id = oc.library_id
              JOIN collection_works cw
                ON cw.id = ce.work_id AND cw.space_id = ce.space_id AND cw.library_id = ce.library_id
             WHERE cw.media_id = $1 AND oc.space_id = $2 AND oc.library_id = $3

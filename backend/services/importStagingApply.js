@@ -174,7 +174,7 @@ async function ensureStagedNativeTargets(client, { scope, actorUserId, batchId, 
   let editionId = selected?.editionId || null;
   let copyId = selected?.copyId || null;
   if (editionId) {
-    const current = await client.query('SELECT id FROM collection_editions WHERE id=$1 AND work_id=$2 AND space_id=$3 AND library_id=$4', [
+    const current = await client.query('SELECT edition_id FROM collection_edition_membership WHERE source_id=$1 AND edition_id=$1 AND work_id=$2 AND space_id=$3 AND library_id=$4', [
       editionId,
       workId,
       scope.spaceId,

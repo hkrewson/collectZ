@@ -5044,7 +5044,9 @@ CREATE INDEX IF NOT EXISTS idx_tv_device_expiry ON tv_device_authorizations(expi
   { version: 162, description: 'Add append-only integration credential lifecycle evidence',
     up: require('fs').readFileSync(require('path').join(__dirname, 'integrationCredentialLifecycle.sql'), 'utf8') },
   { version: 163, description: 'Add integration credential key-rotation lifecycle evidence',
-    up: require('fs').readFileSync(require('path').join(__dirname, 'integrationCredentialRotationLifecycle.sql'), 'utf8') }
+    up: require('fs').readFileSync(require('path').join(__dirname, 'integrationCredentialRotationLifecycle.sql'), 'utf8') },
+  { version: 164, description: 'Add exact-Work reversible Edition consolidation receipts',
+    up: require('fs').readFileSync(require('path').join(__dirname, 'editionConsolidation.sql'), 'utf8') }
 ];
 
 async function runMigrationsForClient(client, options = {}) {

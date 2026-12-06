@@ -187,11 +187,7 @@ Explicit non-goals for this program:
 
 Work Apply and Undo for supported distinct movie Editions moved to roadmap 3.36.1. Additional Work field resolution, linked relationships, and overlapping watch-state policies stay here.
 
-5. **Edition consolidation apply and revert**
-   - Consolidate only Editions proven to represent the same release through reviewed provider product identity or explicit reviewer confirmation.
-   - Move every distinct Owned Copy, immutable observation, object identifier, technical fact, valuation observation, asset, and source link to the surviving Edition.
-   - Reject incompatible exclusive provider/product identities unless the reviewer first resolves the identity conflict through the supported identity workflow.
-   - Keep copy counts stable across apply and revert; an Edition merge must never turn two legitimate physical copies into one.
+Edition Apply and Undo for reviewed movie releases moved to roadmap 3.36.2. Additional media types and more complex consolidation groups remain unscheduled.
 
 6. **Legacy media-row adoption**
    - Plan how historical flat media rows become Works and Editions before or during consolidation without pretending every format label identifies an exact release.

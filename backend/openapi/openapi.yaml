@@ -1215,6 +1215,39 @@
         "properties": {
           "id": { "type": "string", "format": "uuid" },
           "provider": { "type": "string" },
+          "consolidated": { "type": "boolean" },
+          "contributing_sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "provider": { "type": "string" },
+                "provider_item_id": { "type": "string" },
+                "edition_name": { "type": ["string", "null"] },
+                "source_url": { "type": ["string", "null"], "format": "uri" }
+              },
+              "required": ["provider", "provider_item_id", "edition_name", "source_url"]
+            }
+          },
+          "owned_copies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "ownership_status": { "type": "string" },
+                "condition": { "type": ["string", "null"] },
+                "location": { "type": ["string", "null"] },
+                "acquisition_notes": { "type": ["string", "null"] },
+                "acquired_at": { "type": ["string", "null"] },
+                "source_kind": { "type": "string" },
+                "created_at": { "type": "string", "format": "date-time" },
+                "updated_at": { "type": "string", "format": "date-time" }
+              }
+            }
+          },
           "provider_item_id": { "type": "string" },
           "edition_name": { "type": ["string", "null"] },
           "release_title": { "type": ["string", "null"] },
@@ -12802,11 +12835,85 @@
         }
       }
     },
+    "/api/media/{id}/edition-consolidation": {
+      "get": {
+        "tags": ["Media"],
+        "summary": "List reviewed Edition choices and receipts or preview two Editions",
+        "security": [{ "cookieSession": [] }],
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1 } },
+          { "in": "query", "name": "survivor_id", "schema": { "type": "string", "format": "uuid" } },
+          { "in": "query", "name": "compared_id", "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Edition choices and active operations, or a same-release preview with evidence, blockers and fingerprint" },
+          "400": { "description": "Invalid Edition pair" },
+          "401": { "description": "Session required" },
+          "403": { "description": "Reviewer role required" },
+          "404": { "description": "Work or Edition not found in the active library" }
+        }
+      }
+    },
+    "/api/media/{id}/edition-consolidation/apply": {
+      "post": {
+        "tags": ["Media"],
+        "summary": "Apply a confirmed same-release Edition preview",
+        "description": "Requires an authorized exact-library reviewer with recent session reauthentication. Returns the same receipt for a safe request retry.",
+        "security": [{ "cookieSession": [], "csrfHeader": [] }],
+        "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object",
+            "required": ["survivor_id", "compared_id", "fingerprint", "confirmed_same_release"],
+            "properties": {
+              "survivor_id": { "type": "string", "format": "uuid" },
+              "compared_id": { "type": "string", "format": "uuid" },
+              "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "confirmed_same_release": { "type": "boolean", "enum": [true] }
+            }
+          } } }
+        },
+        "responses": {
+          "200": { "description": "Edition consolidation receipt with id, survivor_id, compared_id, compared_name, applied_at and undone" },
+          "400": { "description": "Invalid request or confirmation" },
+          "401": { "description": "Session required" },
+          "403": { "description": "Scope, role or recent reauthentication required" },
+          "404": { "description": "Work, Edition or consolidation receipt not found in the active library" },
+          "409": { "description": "Stale preview or consolidation conflict" }
+        }
+      }
+    },
+    "/api/media/{id}/edition-consolidation/undo": {
+      "post": {
+        "tags": ["Media"],
+        "summary": "Undo a recorded Edition consolidation",
+        "description": "Requires an authorized exact-library reviewer with recent session reauthentication. Returns the same receipt for a safe request retry.",
+        "security": [{ "cookieSession": [], "csrfHeader": [] }],
+        "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object",
+            "required": ["operation_id"],
+            "properties": { "operation_id": { "type": "string", "format": "uuid" } }
+          } } }
+        },
+        "responses": {
+          "200": { "description": "Edition consolidation receipt with id, survivor_id, compared_id, compared_name, applied_at and undone" },
+          "400": { "description": "Invalid request or confirmation" },
+          "401": { "description": "Session required" },
+          "403": { "description": "Scope, role or recent reauthentication required" },
+          "404": { "description": "Work, Edition or consolidation receipt not found in the active library" },
+          "409": { "description": "Stale preview or consolidation conflict" }
+        }
+      }
+    },
     "/api/media/{id}/editions": {
       "get": {
         "tags": ["Media"],
         "summary": "List reviewed native Editions for a media record",
-        "description": "Returns workspace-scoped reviewed Edition current state, correctly scoped reviewed identifiers, Owned Copy counts, and latest provider rating and asking-price evidence. Raw capture payloads, actors, idempotency keys, and internal provenance links are omitted.",
+        "description": "Returns reviewed Editions in the active library, including grouped copies, identifiers, contributing sources, and latest provider rating and asking-price evidence. Raw capture payloads, actors, idempotency keys, and internal provenance links are omitted.",
         "security": [
           { "cookieSession": [] },
           { "bearerAuth": [] }

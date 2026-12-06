@@ -424,6 +424,34 @@
       "sameWorkspaceForeignKeys": []
     },
     {
+      "name": "edition_consolidations",
+      "category": "library_owned",
+      "ownershipKey": "library_id",
+      "rationale": "Reversible grouping receipt constrained to two Editions in the same exact library and Work.",
+      "sameWorkspaceForeignKeys": [
+        {
+          "column": "survivor_id",
+          "referencesTable": "collection_editions",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "compared_id",
+          "referencesTable": "collection_editions",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "space_id",
+          "referencesTable": "collection_editions",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "library_id",
+          "referencesTable": "collection_editions",
+          "expectation": "same_workspace"
+        }
+      ]
+    },
+    {
       "name": "edition_source_observations",
       "category": "library_owned",
       "ownershipKey": "library_id",
@@ -6008,6 +6036,48 @@
       "router": "router",
       "method": "POST",
       "routeExpression": "'/:id/consolidation/undo'",
+      "ownership": "workspace",
+      "permission": "workspace.content.manage",
+      "scopeSource": "active_workspace_library",
+      "authentication": "required",
+      "csrf": "global_cookie_policy",
+      "reauthentication": "session_credential_required",
+      "locality": "core_local"
+    },
+    {
+      "id": "media.js:router:GET:'/:id/edition-consolidation':129",
+      "module": "media.js",
+      "router": "router",
+      "method": "GET",
+      "routeExpression": "'/:id/edition-consolidation'",
+      "ownership": "workspace",
+      "permission": "workspace.content.read",
+      "scopeSource": "active_workspace_library",
+      "authentication": "required",
+      "csrf": "not_applicable",
+      "reauthentication": "session_credential_required",
+      "locality": "core_local"
+    },
+    {
+      "id": "media.js:router:POST:'/:id/edition-consolidation/apply':130",
+      "module": "media.js",
+      "router": "router",
+      "method": "POST",
+      "routeExpression": "'/:id/edition-consolidation/apply'",
+      "ownership": "workspace",
+      "permission": "workspace.content.manage",
+      "scopeSource": "active_workspace_library",
+      "authentication": "required",
+      "csrf": "global_cookie_policy",
+      "reauthentication": "session_credential_required",
+      "locality": "core_local"
+    },
+    {
+      "id": "media.js:router:POST:'/:id/edition-consolidation/undo':131",
+      "module": "media.js",
+      "router": "router",
+      "method": "POST",
+      "routeExpression": "'/:id/edition-consolidation/undo'",
       "ownership": "workspace",
       "permission": "workspace.content.manage",
       "scopeSource": "active_workspace_library",

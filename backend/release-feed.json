@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.2",
+      "version": "3.36.2",
+      "date": "2026-12-06",
+      "status": null,
+      "summary": "Consolidate records for the same release from the movie’s Editions section. Each physical copy keeps its own record.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Preview copy counts and product identifiers before confirming two Editions represent the same release.",
+            "Group the Editions under the selected survivor while retaining the original copy records, identifiers, and source observations.",
+            "Restore the original Edition grouping from the consolidation’s history. Different physical formats and conflicting product identifiers block Apply."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.1",
       "version": "3.36.1",
       "date": "2026-12-06",
@@ -158,25 +175,6 @@
             "Preserves the existing ESLint, React Hooks linting, Playwright, and frontend-quality parent dependency contracts.",
             "Stabilizes the provider-history browser regression after reload by waiting for the result card and reopened detail drawer before asserting partial-cover state.",
             "Records the completed hosted closeout for `3.34.2`."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.34.2",
-      "version": "3.34.2",
-      "date": "2026-12-03",
-      "status": null,
-      "summary": "Closes the `3.34.x` Mac companion release line by ordering the new clock-driven session-expiry certification before the existing reauthentication rate-limit proof intentionally exhausts the shared login limiter. The release preserves both security checks and adds a fast CI invariant preventing the unsafe order from returning.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Moves `session-expiry-smoke.js` ahead of the reauthentication smoke's deliberate login-limiter exhaustion in hosted Core RBAC.",
-            "Adds a CI preparation check that fails immediately if either check is missing or session expiry is ordered after rate-limit exhaustion.",
-            "Preserves the backend restart before the separate auth-token abuse limiter proof.",
-            "Carries the completed Mac companion foundation and triggers a fresh Apple hosted build after the previous macOS job was cancelled before runner assignment.",
-            "Adds the January 2027 P1 cryptographic inventory and post-quantum readiness target to the security backlog."
           ]
         }
       ]

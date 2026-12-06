@@ -78,13 +78,18 @@ async function buildStagedMatchSnapshot(client, normalizedData) {
            COALESCE((SELECT jsonb_agg(jsonb_build_object(
              'scheme', oi.identifier_scheme, 'value', oi.identifier_value_normalized
            ) ORDER BY oi.identifier_scheme, oi.identifier_value_normalized)
-             FROM collection_object_identifiers oi WHERE oi.target_kind = 'edition' AND oi.edition_id = e.id), '[]'::jsonb) AS identifiers,
+             FROM collection_object_identifiers oi
+             JOIN collection_edition_membership member ON member.source_id = oi.edition_id
+             WHERE oi.target_kind = 'edition' AND member.edition_id = e.id), '[]'::jsonb) AS identifiers,
            COALESCE((SELECT jsonb_agg(jsonb_build_object(
              'id', c.id, 'status', c.ownership_status, 'condition', c.condition_label,
              'location', c.location, 'updatedAt', c.updated_at
            ) ORDER BY c.created_at, c.id)
-             FROM owned_copies c WHERE c.edition_id = e.id), '[]'::jsonb) AS copies
+             FROM owned_copies c
+             JOIN collection_edition_membership member ON member.source_id = c.edition_id
+             WHERE member.edition_id = e.id), '[]'::jsonb) AS copies
       FROM collection_editions e
+      JOIN collection_edition_membership visible ON visible.source_id = e.id AND visible.edition_id = e.id
      WHERE e.work_id = ANY($1::uuid[])
      ORDER BY e.created_at, e.id
   `, [workIds]) : { rows: [] };

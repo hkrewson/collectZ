@@ -58,6 +58,28 @@ async function openAddMediaDrawer(page, buttonName) {
   }).toPass({ timeout: 10000 });
 }
 
+const seedEdition = (id, label, format, provider, upc = '') =>
+  JSON.parse(
+    runBackendNodeScript(
+      `
+  const pool = require('./db/pool');
+  const { withAuthorizedScopeTransaction } = require('./db/scopeBroker');
+  const { seedReviewedEdition } = require('./scripts/work-consolidation-smoke');
+  (async () => {
+    const mediaId = Number(process.argv[1]);
+    const movie = (await pool.query('SELECT space_id, library_id, added_by FROM media WHERE id = $1', [mediaId])).rows[0];
+    const scope = { spaceId: movie.space_id, libraryId: movie.library_id };
+    const record = await withAuthorizedScopeTransaction(pool, scope, movie.added_by, (db) => seedReviewedEdition(
+      db, scope, movie.added_by, mediaId,
+      { label: process.argv[2], format: process.argv[3], provider: process.argv[4], upc: process.argv[5] }
+    ));
+    console.log(JSON.stringify(record));
+  })().catch((error) => { console.error(error.message); process.exitCode = 1; }).finally(() => pool.end());
+`,
+      [String(id), label, format, provider, upc]
+    )
+  );
+
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe('library multi-format browser regressions', () => {
@@ -152,27 +174,6 @@ test.describe('library multi-format browser regressions', () => {
       ids.push(id);
       return id;
     };
-    const seedEdition = (id, label, format, provider) =>
-      JSON.parse(
-        runBackendNodeScript(
-          `
-      const pool = require('./db/pool');
-      const { withAuthorizedScopeTransaction } = require('./db/scopeBroker');
-      const { seedReviewedEdition } = require('./scripts/work-consolidation-smoke');
-      (async () => {
-        const mediaId = Number(process.argv[1]);
-        const movie = (await pool.query('SELECT space_id, library_id, added_by FROM media WHERE id = $1', [mediaId])).rows[0];
-        const scope = { spaceId: movie.space_id, libraryId: movie.library_id };
-        const record = await withAuthorizedScopeTransaction(pool, scope, movie.added_by, (db) => seedReviewedEdition(
-          db, scope, movie.added_by, mediaId,
-          { label: process.argv[2], format: process.argv[3], provider: process.argv[4] }
-        ));
-        console.log(JSON.stringify(record));
-      })().catch((error) => { console.error(error.message); process.exitCode = 1; }).finally(() => pool.end());
-    `,
-          [String(id), label, format, provider]
-        )
-      );
     const copiesFor = async (id) => {
       const response = await context.get(`/api/media/${id}/editions`);
       expect(response.status()).toBe(200);
@@ -229,6 +230,94 @@ test.describe('library multi-format browser regressions', () => {
         for (const id of ids) {
           await requestWithCsrf(context, 'DELETE', `/api/media/${id}?library_id=${library.id}`, undefined, [200, 404]);
         }
+        if (library) await postWithCsrf(context, `/api/libraries/${library.id}/archive`, { confirm_name: library.name }, 200);
+      } finally {
+        await context.dispose();
+      }
+    }
+  });
+
+  test('300 Edition consolidation preserves two Blu-ray copies and the separate DVD', async ({ page }) => {
+    const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
+    const context = await createAuthenticatedRequestContext(credentials);
+    let library;
+    let mediaId;
+    try {
+      library = await createLibraryInActiveScope(context, `Playwright 300 Edition consolidation ${Date.now()}`);
+      const movie = await postWithCsrf(
+        context,
+        '/api/media',
+        {
+          title: '300',
+          year: 2007,
+          media_type: 'movie',
+          owned_formats: ['dvd', 'bluray']
+        },
+        201
+      );
+      mediaId = (await movie.json()).id;
+      const dvd = seedEdition(mediaId, '300 DVD', 'dvd', 'manual');
+      const upc = '085391139041';
+      const blu = seedEdition(mediaId, '300 Blu-ray', 'bluray', 'blu-ray.com', upc);
+      const second = seedEdition(mediaId, '300 Blu-ray (second copy)', 'bluray', 'file_import', upc);
+      const endpoint = `/api/media/${mediaId}/edition-consolidation`;
+      const params = new URLSearchParams({ survivor_id: blu.editionId, compared_id: second.editionId });
+      const { review } = await (await context.get(`${endpoint}?${params}`)).json();
+      await updateSupportSessionStateForRequestContext(context, { reauthenticated_at: null });
+      await requestWithCsrf(
+        context,
+        'POST',
+        `${endpoint}/apply`,
+        {
+          survivor_id: blu.editionId,
+          compared_id: second.editionId,
+          fingerprint: review.fingerprint,
+          confirmed_same_release: true
+        },
+        403
+      );
+
+      const ownedCopies = async () => {
+        const result = await context.get(`/api/media/${mediaId}/editions`);
+        expect(result.status()).toBe(200);
+        const { editions } = await result.json();
+        return Object.fromEntries(editions.map((edition) => [edition.id, edition.owned_copies.map(({ id }) => id).sort()]));
+      };
+
+      await page.context().addCookies((await context.storageState()).cookies);
+      await page.goto('/library/movies');
+      await page.locator('article').filter({ hasText: '300' }).press('Enter');
+      const detail = page.getByTestId('media-detail-drawer');
+      const trigger = detail.getByRole('button', { name: 'Consolidate Editions' });
+      await trigger.click();
+      const drawer = page.getByRole('dialog', { name: 'Edition Consolidation' });
+      await drawer.getByLabel('Edition to keep').selectOption(blu.editionId);
+      await drawer.getByLabel('Edition to consolidate').selectOption(second.editionId);
+      await drawer.getByRole('button', { name: 'Preview Editions' }).click();
+      await expect(drawer.getByText('2 Owned Copies · 2 source observations')).toBeVisible();
+      const apply = drawer.getByRole('button', { name: 'Apply Edition consolidation' });
+      await expect(apply).toBeDisabled();
+      await drawer.getByLabel('These records represent the same release').check();
+      await apply.click();
+      const password = page.getByRole('dialog', { name: 'Confirm your password' });
+      await password.getByLabel('Password').fill(credentials.password);
+      await password.getByRole('button', { name: 'Confirm' }).click();
+      await expect(drawer.getByText('Editions consolidated.')).toBeVisible();
+      expect(await ownedCopies()).toEqual({ [blu.editionId]: [blu.copyId, second.copyId].sort(), [dvd.editionId]: [dvd.copyId] });
+
+      await drawer.getByRole('button', { name: 'Undo Edition consolidation' }).click();
+      await drawer.getByRole('button', { name: 'Confirm Undo' }).click();
+      await expect(drawer.getByText('Edition consolidation undone.')).toBeVisible();
+      expect(await ownedCopies()).toEqual({
+        [blu.editionId]: [blu.copyId],
+        [second.editionId]: [second.copyId],
+        [dvd.editionId]: [dvd.copyId]
+      });
+      await page.keyboard.press('Escape');
+      await expect(trigger).toBeFocused();
+    } finally {
+      try {
+        if (mediaId) await requestWithCsrf(context, 'DELETE', `/api/media/${mediaId}?library_id=${library.id}`, undefined, [200, 404]);
         if (library) await postWithCsrf(context, `/api/libraries/${library.id}/archive`, { confirm_name: library.name }, 200);
       } finally {
         await context.dispose();
@@ -582,7 +671,7 @@ test.describe('library multi-format browser regressions', () => {
   });
 
   test('media detail uses cover art as the header backdrop when no backdrop exists', async ({ page }) => {
-    const credentials = await createFreshUserCredentials();
+    const credentials = await createFreshUserCredentials({ noCache: true });
     const requestContext = await createAuthenticatedRequestContext(credentials);
     const title = `Playwright Cover Backdrop ${Date.now()}`;
 
@@ -607,7 +696,6 @@ test.describe('library multi-format browser regressions', () => {
       await page.context().addCookies(storageState.cookies || []);
       await page.goto('/library/comics');
 
-      await getLibrarySearchInput(page).fill(title);
       const resultCard = page
         .locator('article')
         .filter({

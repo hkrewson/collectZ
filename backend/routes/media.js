@@ -165,6 +165,7 @@ const {
 const { formatSyncJob } = require('../services/syncJobs');
 const { loadWorkPair, reviewWorkConsolidation, applyWorkConsolidation, undoWorkConsolidation, listWorkConsolidations } =
   require('../services/workConsolidation');
+const { getEditionConsolidation, applyEditionConsolidation, undoEditionConsolidation } = require('../services/editionConsolidation');
 const { listReviewedEditions } = require('../services/editionReadback');
 const {
   summarizeRecord: summarizeConsolidationRecord,
@@ -18448,7 +18449,7 @@ async function mutateWorkConsolidation(req, res, action) {
     if (error.status === 409 || error.status === 404) {
       return res.status(error.status).json({ error: error.message });
     }
-    if (['23503', '23505', '40P01', '40001', 'CANONICAL_FIELD_CONTROL_CONFLICT'].includes(error.code)) {
+    if (['23503', '23505', '23514', '40P01', '40001', 'CANONICAL_FIELD_CONTROL_CONFLICT'].includes(error.code)) {
       return res.status(409).json({ error: 'A linked record conflicts or changed. Review the Work again before retrying.' });
     }
     throw error;
@@ -18463,5 +18464,56 @@ router.post('/:id/consolidation/apply', requireSessionAuth, requireRole('admin',
   asyncHandler((req, res) => mutateWorkConsolidation(req, res, 'apply')));
 router.post('/:id/consolidation/undo', requireSessionAuth, requireRole('admin', 'support_admin'), requireRecentReauthentication,
   asyncHandler((req, res) => mutateWorkConsolidation(req, res, 'undo')));
+
+
+const editionUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+async function handleEditionConsolidation(req, res, action) {
+  const id = Number(req.params.id);
+  const input = action === 'preview' ? req.query : req.body || {};
+  const { survivor_id: survivorId, compared_id: comparedId, operation_id: operationId, fingerprint } = input;
+  const hasPair = survivorId !== undefined || comparedId !== undefined;
+  const uuid = (value) => typeof value === 'string' && editionUuid.test(value);
+  const validPair = uuid(survivorId) && uuid(comparedId) && survivorId !== comparedId;
+  if (!isConsolidationMediaId(id) ||
+      (action === 'preview' && hasPair && !validPair) ||
+      (action === 'apply' && (!validPair || input.confirmed_same_release !== true ||
+        typeof fingerprint !== 'string' || !/^[0-9a-f]{64}$/.test(fingerprint))) ||
+      (action === 'undo' && !uuid(operationId))) {
+    return res.status(400).json({ error: 'Choose two different Editions and confirm the preview, or choose an operation to undo.' });
+  }
+  const anchor = await resolveMovieConsolidationScope(req, id);
+  if (!anchor) return res.status(404).json({ error: 'Movie record not found in the active library.' });
+  const pair = hasPair ? { survivorId, comparedId } : null;
+  try {
+    const result = await withAuthorizedScopeTransaction(pool, anchor, req.user.id, async (db) => {
+      if (action === 'preview') {
+        const { receipts, ...response } = await getEditionConsolidation(db, anchor, id, pair);
+        return response;
+      }
+      if (action === 'apply') return applyEditionConsolidation(db, anchor, req.user.id, id, pair, fingerprint);
+      return undoEditionConsolidation(db, anchor, req.user.id, id, operationId);
+    });
+    if (action !== 'preview') {
+      await logActivity(req, `media.edition_consolidation_${action}`, 'media', id, {
+        operation_id: result.id, survivor_id: result.survivor_id, compared_id: result.compared_id
+      });
+    }
+    return res.json(result);
+  } catch (error) {
+    if (error.status === 404 || error.status === 409) return res.status(error.status).json({ error: error.message });
+    if (['23503', '23505', '23514', '40P01', '40001'].includes(error.code)) {
+      return res.status(409).json({ error: 'An Edition or linked record changed. Review the Editions again before retrying.' });
+    }
+    throw error;
+  }
+}
+
+router.get('/:id/edition-consolidation', requireSessionAuth, requireRole('admin', 'support_admin'),
+  asyncHandler((req, res) => handleEditionConsolidation(req, res, 'preview')));
+router.post('/:id/edition-consolidation/apply', requireSessionAuth, requireRole('admin', 'support_admin'), requireRecentReauthentication,
+  asyncHandler((req, res) => handleEditionConsolidation(req, res, 'apply')));
+router.post('/:id/edition-consolidation/undo', requireSessionAuth, requireRole('admin', 'support_admin'), requireRecentReauthentication,
+  asyncHandler((req, res) => handleEditionConsolidation(req, res, 'undo')));
 
 module.exports = router;

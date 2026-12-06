@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-05T09:17:05.306Z",
+  "generated_at": "2026-12-06T20:45:25.705Z",
   "certification": "runtime-role",
-  "latest_migration": 163,
-  "legacy_baseline": 162,
+  "latest_migration": 164,
+  "legacy_baseline": 163,
   "runtime_role": "ephemeral (redacted)",
   "provisioning_inventory": {
     "contractVersion": 1,
@@ -45,11 +45,11 @@
       "public_public_create": false
     },
     "tables": {
-      "table_count": 91,
-      "runtime_select": 91,
-      "runtime_insert": 90,
-      "runtime_update": 90,
-      "runtime_delete": 90,
+      "table_count": 92,
+      "runtime_select": 92,
+      "runtime_insert": 91,
+      "runtime_update": 91,
+      "runtime_delete": 91,
       "broker_any_dml": 0,
       "schemaMigrations": {
         "select": true,
@@ -95,22 +95,22 @@
     "brokerMappingCount": 1
   },
   "runtime_authority": {
-    "generatedAt": "2026-12-05T09:17:06.033Z",
+    "generatedAt": "2026-12-06T20:45:26.984Z",
     "status": "passed",
     "certificationMode": "migration_built_runtime_authority",
     "authority": {
       "source": "append_only_migration_chain",
       "databaseOrigin": "empty_database",
-      "expectedMigrationVersion": 163,
-      "appliedMigrationVersion": 163,
-      "appliedMigrationCount": 163,
+      "expectedMigrationVersion": 164,
+      "appliedMigrationVersion": 164,
+      "appliedMigrationCount": 164,
       "everyMigrationApplied": true
     },
     "runtime": {
       "role": "ephemeral_or_runtime_credential_redacted",
       "nonOwner": true,
       "migrationsMode": "external",
-      "edition": "homelab"
+      "edition": "platform"
     },
     "bootstrap": {
       "featureFlags": 8,
@@ -131,14 +131,14 @@
       {
         "id": "migration_chain_reaches_expected_version",
         "pass": true,
-        "expected": 163,
-        "actual": 163
+        "expected": 164,
+        "actual": 164
       },
       {
         "id": "migration_chain_contains_every_version",
         "pass": true,
-        "expected": 163,
-        "actual": 163
+        "expected": 164,
+        "actual": 164
       },
       {
         "id": "required_bootstrap_rows_present",
@@ -162,7 +162,7 @@
       "label": "legacy baseline migrated with seeded row",
       "pass": true,
       "detail": {
-        "baseline": 162
+        "baseline": 163
       }
     },
     {
@@ -181,7 +181,7 @@
       "label": "runtime role verifies schema current",
       "pass": true,
       "detail": {
-        "version": 163
+        "version": 164
       }
     },
     {
@@ -200,7 +200,7 @@
       "pass": true,
       "detail": {
         "certificationMode": "migration_built_runtime_authority",
-        "migrationVersion": 163
+        "migrationVersion": 164
       }
     },
     {
@@ -339,7 +339,7 @@
           "role has REPLICATION",
           "role can create schemas in the database",
           "role can create objects in the application schema",
-          "role owns or inherits ownership of 153 application relation(s)"
+          "role owns or inherits ownership of 155 application relation(s)"
         ]
       }
     },
@@ -354,7 +354,7 @@
         "violations": [
           "role can create schemas in the database",
           "role can create objects in the application schema",
-          "role owns or inherits ownership of 153 application relation(s)",
+          "role owns or inherits ownership of 155 application relation(s)",
           "role is a member of a privileged role"
         ]
       }

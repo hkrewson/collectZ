@@ -76,6 +76,15 @@ async function readWorkGraph(db, scope, mediaId, lock) {
   return { work, links, mediaLinks, copies, sources, observations, compatibility };
 }
 
+async function hasActiveEditionConsolidation(db, editionIds) {
+  if (!editionIds.length) return false;
+  return (await db.query(
+    `SELECT 1 FROM edition_consolidations WHERE undone_at IS NULL
+      AND (survivor_id = ANY($1::uuid[]) OR compared_id = ANY($1::uuid[])) LIMIT 1`,
+    [editionIds]
+  )).rowCount > 0;
+}
+
 async function reviewWorkConsolidation(db, scope, survivor, compared, lock = false) {
   const first = await readWorkGraph(db, scope, survivor.id, lock);
   const second = await readWorkGraph(db, scope, compared.id, lock);
@@ -88,6 +97,9 @@ async function reviewWorkConsolidation(db, scope, survivor, compared, lock = fal
   if (survivor.tmdb_id && compared.tmdb_id && survivor.tmdb_id !== compared.tmdb_id) blockers.push('The movies have different TMDB IDs.');
   if (first.links.collection_editions.length + second.links.collection_editions.length === 0) {
     blockers.push('At least one reviewed Edition is required.');
+  }
+  if (await hasActiveEditionConsolidation(db, second.links.collection_editions.map(({ id }) => id))) {
+    blockers.push('Undo the compared Work’s active Edition consolidations before moving its Editions.');
   }
   const firstIdentifiers = first.links.collection_object_identifiers;
   for (const id of second.links.collection_object_identifiers) {
@@ -233,6 +245,9 @@ async function undoWorkConsolidation(db, scope, actorId, survivorId, comparedId,
       `SELECT id FROM ${table} WHERE id = ANY($1::int[]) AND ${column} = $2 FOR UPDATE`, [ids, survivorId]
     );
     if (retained.rowCount !== ids.length) fail('A moved record changed after consolidation.');
+  }
+  if (await hasActiveEditionConsolidation(db, operation.workLinks.collection_editions)) {
+    fail('Undo the active Edition consolidation before restoring the moved Editions.');
   }
   await revertDuplicateAttachIntoSeparateRow(db, survivor, comparedId, actorId, operation);
 

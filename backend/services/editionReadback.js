@@ -42,6 +42,7 @@ async function listReviewedEditions(db, { mediaId, spaceId, libraryId }) {
             ce.owned_formats, ce.country, ce.studio_label, ce.content_rating,
             ce.cover_url, ce.source_url, ce.technical_facts, ce.reviewed_at,
             ce.created_at, ce.updated_at,
+            EXISTS (SELECT 1 FROM edition_consolidations c WHERE c.survivor_id = ce.id AND c.undone_at IS NULL) AS consolidated,
             COALESCE(copy_stats.copy_count, 0)::int AS owned_copy_count,
             COALESCE(copy_stats.statuses, ARRAY[]::text[]) AS ownership_statuses
        FROM collection_works cw
@@ -49,11 +50,13 @@ async function listReviewedEditions(db, { mediaId, spaceId, libraryId }) {
          ON ce.work_id = cw.id
         AND ce.space_id = cw.space_id
         AND ce.library_id = cw.library_id
+       JOIN collection_edition_membership visible ON visible.source_id = ce.id AND visible.edition_id = ce.id
        LEFT JOIN LATERAL (
          SELECT COUNT(*)::int AS copy_count,
                 ARRAY_AGG(DISTINCT oc.ownership_status ORDER BY oc.ownership_status) AS statuses
            FROM owned_copies oc
-          WHERE oc.edition_id = ce.id
+           JOIN collection_edition_membership member ON member.source_id = oc.edition_id
+          WHERE member.edition_id = ce.id
             AND oc.space_id = ce.space_id
             AND oc.library_id = ce.library_id
        ) copy_stats ON TRUE
@@ -66,24 +69,35 @@ async function listReviewedEditions(db, { mediaId, spaceId, libraryId }) {
   const editionIds = editionsResult.rows.map((row) => row.id);
   const workIds = [...new Set(editionsResult.rows.map((row) => row.work_id))];
   const identifiersResult = await db.query(
-      `SELECT target_kind, work_id, edition_id, identifier_scheme,
+      `SELECT target_kind, i.work_id, member.edition_id, identifier_scheme,
               identifier_value_raw, identifier_value_normalized,
               resolution_strength, source_provider, last_seen_at
-         FROM collection_object_identifiers
-        WHERE space_id = $1 AND library_id = $2
-          AND (edition_id = ANY($3::uuid[]) OR work_id = ANY($4::uuid[]))
+         FROM collection_object_identifiers i
+         LEFT JOIN collection_edition_membership member ON member.source_id = i.edition_id
+        WHERE i.space_id = $1 AND i.library_id = $2
+          AND (member.edition_id = ANY($3::uuid[]) OR i.work_id = ANY($4::uuid[]))
         ORDER BY target_kind, identifier_scheme, identifier_value_normalized`,
       [spaceId, libraryId, editionIds, workIds]
     );
   const observationsResult = await db.query(
-      `SELECT DISTINCT ON (edition_id)
-              edition_id, source_provider, source_item_id, normalized_facts,
+      `SELECT DISTINCT ON (member.edition_id)
+              member.edition_id, source_provider, source_item_id, normalized_facts,
               source_observed_at, observed_at
-         FROM edition_source_observations
-        WHERE space_id = $1 AND library_id = $2 AND edition_id = ANY($3::uuid[])
-        ORDER BY edition_id, observed_at DESC, id DESC`,
+         FROM edition_source_observations o
+         JOIN collection_edition_membership member ON member.source_id = o.edition_id
+        WHERE o.space_id = $1 AND o.library_id = $2 AND member.edition_id = ANY($3::uuid[])
+        ORDER BY member.edition_id, observed_at DESC, o.id DESC`,
       [spaceId, libraryId, editionIds]
     );
+  const sourcesResult = await db.query(
+    `SELECT member.edition_id, e.source_provider, e.source_item_id, e.edition_name, e.source_url
+       FROM collection_edition_membership member
+       JOIN collection_editions e ON e.id = member.source_id
+      WHERE member.space_id = $1 AND member.library_id = $2 AND member.edition_id = ANY($3::uuid[])
+        AND member.source_id <> member.edition_id
+      ORDER BY e.source_provider, e.source_item_id`,
+    [spaceId, libraryId, editionIds]
+  );
   const variantsResult = await db.query(
       `SELECT DISTINCT ON (ce.id)
               ce.id AS edition_id, mv.raw_json
@@ -98,11 +112,12 @@ async function listReviewedEditions(db, { mediaId, spaceId, libraryId }) {
       [editionIds]
     );
   const copiesResult = await db.query(
-      `SELECT id, edition_id, ownership_status, condition_label, location,
+      `SELECT c.id, member.edition_id, ownership_status, condition_label, location,
               acquisition_notes, acquired_at, source_kind, created_at, updated_at
-         FROM owned_copies
-        WHERE space_id = $1 AND library_id = $2 AND edition_id = ANY($3::uuid[])
-        ORDER BY edition_id, created_at, id`,
+         FROM owned_copies c
+         JOIN collection_edition_membership member ON member.source_id = c.edition_id
+        WHERE c.space_id = $1 AND c.library_id = $2 AND member.edition_id = ANY($3::uuid[])
+        ORDER BY member.edition_id, c.created_at, c.id`,
       [spaceId, libraryId, editionIds]
     );
 
@@ -115,6 +130,16 @@ async function listReviewedEditions(db, { mediaId, spaceId, libraryId }) {
     map.get(key).push(publicIdentifier(row));
   }
   const observations = new Map(observationsResult.rows.map((row) => [row.edition_id, row]));
+  const sources = new Map();
+  for (const source of sourcesResult.rows) {
+    if (!sources.has(source.edition_id)) sources.set(source.edition_id, []);
+    sources.get(source.edition_id).push({
+      provider: source.source_provider,
+      provider_item_id: source.source_item_id,
+      edition_name: source.edition_name,
+      source_url: source.source_url
+    });
+  }
   const variants = new Map(variantsResult.rows.map((row) => [row.edition_id, row.raw_json]));
   const copies = new Map();
   for (const copy of copiesResult.rows) {
@@ -142,6 +167,8 @@ async function listReviewedEditions(db, { mediaId, spaceId, libraryId }) {
     return {
       id: row.id,
       provider: row.source_provider,
+      consolidated: row.consolidated,
+      contributing_sources: sources.get(row.id) || [],
       provider_item_id: row.source_item_id,
       edition_name: row.edition_name,
       release_title: row.release_title,
