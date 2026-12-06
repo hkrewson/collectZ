@@ -2,7 +2,60 @@
 
 This runbook covers safe backup/restore for self-hosted deployments.
 
-## Backup
+## Encrypted PostgreSQL backup
+
+Use a CollectZ source checkout with Node 24 on the Docker host, and target your existing Compose project. The CLI reads a private passphrase file and uses its exact bytes, including any trailing newline. Keep the file outside the checkout, with permissions `0600` or stricter. Use a high-entropy passphrase managed separately from the archive.
+
+```bash
+(
+set -euo pipefail
+umask 077
+passphrase_file=/path/to/private/backup-passphrase
+mkdir -p backups
+archive="backups/collectz_$(date -u +%Y%m%dT%H%M%SZ).czb"
+staged=$(mktemp "backups/.collectz-pending.XXXXXXXX")
+trap 'rm -f -- "$staged"' EXIT
+docker compose --env-file .env exec -T db sh -ec '
+  exec pg_dump --format=custom -U "$POSTGRES_USER" --dbname="${POSTGRES_DB:-$POSTGRES_USER}"
+' | node backend/scripts/encrypted-postgres-backup.js encrypt "$passphrase_file" > "$staged"
+node backend/scripts/encrypted-postgres-backup.js verify "$passphrase_file" < "$staged"
+node -e 'require("node:fs").linkSync(process.argv[1], process.argv[2])' "$staged" "$archive"
+)
+```
+
+Keep the backup directory private and on a filesystem that supports hard links. The temporary file contains only encrypted data. The script publishes the archive after both pipeline commands and authentication succeed. A failed dump, full disk, missing passphrase, or existing output file prevents publication. Update backup freshness only after publication succeeds. A successful `verify` proves authentication and the expected dump signature. Run a restore rehearsal to verify the PostgreSQL contents.
+
+## Encrypted restore to a new database
+
+Use the same PostgreSQL major version as the source for the initial rehearsal. On a different cluster, provision the original owner, runtime, and broker roles and install required extensions before restoring. Use only an archive from a trusted operator. A PostgreSQL dump can contain executable database definitions.
+
+```bash
+(
+set -euo pipefail
+passphrase_file=/path/to/private/backup-passphrase
+archive=/path/to/collectz_backup.czb
+target=collectz_restore_rehearsal
+[[ "$target" =~ ^[a-z][a-z0-9_]{0,62}$ ]]
+node backend/scripts/encrypted-postgres-backup.js verify "$passphrase_file" < "$archive"
+docker compose --env-file .env exec -T db sh -ec '
+  exec createdb -U "$POSTGRES_USER" --template=template0 -- "$1"
+' sh "$target"
+node backend/scripts/encrypted-postgres-backup.js recover "$passphrase_file" < "$archive" |
+  docker compose --env-file .env exec -T db sh -ec '
+    exec pg_restore -U "$POSTGRES_USER" --single-transaction --exit-on-error --dbname="$1"
+  ' sh "$target"
+)
+```
+
+An existing target causes `createdb` to fail. Keep the target disconnected from the running app until you validate the migration history, record counts, permissions, sample library items, and integration credential presence. The restore uses a single PostgreSQL transaction. Ownership and grants are retained by default.
+
+Recovery delays all plaintext output until the entire archive authenticates. It stages the decrypted dump in a private temporary directory and cleans it up after normal completion or handled interruption. Set `TMPDIR` to a protected encrypted disk or sufficiently large RAM-backed filesystem before starting. An abrupt system stop can leave the temporary dump on disk. Plan for up to one dump's worth of temporary space. V1 accepts PostgreSQL custom dumps up to 32 GiB.
+
+The archive contains one database dump. Back up media files or object storage, cluster-wide roles and deployment configuration separately. Preserve the original CollectZ integration encryption key and any required previous keys to read restored provider credentials. Keep the archive passphrase separately as well. If it is lost, the archive cannot be decrypted. To change a passphrase, create and independently verify a new archive with the new passphrase before retiring older recovery material.
+
+Maintainers can run `bash ops/backup/rehearse-encrypted-postgres.sh` against the canonical `collectz-private` stack. It creates two scratch databases inside the existing PostgreSQL container, restores a migration-built fixture, checks binary values and schema readback, then exercises wrong-passphrase, tampering, and truncation rejection. It removes the scratch databases and temporary files on exit.
+
+## Plaintext backup
 
 From repo root on your Docker host:
 
@@ -20,7 +73,7 @@ Optional compressed backup:
 gzip -f "$BACKUP_FILE"
 ```
 
-## Restore
+## Plaintext restore
 
 Warning: this overwrites data in the target database.
 

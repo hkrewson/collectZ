@@ -31,7 +31,9 @@ Required behavior:
 
 ## Encrypted backup/export envelope
 
-An opt-in `collectz.encrypted-export.v1` may later wrap a portability archive. It must use a reviewed password-based or recipient-key mechanism supplied by a maintained platform/library, include algorithm/KDF identifiers and parameters, authenticate the complete manifest, and retain the plaintext export as an explicit compatibility option. The design must define recovery and key-loss behavior before implementation; CollectZ cannot promise recovery of a forgotten passphrase or unavailable recipient key.
+The 3.35.3 backup slice implements `collectz.encrypted-export.v1` for the `postgresql-custom` payload. The binary layout is four ASCII bytes `CZB1`, a two-byte unsigned big-endian JSON header length, the UTF-8 header, AES-256-GCM ciphertext, and a 16-byte authentication tag. The exact compact JSON header uses these fields in order: `format`, `payload`, `cipher` (`A256GCM`), `kdf` ({`name`: `scrypt`, `N`: 131072, `r`: 8, `p`: 1}), `salt`, and `nonce`. Salt and nonce are random for each archive and encoded as lowercase hex (32 and 12 bytes respectively). The entire framed header is associated data. The Node cryptography library derives a 32-byte key from the exact passphrase-file bytes and the salt.
+
+Reject unrecognized headers before deriving a key and cap the payload at 32 GiB, below the per-invocation AES-GCM size limit. Authenticate to EOF before handing any decrypted bytes to the restore tool. The [backup and restore runbook](../wiki/08-Backup-and-Restore.md) describes temporary storage, credential recovery, passphrase loss, and plaintext compatibility. Browser JSON/CSV export encryption remains a separate slice of this milestone.
 
 ## Signed update/runtime manifest
 

@@ -1,6 +1,6 @@
 {
   "name": "collectz-backend",
-  "version": "3.35.2",
+  "version": "3.35.3",
   "description": "collectZ Backend API",
   "main": "server.js",
   "engines": {
@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test:unit": "node scripts/unit-tests.js && node --test scripts/transaction-executor-tests.js scripts/scoped-transaction-tests.js scripts/external-identity-tests.js scripts/durable-job-worker-tests.js scripts/import-staging-review-tests.js scripts/import-staging-apply-tests.js scripts/import-staging-enrichment-tests.js scripts/crypto-envelope-tests.js scripts/credential-rotation-tests.js scripts/signed-update-manifest-tests.js",
+    "test:unit": "node scripts/unit-tests.js && node --test scripts/transaction-executor-tests.js scripts/scoped-transaction-tests.js scripts/external-identity-tests.js scripts/durable-job-worker-tests.js scripts/import-staging-review-tests.js scripts/import-staging-apply-tests.js scripts/import-staging-enrichment-tests.js scripts/crypto-envelope-tests.js scripts/credential-rotation-tests.js scripts/signed-update-manifest-tests.js scripts/encrypted-postgres-backup-tests.js",
     "credentials:rotate:plan": "node scripts/rotate-credential-envelopes.js",
     "credentials:rotate:apply": "node scripts/rotate-credential-envelopes.js --apply",
     "test:saved-view-rls-http-smoke": "node scripts/saved-view-rls-http-smoke.js",

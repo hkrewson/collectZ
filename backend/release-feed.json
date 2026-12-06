@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.35.3",
+      "version": "3.35.3",
+      "date": "2026-12-05",
+      "status": null,
+      "summary": "Adds opt-in encrypted PostgreSQL backups and an authenticated restore workflow for a new database.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Streams custom-format PostgreSQL dumps into a versioned AES-256-GCM archive using scrypt and a separately managed passphrase.",
+            "Verifies the full archive before it releases decrypted bytes to the PostgreSQL restore command.",
+            "Provides a scratch rehearsal that checks migrated schema, fixture rows and binary values, and rejects wrong passphrases, tampering and truncation."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.35.2",
       "version": "3.35.2",
       "date": "2026-12-05",
@@ -180,25 +197,6 @@
             "Adds browser coverage using two different provider tests and unrelated integration tabs.",
             "Extends workspace integration certification to prove a section-only save preserves TMDB and Plex credentials and keeps credentials isolated by workspace.",
             "Records an unscheduled Apple apps backlog plan: server-connected Mac and iPhone/iPad clients first, then Mac standalone containers and a native Apple TV client. No Apple app ships in this release."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.33.12",
-      "version": "3.33.12",
-      "date": "2026-12-02",
-      "status": null,
-      "summary": "Makes the manual Kavita and Metron collection workflows directly actionable from Connected Sources while preserving workspace authorization and the existing durable job lifecycle.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Adds `Sync now` to configured Kavita and Metron collection-source rows for workspace integration managers.",
-            "Queues both imports through the existing durable job polling, status dock, health, and recent-history flow.",
-            "Includes newly queued Metron jobs in the same immediate browser readback as other collection imports.",
-            "Enforces workspace integration-management authorization on direct Metron collection-import requests.",
-            "Keeps Kavita chapter fan-out, CWA import actions, and automatic scheduling outside this focused slice."
           ]
         }
       ]

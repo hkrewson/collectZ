@@ -6,6 +6,24 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.35.3 — Encrypted Backups and Exports
+
+### PostgreSQL backup and restore
+
+- Add an opt-in authenticated PostgreSQL backup format and verify restore through a new scratch database.
+- Keep plaintext compatibility. Document passphrase loss, temporary staging, separate uploads and deployment-key retention.
+- Verify a migration-built source and restore, with wrong-passphrase, ciphertext-tamper and truncation rejection.
+
+The local rehearsal used two newly created databases inside the canonical `collectz-private` PostgreSQL service. The encrypted restore preserved schema 163 migration history, relation ownership and row-security policy inventory, fixtures and binary values, and the fixture's primary key. Each invalid archive produced zero restore bytes and left the restored database unchanged. Scratch databases and temporary material were removed. The running stack serves `3.35.3` in both health and authenticated Help > Releases.
+
+Project docs and gates: `docs/security/crypto-agility-contracts-v1.md`, `docs/security/post-quantum-readiness.md`, `docs/wiki/08-Backup-and-Restore.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.35.3.md`.
+
+The backend unit suite, OpenAPI, RBAC, control-plane runtime, focused browser auth, dependency audits, standard local gate and observability evidence passed. CodeQL reported zero active findings. The full hosted browser suite, fresh Core runtime, secure-cookie Compose, Gitleaks, and image/SBOM gates remain for release certification. This local slice exercises the offline tools and adds no web route or schema migration.
+
+### Remaining scope
+
+- Add opt-in encryption to the workspace and platform JSON/CSV portability export workflow, with protected recovery and unchanged plaintext compatibility.
+
 ## 3.35.2 — Release and Update Authenticity
 
 - Ship the offline signed manifest publisher and verifier with artifact integrity, expiration, launcher compatibility, overlapping Ed25519 signatures, and persistent rollback checks.
