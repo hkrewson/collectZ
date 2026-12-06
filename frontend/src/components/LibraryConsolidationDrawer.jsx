@@ -81,7 +81,9 @@ function EditionHierarchy({ plan }) {
             {plan.fields_to_review.map(({ key, survivor, comparison, action }) => (
               <li key={key}>
                 {key.replaceAll('_', ' ')} ·{' '}
-                {action === 'fill' ? `Fill with ${comparison}` : `Choose between ${survivor} and ${comparison}`}
+                {action === 'fill'
+                  ? `Keep ${comparison} in the compared record’s history`
+                  : `Keep ${survivor} · compared value ${comparison}`}
               </li>
             ))}
           </ul>
@@ -133,12 +135,17 @@ function EditionHierarchy({ plan }) {
   );
 }
 
-export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCall, onClose }) {
+export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCall, onClose, onChanged }) {
   const dialog = useRef(null);
   const [pair, setPair] = useState({ survivor: mediaId, candidate: candidateId });
   const [response, setResponse] = useState(null);
+  const [revision, setRevision] = useState(0);
+  const [confirmation, setConfirmation] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [notice, setNotice] = useState('');
   const endpoint = `/media/${pair.survivor}/consolidation${pair.candidate ? `?candidate_id=${pair.candidate}` : ''}`;
-  const current = response?.endpoint === endpoint ? response : null;
+  const current = response?.endpoint === endpoint && response.revision === revision ? response : null;
 
   useEffect(() => {
     const element = dialog.current;
@@ -154,15 +161,40 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
     let active = true;
     apiCall('get', endpoint)
       .then((data) => {
-        if (active) setResponse({ endpoint, data });
+        if (active) setResponse({ endpoint, revision, data });
       })
       .catch((error) => {
-        if (active) setResponse({ endpoint, error: error.message || 'Could not load the comparison.' });
+        if (active) setResponse({ endpoint, revision, error: error.message || 'Could not load the comparison.' });
       });
     return () => {
       active = false;
     };
-  }, [apiCall, endpoint]);
+  }, [apiCall, endpoint, revision]);
+
+  async function confirmChange() {
+    if (!confirmation || saving) return;
+    const { action, comparedId, proof } = confirmation;
+    setSaving(true);
+    setActionError('');
+    try {
+      await apiCall(
+        'post',
+        `/media/${pair.survivor}/consolidation/${action}`,
+        action === 'apply' ? { compared_id: comparedId, fingerprint: proof } : { compared_id: comparedId, operation_id: proof },
+        { requireRecentReauthentication: true, reauthenticationReason: 'Confirm your password to change this Work consolidation.' }
+      );
+      setNotice(action === 'apply' ? 'Work consolidated.' : 'Work consolidation undone.');
+      setPair({ survivor: pair.survivor, candidate: null });
+      setRevision((value) => value + 1);
+      onChanged?.(pair.survivor);
+    } catch (error) {
+      setActionError(error.response?.data?.error || error.message || 'Could not update the consolidation.');
+      setRevision((value) => value + 1);
+    } finally {
+      setConfirmation(null);
+      setSaving(false);
+    }
+  }
 
   return (
     <dialog
@@ -170,7 +202,7 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
       aria-labelledby="library-consolidation-title"
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        if (!saving) onClose();
       }}
       className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-none w-full max-w-3xl border-l border-edge bg-abyss text-ink backdrop:bg-void/72"
     >
@@ -179,11 +211,21 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
           <h2 id="library-consolidation-title" className="text-xl font-semibold">
             Library Consolidation
           </h2>
-          <button type="button" className="btn-ghost" onClick={onClose}>
+          <button type="button" className="btn-ghost" disabled={saving} onClick={onClose}>
             Close
           </button>
         </header>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
+          {notice && (
+            <p role="status" className="text-sm text-dim">
+              {notice}
+            </p>
+          )}
+          {actionError && (
+            <p role="alert" className="text-sm text-err">
+              {actionError}
+            </p>
+          )}
           {!current && (
             <p role="status" className="text-sm text-dim">
               Loading consolidation preview…
@@ -197,6 +239,33 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
           {current?.data?.candidates && (
             <>
               <RecordSummary record={current.data.record} label="Selected movie" />
+              {current.data.operations?.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="font-medium">Consolidation history</h3>
+                  {current.data.operations.map((operation) => (
+                    <div key={operation.id} className="flex items-center justify-between gap-3 border-y border-edge py-2">
+                      <span className="text-sm text-dim">
+                        {operation.compared_title} · {operation.edition_count} Editions moved
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        disabled={saving || Boolean(confirmation)}
+                        onClick={() =>
+                          setConfirmation({
+                            action: 'undo',
+                            comparedId: operation.compared_id,
+                            proof: operation.id,
+                            title: operation.compared_title
+                          })
+                        }
+                      >
+                        Undo consolidation
+                      </button>
+                    </div>
+                  ))}
+                </section>
+              )}
               <h3 className="font-medium">Possible duplicates</h3>
               {current.data.candidates.length === 0 && <p className="text-sm text-dim">No likely duplicates in this library.</p>}
               <ul className="divide-y divide-edge border-y border-edge">
@@ -205,7 +274,10 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
                     <button
                       type="button"
                       className="flex w-full items-center justify-between gap-3 px-2 py-3 text-left hover:bg-panel"
-                      onClick={() => setPair({ survivor: mediaId, candidate: candidate.id })}
+                      onClick={() => {
+                        setConfirmation(null);
+                        setPair({ survivor: pair.survivor, candidate: candidate.id });
+                      }}
                     >
                       <span>
                         <span className="block font-medium">{candidate.title}</span>
@@ -223,10 +295,28 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
           {current?.data?.plan && (
             <>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn-ghost" onClick={() => setPair({ survivor: mediaId, candidate: null })}>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => {
+                    if (!saving) {
+                      setConfirmation(null);
+                      setPair({ survivor: mediaId, candidate: null });
+                    }
+                  }}
+                >
                   Possible duplicates
                 </button>
-                <button type="button" className="btn-ghost" onClick={() => setPair({ survivor: pair.candidate, candidate: pair.survivor })}>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => {
+                    if (!saving) {
+                      setConfirmation(null);
+                      setPair({ survivor: pair.candidate, candidate: pair.survivor });
+                    }
+                  }}
+                >
                   Keep the other record
                 </button>
               </div>
@@ -235,12 +325,64 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
                 <RecordSummary record={current.data.comparison} label="Compared record" />
               </div>
               <EditionHierarchy plan={current.data.plan} />
+              {current.data.plan.blockers?.length > 0 && (
+                <ul aria-label="Apply blockers" className="space-y-1 border-l-2 border-warn pl-3 text-sm text-warn">
+                  {current.data.plan.blockers.map((blocker) => (
+                    <li key={blocker}>{blocker}</li>
+                  ))}
+                </ul>
+              )}
+              {current.data.plan.fingerprint && !current.data.plan.blockers?.length && (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={saving || Boolean(confirmation)}
+                  onClick={() =>
+                    setConfirmation({
+                      action: 'apply',
+                      comparedId: pair.candidate,
+                      proof: current.data.plan.fingerprint,
+                      title: current.data.plan.survivor_title,
+                      editions: current.data.plan.edition_count,
+                      copies: current.data.plan.owned_copy_count
+                    })
+                  }
+                >
+                  Apply consolidation
+                </button>
+              )}
             </>
           )}
         </div>
+        {confirmation && (
+          <footer className="space-y-3 border-t border-edge p-4 sm:px-6">
+            <p className="text-sm text-ink">
+              {confirmation.action === 'apply'
+                ? `Keep ${confirmation.title} with ${confirmation.editions} Editions and ${confirmation.copies} Owned Copies?`
+                : `Restore ${confirmation.title} and return its moved Editions and links?`}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-ghost" disabled={saving} onClick={() => setConfirmation(null)}>
+                Cancel
+              </button>
+              <button type="button" className="btn-primary" disabled={saving} onClick={confirmChange}>
+                {saving ? 'Saving…' : confirmation.action === 'apply' ? 'Confirm Apply' : 'Confirm Undo'}
+              </button>
+            </div>
+          </footer>
+        )}
         {pair.candidate && current?.error && (
           <footer className="border-t border-edge p-4">
-            <button type="button" className="btn-ghost" onClick={() => setPair({ survivor: mediaId, candidate: null })}>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => {
+                if (!saving) {
+                  setConfirmation(null);
+                  setPair({ survivor: mediaId, candidate: null });
+                }
+              }}
+            >
               Find possible duplicates
             </button>
           </footer>

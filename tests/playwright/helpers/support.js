@@ -58,9 +58,14 @@ async function createSupportCaptureFixture(requestContext, suffix) {
 }
 
 async function updateSupportAccess(requestContext, requestId, nextStatus) {
-  const response = await patchWithCsrf(requestContext, `/api/support/requests/${requestId}/access`, {
-    support_access_status: nextStatus
-  }, 200);
+  const response = await patchWithCsrf(
+    requestContext,
+    `/api/support/requests/${requestId}/access`,
+    {
+      support_access_status: nextStatus
+    },
+    200
+  );
   return response.json();
 }
 
@@ -94,7 +99,10 @@ function getSessionTokenForRequestContext(requestContext) {
 }
 
 function hashSessionToken(token) {
-  return crypto.createHash('sha256').update(String(token || '')).digest('hex');
+  return crypto
+    .createHash('sha256')
+    .update(String(token || ''))
+    .digest('hex');
 }
 
 function buildComposeCommand(service, commandArgs) {
@@ -129,18 +137,18 @@ async function updateSupportSessionStateForRequestContext(requestContext, update
   const tokenHash = hashSessionToken(sessionToken);
   const script = [
     "const pool=require('./db/pool');",
-    "(async()=>{",
+    '(async()=>{',
     'const tokenHash=process.argv[1];',
     'const updates=JSON.parse(process.argv[2]);',
     'const keys=Object.keys(updates);',
-    "if(keys.length===0){await pool.end();return;}",
+    'if(keys.length===0){await pool.end();return;}',
     'const assignments=[];',
     'const values=[];',
     'for(const key of keys){assignments.push(`${key} = $${values.length + 1}`);values.push(updates[key]);}',
     'values.push(tokenHash);',
     "await pool.query(`UPDATE user_sessions SET ${assignments.join(', ')} WHERE token_hash = $${values.length}`, values);",
     'await pool.end();',
-    "})().catch((error)=>{console.error(error.stack||error.message||error);process.exit(1);});"
+    '})().catch((error)=>{console.error(error.stack||error.message||error);process.exit(1);});'
   ].join('');
   runBackendNodeScript(script, [tokenHash, JSON.stringify(updates)]);
 }
@@ -153,7 +161,7 @@ async function createDetachedLibraryForCurrentUser(requestContext, suffix) {
   }
   const script = [
     "const pool=require('./db/pool');",
-    "(async()=>{",
+    '(async()=>{',
     'const suffix=process.argv[1];',
     'const userId=Number(process.argv[2]);',
     "const detachedSpaceName='Playwright Detached Support Space '+suffix;",
@@ -164,7 +172,7 @@ async function createDetachedLibraryForCurrentUser(requestContext, suffix) {
     'const detachedLibrary=await pool.query(`INSERT INTO libraries (name, created_by, space_id) VALUES ($1, $2, $3) RETURNING id, name, space_id`, [detachedLibraryName, userId, detachedSpaceId]);',
     'console.log(JSON.stringify(detachedLibrary.rows[0]||null));',
     'await pool.end();',
-    "})().catch((error)=>{console.error(error.stack||error.message||error);process.exit(1);});"
+    '})().catch((error)=>{console.error(error.stack||error.message||error);process.exit(1);});'
   ].join('');
   const output = runBackendNodeScript(script, [String(suffix), String(userId)]);
   return output ? JSON.parse(output) : null;
@@ -174,6 +182,7 @@ module.exports = {
   createSupportCaptureFixture,
   createApprovedSupportRequestFixture,
   createLibraryInActiveScope,
+  runBackendNodeScript,
   createDetachedLibraryForCurrentUser,
   updateSupportSessionStateForRequestContext
 };

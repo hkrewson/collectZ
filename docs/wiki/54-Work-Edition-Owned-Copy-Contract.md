@@ -68,3 +68,10 @@ Before import, the Capture Inbox names the planned Work, Edition, and collection
 The movie Library can preview one Work with distinct Editions. Both records must belong to the same authorized library and media family. The reviewer chooses the proposed surviving record. The plan carries forward every reviewed Edition, Owned Copy, and Edition identifier under its existing Edition. Edition records from the compared Work are marked for reassignment in the hypothetical hierarchy. A legacy format label alone establishes neither an exact Edition nor an Owned Copy.
 
 Work-level exclusive identifier disagreements remain explicit conflicts. Provider and Edition Source Observations retain their provenance, and the preview shows their counts alongside legacy dependencies. This read-only endpoint performs no redirects or data mutation. Future Apply must independently validate authorization, compare revisions, and preserve the complete dependent set and revert history.
+
+
+## Work Apply and Undo
+
+Apply keeps the selected movie as the compatibility record, retains its conflicting canonical field values, and reassigns the reviewed Editions at their existing IDs. Owned Copies, per-Edition identifiers, and immutable observations stay attached to their Edition. The repair receipt retains the original Work and exact moved rows. Undo restores the compared record and moves only recorded links back, leaving later Editions on the surviving Work.
+
+Movie identity disagreements, overlapping exclusive Work identifiers or watch states, and attached records with unsupported lifecycle rules require prior review. Apply binds to the current preview and runs in the same exact-library transaction as the repair. Undo binds to the recorded operation and rejects conflicting edits. Both mutations use an authorized, recently reauthenticated session. A legacy format with no reviewed Edition remains a format label.

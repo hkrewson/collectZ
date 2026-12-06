@@ -506,13 +506,25 @@ async function rewireDuplicateReferences(client, canonicalId, duplicateId) {
   };
 }
 
-async function mergeDuplicateIntoCanonical(client, canonicalRow, duplicateRow, mergeEvidence = null, identityActorId = null) {
+async function mergeDuplicateIntoCanonical(client, canonicalRow, duplicateRow, mergeEvidence = null, identityActorId = null, workConsolidation = null) {
+  if (!workConsolidation) {
+    await client.query('SELECT id FROM media WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE', [[canonicalRow.id, duplicateRow.id]]);
+    const native = await client.query('SELECT id FROM collection_works WHERE media_id = ANY($1::int[]) LIMIT 1', [
+      [canonicalRow.id, duplicateRow.id]
+    ]);
+    if (native.rows.length > 0) {
+      throw Object.assign(new Error('Use Library Consolidation for records with a reviewed Work.'), { status: 409, code: 'LIBRARY_CONSOLIDATION_REQUIRED' });
+    }
+  }
   const canonicalTypeDetails = toPlainTypeDetails(canonicalRow.type_details);
   const duplicateTypeDetails = toPlainTypeDetails(duplicateRow.type_details);
   const mergedTypeDetails = mergeMissingObjectFields(canonicalTypeDetails, duplicateTypeDetails);
   const mergedFormatState = buildMergedFormatState(canonicalRow, duplicateRow);
 
   const snapshot = await snapshotDuplicateState(client, duplicateRow.id);
+  const metadataBefore = workConsolidation
+    ? (await client.query('SELECT "key" FROM media_metadata WHERE media_id = $1', [canonicalRow.id])).rows
+    : [];
   const canonicalRelationState = await getCanonicalRelationState(client, canonicalRow.id, snapshot);
   canonicalRelationState.canonicalTypeDetails = canonicalTypeDetails;
   canonicalRelationState.canonicalFormat = canonicalRow.format || null;
@@ -547,9 +559,23 @@ async function mergeDuplicateIntoCanonical(client, canonicalRow, duplicateRow, m
       })
     : [];
   attachContext.reassignedExternalIdentityIds = reassignedExternalIdentities.map((identity) => identity.id);
+  if (workConsolidation) {
+    attachContext.workConsolidation = workConsolidation;
+    attachContext.workConsolidation.appliedFields = {
+      typeDetails: mergedTypeDetails,
+      format: mergedFormatState.format,
+      ownedFormats: mergedFormatState.ownedFormats
+    };
+  }
 
   const mergedMetadataEntries = await mergeDuplicateMetadataIntoCanonical(client, canonicalRow.id, duplicateRow.id);
   const preservedIdentityAliases = await preserveDuplicateIdentityAliases(client, canonicalRow, snapshot);
+  if (workConsolidation) {
+    workConsolidation.insertedMetadata = (await client.query(
+      'SELECT "key", "value" FROM media_metadata WHERE media_id = $1 AND NOT ("key" = ANY($2::text[])) ORDER BY "key"',
+      [canonicalRow.id, metadataBefore.map(({ key }) => key)]
+    )).rows;
+  }
   const mergedTaxonomy = await mergeDuplicateTaxonomyIntoCanonical(client, canonicalRow.id, duplicateRow.id);
   const mergedSeasons = await mergeDuplicateSeasonsIntoCanonical(client, canonicalRow.id, duplicateRow.id);
   const rewired = await rewireDuplicateReferences(client, canonicalRow.id, duplicateRow.id);
@@ -996,7 +1022,7 @@ async function revertCanonicalTaxonomyAndSeasons(client, canonicalId, snapshot =
   }
 }
 
-async function revertDuplicateAttachIntoSeparateRow(client, canonicalRow, duplicateId, identityActorId = null) {
+async function revertDuplicateAttachIntoSeparateRow(client, canonicalRow, duplicateId, identityActorId = null, workConsolidation = null) {
   const history = await getDuplicateAttachHistory(client, canonicalRow.id, duplicateId);
   let snapshot = history?.snapshot || null;
   let context = history?.context || null;
@@ -1022,15 +1048,29 @@ async function revertDuplicateAttachIntoSeparateRow(client, canonicalRow, duplic
   if (!context) {
     throw new Error(`Missing duplicate attach context for duplicate ${duplicateId}`);
   }
+  if (context.workConsolidation && context.workConsolidation.id !== workConsolidation?.id) {
+    throw Object.assign(new Error('Use Library Consolidation to undo this Work consolidation.'), { status: 409, code: 'LIBRARY_CONSOLIDATION_REQUIRED' });
+  }
   const remainingActiveHistories = await listActiveDuplicateAttachHistories(client, canonicalRow.id, {
     excludeDuplicateId: duplicateId
   });
-  const restoredCanonicalFormatState = rebuildCanonicalFormatStateAfterRevert(
+  let restoredCanonicalFormatState = rebuildCanonicalFormatStateAfterRevert(
     canonicalRow,
     context,
     remainingActiveHistories
   );
 
+  if (workConsolidation) {
+    const applied = context.workConsolidation.appliedFields;
+    const addedFormats = (canonicalRow.owned_formats || []).filter((format) => !applied.ownedFormats.includes(format));
+    if (addedFormats.length > 0) {
+      restoredCanonicalFormatState = buildMergedFormatState(
+        { ...restoredCanonicalFormatState, media_type: canonicalRow.media_type },
+        { owned_formats: addedFormats }
+      );
+      restoredCanonicalFormatState = { ...restoredCanonicalFormatState, owned_formats: restoredCanonicalFormatState.ownedFormats };
+    }
+  }
   const duplicateExists = await client.query('SELECT id FROM media WHERE id = $1', [duplicateId]);
   if ((duplicateExists.rows || []).length > 0) {
     throw new Error(`Cannot revert duplicate attach because media ${duplicateId} already exists`);
@@ -1055,7 +1095,7 @@ async function revertDuplicateAttachIntoSeparateRow(client, canonicalRow, duplic
       })
     : [];
   await restoreDuplicateMetadata(client, duplicateId, snapshot.media_metadata || []);
-  await restoreDuplicateVariants(client, duplicateId, snapshot.media_variants || []);
+  if (!workConsolidation) await restoreDuplicateVariants(client, duplicateId, snapshot.media_variants || []);
   await restoreDuplicateSeasons(client, duplicateId, snapshot.media_seasons || []);
   await restoreDuplicateTaxonomy(client, duplicateId, snapshot);
   await restoreDuplicateReferences(client, duplicateId, snapshot);
@@ -1067,8 +1107,20 @@ async function revertDuplicateAttachIntoSeparateRow(client, canonicalRow, duplic
     restoredCanonicalFormatState.format,
     restoredCanonicalFormatState.owned_formats
   );
-  await revertCanonicalMetadata(client, canonicalRow.id, snapshot, context.previousCanonicalMetadata || []);
-  await revertCanonicalIdentityAliases(client, canonicalRow, snapshot, remainingActiveHistories);
+  if (workConsolidation) {
+    for (const entry of workConsolidation.insertedMetadata) {
+      const removed = await client.query(
+        'DELETE FROM media_metadata WHERE media_id = $1 AND "key" = $2 AND "value" IS NOT DISTINCT FROM $3',
+        [canonicalRow.id, entry.key, entry.value]
+      );
+      if (!removed.rowCount) {
+        throw Object.assign(new Error('Moved metadata changed after consolidation.'), { status: 409 });
+      }
+    }
+  } else {
+    await revertCanonicalMetadata(client, canonicalRow.id, snapshot, context.previousCanonicalMetadata || []);
+    await revertCanonicalIdentityAliases(client, canonicalRow, snapshot, remainingActiveHistories);
+  }
   await revertCanonicalTaxonomyAndSeasons(client, canonicalRow.id, snapshot, context);
   if (history) {
     await markDuplicateAttachHistoryReverted(client, canonicalRow.id, duplicateId);
@@ -1248,7 +1300,15 @@ async function runManualMediaMergeApply(options = {}) {
     throw new Error('Manual merge apply requires an authorized workspace actor');
   }
 
-  return withAuthorizedScopeTransaction(pool, { spaceId, libraryId }, actorId, async (client) => {
+  const exactLibraryId = libraryId ?? await withAuthorizedScopeTransaction(pool, { spaceId }, actorId, async (client) => {
+    const rows = await loadRows(client, [canonicalId, duplicateId]);
+    if (rows.length !== 2 || !rows[0].library_id ||
+        rows.some((row) => row.space_id !== spaceId || row.library_id !== rows[0].library_id)) {
+      throw Object.assign(new Error('Manual merge requires both records in one authorized library.'), { status: 404 });
+    }
+    return rows[0].library_id;
+  });
+  return withAuthorizedScopeTransaction(pool, { spaceId, libraryId: exactLibraryId }, actorId, async (client) => {
     const rows = await loadRows(client, [canonicalId, duplicateId]);
     if (rows.length !== 2) {
       throw new Error('Manual merge apply requires both records to exist');
@@ -1262,10 +1322,8 @@ async function runManualMediaMergeApply(options = {}) {
     if (
       Number(canonicalRow.space_id) !== spaceId ||
       Number(duplicateRow.space_id) !== spaceId ||
-      (libraryId !== null && (
-        Number(canonicalRow.library_id) !== libraryId ||
-        Number(duplicateRow.library_id) !== libraryId
-      ))
+      Number(canonicalRow.library_id) !== exactLibraryId ||
+      Number(duplicateRow.library_id) !== exactLibraryId
     ) {
       const error = new Error('Manual merge apply records are outside the authorized scope');
       error.status = 404;

@@ -6,7 +6,7 @@ const axios = require('axios');
 const pool = require('../db/pool');
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const { asyncHandler } = require('../middleware/errors');
-const { authenticateToken, requireRole, requireSessionAuth } = require('../middleware/auth');
+const { authenticateToken, requireRole, requireSessionAuth, requireRecentReauthentication } = require('../middleware/auth');
 const {
   validate,
   mediaCreateSchema,
@@ -163,6 +163,8 @@ const {
   buildMergedOwnedFormatsPayload
 } = require('../services/mediaFormats');
 const { formatSyncJob } = require('../services/syncJobs');
+const { loadWorkPair, reviewWorkConsolidation, applyWorkConsolidation, undoWorkConsolidation, listWorkConsolidations } =
+  require('../services/workConsolidation');
 const { listReviewedEditions } = require('../services/editionReadback');
 const {
   summarizeRecord: summarizeConsolidationRecord,
@@ -12339,14 +12341,20 @@ router.post('/merge-apply', requireSessionAuth, requireRole('admin', 'support_ad
     }
   };
 
-  const result = await runManualMediaMergeApply({
-    canonicalId: canonicalMediaId,
-    duplicateId: duplicateMediaId,
-    spaceId: scopeContext.spaceId,
-    libraryId: scopeContext.libraryId,
-    actorId: req.user.id,
-    mergeEvidence
-  });
+  let result;
+  try {
+    result = await runManualMediaMergeApply({
+      canonicalId: canonicalMediaId,
+      duplicateId: duplicateMediaId,
+      spaceId: scopeContext.spaceId,
+      libraryId: scopeContext.libraryId,
+      actorId: req.user.id,
+      mergeEvidence
+    });
+  } catch (error) {
+    if (error.code === 'LIBRARY_CONSOLIDATION_REQUIRED') return res.status(409).json({ error: error.message });
+    throw error;
+  }
   const mergeDetails = await loadScopedMergeDetails(canonicalMediaId, scopeContext);
   const canonical = summarizeMergeSourceRow(await loadScopedMediaItem(canonicalMediaId, scopeContext));
 
@@ -12384,13 +12392,19 @@ router.post('/merge-revert', requireSessionAuth, requireRole('admin', 'support_a
     return res.status(404).json({ error: 'Active merge event was not found for the requested duplicate id' });
   }
 
-  const result = await runManualMediaMergeRevert({
-    canonicalId: canonicalMediaId,
-    duplicateId: duplicateMediaId,
-    spaceId: scopeContext.spaceId,
-    libraryId: scopeContext.libraryId,
-    actorId: req.user.id
-  });
+  let result;
+  try {
+    result = await runManualMediaMergeRevert({
+      canonicalId: canonicalMediaId,
+      duplicateId: duplicateMediaId,
+      spaceId: scopeContext.spaceId,
+      libraryId: scopeContext.libraryId,
+      actorId: req.user.id
+    });
+  } catch (error) {
+    if (error.code === 'LIBRARY_CONSOLIDATION_REQUIRED') return res.status(409).json({ error: error.message });
+    throw error;
+  }
   const mergeDetails = await loadScopedMergeDetails(canonicalMediaId, scopeContext);
   const restoredDuplicate = await loadScopedMediaItem(duplicateMediaId, scopeContext);
 
@@ -18363,43 +18377,91 @@ router.lookupScannerBarcodeCandidates = async function lookupScannerBarcodeCandi
   };
 };
 
-router.get('/:id/consolidation', requireSessionAuth, requireRole('admin', 'support_admin'), asyncHandler(async (req, res) => {
+function isConsolidationMediaId(value) {
+  return Number.isInteger(value) && value >= 1 && value <= 2147483647;
+}
+
+async function resolveMovieConsolidationScope(req, mediaId) {
   const scope = resolveScopeContext(req);
+  if (!scope.spaceId) return null;
+  return withAuthorizedScopeTransaction(pool, scope, req.user.id, async (db) => {
+    const record = await loadScopedMediaItem(mediaId, scope, db);
+    return record?.library_id && record.media_type === 'movie'
+      ? { spaceId: Number(record.space_id), libraryId: Number(record.library_id) }
+      : null;
+  });
+}
+
+router.get('/:id/consolidation', requireSessionAuth, requireRole('admin', 'support_admin'), asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
   const candidate = req.query.candidate_id === undefined ? null : Number(req.query.candidate_id);
-  const isMediaId = (value) => Number.isInteger(value) && value >= 1 && value <= 2147483647;
-  if (!isMediaId(id) || (candidate !== null && (!isMediaId(candidate) || candidate === id))) {
+  if (!isConsolidationMediaId(id) || (candidate !== null && (!isConsolidationMediaId(candidate) || candidate === id))) {
     return res.status(400).json({ error: 'Choose two different movie records to compare.' });
   }
-  if (!scope.spaceId) return res.status(404).json({ error: 'Movie record not found in the active library.' });
-  const anchor = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (db) => {
-    const record = await loadScopedMediaItem(id, scope, db);
-    if (!record?.library_id || record.media_type !== 'movie') return null;
-    return { spaceId: Number(record.space_id), libraryId: Number(record.library_id) };
-  });
+  const anchor = await resolveMovieConsolidationScope(req, id);
   if (!anchor) return res.status(404).json({ error: 'Movie record not found in the active library.' });
   const payload = await withAuthorizedScopeTransaction(pool, anchor, req.user.id, async (db) => {
-    const current = await loadScopedMediaItem(id, anchor, db);
-    if (current?.media_type !== 'movie') return null;
-    if (candidate === null) return {
-      record: summarizeConsolidationRecord(current),
-      candidates: await findLibraryDuplicateCandidates(db, current)
-    };
-    const other = await loadScopedMediaItem(candidate, anchor, db);
-    if (other?.media_type !== 'movie') return null;
-    const leftCounts = await loadManualMergeDependentSummary(current.id, db);
-    const rightCounts = await loadManualMergeDependentSummary(other.id, db);
-    const survivor = await readConsolidationSide(db, current, leftCounts, req.user.id);
-    const comparison = await readConsolidationSide(db, other, rightCounts, req.user.id);
+    if (candidate === null) {
+      const current = await loadScopedMediaItem(id, anchor, db);
+      if (current?.media_type !== 'movie') return null;
+      return {
+        record: summarizeConsolidationRecord(current),
+        candidates: await findLibraryDuplicateCandidates(db, current),
+        operations: await listWorkConsolidations(db, id)
+      };
+    }
+    const [survivorRow, comparisonRow] = await loadWorkPair(db, anchor, id, candidate, true);
+    if (!survivorRow || !comparisonRow) return null;
+    const review = await reviewWorkConsolidation(db, anchor, survivorRow, comparisonRow, true);
+    const leftCounts = await loadManualMergeDependentSummary(id, db);
+    const rightCounts = await loadManualMergeDependentSummary(candidate, db);
+    const survivor = await readConsolidationSide(db, survivorRow, leftCounts, req.user.id);
+    const comparison = await readConsolidationSide(db, comparisonRow, rightCounts, req.user.id);
     return {
       survivor: { ...survivor, editions: undefined },
       comparison: { ...comparison, editions: undefined },
-      plan: buildDistinctEditionsPlan(survivor, comparison)
+      plan: { ...buildDistinctEditionsPlan(survivor, comparison), blockers: review.blockers, fingerprint: review.fingerprint }
     };
   });
 
   if (!payload) return res.status(404).json({ error: 'Movie record not found in the active library.' });
   return res.json(payload);
 }));
+
+async function mutateWorkConsolidation(req, res, action) {
+  const id = Number(req.params.id);
+  const comparedId = req.body?.compared_id;
+  const proof = action === 'apply' ? req.body?.fingerprint : req.body?.operation_id;
+  const proofPattern = action === 'apply' ? /^[0-9a-f]{64}$/ : /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+  if (!isConsolidationMediaId(id) || !isConsolidationMediaId(comparedId) || id === comparedId ||
+      typeof proof !== 'string' || !proofPattern.test(proof)) {
+    return res.status(400).json({ error: 'A valid Work consolidation preview or history entry is required.' });
+  }
+  const anchor = await resolveMovieConsolidationScope(req, id);
+  if (!anchor) return res.status(404).json({ error: 'Movie record not found in the active library.' });
+  const mutate = action === 'apply' ? applyWorkConsolidation : undoWorkConsolidation;
+  let result;
+  try {
+    result = await withAuthorizedScopeTransaction(pool, anchor, req.user.id,
+      (db) => mutate(db, anchor, req.user.id, id, comparedId, proof));
+  } catch (error) {
+    if (error.status === 409 || error.status === 404) {
+      return res.status(error.status).json({ error: error.message });
+    }
+    if (['23503', '23505', '40P01', '40001', 'CANONICAL_FIELD_CONTROL_CONFLICT'].includes(error.code)) {
+      return res.status(409).json({ error: 'A linked record conflicts or changed. Review the Work again before retrying.' });
+    }
+    throw error;
+  }
+  await logActivity(req, `media.work_consolidation_${action}`, 'media', id, {
+    compared_id: comparedId, operation_id: result.id, edition_count: result.edition_count
+  });
+  return res.json(result);
+}
+
+router.post('/:id/consolidation/apply', requireSessionAuth, requireRole('admin', 'support_admin'), requireRecentReauthentication,
+  asyncHandler((req, res) => mutateWorkConsolidation(req, res, 'apply')));
+router.post('/:id/consolidation/undo', requireSessionAuth, requireRole('admin', 'support_admin'), requireRecentReauthentication,
+  asyncHandler((req, res) => mutateWorkConsolidation(req, res, 'undo')));
 
 module.exports = router;

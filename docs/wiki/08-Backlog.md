@@ -157,7 +157,7 @@ Explicit non-goals for this program:
 **Type:** Product, identity, and data-repair program
 **Tags:** `library`, `merge`, `dedupe`, `identity`, `works`, `editions`, `owned-copies`, `provenance`, `revert`
 **Priority:** `P2` under `Work, Edition, Owned Copy, and External Observation Model`
-**Status:** Read-only movie discovery and comparison moved to roadmap 3.36.0. Work and Edition Apply, undo, and broader adoption remain unscheduled. The operator/admin pairwise media merge workflow, repair history, revert path, recommendation outcomes, and provider-alias preservation shipped through `3.2.x`. Work/Edition/Owned Copy records and reviewed Blu-ray identity promotion shipped through `3.31.x`. The remaining product work is to bring consolidation into the Library and make it understand those layers instead of treating every case as two flat media rows.
+**Status:** Read-only movie discovery and comparison moved to roadmap 3.36.0. The supported Work Apply and Undo slice moved to 3.36.1. Edition Apply, broader dependent handling, and other media families remain unscheduled. The operator/admin pairwise media merge workflow, repair history, revert path, recommendation outcomes, and provider-alias preservation shipped through `3.2.x`. Work/Edition/Owned Copy records and reviewed Blu-ray identity promotion shipped through `3.31.x`. The remaining product work is to bring consolidation into the Library and make it understand those layers instead of treating every case as two flat media rows.
 
 **Goal:** Let an authorized reviewer resolve duplicate-looking Library records where the collection is understood, while preserving distinct Editions, every Owned Copy, provider identities, observations, relationships, and a reversible audit trail.
 
@@ -185,12 +185,7 @@ Explicit non-goals for this program:
 
 **Remaining delivery slices and tasks**
 
-4. **Work consolidation apply and revert**
-   - Reuse or extend the authorized merge transaction so the surviving Canonical Object retains moved External Identities, aliases, field controls, relationships, and repair history.
-   - Move distinct Editions to the surviving Work without merging them.
-   - Define conflict handling for Work-level posters, titles, dates, ratings, notes, watch state, taxonomy, collections, and manually locked fields.
-   - Preserve the exact moved identity and dependent sets in an event-shaped history record sufficient for targeted revert.
-   - Prove that reverting one consolidation does not disturb later identities, Editions, or relationships added to the surviving Work.
+Work Apply and Undo for supported distinct movie Editions moved to roadmap 3.36.1. Additional Work field resolution, linked relationships, and overlapping watch-state policies stay here.
 
 5. **Edition consolidation apply and revert**
    - Consolidate only Editions proven to represent the same release through reviewed provider product identity or explicit reviewer confirmation.

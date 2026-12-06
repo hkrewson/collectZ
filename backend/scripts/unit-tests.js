@@ -745,9 +745,9 @@ results.push(run('runtime database role is non-owner, verifier-provisioned, and 
 results.push(run('sensitive operations require a machine-checked session-bound recent password proof', () => {
   const certified = certifySensitiveOperationContract();
   assert.deepStrictEqual(certified, {
-    operationCount: 20,
+    operationCount: 22,
     unavailableCount: 2,
-    recentProtectedCount: 11,
+    recentProtectedCount: 13,
     safeReadbackCount: 4
   });
   const now = Date.now();

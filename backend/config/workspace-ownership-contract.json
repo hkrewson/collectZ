@@ -5989,6 +5989,34 @@
       "locality": "core_local"
     },
     {
+      "id": "media.js:router:POST:'/:id/consolidation/apply':127",
+      "module": "media.js",
+      "router": "router",
+      "method": "POST",
+      "routeExpression": "'/:id/consolidation/apply'",
+      "ownership": "workspace",
+      "permission": "workspace.content.manage",
+      "scopeSource": "active_workspace_library",
+      "authentication": "required",
+      "csrf": "global_cookie_policy",
+      "reauthentication": "session_credential_required",
+      "locality": "core_local"
+    },
+    {
+      "id": "media.js:router:POST:'/:id/consolidation/undo':128",
+      "module": "media.js",
+      "router": "router",
+      "method": "POST",
+      "routeExpression": "'/:id/consolidation/undo'",
+      "ownership": "workspace",
+      "permission": "workspace.content.manage",
+      "scopeSource": "active_workspace_library",
+      "authentication": "required",
+      "csrf": "global_cookie_policy",
+      "reauthentication": "session_credential_required",
+      "locality": "core_local"
+    },
+    {
       "id": "mobileAuth.js:router:POST:'/auth/login':1",
       "module": "mobileAuth.js",
       "router": "router",

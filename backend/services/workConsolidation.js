@@ -1,0 +1,268 @@
+'use strict';
+
+const { createHash, randomUUID } = require('node:crypto');
+const { mergeDuplicateIntoCanonical, revertDuplicateAttachIntoSeparateRow } = require('../scripts/repair-book-comic-duplicates');
+
+// These projections have mutable links to the movie but independent identity.
+const MEDIA_LINKS = {
+  capture_items: 'linked_media_id',
+  wanted_items: 'linked_media_id'
+};
+const WORK_LINKS = ['collection_editions', 'collection_object_identifiers', 'collection_work_user_states'];
+
+function fail(message, status = 409) {
+  throw Object.assign(new Error(message), { status });
+}
+
+function digest(value) {
+  return createHash('sha256').update(JSON.stringify(value)).digest('hex');
+}
+
+async function loadWorkPair(db, scope, survivorId, comparedId, lock = false) {
+  const result = await db.query(
+    `SELECT m.*, m.xmin::text AS revision FROM media m
+      WHERE space_id = $1 AND library_id = $2 AND id = ANY($3::int[]) AND media_type = 'movie'
+      ORDER BY id ${lock ? 'FOR UPDATE' : ''}`,
+    [scope.spaceId, scope.libraryId, [survivorId, comparedId]]
+  );
+  return [survivorId, comparedId].map((id) => result.rows.find((row) => row.id === id));
+}
+
+async function readWorkGraph(db, scope, mediaId, lock) {
+  const [spaceId, libraryId] = [scope.spaceId, scope.libraryId];
+  const locking = lock ? 'FOR UPDATE' : '';
+  const work = (await db.query(
+    `SELECT * FROM collection_works WHERE space_id = $1 AND library_id = $2 AND media_id = $3 ${locking}`,
+    [spaceId, libraryId, mediaId]
+  )).rows[0] || null;
+  const links = {};
+  for (const table of WORK_LINKS) {
+    links[table] = work ? (await db.query(
+      `SELECT * FROM ${table} WHERE space_id = $1 AND library_id = $2 AND work_id = $3 ORDER BY id ${locking}`,
+      [spaceId, libraryId, work.id]
+    )).rows : [];
+  }
+  const editionIds = links.collection_editions.map(({ id }) => id);
+  const copies = (await db.query(
+    `SELECT * FROM owned_copies WHERE space_id = $1 AND library_id = $2 AND edition_id = ANY($3::uuid[])
+      ORDER BY id ${locking}`, [spaceId, libraryId, editionIds]
+  )).rows;
+  const sources = (await db.query(
+    `SELECT id, edition_id, identifier_scheme, identifier_value_normalized, resolution_strength, xmin::text AS revision
+       FROM collection_object_identifiers
+      WHERE space_id = $1 AND library_id = $2 AND edition_id = ANY($3::uuid[]) ORDER BY id ${locking}`,
+    [spaceId, libraryId, editionIds]
+  )).rows;
+  const observations = (await db.query(
+    `SELECT id FROM edition_source_observations
+      WHERE space_id = $1 AND library_id = $2 AND edition_id = ANY($3::uuid[]) ORDER BY id`,
+    [spaceId, libraryId, editionIds]
+  )).rows;
+  const mediaLinks = {};
+  for (const [table, column] of Object.entries(MEDIA_LINKS)) {
+    mediaLinks[table] = (await db.query(
+      `SELECT id, xmin::text AS revision FROM ${table}
+        WHERE space_id = $1 AND library_id = $2 AND ${column} = $3 ORDER BY id ${locking}`,
+      [spaceId, libraryId, mediaId]
+    )).rows;
+  }
+  const compatibility = {};
+  for (const table of ['media_metadata', 'media_variants', 'collection_items', 'canonical_media_field_controls', 'external_media_identities']) {
+    compatibility[table] = (await db.query(
+      `SELECT xmin::text AS revision, to_jsonb(t) AS row FROM ${table} t WHERE media_id = $1
+        ORDER BY to_jsonb(t)::text ${locking}`, [mediaId]
+    )).rows;
+  }
+  return { work, links, mediaLinks, copies, sources, observations, compatibility };
+}
+
+async function reviewWorkConsolidation(db, scope, survivor, compared, lock = false) {
+  const first = await readWorkGraph(db, scope, survivor.id, lock);
+  const second = await readWorkGraph(db, scope, compared.id, lock);
+  const blockers = [];
+  const sameTitle = survivor.title.trim().replace(/\s+/g, ' ').toLowerCase() === compared.title.trim().replace(/\s+/g, ' ').toLowerCase();
+  const sharedMovieId = survivor.tmdb_id && survivor.tmdb_id === compared.tmdb_id;
+  if ((!sameTitle && !sharedMovieId) || (survivor.year && compared.year && survivor.year !== compared.year)) {
+    blockers.push('Confirm matching movie titles and release years before applying.');
+  }
+  if (survivor.tmdb_id && compared.tmdb_id && survivor.tmdb_id !== compared.tmdb_id) blockers.push('The movies have different TMDB IDs.');
+  if (first.links.collection_editions.length + second.links.collection_editions.length === 0) {
+    blockers.push('At least one reviewed Edition is required.');
+  }
+  const firstIdentifiers = first.links.collection_object_identifiers;
+  for (const id of second.links.collection_object_identifiers) {
+    if (firstIdentifiers.some((other) => other.identifier_scheme === id.identifier_scheme &&
+        (other.identifier_value_normalized === id.identifier_value_normalized ||
+          (other.resolution_strength === 'exclusive' && id.resolution_strength === 'exclusive')))) {
+      blockers.push(`Review the Work identifier overlap for ${id.identifier_scheme}.`);
+    }
+  }
+  if (second.links.collection_work_user_states.some((row) => first.links.collection_work_user_states.some((other) => other.user_id === row.user_id))) {
+    blockers.push('Both Works have watch history for the same account.');
+  }
+  if (second.mediaLinks.capture_items.length !== (await db.query(
+    'SELECT COUNT(*)::int AS count FROM capture_items WHERE linked_media_id = $1', [compared.id]
+  )).rows[0].count || second.mediaLinks.wanted_items.length !== (await db.query(
+    'SELECT COUNT(*)::int AS count FROM wanted_items WHERE linked_media_id = $1', [compared.id]
+  )).rows[0].count) {
+    blockers.push('A linked capture or wanted item belongs to a different library.');
+  }
+  const unsupported = (await db.query(
+    `SELECT
+       EXISTS (SELECT 1 FROM media_repair_history WHERE canonical_media_id = $2 OR
+                 (canonical_media_id = ANY($1::int[]) AND reverted_at IS NULL)) AS history,
+       EXISTS (SELECT 1 FROM object_relationships WHERE ((source_type = 'media' AND source_id = $2)
+                                                         OR (target_type = 'media' AND target_id = $2))) AS relationships,
+       EXISTS (SELECT 1 FROM media_loans WHERE media_id = $2)
+       OR EXISTS (SELECT 1 FROM media_loan_reminders WHERE media_id = $2) AS loans,
+       EXISTS (SELECT 1 FROM provider_observation_field_reviews WHERE media_id = $2)
+       OR EXISTS (SELECT 1 FROM provider_observation_apply_events WHERE media_id = $2)
+       OR EXISTS (SELECT 1 FROM media_review_decisions WHERE media_id = $2)
+       OR EXISTS (SELECT 1 FROM media_merge_recommendation_feedback
+                    WHERE pair_low_media_id = $2 OR pair_high_media_id = $2 OR canonical_media_id = $2 OR duplicate_media_id = $2) AS reviews,
+       EXISTS (SELECT 1 FROM import_staging_apply_outcomes WHERE media_id = $2)
+       OR EXISTS (SELECT 1 FROM import_staging_rows WHERE applied_media_id = $2) AS imports,
+       EXISTS (SELECT 1 FROM plex_reconciliation_reviews WHERE existing_media_id = $2 OR resolved_media_id = $2)
+       OR EXISTS (SELECT 1 FROM media_series_memberships WHERE media_id = $2) AS integrations`,
+    [[survivor.id, compared.id], compared.id]
+  )).rows[0];
+  for (const [kind, present] of Object.entries(unsupported)) {
+    if (present) blockers.push(`The pair has ${kind} that require separate review before consolidation.`);
+  }
+  return { first, second, blockers: [...new Set(blockers)], fingerprint: digest({ survivor, compared, first, second, unsupported }) };
+}
+
+function publicOperation(history) {
+  const op = history.context.workConsolidation;
+  return {
+    id: op.id,
+    compared_id: history.duplicate_media_id,
+    compared_title: history.snapshot.media.title,
+    edition_count: op.workLinks.collection_editions.length,
+    applied_at: history.applied_at,
+    undone: Boolean(history.reverted_at)
+  };
+}
+
+async function operationHistory(db, mediaId, comparedId = null, lock = false) {
+  const result = await db.query(
+    `SELECT duplicate_media_id, snapshot, context, applied_at, reverted_at
+       FROM media_repair_history WHERE canonical_media_id = $1 AND repair_type = 'duplicate_attach'
+        AND context ? 'workConsolidation'
+        AND ($2::int IS NULL OR duplicate_media_id = $2)
+      ORDER BY applied_at DESC, duplicate_media_id ${lock ? 'FOR UPDATE' : ''}`,
+    [mediaId, comparedId]
+  );
+  return result.rows;
+}
+
+async function moveLinks(db, scope, table, column, ids, from, to, cast) {
+  if (ids.length === 0) return;
+  const result = await db.query(
+    `UPDATE ${table} SET ${column} = $1 WHERE space_id = $2 AND library_id = $3
+      AND ${column} = $4 AND id = ANY($5::${cast}[])`,
+    [to, scope.spaceId, scope.libraryId, from, ids]
+  );
+  if (result.rowCount !== ids.length) fail('A linked record changed. Reload Library Consolidation before retrying.');
+}
+
+async function applyWorkConsolidation(db, scope, actorId, survivorId, comparedId, fingerprint) {
+  const [survivor, compared] = await loadWorkPair(db, scope, survivorId, comparedId, true);
+  if (!survivor) fail('Movie record not found in the active library.', 404);
+  const [prior] = await operationHistory(db, survivorId, comparedId, true);
+  if (prior?.context.workConsolidation.fingerprint === fingerprint) {
+    if (prior.reverted_at) fail('This preview was already applied and undone. Open a fresh preview.');
+    return publicOperation(prior);
+  }
+  if (!compared) fail('Movie record not found in the active library.', 404);
+
+  const review = await reviewWorkConsolidation(db, scope, survivor, compared, true);
+  if (review.fingerprint !== fingerprint) fail('The records changed after preview. Review them again before applying.');
+  if (review.blockers.length) fail(review.blockers[0]);
+  let targetWork = review.first.work;
+  if (!targetWork) {
+    targetWork = (await db.query(
+      `INSERT INTO collection_works (space_id, library_id, media_id, work_kind, created_by)
+       VALUES ($1, $2, $3, 'movie', $4) RETURNING id`,
+      [scope.spaceId, scope.libraryId, survivorId, actorId]
+    )).rows[0];
+  }
+
+  const workLinks = Object.fromEntries(WORK_LINKS.map((table) => [table, review.second.links[table].map(({ id }) => id)]));
+  const mediaLinks = Object.fromEntries(Object.keys(MEDIA_LINKS).map((table) => [table, review.second.mediaLinks[table].map(({ id }) => id)]));
+  for (const table of WORK_LINKS) {
+    await moveLinks(db, scope, table, 'work_id', workLinks[table], review.second.work?.id, targetWork.id, 'uuid');
+  }
+  for (const [table, column] of Object.entries(MEDIA_LINKS)) {
+    await moveLinks(db, scope, table, column, mediaLinks[table], comparedId, survivorId, 'int');
+  }
+  const operation = {
+    id: randomUUID(), fingerprint, originalWork: review.second.work, targetWorkId: targetWork.id,
+    createdTargetWork: !review.first.work, workLinks, mediaLinks
+  };
+  await mergeDuplicateIntoCanonical(db, survivor, compared, {
+    action: 'library_work_consolidation',
+    summary: 'Same Work with distinct Editions'
+  }, actorId, operation);
+  return publicOperation((await operationHistory(db, survivorId, comparedId))[0]);
+}
+
+async function undoWorkConsolidation(db, scope, actorId, survivorId, comparedId, operationId) {
+  const [survivor] = await loadWorkPair(db, scope, survivorId, comparedId, true);
+  if (!survivor) fail('Movie record not found in the active library.', 404);
+  const [history] = await operationHistory(db, survivorId, comparedId, true);
+  const operation = history?.context.workConsolidation;
+  if (!operation || operation.id !== operationId) fail('Work consolidation history was not found.', 404);
+  if (history.reverted_at) return publicOperation(history);
+  if (digest(survivor.type_details || {}) !== digest(operation.appliedFields.typeDetails) ||
+      operation.appliedFields.ownedFormats.some((format) => !(survivor.owned_formats || []).includes(format))) {
+    fail('Work metadata changed after consolidation. Undo would overwrite those edits.');
+  }
+  const target = await db.query('SELECT id FROM collection_works WHERE id = $1 AND media_id = $2 FOR UPDATE', [
+    operation.targetWorkId, survivorId
+  ]);
+  if (!target.rowCount) fail('The surviving Work changed after consolidation.');
+
+  for (const [table, rows, column] of [
+    ['media_variants', history.snapshot.media_variants, 'media_id'],
+    ['collection_items', history.snapshot.collection_items, 'media_id'],
+    ['media', history.snapshot.child_series_refs, 'series_id']
+  ]) {
+    const ids = rows.map(({ id }) => id);
+    const retained = await db.query(
+      `SELECT id FROM ${table} WHERE id = ANY($1::int[]) AND ${column} = $2 FOR UPDATE`, [ids, survivorId]
+    );
+    if (retained.rowCount !== ids.length) fail('A moved record changed after consolidation.');
+  }
+  await revertDuplicateAttachIntoSeparateRow(db, survivor, comparedId, actorId, operation);
+
+  if (operation.originalWork) {
+    const original = operation.originalWork;
+    await db.query(
+      `INSERT INTO collection_works (id, space_id, library_id, media_id, work_kind, created_by, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [original.id, scope.spaceId, scope.libraryId, comparedId, original.work_kind, original.created_by, original.created_at, original.updated_at]
+    );
+    for (const table of WORK_LINKS) {
+      await moveLinks(db, scope, table, 'work_id', operation.workLinks[table], operation.targetWorkId, original.id, 'uuid');
+    }
+  }
+  for (const [table, column] of Object.entries(MEDIA_LINKS)) {
+    await moveLinks(db, scope, table, column, operation.mediaLinks[table], survivorId, comparedId, 'int');
+  }
+  if (operation.createdTargetWork) {
+    await db.query(
+      `DELETE FROM collection_works WHERE id = $1
+        AND NOT EXISTS (SELECT 1 FROM collection_editions WHERE work_id = $1)
+        AND NOT EXISTS (SELECT 1 FROM collection_object_identifiers WHERE work_id = $1)
+        AND NOT EXISTS (SELECT 1 FROM collection_work_user_states WHERE work_id = $1)`, [operation.targetWorkId]
+    );
+  }
+  return { ...publicOperation(history), undone: true };
+}
+
+async function listWorkConsolidations(db, mediaId) {
+  return (await operationHistory(db, mediaId)).filter((row) => !row.reverted_at).map(publicOperation);
+}
+
+module.exports = { loadWorkPair, reviewWorkConsolidation, applyWorkConsolidation, undoWorkConsolidation, listWorkConsolidations };

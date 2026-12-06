@@ -12704,7 +12704,7 @@
       "get": {
         "tags": ["Media"],
         "summary": "Find movie duplicates or preview a Library consolidation",
-        "description": "Admin or support-admin session. Both records must belong to the selected movie's exact library and the authorized active scope. Discovery provides ranked evidence and omits dismissed pairs. Passing candidate_id previews keeping the path record as the Work and preserving both sets of Editions and Owned Copies. This endpoint performs no collection mutations.",
+        "description": "Admin or support-admin session. Both records must belong to the selected movie's exact library and the authorized active scope. Discovery provides ranked evidence and omits dismissed pairs. Passing candidate_id previews keeping the path record as the Work and preserving both sets of Editions and Owned Copies. The pair preview includes Apply blockers and a fingerprint. Candidate readback includes sanitized undoable operation summaries. This endpoint is read-only.",
         "security": [{ "cookieSession": [] }],
         "parameters": [
           { "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647 } },
@@ -12743,6 +12743,62 @@
           "401": { "description": "Session required" },
           "403": { "description": "Reviewer role required" },
           "404": { "description": "Movie record is outside the active exact library or does not exist" }
+        }
+      }
+    },
+    "/api/media/{id}/consolidation/apply": {
+      "post": {
+        "tags": ["Media"],
+        "summary": "Apply the reviewed distinct-Editions Work plan in one transaction",
+        "description": "Requires an admin or support-admin session with recent reauthentication and exact-library content management authority. Returns the same operation receipt on a safe request retry.",
+        "security": [{ "cookieSession": [], "csrfHeader": [] }],
+        "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647 } }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object",
+            "required": ["compared_id", "fingerprint"],
+            "properties": {
+              "compared_id": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+              "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            }
+          } } }
+        },
+        "responses": {
+          "200": { "description": "Work consolidation receipt with id, compared_id, compared_title, edition_count, applied_at and undone" },
+          "400": { "description": "Invalid request or proof" },
+          "401": { "description": "Session required" },
+          "403": { "description": "Scope, role or recent reauthentication required" },
+          "404": { "description": "Record or operation not found in the active library" },
+          "409": { "description": "Stale preview or consolidation conflict" }
+        }
+      }
+    },
+    "/api/media/{id}/consolidation/undo": {
+      "post": {
+        "tags": ["Media"],
+        "summary": "Undo the exact Work consolidation and restore the compared record",
+        "description": "Requires an admin or support-admin session with recent reauthentication and exact-library content management authority. Returns the same operation receipt on a safe request retry.",
+        "security": [{ "cookieSession": [], "csrfHeader": [] }],
+        "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647 } }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object",
+            "required": ["compared_id", "operation_id"],
+            "properties": {
+              "compared_id": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+              "operation_id": { "type": "string", "pattern": "^[0-9a-f-]{36}$" }
+            }
+          } } }
+        },
+        "responses": {
+          "200": { "description": "Work consolidation receipt with id, compared_id, compared_title, edition_count, applied_at and undone" },
+          "400": { "description": "Invalid request or proof" },
+          "401": { "description": "Session required" },
+          "403": { "description": "Scope, role or recent reauthentication required" },
+          "404": { "description": "Record or operation not found in the active library" },
+          "409": { "description": "Stale preview or consolidation conflict" }
         }
       }
     },

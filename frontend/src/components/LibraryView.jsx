@@ -7632,7 +7632,18 @@ export default function LibraryView({
           canWritePlex={canWritePlex}
         />
       )}
-      {consolidation && <LibraryConsolidationDrawer {...consolidation} apiCall={apiCall} onClose={() => setConsolidation(null)} />}
+      {consolidation && (
+        <LibraryConsolidationDrawer
+          {...consolidation}
+          apiCall={apiCall}
+          onClose={() => setConsolidation(null)}
+          onChanged={() => {
+            setDetail(null);
+            setSelectedIds([]);
+            onRefresh({ page: requestPage, limit: requestLimit, ...filters });
+          }}
+        />
+      )}
       {viewingCollectionId && (
         <CollectionDetail
           collectionId={viewingCollectionId}

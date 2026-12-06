@@ -6,6 +6,19 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.1 — Work Consolidation Apply and Undo
+
+- Apply and undo exact-library movie Work consolidation with reviewed distinct Editions. Preserve every existing Edition, Owned Copy, and source observation by keeping their identifiers and reassigning the Work parent.
+- Use the existing repair transaction and history for media, external identities, and compatibility projections. Bind Apply to the preview and Undo to the specific receipt. Require recent reauthentication.
+- Verify the 300 DVD and Blu-ray case and show that Undo keeps an independently added Edition on the surviving Work. Keep conflicting or unsupported attached data visible as Apply blockers.
+- Edition-level consolidation and legacy-only Edition creation remain backlog work.
+
+The rollback-only 300 fixture and the browser workflow verified Apply and Undo with both original Edition and Owned Copy IDs intact. Undo restored the Blu-ray record and left a later 4K Edition on the surviving Work. The backend fixture also checked stale previews, identifier conflicts, safe retries, provider identity and observation retention, and legacy merge compatibility.
+
+Backend unit tests, OpenAPI, the ownership and sensitive-operation contracts, RBAC, migration authority through schema 163, and Platform runtime authority passed. All 11 observability checks and the standard local release gate passed. Help > Releases serves 3.36.1. CodeQL found zero active findings. The latest full local browser run recorded 69 passes, six edition-specific skips, and one Calibre preset selection timeout. The repaired import and provider-history checks, 300 scenario, and password confirmation passed in both focused reruns. Hosted certification is pending.
+
+Project references include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.1.md`.
+
 ## 3.36.0 — Library Consolidation Preview
 
 - Pilot read-only duplicate discovery in the movie Library. Enter from movie details or compare exactly two selected movies.

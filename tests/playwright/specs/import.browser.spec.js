@@ -360,13 +360,17 @@ test.describe('import browser regressions', () => {
     });
 
     await page.goto('/library/import/files');
-    await page.getByText('Calibre', { exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Choose Calibre CSV file', exact: true })).toBeVisible();
-    await page.getByLabel('Calibre file', { exact: true }).setInputFiles({
-      name: 'calibre-export.csv',
-      mimeType: 'text/csv',
-      buffer: Buffer.from('title,authors\nExample,Author')
-    });
+    const calibrePreset = page.getByRole('radio', { name: /^Calibre / });
+    await expect(async () => {
+      if (!(await calibrePreset.isChecked())) await page.getByText('Calibre', { exact: true }).click();
+      await expect(calibrePreset).toBeChecked({ timeout: 1500 });
+      await page
+        .getByLabel('Calibre file', { exact: true })
+        .setInputFiles(
+          { name: 'calibre-export.csv', mimeType: 'text/csv', buffer: Buffer.from('title,authors\nExample,Author') },
+          { timeout: 1500 }
+        );
+    }).toPass({ timeout: 10000 });
     await expect(page.getByRole('button', { name: 'Staging Calibre…', exact: true })).toBeDisabled();
     await expect(page.locator('pre[aria-live="polite"]')).toHaveText('Calibre file rejected');
     expect(requestedPath).toBe('/api/media/import-staging');

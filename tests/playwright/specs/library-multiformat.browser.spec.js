@@ -14,7 +14,7 @@ const {
   requestWithCsrf
 } = require('../helpers/auth');
 const { getWorkspaceIntegrationSettings, updateWorkspaceIntegrationSettings } = require('../helpers/integrations');
-const { createLibraryInActiveScope } = require('../helpers/support');
+const { createLibraryInActiveScope, runBackendNodeScript, updateSupportSessionStateForRequestContext } = require('../helpers/support');
 const { deleteMediaByExactTitle, findExactMediaByTitle } = require('../helpers/media');
 
 const PLAYWRIGHT_BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3000';
@@ -125,6 +125,111 @@ test.describe('library multi-format browser regressions', () => {
         for (const library of [homeLibrary, siblingLibrary].filter(Boolean)) {
           await postWithCsrf(context, `/api/libraries/${library.id}/archive`, { confirm_name: library.name }, 200);
         }
+      } finally {
+        await context.dispose();
+      }
+    }
+  });
+
+  test('300 Work consolidation applies and undoes with both owned editions intact', async ({ page }) => {
+    const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
+    const context = await createAuthenticatedRequestContext(credentials);
+    const ids = [];
+    let library;
+    const createMovie = async (format) => {
+      const response = await postWithCsrf(
+        context,
+        '/api/media',
+        {
+          title: '300',
+          year: 2007,
+          media_type: 'movie',
+          owned_formats: [format]
+        },
+        201
+      );
+      const { id } = await response.json();
+      ids.push(id);
+      return id;
+    };
+    const seedEdition = (id, label, format, provider) =>
+      JSON.parse(
+        runBackendNodeScript(
+          `
+      const pool = require('./db/pool');
+      const { withAuthorizedScopeTransaction } = require('./db/scopeBroker');
+      const { seedReviewedEdition } = require('./scripts/work-consolidation-smoke');
+      (async () => {
+        const mediaId = Number(process.argv[1]);
+        const movie = (await pool.query('SELECT space_id, library_id, added_by FROM media WHERE id = $1', [mediaId])).rows[0];
+        const scope = { spaceId: movie.space_id, libraryId: movie.library_id };
+        const record = await withAuthorizedScopeTransaction(pool, scope, movie.added_by, (db) => seedReviewedEdition(
+          db, scope, movie.added_by, mediaId,
+          { label: process.argv[2], format: process.argv[3], provider: process.argv[4] }
+        ));
+        console.log(JSON.stringify(record));
+      })().catch((error) => { console.error(error.message); process.exitCode = 1; }).finally(() => pool.end());
+    `,
+          [String(id), label, format, provider]
+        )
+      );
+    const copiesFor = async (id) => {
+      const response = await context.get(`/api/media/${id}/editions`);
+      expect(response.status()).toBe(200);
+      return (await response.json()).editions.flatMap((edition) => edition.owned_copies.map((copy) => copy.id));
+    };
+
+    try {
+      library = await createLibraryInActiveScope(context, `Playwright 300 consolidation ${Date.now()}`);
+      const dvd = await createMovie('dvd');
+      const blu = await createMovie('bluray');
+      const dvdEdition = seedEdition(dvd, 'DVD', 'dvd', 'manual');
+      const bluEdition = seedEdition(blu, 'Blu-ray', 'bluray', 'blu-ray.com');
+      const preview = await (await context.get(`/api/media/${dvd}/consolidation?candidate_id=${blu}`)).json();
+      expect(preview.plan.owned_copy_count).toBe(2);
+      await updateSupportSessionStateForRequestContext(context, { reauthenticated_at: null });
+
+      await requestWithCsrf(
+        context,
+        'POST',
+        `/api/media/${dvd}/consolidation/apply`,
+        {
+          compared_id: blu,
+          fingerprint: preview.plan.fingerprint
+        },
+        403
+      );
+      await page.context().addCookies((await context.storageState()).cookies);
+      await page.goto('/library/movies');
+      await page.locator('article').filter({ hasText: 'DVD' }).press('Enter');
+      await page.getByRole('button', { name: 'Find possible duplicates' }).click();
+      const drawer = page.getByRole('dialog', { name: 'Library Consolidation' });
+      await drawer.getByRole('button', { name: /Compare/ }).click();
+      await drawer.getByRole('button', { name: 'Apply consolidation' }).click();
+      await expect(drawer.getByText(/2 Editions and 2 Owned Copies/)).toBeVisible();
+      await drawer.getByRole('button', { name: 'Confirm Apply' }).click();
+
+      const passwordDialog = page.getByRole('dialog', { name: 'Confirm your password' });
+      await expect(passwordDialog.getByLabel('Password')).toHaveAttribute('type', 'password');
+      await passwordDialog.getByLabel('Password').fill(credentials.password);
+      await passwordDialog.getByRole('button', { name: 'Confirm' }).click();
+
+      await expect(drawer.getByText('Work consolidated.')).toBeVisible();
+      expect((await context.get(`/api/media/${blu}`)).status()).toBe(404);
+      expect((await copiesFor(dvd)).sort()).toEqual([dvdEdition.copyId, bluEdition.copyId].sort());
+      const later = seedEdition(dvd, 'Later 4K', 'uhd', 'manual');
+
+      await drawer.getByRole('button', { name: 'Undo consolidation' }).click();
+      await drawer.getByRole('button', { name: 'Confirm Undo' }).click();
+      await expect(drawer.getByText('Work consolidation undone.')).toBeVisible();
+      expect((await copiesFor(dvd)).sort()).toEqual([dvdEdition.copyId, later.copyId].sort());
+      expect(await copiesFor(blu)).toEqual([bluEdition.copyId]);
+    } finally {
+      try {
+        for (const id of ids) {
+          await requestWithCsrf(context, 'DELETE', `/api/media/${id}?library_id=${library.id}`, undefined, [200, 404]);
+        }
+        if (library) await postWithCsrf(context, `/api/libraries/${library.id}/archive`, { confirm_name: library.name }, 200);
       } finally {
         await context.dispose();
       }
@@ -818,10 +923,13 @@ test.describe('library multi-format browser regressions', () => {
         .locator('article')
         .filter({ has: page.getByText(title, { exact: true }) })
         .first();
-      await expect(resultCard).toBeVisible();
-      await resultCard.press('Enter');
+      const drawerHeading = page.getByTestId('media-detail-drawer').getByRole('heading', { name: title, exact: true });
+      await expect(async () => {
+        if (await drawerHeading.isVisible()) return;
+        await resultCard.getByText(title, { exact: true }).first().click();
+        await expect(drawerHeading).toBeVisible({ timeout: 1500 });
+      }).toPass({ timeout: 10000 });
 
-      await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
       await expect(page.getByText('Provider history', { exact: true })).toBeVisible();
       await expect(page.getByText('BookOrbit Shelf', { exact: true })).toBeVisible();
       await expect(page.getByText(/Metadata source: ComicVine #315507/i)).toBeVisible();
