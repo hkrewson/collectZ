@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.35.5",
+      "version": "3.35.5",
+      "date": "2026-12-05",
+      "status": null,
+      "summary": "Adds a repeatable way to verify hybrid TLS, classical compatibility, and certificate validation from the CollectZ backend runtime. Records what has been observed on each production connection and who owns the next vendor reviews.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Adds a credential-free TLS probe with explicit protocol and group profiles.",
+            "Publishes the Cloudflare Tunnel and self-hosted ingress procedures, public provider observations, and release readiness criteria.",
+            "Tracks QUIC observations, operator-confirmed enforcement, and origin certificate verification separately."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.35.4",
       "version": "3.35.4",
       "date": "2026-12-05",
@@ -174,26 +191,6 @@
             "Verifies distinct same-workspace user sessions across restart and member logout, and records the server authorization failure discovered during certification. The fixture was cleaned up; the server correction is shipped by the `3.34.1` point revision.",
             "Closes native permission readback against `3.34.1`, adds clock-driven session-expiry certification, proves successful recent reauthentication and sibling-session isolation, and makes TLS/interrupted-transfer recovery behavior directly testable.",
             "Adds stable accessibility identifiers and labels for server profiles, navigation controls, connection status, and hosted server content."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.33.14",
-      "version": "3.33.14",
-      "date": "2026-12-02",
-      "status": null,
-      "summary": "Adds value-redacted lifecycle and restore evidence for workspace provider credentials so operators can distinguish an explicit clear from unexplained disappearance and choose safely between a verified database restore and credential re-entry.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Records append-only `discovered`, `created`, `replaced`, `cleared`, and `undecryptable` events for workspace integration credentials and Provider Connection credential payloads.",
-            "Captures only credential presence and lifecycle identity; plaintext values, encrypted payloads, masks, and suffixes are excluded.",
-            "Makes direct lifecycle-event updates and deletes fail closed while retaining workspace-cascade cleanup.",
-            "Adds workspace-scoped backup readback for configured credential slots, lifecycle event counts, clear events, and decryption failures.",
-            "Extends migration rehearsal evidence to prove credential presence and lifecycle ownership survive upgrade, restore, and rollback-snapshot paths.",
-            "Documents verified restore and explicit re-entry as separate recovery paths and forbids reconstruction from masks, audit records, logs, or lifecycle evidence."
           ]
         }
       ]

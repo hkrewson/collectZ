@@ -6,6 +6,16 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.35.5 — Transport and Vendor Compatibility
+
+- Add explicit hybrid TLS 1.3, classical TLS 1.3, and TLS 1.2 probe profiles with hostname and chain verification. Verify that a hybrid-only check fails on classical-only and TLS 1.2-only servers and rejects invalid certificates.
+- Publish the Cloudflare Tunnel, self-hosted proxy, and provider compatibility runbook. Record the public edge, operator-confirmed Tunnel policy, and authenticated origin connection separately.
+- Keep production Mac standalone and public SaaS rollout dependent on the transport checks, signed release trust, backup recovery, and key lifecycle evidence. Review deployment SSH, private providers, database transport, and distribution vendors by January 31, 2027.
+
+The canonical backend verified all three public-edge profiles and passed all four loopback transport tests. The development browser run passed 68 checks with six edition-specific skips. RBAC, migration authority through schema 163, Platform runtime authority, and the authenticated release feed passed. Observability passed all 11 checks. The standard local release gate and dependency audits passed. CodeQL reported zero active findings. Hosted CI still needs to certify the clean Core runtime, secure-cookie Compose, Gitleaks, and image/SBOM gates.
+
+Verification and release notes use `docs/security/transport-compatibility-profile.md`, `docs/security/post-quantum-readiness.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.35.5.md`. Hosted certification is pending.
+
 ## 3.35.4 — Encrypted Portability Downloads
 
 - The hosted 3.35.3 follow-up stopped in Core browser regression because the new test used the Platform-only workspace route. Core omits workspace context. Exercise the shared Admin Settings export controls in both editions and the workspace controls on Platform.
@@ -13,7 +23,7 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 - The existing `v3.35.3` Git tag and exact GHCR image tags identify the backup-only build. Publish the export follow-up under `3.35.4` so the original pin is preserved.
 - Transport and vendor compatibility moves to `3.35.5`. Its scope is unchanged.
 
-Both export surfaces passed byte-for-byte recovery checks on the canonical development stack. The maintained browser run had 67 passes, six edition skips, and a valuation drawer timeout that passed on focused rerun. Backend unit and OpenAPI, RBAC, migration authority through schema 163, control-plane runtime, and release readback passed. CodeQL found zero active results. The hosted Core browser job must verify the corrected edition routing on the new commit.
+Both export surfaces passed byte-for-byte recovery checks on the canonical development stack. The maintained browser run had 67 passes, six edition skips, and a valuation drawer timeout that passed on focused rerun. Backend unit and OpenAPI, RBAC, migration authority through schema 163, control-plane runtime, and release readback passed. Hosted publication run `47609097049` and CodeQL run `47609097026` passed on the commit tagged `v3.35.4`.
 
 ## 3.35.3 — Encrypted PostgreSQL Backups
 

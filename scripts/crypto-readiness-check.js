@@ -3,7 +3,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const tls = require('tls');
+const { probe } = require('../backend/scripts/probe-tls-transport');
 
 const repoRoot = path.resolve(__dirname, '..');
 const inventoryPath = path.join(repoRoot, 'docs/security/cryptographic-inventory-v1.json');
@@ -98,43 +98,11 @@ if (edge.edge_to_origin?.verified !== false) {
   fail('Public edge evidence must not claim that the private edge-to-origin leg was verified');
 }
 
-function liveTlsCheck() {
-  return new Promise((resolve) => {
-    const socket = tls.connect({
-      host: 'collect.krewson.org',
-      port: 443,
-      servername: 'collect.krewson.org',
-      minVersion: 'TLSv1.3',
-      rejectUnauthorized: true
-    });
-    socket.setTimeout(15000);
-    socket.once('secureConnect', () => {
-      const result = {
-        authorized: socket.authorized,
-        protocol: socket.getProtocol(),
-        cipher: socket.getCipher()?.standardName || socket.getCipher()?.name || null,
-        negotiated_group: socket.getEphemeralKeyInfo()?.name || null,
-        certificate_valid_to: socket.getPeerCertificate()?.valid_to || null
-      };
-      if (!result.authorized) fail('Live production certificate was not authorized');
-      if (result.protocol !== 'TLSv1.3') fail(`Live production TLS protocol was ${result.protocol || 'unknown'}`);
-      if (result.negotiated_group !== 'X25519MLKEM768') {
-        fail(`Live production TLS group was ${result.negotiated_group || 'unknown'}, expected X25519MLKEM768`);
-      }
-      console.log(JSON.stringify({ live_production_edge: result }, null, 2));
-      socket.end();
-      resolve();
-    });
-    socket.once('timeout', () => {
-      fail('Live production TLS check timed out');
-      socket.destroy();
-      resolve();
-    });
-    socket.once('error', (error) => {
-      fail(`Live production TLS check failed: ${error.message}`);
-      resolve();
-    });
-  });
+async function liveTlsCheck() {
+  const host = 'collect.krewson.org';
+  const result = await probe({ host, port: 443, serverName: host }, 'hybrid');
+  if (!result.verified) fail('Live production edge did not verify with the TLS 1.3 hybrid profile');
+  console.log(JSON.stringify({ live_production_edge: result }, null, 2));
 }
 
 (async () => {

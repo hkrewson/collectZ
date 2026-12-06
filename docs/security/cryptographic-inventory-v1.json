@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "inventory_version": "2026-12-05.1",
+  "inventory_version": "2026-12-05.2",
   "as_of": "2026-12-05",
   "baseline_revision": "702196e2a06cde43032eeca6971a16bb574d9a11",
   "principles": [
     "Prefer maintained platform and vendor implementations over application-defined cryptographic primitives.",
     "Preserve AES-256-GCM, bcrypt, SHA-256 integrity fingerprints, and high-entropy random tokens unless purpose-specific evidence requires a change.",
     "Add algorithm and key identifiers to application-owned persistent encrypted or signed formats before migrating algorithms.",
-    "Treat client-to-edge, edge-to-origin, self-hosted ingress, and outbound provider TLS as separate boundaries."
+    "Track public edge TLS, Tunnel QUIC, connector-to-origin TLS, self-hosted ingress, and outbound provider TLS separately."
   ],
   "entries": [
     {
@@ -128,13 +128,13 @@
       "accountable_owner": "CollectZ production operator and Cloudflare",
       "key_lifecycle": "Publicly trusted origin certificate with operator-managed renewal; Cloudflare Tunnel connector identity",
       "persistent_format": "Trusted origin certificate and Tunnel connector configuration outside the repository",
-      "compatibility": "Must retain strict validation and avoid PQ-only enforcement until every origin path is proven compatible",
+      "compatibility": "Operator confirmed post-quantum enforcement and healthy routes after baseline QUIC observations. Keep origin certificate verification enabled and recheck every route on changes",
       "data_longevity": "Potentially long-lived authenticated traffic and exported collection data",
-      "pq_exposure": "tunnel_transport_unconfirmed",
-      "agility_status": "origin_authentication_verified_pq_transport_pending",
+      "pq_exposure": "tunnel_enforcement_operator_confirmed_origin_hop_group_unverified",
+      "agility_status": "origin_authentication_verified_tunnel_enforcement_reported",
       "risk_priority": "P1",
-      "evidence": ["docs/security/production-edge-evidence-2026-12-04.json", "docs/security/production-origin-evidence-2026-12-05.json", "https://developers.cloudflare.com/tunnel/troubleshooting/https-origins/"],
-      "next_action": {"milestone": "3.35.5", "status": "capture_quic_registration_or_metrics", "owner": "Production operator", "due_by": "2027-01-31"}
+      "evidence": ["docs/security/production-edge-evidence-2026-12-04.json", "docs/security/production-origin-evidence-2026-12-05.json", "docs/security/transport-compatibility-profile.md", "https://developers.cloudflare.com/tunnel/troubleshooting/https-origins/"],
+      "next_action": {"milestone": "3.35.5", "status": "recheck_routes_and_quic_after_connector_changes", "owner": "Production operator", "due_by": "2027-01-31"}
     },
     {
       "id": "transport.self-hosted-ingress",
@@ -151,8 +151,8 @@
       "pq_exposure": "operator_dependent",
       "agility_status": "gap",
       "risk_priority": "P2",
-      "evidence": ["docs/public/01-install-and-update.md", "apps/apple/Sources/CollectZConnection/ServerProfile.swift", "frontend/Dockerfile"],
-      "next_action": {"milestone": "3.35.5", "status": "planned", "owner": "CollectZ docs and self-hosted operator", "due_by": "2027-01-31"}
+      "evidence": ["docs/public/01-install-and-update.md", "apps/apple/Sources/CollectZConnection/ServerProfile.swift", "frontend/Dockerfile", "docs/security/transport-compatibility-profile.md"],
+      "next_action": {"milestone": "3.35.5", "status": "profile_published_operator_verification", "owner": "CollectZ docs and self-hosted operator", "due_by": "2027-01-31"}
     },
     {
       "id": "transport.outbound-provider-tls",
@@ -169,8 +169,8 @@
       "pq_exposure": "vendor_dependent",
       "agility_status": "vendor_managed",
       "risk_priority": "P2",
-      "evidence": ["backend/Dockerfile", "backend/services/tmdb.js", "backend/services/opdsTransport.js"],
-      "next_action": {"milestone": "3.35.5", "status": "inventory_provider_capability", "owner": "CollectZ backend", "due_by": "2027-01-31"}
+      "evidence": ["backend/Dockerfile", "backend/services/tmdb.js", "backend/services/opdsTransport.js", "docs/security/transport-compatibility-profile.md"],
+      "next_action": {"milestone": "3.35.5", "status": "review_observed_and_configured_provider_capabilities", "owner": "CollectZ backend", "due_by": "2027-01-31"}
     },
     {
       "id": "transport.operator-ssh",
@@ -187,7 +187,7 @@
       "pq_exposure": "unknown",
       "agility_status": "gap",
       "risk_priority": "P1",
-      "evidence": ["docs/wiki/10-CI-CD-and-Registry-Deploy.md"],
+      "evidence": ["docs/wiki/10-CI-CD-and-Registry-Deploy.md", "docs/security/transport-compatibility-profile.md"],
       "next_action": {"milestone": "3.35.5", "status": "operator_inventory_required", "owner": "Maintainer and deployment operator", "due_by": "2027-01-31"}
     },
     {

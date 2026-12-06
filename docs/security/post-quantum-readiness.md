@@ -37,7 +37,7 @@ Realistic attackers include a passive network collector preserving long-lived ci
 
 ## Inference and unknowns
 
-- Cloudflare owns the observed public edge. Public observation cannot establish the edge-to-origin TLS group, origin certificate validation mode, Tunnel use, or origin-side signature. Those remain operator-verification items.
+- Cloudflare owns the observed public edge. Public observation cannot establish the edge-to-origin TLS group, origin certificate validation mode, Tunnel use, or origin-side signature. The [transport compatibility profile](transport-compatibility-profile.md) records the later operator evidence and the origin key exchange still to verify.
 - Provider TLS, SSH, GitHub, GHCR, Chrome Web Store, and future Apple signing transitions depend on vendor/runtime support and account configuration not fully represented in this repository.
 - Canonical local PostgreSQL has TLS disabled on its private Compose network. That does not establish production network exposure, but standalone and multi-host designs must make the database transport boundary explicit.
 
@@ -45,12 +45,12 @@ Realistic attackers include a passive network collector preserving long-lived ci
 
 | ID | Priority | Risk | Current control | Required decision |
 | --- | --- | --- | --- | --- |
-| PQ-01 | P1 | Tunnel PQ transport remains unconfirmed even though origin authentication is now verified. | The route uses HTTPS, trusted certificate validation, the matching origin server name, and TLS 1.3 capability; public client-to-edge hybrid TLS remains verified. | Capture current `protocol=quic` registrations or Tunnel metrics before claiming opportunistic or strict Tunnel PQ transport. |
+| PQ-01 | Monitor | The public edge, Tunnel QUIC, and connector HTTPS origin have separate transport controls. | Public hybrid TLS and private origin certificate validation were verified. The operator supplied QUIC baseline metrics and later confirmed enforcement and healthy published routes. | Repeat route and transport checks after changes. Record the group on the HTTPS origin hop before making a hybrid claim for that hop. |
 | PQ-02 | Resolved | Legacy ciphertext could not name its algorithm/key or support bounded rotation. | `3.35.1` activates `collectz.encrypted-secret.v1`, context authentication, bounded previous keys, legacy reads, atomic rewrap, and lifecycle evidence. | Retain the compatibility reader through the measured migration window and use the documented plan/Apply workflow. |
 | PQ-03 | Operator choice | Plaintext remains available for compatibility, so storage protection depends on the chosen export and backup mode. | The opt-in PostgreSQL backup and browser JSON/CSV workflows use authenticated encryption and verified recovery. | Keep passphrases separate from archives and rehearse recovery with the deployed version. |
 | PQ-04 | P1 before standalone | First-party fallback/update/runtime clients still need production trust provisioning. | `3.35.2` provides signed manifests, expiry and persistent rollback verification. Vendor signing and OCI digests remain separate. | Provision publisher keys and client trust before enabling enforcement on a production channel. |
-| PQ-05 | P1 | Release/admin trust depends on vendor-managed GitHub, registry, SSH, Chrome, and future Apple algorithms. | Account controls and vendor signing exist at separate boundaries. | Record account-level algorithms/capabilities and vendor review dates in `3.35.5`; do not create replacement crypto. |
-| PQ-06 | P2 | Self-hosted proxy/provider/database transport varies by operator and may not be hybrid-capable. | Remote Apple clients require HTTPS and reject bad certificates; local containers are not publicly exposed by default. | Publish compatibility tests and a no-downgrade deployment profile in `3.35.5`. |
+| PQ-05 | P1 | Release/admin trust depends on vendor-managed GitHub, registry, SSH, Chrome, and future Apple algorithms. | Account controls and vendor signing exist at separate boundaries. | Follow the compatibility profile’s vendor review dates to record account-level algorithms and capabilities. |
+| PQ-06 | P2 | Self-hosted proxy/provider/database transport varies by operator and may not be hybrid-capable. | Remote Apple clients require HTTPS and reject bad certificates; local containers are not publicly exposed by default. | Qualify each deployed topology with the compatibility profile and record the supported profiles. |
 | PQ-07 | Monitor | Current symmetric primitives, password hashing, random tokens, and SHA-256 integrity identifiers may be incorrectly replaced in reaction to PQ headlines. | Purpose-specific implementations are established and tested. | Retain them; revisit only with reviewed evidence or a purpose change. |
 
 ## Remediation roadmap
@@ -73,7 +73,7 @@ Realistic attackers include a passive network collector preserving long-lived ci
 ### 3.35.5 — Transport and vendor compatibility profile
 
 - Add repeatable hybrid/classical TLS probes, certificate-failure and downgrade tests, self-hosted proxy guidance, provider capability tracking, and SSH/vendor review dates.
-- Make Mac standalone and public SaaS readiness depend on this profile, the signed-manifest contract, backup encryption decisions, and key lifecycle evidence.
+- Use the [transport compatibility profile](transport-compatibility-profile.md) as a release prerequisite for Mac standalone and public SaaS, alongside signed manifests, backup encryption decisions, and key lifecycle evidence.
 
 ## Acceptance boundary for 3.35.0
 
