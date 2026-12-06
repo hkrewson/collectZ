@@ -9,6 +9,7 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 ## 3.35.4 — Encrypted Portability Downloads
 
 - The hosted 3.35.3 follow-up stopped in Core browser regression because the new test used the Platform-only workspace route. Core omits workspace context. Exercise the shared Admin Settings export controls in both editions and the workspace controls on Platform.
+- The first hosted 3.35.4 attempt passed the Core Admin Settings export recovery test. The Platform-only test still failed on an authenticated edition probe over the CI runner's HTTP test URL. Read the public runtime contract before login and skip the workspace test only when that contract explicitly excludes the surface.
 - The existing `v3.35.3` Git tag and exact GHCR image tags identify the backup-only build. Publish the export follow-up under `3.35.4` so the original pin is preserved.
 - Transport and vendor compatibility moves to `3.35.5`. Its scope is unchanged.
 

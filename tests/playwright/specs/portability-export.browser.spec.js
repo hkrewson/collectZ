@@ -6,7 +6,7 @@ const { spawnSync } = require('node:child_process');
 const { mkdtempSync, readFileSync, unlinkSync, rmdirSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
-const { createDirectUser, createDirectSpace, ensureSavedAdminCredentials, getCurrentUser } = require('../helpers/auth');
+const { createDirectUser, createDirectSpace, ensureSavedAdminCredentials } = require('../helpers/auth');
 const { signInThroughUi } = require('../helpers/session');
 
 // The passphrase and original export bytes are intentionally absent from browser test artifacts.
@@ -19,11 +19,13 @@ test('Admin Settings JSON and CSV exports recover the exact downloaded bytes', a
   await verifyExportDownloads(page, '/api/admin/settings/portability/export');
 });
 
-test('platform workspace JSON and CSV exports recover the exact downloaded bytes', async ({ page }) => {
-  await signInThroughUi(page, await ensureSavedAdminCredentials());
-  const runtime = await getCurrentUser(page.request);
-  test.skip(!runtime.runtime_contract?.workspace_surface, 'Workspace settings are specific to the Platform edition');
-  await page.context().clearCookies();
+test('platform workspace JSON and CSV exports recover the exact downloaded bytes', async ({ page, request }) => {
+  // Core uses secure session cookies in CI. Detect the edition without depending on cookie forwarding.
+  const config = await request.get('/api/auth/config');
+  expect(config.ok()).toBe(true);
+  const { runtime_contract: runtimeContract } = await config.json();
+  expect(typeof runtimeContract?.workspace_surface).toBe('boolean');
+  test.skip(runtimeContract.workspace_surface === false, 'Workspace settings are specific to the Platform edition');
   const suffix = randomBytes(8).toString('hex');
   const credentials = {
     email: `playwright-export-${suffix}@example.com`,
