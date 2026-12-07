@@ -394,6 +394,35 @@ async function upsertReviewedBluRayEdition({
   };
 }
 
+async function readAppliedBluRayCapture(db, scope, captureId, productId) {
+  // Resolve from database links in one snapshot. Consolidation can move the capture,
+  // Work graph and compatibility variant while historical request payloads retain old IDs.
+  const { rows } = await db.query(
+    `SELECT to_jsonb(c) AS capture, m.public_id, m.title, m.media_type,
+            w.id AS work_id, e.id AS edition_id, copy.id AS copy_id,
+            copy.ownership_status, evidence.id AS observation_id, v.id AS variant_id
+       FROM capture_items c
+       JOIN media m ON m.id = c.linked_media_id AND m.space_id = c.space_id AND m.library_id = c.library_id
+       JOIN collection_works w ON w.media_id = m.id AND w.space_id = c.space_id AND w.library_id = c.library_id
+       JOIN collection_editions e ON e.work_id = w.id AND e.space_id = c.space_id AND e.library_id = c.library_id
+       JOIN owned_copies copy ON copy.edition_id = e.id AND copy.space_id = c.space_id AND copy.library_id = c.library_id
+         AND copy.source_kind = 'capture_item' AND copy.source_item_key = 'capture:' || c.id
+       JOIN LATERAL (
+         SELECT o.id FROM edition_source_observations o
+          WHERE o.capture_item_id = c.id AND o.edition_id = e.id
+            AND o.space_id = c.space_id AND o.library_id = c.library_id
+            AND o.source_provider = e.source_provider AND o.source_item_id = e.source_item_id
+          ORDER BY o.observed_at DESC, o.id DESC LIMIT 1
+       ) evidence ON TRUE
+       LEFT JOIN media_variants v ON v.media_id = m.id AND v.source = e.source_provider AND v.source_item_key = e.source_item_id
+      WHERE c.id = $1 AND c.space_id = $2 AND c.library_id = $3
+        AND c.status = 'converted' AND m.media_type = 'movie'
+        AND e.source_provider = 'blu-ray.com' AND e.source_item_id = $4`,
+    [captureId, scope.spaceId, scope.libraryId, productId]
+  );
+  return rows[0] || null;
+}
+
 async function upsertReviewedBluRayOwnership(options) {
   return upsertReviewedBluRayEdition({ ...options, createOwnedCopy: true });
 }
@@ -403,6 +432,7 @@ module.exports = {
   buildReviewedObjectIdentifiers,
   fingerprint,
   normalizeIdentifierValue,
+  readAppliedBluRayCapture,
   upsertReviewedBluRayEdition,
   upsertReviewedBluRayOwnership
 };

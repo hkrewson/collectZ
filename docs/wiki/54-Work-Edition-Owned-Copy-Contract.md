@@ -88,3 +88,9 @@ Movie identity disagreements, overlapping exclusive Work identifiers or watch st
 - When one comparison record has reviewed Editions and the other has only a legacy media row, offer a format-only Edition if the legacy row names one supported physical format and reviewed records establish distinct physical formats. The reviewer explicitly opts in as part of Work Apply.
 - The adopted Edition uses source provider `legacy_media` and the historical media public UUID as provenance. A historical format establishes neither a product identifier nor a copy. Exact-release consolidation remains blocked for this provisional record.
 - Preserve existing Work readback, reviewed Editions, copy IDs, and provider observations. Undo removes the unchanged, unlinked provisional Edition and restores the historical media rows. Later edits, copies, observations, identifiers, wanted links, or Edition receipts stop Undo before any affected record is removed.
+
+## Blu-ray.com capture replay after Work consolidation
+
+Reapplying the same converted owned Blu-ray.com capture resolves the current Work using the capture’s exact-library link. The provider product ID, original capture copy key, and immutable Edition Source Observation must agree with that Work’s Edition. The response reports the current IDs and existing status without updating catalog metadata, ownership, or valuation. A missing or conflicting link requires review.
+
+Apply and Undo for Work consolidation move the capture and compatibility variant together with the reviewed Edition. The original match payload remains historical evidence. Later product refreshes and distinct capture receipts continue through their own review paths.

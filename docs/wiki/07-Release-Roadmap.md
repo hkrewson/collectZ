@@ -6,6 +6,18 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.4 — Blu-ray.com Capture Replay After Consolidation
+
+- Resolve an already-applied owned Blu-ray.com capture from its exact-library Work, provider Edition, source observation, and capture-specific Owned Copy.
+- Return the existing result even when the submitted match points to the historical movie row. Require review if the recorded links can no longer be proven.
+- Use the 300 DVD and Blu-ray fixture to verify companion receipt replay and import-match replay after Work consolidation and again after Undo. Preserve the copy, Edition, source observation and compatibility variant IDs and keep counts stable.
+
+The canonical 300 HTTP fixture passed companion receipt replay and import-match replay against stale match IDs after consolidation and after Undo. The capture followed the surviving Work and then its original Work. The Blu-ray Edition, loaned copy, observation, and compatibility variant kept their IDs, and a deliberately broken link returned a review conflict. The smoke now runs in hosted Core Compose CI.
+
+Backend unit and OpenAPI checks, RBAC, migration authority through existing schema 164, Platform runtime, CodeQL, the standard local release gate, and all 11 observability checks passed. Help > Releases serves 3.36.4. The final browser run recorded 71 passes, one book-edition check that passed on retry, and six edition-specific skips. Hosted Core runtime, secure-cookie Compose smoke, secret scan, and image/SBOM evidence remain pending.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.4.md`.
+
 ## 3.36.3 — Reviewed Legacy Movie Adoption
 
 - In a same-library Work comparison, offer to adopt one legacy movie format when exactly one supported physical format is recorded and it differs from every known physical format of the reviewed Editions.

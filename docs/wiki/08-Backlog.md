@@ -157,7 +157,7 @@ Explicit non-goals for this program:
 **Type:** Product, identity, and data-repair program
 **Tags:** `library`, `merge`, `dedupe`, `identity`, `works`, `editions`, `owned-copies`, `provenance`, `revert`
 **Priority:** `P2` under `Work, Edition, Owned Copy, and External Observation Model`
-**Status:** Read-only movie discovery and comparison moved to roadmap 3.36.0. The supported Work Apply and Undo slice moved to 3.36.1. Edition Apply and Undo moved to 3.36.2, and legacy movie adoption moved to 3.36.3. Broader dependent handling and other media families remain unscheduled. The operator/admin pairwise media merge workflow, repair history, revert path, recommendation outcomes, and provider-alias preservation shipped through `3.2.x`. Work/Edition/Owned Copy records and reviewed Blu-ray identity promotion shipped through `3.31.x`. The remaining product work is to bring consolidation into the Library and make it understand those layers instead of treating every case as two flat media rows.
+**Status:** Read-only movie discovery and comparison moved to roadmap 3.36.0. The supported Work Apply and Undo slice moved to 3.36.1. Edition Apply and Undo moved to 3.36.2, legacy movie adoption moved to 3.36.3, and same-receipt Blu-ray.com replay moved to 3.36.4. Broader dependent handling and other media families remain unscheduled. The operator/admin pairwise media merge workflow, repair history, revert path, recommendation outcomes, and provider-alias preservation shipped through `3.2.x`. Work/Edition/Owned Copy records and reviewed Blu-ray identity promotion shipped through `3.31.x`. The remaining product work is to bring consolidation into the Library and make it understand those layers instead of treating every case as two flat media rows.
 
 **Goal:** Let an authorized reviewer resolve duplicate-looking Library records where the collection is understood, while preserving distinct Editions, every Owned Copy, provider identities, observations, relationships, and a reversible audit trail.
 
@@ -199,7 +199,7 @@ Legacy movie adoption moved to roadmap 3.36.3. Adoption for other media families
    - Keep apply idempotent and make partial cross-table mutation impossible.
 
 8. **Import, sync, and capture durability**
-   - Prove Blu-ray.com, Plex, BookOrbit, Kavita, Metron, OPDS/CWA, CSV, scanner, and other adopted provider identities resolve to the surviving target after consolidation where their contracts apply.
+   - Same-receipt Blu-ray.com capture replay after Work consolidation and Undo moved to 3.36.4. Prove that fresh Blu-ray.com receipts and Plex, BookOrbit, Kavita, Metron, OPDS/CWA, CSV, scanner, and other provider identities resolve to surviving targets where their contracts apply.
    - Prevent a later provider refresh or Capture Inbox apply from recreating an absorbed Work or Edition.
    - Preserve exact-Edition intake semantics: an existing Work match may create a new Edition and Owned Copy without being treated as a duplicate Work import.
    - Add multi-hop and revert re-sync proofs for Work and Edition targets, extending the existing Canonical Object alias coverage.

@@ -6495,7 +6495,7 @@
       "post": {
         "tags": ["Capture"],
         "summary": "Import a reviewed capture or link a selected lookup match",
-        "description": "Converts an explicit user-reviewed capture into a canonical media row, or links the capture to an existing scoped media row when a selected lookup match already exists. Barcode captures can identify a stored match by match_id. Title-only captures, including browser-extension manual notes, provide a capture_review match plus an explicit media_type. Both paths reuse the scanner import enrichment and deduplication pipeline; lookup results are never auto-imported. Supported Blu-ray.com captures also apply their server-derived import_mapping: canonical fallbacks and owned formats go to media, IMDb identity goes to media_metadata, physical-release evidence remains projected to an idempotent media_variants row, and a used-from price can populate the low valuation only when it will not overwrite a manual or unrelated valuation source. The reviewed Blu-ray path additionally reuses or creates one Work, upserts the exact provider Edition, creates one capture-idempotent Owned Copy, and appends a normalized Edition Source Observation.",
+        "description": "Converts an explicit user-reviewed capture into a canonical media row, or links the capture to an existing scoped media row when a selected lookup match already exists. Barcode captures can identify a stored match by match_id. Title-only captures, including browser-extension manual notes, provide a capture_review match plus an explicit media_type. Both paths reuse the scanner import enrichment and deduplication pipeline; lookup results are never auto-imported. Supported Blu-ray.com captures also apply their server-derived import_mapping: canonical fallbacks and owned formats go to media, IMDb identity goes to media_metadata, physical-release evidence remains projected to an idempotent media_variants row, and a used-from price can populate the low valuation only when it will not overwrite a manual or unrelated valuation source. The reviewed Blu-ray path additionally reuses or creates one Work, upserts the exact provider Edition, creates one capture-idempotent Owned Copy, and appends a normalized Edition Source Observation. Repeating an already-applied owned Blu-ray capture returns its current Work, exact Edition, and original Owned Copy, including after consolidation or Undo. A replay uses the stored receipt and performs no import or valuation writes.",
         "security": [
           { "cookieSession": [], "csrfHeader": [] },
           { "bearerAuth": [] }
@@ -6533,7 +6533,7 @@
         },
         "responses": {
           "200": {
-            "description": "Capture linked to an existing or updated media row",
+            "description": "Capture linked to an existing or updated media row, or an already-applied owned Blu-ray capture resolved from its current links",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/CaptureImportMatchResponse" }
@@ -6557,7 +6557,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "409": {
-            "description": "Import path unavailable in this runtime",
+            "description": "Import path unavailable or the prior Blu-ray capture links require review",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           }
         }

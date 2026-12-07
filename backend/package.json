@@ -1,6 +1,6 @@
 {
   "name": "collectz-backend",
-  "version": "3.36.3",
+  "version": "3.36.4",
   "description": "collectZ Backend API",
   "main": "server.js",
   "engines": {
@@ -40,6 +40,7 @@
     "test:browser-capture-mapping-smoke": "node scripts/browser-capture-mapping-smoke.js",
     "test:work-edition-owned-copy-smoke": "node scripts/work-edition-owned-copy-smoke.js",
     "test:edition-readback-http-smoke": "node scripts/edition-readback-http-smoke.js",
+    "test:bluray-consolidation-replay": "node scripts/bluray-consolidation-replay-smoke.js",
     "test:blu-ray-collection-batch-smoke": "node scripts/blu-ray-collection-batch-smoke.js",
     "test:blu-ray-collection-status-mapping-smoke": "node scripts/blu-ray-collection-status-mapping-smoke.js",
     "test:structured-log-smoke": "node scripts/structured-log-smoke.js",

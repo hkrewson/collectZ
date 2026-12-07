@@ -13,6 +13,7 @@ const { buildCaptureOcrCandidates } = require('../services/captureOcr');
 const { extractTextFromImageBuffer } = require('../services/captureImageOcr');
 const { loadWorkspaceOcrIntegrationConfig } = require('../services/integrations');
 const { buildBrowserCaptureMapping, applyBrowserCaptureMapping } = require('../services/browserCaptureMapping');
+const { readAppliedBluRayCapture } = require('../services/workEditionOwnedCopy');
 const mediaRouter = require('./media');
 
 const router = express.Router();
@@ -1137,6 +1138,46 @@ router.post('/capture-items/:id/lookup-matches', asyncHandler(async (req, res) =
   });
 }));
 
+async function replayAppliedBluRayCapture(req, res, current, captureMapping) {
+  const scope = { spaceId: current.space_id, libraryId: current.library_id };
+  const productId = captureMapping.variant?.source_item_key;
+  const replay = productId ? await withAuthorizedScopeTransaction(pool, scope, req.user.id,
+    (db) => readAppliedBluRayCapture(db, scope, current.id, productId)) : null;
+  if (!replay) {
+    return res.status(409).json({ error: 'The applied Blu-ray capture no longer has a matching Work, Edition and Owned Copy in this library. Review its links before retrying.' });
+  }
+
+  const item = shapeCaptureItem(replay.capture);
+  const mediaId = item.linked_media_id;
+  const valuationRefresh = { queued: false, count: 0, jobId: null, provider: null, reason: 'already_applied' };
+  const ownership = {
+    applied: true,
+    work: { id: replay.work_id, created: false },
+    edition: { id: replay.edition_id, created: false, provider: 'blu-ray.com', provider_item_id: productId },
+    owned_copy: { id: replay.copy_id, created: false, status: replay.ownership_status },
+    observation: { id: replay.observation_id, created: false }
+  };
+  return res.json({
+    ok: true,
+    item,
+    import: {
+      ok: true, status: 'existing', action: 'matched_existing', media_id: mediaId,
+      media: { id: mediaId, public_id: replay.public_id, title: replay.title, media_type: replay.media_type },
+      matched_by: 'capture_receipt', match_mode: 'exact',
+      barcode: item.barcode || captureMapping.import_hints?.upc || null
+    },
+    match: {
+      ...jsonObject(item.review_decision.selected_capture_lookup_match),
+      title: replay.title, media_id: mediaId, media_type: replay.media_type
+    },
+    mapping: {
+      applied: [], skipped: ['capture_already_applied'], variant_id: replay.variant_id,
+      ownership, collection_disposition: 'owned', wanted_item: null, watched_state: null
+    },
+    valuation_refresh: valuationRefresh
+  });
+}
+
 async function importCaptureItemForRequest(req, res, captureItemId = null) {
   const id = captureItemId === null ? Number(req.params.id) : Number(captureItemId);
   if (!Number.isInteger(id) || id <= 0) return res.status(404).json({ error: 'Capture item not found.' });
@@ -1147,6 +1188,13 @@ async function importCaptureItemForRequest(req, res, captureItemId = null) {
 
   const shapedCurrent = shapeCaptureItem(current);
   const captureMapping = buildBrowserCaptureMapping(shapedCurrent.source_context);
+  const priorMapping = shapedCurrent.review_decision.capture_metadata_mapping;
+  const recordedOwnedBluRay = priorMapping?.provider === 'blu-ray.com' && Boolean(priorMapping.ownership?.owned_copy?.id);
+  const mappedOwnedBluRay = captureMapping.provider === 'blu-ray.com' && captureMapping.collection_disposition === 'owned'
+    && Boolean(captureMapping.variant?.source_item_key);
+  if (current.status === 'converted' && shapedCurrent.review_decision.converted_to !== 'wishlist' && (recordedOwnedBluRay || mappedOwnedBluRay)) {
+    return replayAppliedBluRayCapture(req, res, current, captureMapping);
+  }
   const matchId = nullableString(req.body?.match_id);
   const storedMatch = matchId ? findStoredLookupMatch(shapedCurrent.review_decision, matchId) : null;
   const providedMatch = jsonObject(req.body?.match || req.body?.selectedMatch);
