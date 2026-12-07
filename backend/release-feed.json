@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.5",
+      "version": "3.36.5",
+      "date": "2026-12-06",
+      "status": null,
+      "summary": "Capture Inbox matches an owned Blu-ray.com product to its existing Edition. Use **Include and add a copy** when you own another physical copy.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Regular **Include** records fresh Edition source evidence and preserves existing copies. A known Edition with zero copies gets its first Owned Copy.",
+            "A different Blu-ray.com product reviewed against the same movie gets its own Edition.",
+            "Undo moves captures received during consolidation back to the Work that owns their restored Edition. New scans use that Work as well."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.4",
       "version": "3.36.4",
       "date": "2026-12-06",
@@ -150,26 +167,6 @@
             "Validates product, channel, launcher compatibility, validity window and independently configured signer trust.",
             "Supports overlapping signer keys and optional mandatory signer IDs.",
             "Persists the highest accepted release version and sequence after every successful stateful check."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.35.1",
-      "version": "3.35.1",
-      "date": "2026-12-05",
-      "status": null,
-      "summary": "Activates a versioned, context-bound AES-256-GCM credential envelope and a fail-closed key-rotation workflow while verifying that the production Cloudflare Tunnel now authenticates its HTTPS origin certificate.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "New credential writes use `collectz.encrypted-secret.v1` with an explicit algorithm, key ID, creation time, base64url payload fields, and authenticated workspace/provider/purpose context.",
-            "Existing `iv:tag:ciphertext` values remain readable while a bounded previous-key registry supports staged rotation.",
-            "Adds aggregate-only rotation planning and atomic Apply operations with readback verification and append-only `rotated` lifecycle evidence.",
-            "Binds workspace integrations, provider connections, stored SMTP credentials, and personal ICS feed URLs to stable encryption contexts.",
-            "Adds operator guidance for rotation, rollback, key retention, backup dependency, and unrecoverable key-loss behavior.",
-            "Records the corrected production Tunnel origin name, trusted certificate chain, TLS 1.3 capability, and enabled certificate validation without claiming unverified strict Tunnel post-quantum transport."
           ]
         }
       ]

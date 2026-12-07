@@ -223,6 +223,7 @@ async function upsertReviewedBluRayEdition({
   captureItemId,
   actorUserId,
   createOwnedCopy = false,
+  confirmAdditionalCopy = false,
   reviewedAt = new Date().toISOString()
 }) {
   const spaceId = Number(media?.space_id);
@@ -312,7 +313,17 @@ async function upsertReviewedBluRayEdition({
   if (!editionId) throw new Error('The reviewed Blu-ray edition could not be attached to this Work.');
 
   let ownedCopy = null;
+  let reusedExistingCopy = false;
   if (createOwnedCopy) {
+    // The Edition upsert holds the provider Edition lock through this copy check.
+    const { rows: [existing] } = await db.query(
+      `SELECT ${EDITION_COPY_COUNT} AS count FROM collection_edition_membership visible
+        WHERE visible.source_id = $1 AND visible.space_id = $2 AND visible.library_id = $3`,
+      [editionId, spaceId, libraryId]
+    );
+    reusedExistingCopy = existing.count > 0 && !confirmAdditionalCopy;
+  }
+  if (createOwnedCopy && !reusedExistingCopy) {
     const copyKey = `capture:${captureId}`;
     const existingCopy = await db.query(
       `SELECT id, edition_id FROM owned_copies
@@ -389,9 +400,32 @@ async function upsertReviewedBluRayEdition({
     work: { id: workId, created: existingWork.rowCount === 0 },
     edition: { id: editionId, created: existingEdition.rowCount === 0, provider: sourceProvider, provider_item_id: sourceItemId },
     owned_copy: ownedCopy,
+    ...(reusedExistingCopy ? { reused_existing_copy: true } : {}),
     observation: { id: observationId, created: observationResult.rowCount === 1 },
     identifiers: objectIdentifiers
   };
+}
+
+const EDITION_COPY_COUNT = `(SELECT count(*)::int
+  FROM collection_edition_membership member
+  JOIN owned_copies copy ON copy.edition_id = member.source_id
+    AND copy.space_id = member.space_id AND copy.library_id = member.library_id
+  WHERE member.edition_id = visible.edition_id AND member.space_id = visible.space_id
+    AND member.library_id = visible.library_id)`;
+
+async function findReviewedBluRayEdition(db, scope, productId) {
+  const { rows } = await db.query(
+    `SELECT e.id AS edition_id, w.media_id, m.title, m.year, ${EDITION_COPY_COUNT} AS owned_copy_count
+       FROM collection_editions e
+       JOIN collection_edition_membership visible ON visible.source_id = e.id
+         AND visible.space_id = e.space_id AND visible.library_id = e.library_id
+       JOIN collection_works w ON w.id = e.work_id AND w.space_id = e.space_id AND w.library_id = e.library_id
+       JOIN media m ON m.id = w.media_id AND m.space_id = w.space_id AND m.library_id = w.library_id
+      WHERE e.space_id = $1 AND e.library_id = $2
+        AND e.source_provider = 'blu-ray.com' AND e.source_item_id = $3 AND m.media_type = 'movie'`,
+    [scope.spaceId, scope.libraryId, productId]
+  );
+  return rows[0] || null;
 }
 
 async function readAppliedBluRayCapture(db, scope, captureId, productId) {
@@ -405,7 +439,7 @@ async function readAppliedBluRayCapture(db, scope, captureId, productId) {
        JOIN media m ON m.id = c.linked_media_id AND m.space_id = c.space_id AND m.library_id = c.library_id
        JOIN collection_works w ON w.media_id = m.id AND w.space_id = c.space_id AND w.library_id = c.library_id
        JOIN collection_editions e ON e.work_id = w.id AND e.space_id = c.space_id AND e.library_id = c.library_id
-       JOIN owned_copies copy ON copy.edition_id = e.id AND copy.space_id = c.space_id AND copy.library_id = c.library_id
+       LEFT JOIN owned_copies copy ON copy.edition_id = e.id AND copy.space_id = c.space_id AND copy.library_id = c.library_id
          AND copy.source_kind = 'capture_item' AND copy.source_item_key = 'capture:' || c.id
        JOIN LATERAL (
          SELECT o.id FROM edition_source_observations o
@@ -417,6 +451,7 @@ async function readAppliedBluRayCapture(db, scope, captureId, productId) {
        LEFT JOIN media_variants v ON v.media_id = m.id AND v.source = e.source_provider AND v.source_item_key = e.source_item_id
       WHERE c.id = $1 AND c.space_id = $2 AND c.library_id = $3
         AND c.status = 'converted' AND m.media_type = 'movie'
+        AND (copy.id IS NOT NULL OR c.review_decision #> '{capture_metadata_mapping,ownership,reused_existing_copy}' = 'true'::jsonb)
         AND e.source_provider = 'blu-ray.com' AND e.source_item_id = $4`,
     [captureId, scope.spaceId, scope.libraryId, productId]
   );
@@ -429,6 +464,7 @@ async function upsertReviewedBluRayOwnership(options) {
 
 module.exports = {
   buildEditionFacts,
+  findReviewedBluRayEdition,
   buildReviewedObjectIdentifiers,
   fingerprint,
   normalizeIdentifierValue,

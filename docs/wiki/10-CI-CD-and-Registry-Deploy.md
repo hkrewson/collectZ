@@ -73,7 +73,7 @@ Migration safety in CI:
 
 Compose-backed jobs (`compose-smoke`, `rbac-regression`, `browser-regression`, and the hosted Core `runtime-smoke`) generate both `DB_PASSWORD` and `DB_RUNTIME_PASSWORD`. The stack starts the one-shot `migrate` service with the owner credential first; the backend receives only the runtime credential under `DATABASE_RUNTIME_ROLE_POLICY=enforce`, so in-container smoke scripts run with DML-only privileges. If the backend never becomes healthy, check `docker compose logs migrate` before the backend logs.
 
-The Core `compose-smoke` also runs `backend/scripts/bluray-consolidation-replay-smoke.js` in the backend container. The 300 fixture verifies capture and import replay through Work consolidation and Undo. Counts and IDs prove replay preserves the existing catalog row, Edition, copy, observation, and variant. Test failures include the expected and actual scoped API response status or record counts.
+The Core `compose-smoke` also runs `backend/scripts/bluray-consolidation-replay-smoke.js` in the backend container. The 300 fixture verifies capture and import replay through Work consolidation and Undo. Counts and IDs prove replay preserves the existing catalog row, Edition, copy, observation, and variant. The fixture also submits fresh collection batches and verifies ordinary Include, explicit extra-copy confirmation, separate releases, and the restored Work after Undo. Test failures include the expected and actual scoped API response status or record counts.
 
 Security and release gates in CI:
 

@@ -173,7 +173,7 @@ function buildBrowserCaptureMapping(sourceContext = {}) {
       { key: 'work', label: 'Work', value: 'Reuse the reviewed movie title' },
       { key: 'edition', label: 'Edition', value: 'Add or update this exact Blu-ray release' },
       ...(statusPolicy.disposition === 'owned'
-        ? [{ key: 'owned_copy', label: 'Owned Copy', value: 'Add one copy to this library' }]
+        ? [{ key: 'owned_copy', label: 'Owned Copy', value: 'Record ownership for this Edition. Keep any existing copies.' }]
         : [{ key: 'collection_state', label: 'Collection state', value: statusPolicy.outcome }])
     ],
     import_hints: {
@@ -402,7 +402,7 @@ async function applyBrowserCaptureMapping({
       actorUserId,
       createOwnedCopy: createsOwnedCopy
     });
-    if (ownership.applied) applied.push(createsOwnedCopy ? 'work_edition_owned_copy' : 'work_edition');
+    if (ownership.applied) applied.push(ownership.owned_copy ? 'work_edition_owned_copy' : 'work_edition');
     if (ownership.applied && ['wishlist', 'ordered'].includes(disposition)) {
       const desiredStatus = disposition === 'ordered' ? 'ordered' : 'wanted';
       const existing = await db.query(

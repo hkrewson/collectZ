@@ -6,6 +6,19 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.5 — Fresh Blu-ray.com Scans Through Work Consolidation
+
+- Match fresh owned captures to the current Work through the exact Blu-ray.com product and scoped Edition.
+- Preserve existing copies when a reviewer chooses Include. Require explicit confirmation for an additional physical copy.
+- Add a distinct release as a separate Edition of the reviewed Work.
+- Restore the Work link of fresh captures received during consolidation based on their Edition observations. Verify the next scan resolves the restored Work.
+
+On the canonical development stack, the 300 HTTP fixture submitted fresh Blu-ray.com collection receipts. The first rescan found the same Edition on the surviving Work and preserved its loaned copy. Explicit confirmation added one copy, and retrying that receipt returned the same copy. Undo restored the Work and moved the newer receipts with the Edition. The next scan resolved that restored Work and kept both copies. A different product created its own Edition on the selected Work. An Edition previously marked Watched received its first copy and compatibility projection on an Owned scan.
+
+Backend and frontend checks, OpenAPI, RBAC, dependency audits, migration rehearsal through schema 164, non-owner runtime role certification, Platform runtime authority, Help > Releases, the standard local release gate, and all 11 observability checks passed. CodeQL reported zero active findings. The browser suite recorded 71 passes, six edition-specific skips, and one valuation check that passed on retry. The focused rerun passed the batch review and valuation checks. Hosted Core runtime, secure-cookie Compose smoke, secret scan, and image/SBOM certification remain pending.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.5.md`.
+
 ## 3.36.4 — Blu-ray.com Capture Replay After Consolidation
 
 - Resolve an already-applied owned Blu-ray.com capture from its exact-library Work, provider Edition, source observation, and capture-specific Owned Copy.

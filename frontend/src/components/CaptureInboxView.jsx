@@ -126,6 +126,7 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
   const [tab, setTab] = useState('Editions');
   const [showFull, setShowFull] = useState(false);
   const [cursor, setCursor] = useState(0);
+  const [target, setTarget] = useState(null);
   const allItems = Array.isArray(detail?.items) ? detail.items : [];
   const conflictItems = allItems.filter(
     (item) =>
@@ -134,6 +135,8 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
   );
   const visibleItems = showFull ? allItems : conflictItems;
   const item = visibleItems.length ? visibleItems[Math.min(cursor, visibleItems.length - 1)] : null;
+  const selectedMovie = target?.itemId === item?.id ? target?.mediaId : item?.selected_media_id;
+  const requiresMovie = item?.classification === 'needs_choice';
   const evidence = batchEditionEvidence(item || {});
   const batch = detail?.batch;
   const summary = captureBatchSummary(batch);
@@ -267,10 +270,30 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
                   {item.planned_outcome ? (
                     <div className="mt-3 rounded-md border border-edge bg-raised/40 p-3 text-sm text-ink">
                       <span className="text-xs font-medium uppercase tracking-wide text-ghost">CollectZ outcome</span>
-                      <p className="mt-1">{item.planned_outcome}</p>
+                      <p className="mt-1">
+                        {item.additional_copy_edition_id ? 'Add one physical copy to this Edition.' : item.planned_outcome}
+                      </p>
                     </div>
                   ) : null}
-                  {item.candidates?.length ? (
+                  {requiresMovie ? (
+                    <label className="mt-3 block text-sm text-dim">
+                      Existing movie
+                      <select
+                        className="input mt-1"
+                        value={selectedMovie || ''}
+                        disabled={working || !canManageContent || item.status === 'converted'}
+                        onChange={(event) => setTarget({ itemId: item.id, mediaId: Number(event.target.value) })}
+                      >
+                        <option value="">Choose a movie</option>
+                        {item.candidates.map((candidate) => (
+                          <option key={candidate.media_id} value={candidate.media_id}>
+                            {[candidate.title, candidate.year, ...(candidate.owned_formats || [])].filter(Boolean).join(' · ')} (#
+                            {candidate.media_id})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : item.candidates?.length ? (
                     <div className="mt-3 text-xs text-ghost">
                       Matches:{' '}
                       {item.candidates.map((candidate) => `${candidate.title}${candidate.year ? ` (${candidate.year})` : ''}`).join(' · ')}
@@ -307,19 +330,41 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
                     </div>
                   ) : null}
                   {item.apply_error ? <div className="mt-3 text-sm text-err">{item.apply_error}</div> : null}
-                  <div className="mt-4 flex gap-2">
+                  {item.disposition === 'owned' && item.existing_owned_copy_count > 0 ? (
+                    <p className="mt-3 text-sm text-muted">
+                      {item.existing_owned_copy_count} {item.existing_owned_copy_count === 1 ? 'copy' : 'copies'} already recorded.
+                    </p>
+                  ) : null}
+                  <div className="mt-4 flex flex-wrap gap-2">
                     <button
                       type="button"
                       className="btn-secondary btn-sm"
-                      disabled={working || !canManageContent || item.decision === 'include' || !canIncludeBatchEdition(item)}
-                      onClick={() => onDecision(item, 'include')}
+                      disabled={
+                        working ||
+                        !canManageContent ||
+                        item.status === 'converted' ||
+                        (item.decision === 'include' && !item.additional_copy_edition_id && selectedMovie === item.selected_media_id) ||
+                        (requiresMovie && !selectedMovie) ||
+                        !canIncludeBatchEdition(item)
+                      }
+                      onClick={() => onDecision(item, 'include', null, requiresMovie ? selectedMovie : null)}
                     >
                       Include
                     </button>
+                    {item.disposition === 'owned' && item.existing_edition_id && item.existing_owned_copy_count > 0 ? (
+                      <button
+                        type="button"
+                        className="btn-secondary btn-sm"
+                        disabled={working || !canManageContent || item.status === 'converted' || Boolean(item.additional_copy_edition_id)}
+                        onClick={() => onDecision(item, 'include', item.existing_edition_id)}
+                      >
+                        Include and add a copy
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       className="btn-ghost btn-sm"
-                      disabled={working || !canManageContent}
+                      disabled={working || !canManageContent || item.status === 'converted'}
                       onClick={() => onDecision(item, 'skip')}
                     >
                       Skip
@@ -1085,11 +1130,15 @@ export default function CaptureInboxView({
     [apiCall, onToast]
   );
 
-  const stageBatchDecision = async (item, decision) => {
+  const stageBatchDecision = async (item, decision, additionalCopyEditionId, selectedMediaId) => {
     if (!batchDetail?.batch?.id) return;
     setBatchReviewWorking(true);
     try {
-      await apiCall('patch', `/capture-batches/${batchDetail.batch.id}/items/${item.id}`, { decision });
+      await apiCall('patch', `/capture-batches/${batchDetail.batch.id}/items/${item.id}`, {
+        decision,
+        ...(additionalCopyEditionId ? { additional_copy_edition_id: additionalCopyEditionId } : {}),
+        ...(selectedMediaId ? { selected_media_id: selectedMediaId } : {})
+      });
       await openCaptureBatch(batchDetail.batch.id);
     } catch (err) {
       onToast?.(err?.message || 'Could not save the edition decision.', 'error');

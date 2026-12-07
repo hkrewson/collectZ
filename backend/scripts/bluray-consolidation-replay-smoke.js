@@ -135,11 +135,124 @@ async function main() {
     await checkReplay({
       expectedMedia: bluRay.id, staleMedia: dvd.id, presentMedia: [bluRay.id, dvd.id].sort((a, b) => a - b), legacyEdition: false
     });
+    const patch = (path, body, expected = 200) => http.request(path, { method: 'PATCH', csrf: true, expected, body });
+    const scan = async (releaseId, upc, status = 'Owned') => {
+      const { batch } = await post('/api/capture-batches', {
+        client_batch_id: randomUUID(),
+        source_collection_key: '300-replay-fixture',
+        source_url: 'https://www.blu-ray.com/community/collection.php?u=smoke'
+      }, 201);
+      const path = `/api/capture-batches/${batch.id}`;
+      await post(`${path}/items`, {
+        page: 1, total_pages: 1, expected_item_count: 1,
+        items: [{
+          item_key: releaseId, product_id: releaseId, title: '300', release_title: '300 Blu-ray',
+          url: `https://www.blu-ray.com/movies/300-Blu-ray/${releaseId}/`,
+          status, ownership_basis: 'collection_page', year: 2007, format: 'Blu-ray',
+          page: 1, position: 1, enrichment_status: 'enriched',
+          identifiers: { upc, imdb_id: 'tt0416449' },
+          page_metadata: captureBody.source_context.page_metadata
+        }]
+      }, 201);
+      await patch(`${path}/progress`, { status: 'ready', current_page: 1, total_pages: 1, expected_item_count: 1 });
+      const { items: [item] } = await get(path);
+      return {
+        item,
+        stage: (body, expected) => patch(`${path}/items/${item.id}`, { decision: 'include', ...body }, expected),
+        apply: async (expectedMedia) => {
+          const { results } = await post(`${path}/apply`, {});
+          assert.equal(results.length, 1);
+          assert.equal(results[0].ok, true, results[0].error);
+          assert.equal(results[0].media_id, expectedMedia);
+        },
+        replay: (historicalMedia) => post(`/api/capture-items/${item.id}/import-match`, importBody(historicalMedia))
+      };
+    };
+    const assertExact = (row, mediaId, copyCount) => {
+      assert.equal(row.classification, 'exact_edition');
+      assert.equal(row.selected_media_id, mediaId);
+      assert.equal(row.existing_edition_id, original.edition.id);
+      assert.equal(row.existing_owned_copy_count, copyCount);
+    };
+    const editionsFor = async (id) => (await get(`/api/media/${id}/editions`)).editions;
+    const secondPlan = (await get(`${workEndpoint}?candidate_id=${bluRay.id}`)).plan;
+    const secondApply = await post(`${workEndpoint}/apply`, {
+      compared_id: bluRay.id, fingerprint: secondPlan.fingerprint, adopt_legacy_edition: true
+    });
+
+    const fresh = await scan(productId, '085391139041');
+    assert.notEqual(fresh.item.id, capture.id);
+    assertExact(fresh.item, dvd.id, 1);
+    await fresh.stage({ additional_copy_edition_id: randomUUID() }, 409);
+    await fresh.stage({});
+    await fresh.apply(dvd.id);
+    const preserved = await fresh.replay(bluRay.id);
+    assert.equal(preserved.mapping.ownership.edition.id, original.edition.id);
+    assert.equal(preserved.mapping.ownership.reused_existing_copy, true);
+    assert.equal(preserved.mapping.ownership.owned_copy, null);
+    assert.deepEqual((await editionsFor(dvd.id)).find(({ id }) => id === original.edition.id).owned_copies.map(({ id }) => id), [
+      original.owned_copy.id
+    ]);
+
+    const anotherCopy = await scan(productId, '085391139041');
+    assertExact(anotherCopy.item, dvd.id, 1);
+    const confirmation = { additional_copy_edition_id: original.edition.id };
+    assert.equal((await anotherCopy.stage(confirmation)).item.additional_copy_edition_id, original.edition.id);
+    assert.equal((await anotherCopy.stage({})).item.additional_copy_edition_id, null);
+    await anotherCopy.stage(confirmation);
+    await anotherCopy.apply(dvd.id);
+    const confirmed = await anotherCopy.replay(bluRay.id);
+    assert.notEqual(confirmed.mapping.ownership.owned_copy.id, original.owned_copy.id);
+    const copyIds = [original.owned_copy.id, confirmed.mapping.ownership.owned_copy.id].sort();
+    assert.deepEqual((await editionsFor(dvd.id)).find(({ id }) => id === original.edition.id).owned_copies.map(({ id }) => id).sort(), copyIds);
+
+    const secondUndo = await post(`${workEndpoint}/undo`, { compared_id: bluRay.id, operation_id: secondApply.id });
+    assert.equal(secondUndo.undone, true);
+    assert.equal((await fresh.replay(dvd.id)).import.media_id, bluRay.id);
+    assert.equal((await anotherCopy.replay(dvd.id)).mapping.ownership.work.id, original.work.id);
+
+    const restoredScan = await scan(productId, '085391139041');
+    assertExact(restoredScan.item, bluRay.id, 2);
+    await restoredScan.stage({});
+    await restoredScan.apply(bluRay.id);
+    assert.equal((await restoredScan.replay(dvd.id)).mapping.ownership.work.id, original.work.id);
+
+    const different = await scan(String(Number(productId) + 100000), '883929006489');
+    assert.equal(different.item.classification, 'needs_choice');
+    assert.equal(different.item.existing_edition_id, null);
+    await different.stage({}, 409);
+    await different.stage({ selected_media_id: bluRay.id });
+    await different.apply(bluRay.id);
+    const finalEditions = await editionsFor(bluRay.id);
+    assert.equal(finalEditions.length, 2);
+    assert.deepEqual(finalEditions.find(({ id }) => id === original.edition.id).owned_copies.map(({ id }) => id).sort(), copyIds);
+    assert.equal(finalEditions.find(({ id }) => id !== original.edition.id).owned_copy_count, 1);
+    assert.equal((await editionsFor(dvd.id)).length, 0);
+    await withAuthorizedScopeTransaction(pool, { spaceId, libraryId }, actorId, async (db) => {
+      const { rows: [totals] } = await db.query(
+        `SELECT (SELECT count(*)::int FROM media WHERE library_id=$1) AS movies,
+                (SELECT count(*)::int FROM owned_copies WHERE library_id=$1) AS copies`, [libraryId]
+      );
+      assert.deepEqual(totals, { movies: 2, copies: 3 });
+    });
+
+    const watchedReleaseId = String(Number(productId) + 200000);
+    const watched = await scan(watchedReleaseId, '883929055336', 'Watched');
+    await watched.stage({ selected_media_id: bluRay.id });
+    await watched.apply(bluRay.id);
+    const firstCopy = await scan(watchedReleaseId, '883929055336');
+    assert.equal(firstCopy.item.classification, 'exact_edition');
+    assert.equal(firstCopy.item.existing_owned_copy_count, 0);
+    await firstCopy.stage({});
+    await firstCopy.apply(bluRay.id);
+    const formerlyWatched = (await editionsFor(bluRay.id)).find(({ id }) => id === firstCopy.item.existing_edition_id);
+    assert.equal(formerlyWatched.owned_copy_count, 1);
+    assert.ok((await firstCopy.replay(dvd.id)).mapping.variant_id, 'first Owned scan projects a compatibility variant');
     for (const id of [dvd.id, bluRay.id]) {
       await http.request(`/api/media/${id}`, { method: 'DELETE', csrf: true, expected: 200 });
     }
     await http.request(`/api/capture-items/${capture.id}`, { method: 'DELETE', csrf: true, expected: 200 });
-    console.log('300 capture replay followed the surviving and restored Works with one capture, Edition, variant, source observation and Owned Copy.');
+    console.log('300 capture replay and fresh batch scans verified default copy reuse, one explicitly added copy, restored Work matching and a separate Edition for another release.');
   } finally {
     if (libraryId) await pool.query('DELETE FROM libraries WHERE id=$1 AND space_id=$2', [libraryId, spaceId]);
     if (spaceId) await pool.query('DELETE FROM spaces WHERE id=$1 AND created_by=$2', [spaceId, actorId]);

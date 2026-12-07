@@ -12,6 +12,7 @@ const { logActivity } = require('../services/audit');
 const { optionalNonNegativeInt, deriveCaptureBatchReviewStatus } = require('../services/captureBatchProgress');
 const captureItemsRouter = require('./captureItems');
 const { collectionStatusPolicy } = require('../services/bluRayCollectionStatus');
+const { findReviewedBluRayEdition } = require('../services/workEditionOwnedCopy');
 
 const router = express.Router();
 const requireWorkspaceContentManageForMutation = createRequireWorkspaceContentManageForMutation({ pool });
@@ -133,6 +134,9 @@ function shapeItem(row) {
     classification: batchReview.classification || 'needs_review',
     decision: batchReview.decision || 'pending',
     selected_media_id: batchReview.selected_media_id || null,
+    existing_edition_id: batchReview.existing_edition_id || null,
+    existing_owned_copy_count: batchReview.existing_owned_copy_count ?? 0,
+    additional_copy_edition_id: batchReview.additional_copy_edition_id || null,
     candidates: Array.isArray(batchReview.candidates) ? batchReview.candidates : [],
     reason: batchReview.reason || null,
     apply_status: batchReview.apply_status || null,
@@ -183,26 +187,22 @@ async function classifyItem(req, scope, item) {
     return { ...policyFields, classification: 'missing_identity', decision: 'pending', reason: 'The provider product ID is missing.' };
   }
 
-  const edition = await scopedQuery(
-    req,
-    scope,
-    `SELECT cw.media_id, m.title, m.year
-       FROM collection_editions ce
-       JOIN collection_works cw ON cw.id = ce.work_id AND cw.space_id = ce.space_id AND cw.library_id = ce.library_id
-       JOIN media m ON m.id = cw.media_id AND m.space_id = cw.space_id AND m.library_id = cw.library_id
-      WHERE ce.space_id = $1 AND ce.library_id = $2
-        AND ce.source_provider = $3 AND ce.source_item_id = $4
-      LIMIT 1`,
-    [scope.spaceId, scope.libraryId, PROVIDER, productId]
+  const edition = await withAuthorizedScopeTransaction(pool, scope, req.user.id, (db) =>
+    findReviewedBluRayEdition(db, scope, productId)
   );
-  if (edition.rows[0]) {
+  if (edition) {
     return {
       classification: 'exact_edition',
       ...policyFields,
       decision: 'pending',
-      selected_media_id: edition.rows[0].media_id,
-      candidates: edition.rows,
-      reason: 'Exact Blu-ray edition already exists; confirm Include after reviewing its evidence.'
+      selected_media_id: edition.media_id,
+      existing_edition_id: edition.edition_id,
+      existing_owned_copy_count: edition.owned_copy_count,
+      candidates: [{ media_id: edition.media_id, title: edition.title, year: edition.year }],
+      planned_outcome: policy.disposition === 'owned' && edition.owned_copy_count > 0
+        ? 'Keep the existing copies and record the source details.'
+        : policy.outcome,
+      reason: 'Matched the Blu-ray.com product ID to an existing Edition.'
     };
   }
 
@@ -210,7 +210,7 @@ async function classifyItem(req, scope, item) {
   const candidates = await scopedQuery(
     req,
     scope,
-    `SELECT id AS media_id, title, year
+    `SELECT id AS media_id, title, year, owned_formats
        FROM media
       WHERE space_id = $1 AND library_id = $2 AND media_type = 'movie'
         AND lower(regexp_replace(btrim(title), '\\s+', ' ', 'g')) = lower($3)
@@ -534,25 +534,52 @@ router.patch(
     if (decision === 'include' && !isEnrichedSourceContext(current.rows[0].source_context)) {
       return res.status(409).json({ error: 'Edition detail enrichment must complete before this row can be included.' });
     }
-    const review = object(current.rows[0].review_decision);
-    const batchReview = { ...object(review.batch_review), decision, decision_source: 'reviewer' };
+    const row = current.rows[0];
+    if (row.status === 'converted') return res.status(409).json({ error: 'This Edition has already been applied.' });
+    const productId = object(object(row.source_context).identifiers).bluray_product_id;
+    const edition = statusPolicy.disposition === 'owned' && productId
+      ? await withAuthorizedScopeTransaction(pool, scope, req.user.id, (db) => findReviewedBluRayEdition(db, scope, productId))
+      : null;
+    const additionalCopyEditionId = req.body?.additional_copy_edition_id;
+    if (additionalCopyEditionId !== undefined) {
+      if (typeof additionalCopyEditionId !== 'string' || !isUuid(additionalCopyEditionId) ||
+          decision !== 'include' || statusPolicy.disposition !== 'owned') {
+        return res.status(400).json({ error: 'Confirm the exact Blu-ray Edition to add a copy.' });
+      }
+      if (edition?.edition_id !== additionalCopyEditionId || edition.owned_copy_count === 0) {
+        return res.status(409).json({ error: 'The Blu-ray Edition changed. Refresh the review before confirming an additional copy.' });
+      }
+    }
+    const review = object(row.review_decision);
+    const batchReview = {
+      ...object(review.batch_review),
+      decision,
+      decision_source: 'reviewer',
+      additional_copy_edition_id: additionalCopyEditionId ?? null
+    };
     const selectedMediaId = positiveInt(req.body?.selected_media_id);
+    if (decision === 'include' && batchReview.classification === 'needs_choice' && !selectedMediaId && !batchReview.selected_media_id) {
+      return res.status(409).json({ error: 'Choose which movie should receive this Edition.' });
+    }
     if (selectedMediaId) {
-      const media = await scopedQuery(req, scope, `SELECT id, title, year FROM media WHERE id = $1 AND space_id = $2 AND library_id = $3`, [
+      const media = await scopedQuery(req, scope, `SELECT id, title, year FROM media WHERE id = $1 AND space_id = $2 AND library_id = $3 AND media_type = 'movie'`, [
         selectedMediaId,
         scope.spaceId,
         scope.libraryId
       ]);
       if (!media.rowCount) return res.status(409).json({ error: 'Selected movie is outside the active library.' });
       batchReview.selected_media_id = selectedMediaId;
-      batchReview.candidates = media.rows.map((row) => ({ media_id: row.id, title: row.title, year: row.year }));
+      if (batchReview.classification !== 'needs_choice') {
+        batchReview.candidates = media.rows.map((movie) => ({ media_id: movie.id, title: movie.title, year: movie.year }));
+      }
     }
     const result = await scopedQuery(
       req,
       scope,
-      `UPDATE capture_items SET review_decision = $1::jsonb, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING *`,
+      `UPDATE capture_items SET review_decision = $1::jsonb, updated_at = CURRENT_TIMESTAMP WHERE id = $2 AND status <> 'converted' RETURNING *`,
       [JSON.stringify({ ...review, batch_review: batchReview }), itemId]
     );
+    if (!result.rowCount) return res.status(409).json({ error: 'This Edition has already been applied.' });
     return res.json({ item: shapeItem(result.rows[0]) });
   })
 );
@@ -616,8 +643,12 @@ router.post(
       const recorder = responseRecorder();
       const batchReq = Object.create(req);
       batchReq.params = { id: String(row.id) };
-      batchReq.body = { match, media_type: 'movie' };
+      batchReq.applyingCaptureBatch = true;
+      batchReq.body = { match, media_type: 'movie', additional_copy_edition_id: batchReview.additional_copy_edition_id || undefined };
       try {
+        if (batchReview.classification === 'needs_choice' && !selectedMediaId) {
+          throw new Error('Choose which movie should receive this Edition.');
+        }
         await captureItemsRouter.importCaptureItemForRequest(batchReq, recorder, row.id);
         if (recorder.record.statusCode >= 400 || !recorder.record.body?.ok)
           throw new Error(recorder.record.body?.error || 'Import failed.');
@@ -628,7 +659,7 @@ router.post(
         await scopedQuery(
           req,
           scope,
-          `UPDATE capture_items SET review_decision = $1::jsonb, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+          `UPDATE capture_items SET review_decision = $1::jsonb, updated_at = CURRENT_TIMESTAMP WHERE id = $2 AND status <> 'converted'`,
           [JSON.stringify(review), row.id]
         );
         results.push({ item_id: row.id, ok: false, error: clean(error.message, 500), product_id: mappingProductId });

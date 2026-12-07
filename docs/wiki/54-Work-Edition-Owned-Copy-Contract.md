@@ -21,7 +21,7 @@ CollectZ must distinguish a creative title from a market release and from the ph
 1. Only an explicit Capture Inbox import of a supported Blu-ray.com movie capture creates these records.
 2. A reviewed capture reuses the Work for its exact scoped Canonical Object.
 3. `(workspace, library, provider, provider item id)` identifies one Edition. An Edition already attached to another Work fails for review; intake never silently reassigns it.
-4. Only an Owned source state creates an Owned Copy. One Owned Capture Inbox item creates at most one copy; replay updates that copy rather than increasing inventory.
+4. Only an Owned source state creates an Owned Copy. One Owned Capture Inbox item creates at most one copy. A fresh scan of an Edition with existing copies requires explicit confirmation before increasing inventory.
 5. Every successful reviewed intake retains a normalized Edition Source Observation. Exact replay is idempotent; changed normalized evidence appends a new observation.
 6. Work, Edition, Owned Copy, capture, and compatibility media rows must share the same workspace and library.
 7. The runtime can read or write the new records only inside an authorized exact-library database transaction.
@@ -50,7 +50,7 @@ CollectZ must distinguish a creative title from a market release and from the ph
 
 ## Review and compatibility behavior
 
-Before import, the Capture Inbox names the planned Work, Edition, and collection-state outcome in plain language. Every supported Apply returns the Work and Edition result. Owned additionally returns its Owned Copy; Wishlist/Ordered return the exact-Edition Acquisition Intent; Watched returns the positive Work state. The scoped Edition read API and movie drawer expose reviewed current Edition facts, correctly scoped identifiers, Owned Copy counts, and latest provider rating and asking-price evidence without returning raw captures or actor/internal idempotency data. Captured Blu-ray.com used pricing remains immutable Edition evidence, is labeled as an asking price rather than a confirmed sale, and projects into the compatibility valuation floor only for Owned intake. Successful Owned Apply also requests the existing workspace-owned market valuation worker when configured; the queue outcome is additive and cannot invalidate an otherwise successful Apply.
+Before import, the Capture Inbox names the planned Work, Edition, and collection-state outcome in plain language. Every supported Apply returns the Work and Edition result. Owned additionally returns its Owned Copy or reports reuse of existing inventory; Wishlist/Ordered return the exact-Edition Acquisition Intent; Watched returns the positive Work state. The scoped Edition read API and movie drawer expose reviewed current Edition facts, correctly scoped identifiers, Owned Copy counts, and latest provider rating and asking-price evidence without returning raw captures or actor/internal idempotency data. Captured Blu-ray.com used pricing remains immutable Edition evidence, is labeled as an asking price rather than a confirmed sale, and projects into the compatibility valuation floor only for Owned intake. Successful Owned Apply also requests the existing workspace-owned market valuation worker when configured; the queue outcome is additive and cannot invalidate an otherwise successful Apply.
 
 ## Deferred program scope
 
@@ -94,3 +94,10 @@ Movie identity disagreements, overlapping exclusive Work identifiers or watch st
 Reapplying the same converted owned Blu-ray.com capture resolves the current Work using the capture’s exact-library link. The provider product ID, original capture copy key, and immutable Edition Source Observation must agree with that Work’s Edition. The response reports the current IDs and existing status without updating catalog metadata, ownership, or valuation. A missing or conflicting link requires review.
 
 Apply and Undo for Work consolidation move the capture and compatibility variant together with the reviewed Edition. The original match payload remains historical evidence. Later product refreshes and distinct capture receipts continue through their own review paths.
+
+
+## Fresh Blu-ray.com scans after Work consolidation
+
+A new receipt resolves its product in the active library at review and again when applied. A different provider product remains a separate Edition, even when the title and year match. The current Edition’s copy count includes copies grouped under an active Edition consolidation. In batch review, **Include** keeps those copies and records the new observation. **Include and add a copy** binds one extra copy to the exact reviewed Edition. If the Edition has zero copies, ordinary Include records the first one.
+
+When Work Undo restores a moved Edition, fresh receipts applied to that Edition during consolidation follow the immutable observation back to the restored Work. A fresh scan after Undo resolves that Work independently of the older receipt.

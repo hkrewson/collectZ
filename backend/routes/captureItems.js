@@ -13,7 +13,7 @@ const { buildCaptureOcrCandidates } = require('../services/captureOcr');
 const { extractTextFromImageBuffer } = require('../services/captureImageOcr');
 const { loadWorkspaceOcrIntegrationConfig } = require('../services/integrations');
 const { buildBrowserCaptureMapping, applyBrowserCaptureMapping } = require('../services/browserCaptureMapping');
-const { readAppliedBluRayCapture } = require('../services/workEditionOwnedCopy');
+const { findReviewedBluRayEdition, readAppliedBluRayCapture, upsertReviewedBluRayEdition } = require('../services/workEditionOwnedCopy');
 const mediaRouter = require('./media');
 
 const router = express.Router();
@@ -1154,7 +1154,8 @@ async function replayAppliedBluRayCapture(req, res, current, captureMapping) {
     applied: true,
     work: { id: replay.work_id, created: false },
     edition: { id: replay.edition_id, created: false, provider: 'blu-ray.com', provider_item_id: productId },
-    owned_copy: { id: replay.copy_id, created: false, status: replay.ownership_status },
+    owned_copy: replay.copy_id ? { id: replay.copy_id, created: false, status: replay.ownership_status } : null,
+    ...(!replay.copy_id && { reused_existing_copy: true }),
     observation: { id: replay.observation_id, created: false }
   };
   return res.json({
@@ -1178,6 +1179,119 @@ async function replayAppliedBluRayCapture(req, res, current, captureMapping) {
   });
 }
 
+async function queueBluRayCaptureValuation(req, scopeContext, mediaId) {
+  const unavailable = { queued: false, count: 0, jobId: null, provider: null };
+  if (typeof mediaRouter.queueImportedValuationRefreshForRequest !== 'function') return unavailable;
+  try {
+    return await mediaRouter.queueImportedValuationRefreshForRequest(req, {
+      mediaIds: [mediaId], scopeContext, importSource: 'blu-ray.com_review'
+    });
+  } catch (error) {
+    console.error('Blu-ray reviewed import valuation enqueue failed:', error.message);
+    return { ...unavailable, reason: 'enqueue_failed' };
+  }
+}
+
+async function recordKnownBluRayEdition(db, media, receipt, captureMapping, actorUserId, confirmedEditionId) {
+  const ownership = await upsertReviewedBluRayEdition({
+    db, media, mapping: captureMapping, captureItemId: receipt.id, actorUserId,
+    createOwnedCopy: true, confirmAdditionalCopy: Boolean(confirmedEditionId)
+  });
+  const variant = (await db.query(
+    "SELECT id FROM media_variants WHERE media_id=$1 AND source='blu-ray.com' AND source_item_key=$2",
+    [media.id, captureMapping.variant.source_item_key]
+  )).rows[0];
+  return {
+    applied: [ownership.owned_copy ? 'work_edition_owned_copy' : 'work_edition'],
+    skipped: ownership.reused_existing_copy ? ['existing_edition_copy_preserved'] : [],
+    variant_id: variant?.id || null,
+    ownership,
+    collection_disposition: 'owned', wanted_item: null, watched_state: null
+  };
+}
+
+async function applyKnownOwnedBluRayCapture(req, res, current, captureMapping, confirmedEditionId) {
+  const scope = { spaceId: current.space_id, libraryId: current.library_id };
+  const productId = captureMapping.variant.source_item_key;
+  const result = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (db) => {
+    const known = await findReviewedBluRayEdition(db, scope, productId);
+    if (!known) return confirmedEditionId ? { error: 'Review the current Blu-ray Edition before confirming an additional copy.' } : null;
+    if (confirmedEditionId && confirmedEditionId !== known.edition_id) {
+      return { error: 'The Blu-ray Edition changed. Review it before confirming an additional copy.' };
+    }
+    // Work operations take the movie lock before moving capture and Edition links.
+    const media = (await db.query(
+      'SELECT * FROM media WHERE id=$1 AND space_id=$2 AND library_id=$3 FOR UPDATE',
+      [known.media_id, scope.spaceId, scope.libraryId]
+    )).rows[0];
+    const live = await findReviewedBluRayEdition(db, scope, productId);
+    if (!media || live?.edition_id !== known.edition_id || live.media_id !== media.id) {
+      return { error: 'The Blu-ray Edition moved to another Work. Refresh the review and retry.' };
+    }
+    const receipt = (await db.query(
+      'SELECT * FROM capture_items WHERE id=$1 AND space_id=$2 AND library_id=$3 FOR UPDATE',
+      [current.id, scope.spaceId, scope.libraryId]
+    )).rows[0];
+    const receiptMapping = buildBrowserCaptureMapping(receipt?.source_context);
+    if (!receipt || receiptMapping.variant?.source_item_key !== productId || receiptMapping.collection_disposition !== 'owned') {
+      return { error: 'The capture changed. Refresh the review and retry.' };
+    }
+    if (receipt.status === 'converted') return { replay: receipt };
+    const batchReview = jsonObject(receipt.review_decision?.batch_review);
+    if (req.applyingCaptureBatch && (batchReview.decision !== 'include' ||
+        (batchReview.additional_copy_edition_id || undefined) !== confirmedEditionId)) {
+      return { error: 'The batch decision changed. Apply the latest review to continue.' };
+    }
+    const mapping = live.owned_copy_count === 0
+      ? await applyBrowserCaptureMapping({
+        db, mediaId: media.id, scopeContext: scope, mapping: receiptMapping,
+        captureItemId: receipt.id, actorUserId: req.user.id
+      })
+      : await recordKnownBluRayEdition(db, media, receipt, receiptMapping, req.user.id, confirmedEditionId);
+    const match = { id: `bluray:${productId}`, title: media.title, media_id: media.id, media_type: 'movie' };
+    const importResult = {
+      ok: true, status: 'existing', action: 'matched_existing', media_id: media.id,
+      matched_by: 'bluray_product_id', match_mode: 'exact',
+      media: { id: media.id, public_id: media.public_id, title: media.title, media_type: 'movie' }
+    };
+    const valuationRefresh = { queued: false, count: 0, jobId: null, provider: null, reason: 'known_edition' };
+    const importedAt = new Date().toISOString();
+    const decision = mergeReviewDecision(receipt.review_decision, {
+      selected_capture_lookup_match: match, capture_import_result: { ...importResult, imported_at: importedAt },
+      capture_metadata_mapping: { ...mapping, provider: 'blu-ray.com', valuation_refresh: valuationRefresh, mapped_at: importedAt },
+      capture_import_mode: 'known_bluray_edition', converted_to: 'media'
+    });
+    const sourceContext = mergeReviewDecision(receipt.source_context, {
+      capture_import_source: 'known_bluray_edition', capture_imported_at: importedAt
+    });
+    const { rows: [updated] } = await db.query(
+      `UPDATE capture_items SET status='converted', linked_media_id=$1, object_type='movie',
+              converted_at=COALESCE(converted_at, CURRENT_TIMESTAMP), updated_at=CURRENT_TIMESTAMP,
+              review_decision=$2::jsonb, source_context=$3::jsonb
+        WHERE id=$4 RETURNING *`, [media.id, JSON.stringify(decision), JSON.stringify(sourceContext), receipt.id]
+    );
+    return { item: shapeCaptureItem(updated), import: importResult, match, mapping, valuation_refresh: valuationRefresh, firstCopy: live.owned_copy_count === 0 };
+  });
+  if (!result) return null;
+  if (result.error) return res.status(409).json({ error: result.error });
+  if (result.replay) return replayAppliedBluRayCapture(req, res, result.replay, captureMapping);
+  const { firstCopy, ...response } = result;
+  if (firstCopy) {
+    response.valuation_refresh = await queueBluRayCaptureValuation(req, scope, result.import.media_id);
+    await withAuthorizedScopeTransaction(pool, scope, req.user.id, (db) => db.query(
+      `UPDATE capture_items SET review_decision = jsonb_set(review_decision, '{capture_metadata_mapping,valuation_refresh}', $1::jsonb)
+        WHERE id = $2 AND space_id = $3 AND library_id = $4`,
+      [JSON.stringify(response.valuation_refresh), current.id, scope.spaceId, scope.libraryId]
+    ));
+    response.item.review_decision.capture_metadata_mapping.valuation_refresh = response.valuation_refresh;
+  }
+  await logActivity(req, 'capture.import_review', 'capture_item', current.id, {
+    mediaId: result.import.media_id, editionId: result.mapping.ownership.edition.id,
+    ownedCopyId: result.mapping.ownership.owned_copy?.id || null
+  });
+  return res.json({ ok: true, ...response });
+}
+
 async function importCaptureItemForRequest(req, res, captureItemId = null) {
   const id = captureItemId === null ? Number(req.params.id) : Number(captureItemId);
   if (!Number.isInteger(id) || id <= 0) return res.status(404).json({ error: 'Capture item not found.' });
@@ -1194,6 +1308,17 @@ async function importCaptureItemForRequest(req, res, captureItemId = null) {
     && Boolean(captureMapping.variant?.source_item_key);
   if (current.status === 'converted' && shapedCurrent.review_decision.converted_to !== 'wishlist' && (recordedOwnedBluRay || mappedOwnedBluRay)) {
     return replayAppliedBluRayCapture(req, res, current, captureMapping);
+  }
+  const confirmedEditionId = req.body?.additional_copy_edition_id;
+  if (confirmedEditionId !== undefined && (typeof confirmedEditionId !== 'string' ||
+      !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(confirmedEditionId) || !mappedOwnedBluRay)) {
+    return res.status(400).json({ error: 'Confirm the exact Blu-ray Edition to add a copy.' });
+  }
+  if (mappedOwnedBluRay && current.space_id && current.library_id) {
+    const exact = await applyKnownOwnedBluRayCapture(req, res, current, captureMapping, confirmedEditionId);
+    if (exact) return exact;
+  } else if (confirmedEditionId) {
+    return res.status(409).json({ error: 'Review the current Blu-ray Edition before confirming an additional copy.' });
   }
   const matchId = nullableString(req.body?.match_id);
   const storedMatch = matchId ? findStoredLookupMatch(shapedCurrent.review_decision, matchId) : null;
@@ -1287,28 +1412,9 @@ async function importCaptureItemForRequest(req, res, captureItemId = null) {
     )
     : { applied: [], skipped: [], variant_id: null, ownership: null };
 
-  let valuationRefresh = { queued: false, count: 0, jobId: null, provider: null };
-  if (
-    metadataMappingResult.ownership?.owned_copy?.id
-    && typeof mediaRouter.queueImportedValuationRefreshForRequest === 'function'
-  ) {
-    try {
-      valuationRefresh = await mediaRouter.queueImportedValuationRefreshForRequest(req, {
-        mediaIds: [importResult.body.media_id],
-        scopeContext,
-        importSource: 'blu-ray.com_review'
-      });
-    } catch (error) {
-      valuationRefresh = {
-        queued: false,
-        count: 0,
-        jobId: null,
-        provider: null,
-        reason: 'enqueue_failed'
-      };
-      console.error('Blu-ray reviewed import valuation enqueue failed:', error.message);
-    }
-  }
+  const valuationRefresh = metadataMappingResult.ownership?.owned_copy?.id
+    ? await queueBluRayCaptureValuation(req, scopeContext, importResult.body.media_id)
+    : { queued: false, count: 0, jobId: null, provider: null };
 
   const importedAt = new Date().toISOString();
   const importedObjectType = normalizeObjectType(

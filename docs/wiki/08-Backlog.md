@@ -199,7 +199,7 @@ Legacy movie adoption moved to roadmap 3.36.3. Adoption for other media families
    - Keep apply idempotent and make partial cross-table mutation impossible.
 
 8. **Import, sync, and capture durability**
-   - Same-receipt Blu-ray.com capture replay after Work consolidation and Undo moved to 3.36.4. Prove that fresh Blu-ray.com receipts and Plex, BookOrbit, Kavita, Metron, OPDS/CWA, CSV, scanner, and other provider identities resolve to surviving targets where their contracts apply.
+   - Same-receipt Blu-ray.com replay moved to roadmap 3.36.4. Fresh Blu-ray.com matching, copy confirmation, and Work Undo moved to 3.36.5. Prove that Plex, BookOrbit, Kavita, Metron, OPDS/CWA, CSV, scanner, and other provider identities resolve to surviving targets where their contracts apply.
    - Prevent a later provider refresh or Capture Inbox apply from recreating an absorbed Work or Edition.
    - Preserve exact-Edition intake semantics: an existing Work match may create a new Edition and Owned Copy without being treated as a duplicate Work import.
    - Add multi-hop and revert re-sync proofs for Work and Edition targets, extending the existing Canonical Object alias coverage.

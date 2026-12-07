@@ -395,7 +395,10 @@ test.describe('import browser regressions', () => {
       applied_item_count: 0,
       failed_item_count: 0
     };
+    const editionId = '22222222-2222-4222-8222-222222222222';
     let ownedDecision = 'pending';
+    let additionalCopyEditionId = null;
+    const staged = [];
 
     await signInThroughUi(page, credentials);
     await page.route('**/api/capture-batches?status=active', async (route) => {
@@ -433,7 +436,10 @@ test.describe('import browser regressions', () => {
               status: 'new',
               classification: 'exact_edition',
               disposition: 'owned',
-              planned_outcome: 'Create or reuse the exact edition, add an owned copy, and refresh valuation.',
+              planned_outcome: 'Keep the existing copies and record the source details.',
+              existing_edition_id: editionId,
+              existing_owned_copy_count: 1,
+              additional_copy_edition_id: additionalCopyEditionId,
               decision: ownedDecision,
               candidates: [],
               source_context: {
@@ -471,7 +477,10 @@ test.describe('import browser regressions', () => {
       });
     });
     await page.route(`**/api/capture-batches/${batchId}/items/802`, async (route) => {
-      ownedDecision = 'include';
+      const decision = route.request().postDataJSON();
+      staged.push(decision);
+      ownedDecision = decision.decision;
+      additionalCopyEditionId = decision.additional_copy_edition_id || null;
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -498,7 +507,12 @@ test.describe('import browser regressions', () => {
     await expect(page.getByText('012345678905')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Include', exact: true })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Apply included items' })).toBeDisabled();
+    await expect(reviewDrawer.getByText('1 copy already recorded.')).toBeVisible();
+    await page.getByRole('button', { name: 'Include and add a copy', exact: true }).click();
+    await expect(reviewDrawer.getByText('Add one physical copy to this Edition.')).toBeVisible();
     await page.getByRole('button', { name: 'Include', exact: true }).click();
+    await expect(reviewDrawer.getByText('Keep the existing copies and record the source details.')).toBeVisible();
+    expect(staged).toEqual([{ decision: 'include', additional_copy_edition_id: editionId }, { decision: 'include' }]);
     await expect(page.getByText('Wait for collection traversal to finish before applying.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Apply included items' })).toBeDisabled();
     batch.status = 'ready';

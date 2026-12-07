@@ -323,6 +323,20 @@ async function undoWorkConsolidation(db, scope, actorId, survivorId, comparedId,
   for (const [table, column] of Object.entries(MEDIA_LINKS)) {
     await moveLinks(db, scope, table, column, operation.mediaLinks[table], survivorId, comparedId, 'int');
   }
+  // A fresh Blu-ray receipt can arrive while the source Edition is on the
+  // survivor. Its immutable observation identifies which restored movie owns it.
+  const movedEditions = operation.workLinks.collection_editions;
+  if (movedEditions.length) {
+    await db.query(
+      `UPDATE capture_items c SET linked_media_id=$1
+        WHERE c.space_id=$2 AND c.library_id=$3 AND c.linked_media_id=$4
+          AND c.review_decision->>'capture_import_mode'='known_bluray_edition'
+          AND EXISTS (SELECT 1 FROM edition_source_observations evidence
+            WHERE evidence.capture_item_id=c.id AND evidence.space_id=c.space_id
+              AND evidence.library_id=c.library_id AND evidence.edition_id=ANY($5::uuid[]))`,
+      [comparedId, scope.spaceId, scope.libraryId, survivorId, movedEditions]
+    );
+  }
   if (operation.createdTargetWork) {
     await db.query(
       `DELETE FROM collection_works WHERE id = $1
