@@ -82,3 +82,9 @@ Movie identity disagreements, overlapping exclusive Work identifiers or watch st
 - Apply records one exact-library receipt bound to the reviewed Edition and evidence fingerprint. The visible Edition includes the copies and identifiers from both source rows. Copies, their individual conditions and locations, source evidence, and provider keys keep their existing IDs and write-side ownership.
 - Undo uses the recorded receipt to restore the separate Edition entries. Edits and additions made to either source Edition during consolidation stay with that Edition. A Work operation that would move grouped Editions requires Undo first.
 - The regression fixture uses two distinct Owned Copies of one 300 Blu-ray release and a separate DVD. Apply must show two copies on the Blu-ray and one on the DVD. Undo must restore the two Blu-ray Edition entries, one original copy each, and the same DVD Edition and copy.
+
+## Reviewed legacy movie adoption
+
+- When one comparison record has reviewed Editions and the other has only a legacy media row, offer a format-only Edition if the legacy row names one supported physical format and reviewed records establish distinct physical formats. The reviewer explicitly opts in as part of Work Apply.
+- The adopted Edition uses source provider `legacy_media` and the historical media public UUID as provenance. A historical format establishes neither a product identifier nor a copy. Exact-release consolidation remains blocked for this provisional record.
+- Preserve existing Work readback, reviewed Editions, copy IDs, and provider observations. Undo removes the unchanged, unlinked provisional Edition and restores the historical media rows. Later edits, copies, observations, identifiers, wanted links, or Edition receipts stop Undo before any affected record is removed.

@@ -157,7 +157,7 @@ Explicit non-goals for this program:
 **Type:** Product, identity, and data-repair program
 **Tags:** `library`, `merge`, `dedupe`, `identity`, `works`, `editions`, `owned-copies`, `provenance`, `revert`
 **Priority:** `P2` under `Work, Edition, Owned Copy, and External Observation Model`
-**Status:** Read-only movie discovery and comparison moved to roadmap 3.36.0. The supported Work Apply and Undo slice moved to 3.36.1. Edition Apply, broader dependent handling, and other media families remain unscheduled. The operator/admin pairwise media merge workflow, repair history, revert path, recommendation outcomes, and provider-alias preservation shipped through `3.2.x`. Work/Edition/Owned Copy records and reviewed Blu-ray identity promotion shipped through `3.31.x`. The remaining product work is to bring consolidation into the Library and make it understand those layers instead of treating every case as two flat media rows.
+**Status:** Read-only movie discovery and comparison moved to roadmap 3.36.0. The supported Work Apply and Undo slice moved to 3.36.1. Edition Apply and Undo moved to 3.36.2, and legacy movie adoption moved to 3.36.3. Broader dependent handling and other media families remain unscheduled. The operator/admin pairwise media merge workflow, repair history, revert path, recommendation outcomes, and provider-alias preservation shipped through `3.2.x`. Work/Edition/Owned Copy records and reviewed Blu-ray identity promotion shipped through `3.31.x`. The remaining product work is to bring consolidation into the Library and make it understand those layers instead of treating every case as two flat media rows.
 
 **Goal:** Let an authorized reviewer resolve duplicate-looking Library records where the collection is understood, while preserving distinct Editions, every Owned Copy, provider identities, observations, relationships, and a reversible audit trail.
 
@@ -189,11 +189,7 @@ Work Apply and Undo for supported distinct movie Editions moved to roadmap 3.36.
 
 Edition Apply and Undo for reviewed movie releases moved to roadmap 3.36.2. Additional media types and more complex consolidation groups remain unscheduled.
 
-6. **Legacy media-row adoption**
-   - Plan how historical flat media rows become Works and Editions before or during consolidation without pretending every format label identifies an exact release.
-   - Allow a reviewer to create a minimally identified legacy Edition when the record clearly represents a distinct format but lacks a stable product identifier.
-   - Keep ambiguous legacy ownership visible and reviewable rather than manufacturing Owned Copies automatically.
-   - Preserve current APIs and Library readback through compatibility projections throughout the additive migration.
+Legacy movie adoption moved to roadmap 3.36.3. Adoption for other media families remains unscheduled.
 
 7. **Authorization, safety, and recovery**
    - Start with the existing admin/support-admin authority unless a promoted milestone explicitly broadens the role contract.

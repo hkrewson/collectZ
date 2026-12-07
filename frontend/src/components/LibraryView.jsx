@@ -1008,6 +1008,11 @@ function ReviewedEditionReadback({ editions = [] }) {
           ) : null}
           <div className="space-y-2">
             <p className="text-base font-medium text-ink">{selected.release_title || selected.edition_name || 'Reviewed edition'}</p>
+            {selected.provider === 'legacy_media' && (
+              <p className="text-sm text-dim">
+                Recorded format from a legacy library entry. Exact release and copy ownership are unverified.
+              </p>
+            )}
             {selected.release_title && selected.edition_name && selected.release_title !== selected.edition_name ? (
               <p className="text-sm text-dim">{selected.edition_name}</p>
             ) : null}

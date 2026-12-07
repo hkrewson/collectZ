@@ -85,6 +85,9 @@ function physicalFormats(row) {
 
 function reviewPair(first, second, evidence, receipts) {
   const blockers = [];
+  if ([first, second].some((edition) => edition.source_provider === 'legacy_media')) {
+    blockers.push('A legacy Edition establishes a format. Verify the exact release before consolidating it with another Edition.');
+  }
   const formats = physicalFormats(first);
   if (!formats.length || formats.join(',') !== physicalFormats(second).join(',')) {
     blockers.push('Choose Editions with the same reviewed physical format.');

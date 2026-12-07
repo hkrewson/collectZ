@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.3",
+      "version": "3.36.3",
+      "date": "2026-12-06",
+      "status": null,
+      "summary": "Bring a historical movie format into the Editions view alongside an already reviewed release.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Preview and opt into a legacy Edition when the historical record establishes a single distinct physical format.",
+            "Keep the exact release and copy ownership unverified. The adoption creates no Owned Copy and keeps the existing reviewed Edition and its evidence.",
+            "Undo restores the original layout. Later edits or links on the adopted Edition require review before Undo."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.2",
       "version": "3.36.2",
       "date": "2026-12-06",
@@ -156,25 +173,6 @@
             "Adds a purpose-specific risk register and remediation roadmap for credential envelopes, origin verification, release authenticity, encrypted exports/backups, and transport/vendor compatibility.",
             "Adds a repository validator to CI preparation plus an optional live production-edge probe.",
             "Makes future Mac standalone and public SaaS readiness depend on the resulting transport, signing, backup, and key-lifecycle requirements."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.34.3",
-      "version": "3.34.3",
-      "date": "2026-12-03",
-      "status": null,
-      "summary": "Repairs the root development and browser-test toolchain after advisory scanning identified vulnerable transitive `cross-spawn` and `zod` versions. The change updates only the root lockfile resolution and does not alter shipped backend or frontend dependencies.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Updates transitive `cross-spawn` from `7.0.6` to `7.1.2`, addressing command and argument injection advisories affecting Windows process spawning.",
-            "Updates transitive `zod` from `4.4.3` to `4.6.7`, addressing an oversized constrained-collection denial-of-service advisory.",
-            "Preserves the existing ESLint, React Hooks linting, Playwright, and frontend-quality parent dependency contracts.",
-            "Stabilizes the provider-history browser regression after reload by waiting for the result card and reopened detail drawer before asserting partial-cover state.",
-            "Records the completed hosted closeout for `3.34.2`."
           ]
         }
       ]

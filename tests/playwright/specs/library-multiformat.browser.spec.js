@@ -153,89 +153,116 @@ test.describe('library multi-format browser regressions', () => {
     }
   });
 
-  test('300 Work consolidation applies and undoes with both owned editions intact', async ({ page }) => {
-    const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
-    const context = await createAuthenticatedRequestContext(credentials);
-    const ids = [];
-    let library;
-    const createMovie = async (format) => {
-      const response = await postWithCsrf(
-        context,
-        '/api/media',
-        {
-          title: '300',
-          year: 2007,
-          media_type: 'movie',
-          owned_formats: [format]
-        },
-        201
-      );
-      const { id } = await response.json();
-      ids.push(id);
-      return id;
-    };
-    const copiesFor = async (id) => {
-      const response = await context.get(`/api/media/${id}/editions`);
-      expect(response.status()).toBe(200);
-      return (await response.json()).editions.flatMap((edition) => edition.owned_copies.map((copy) => copy.id));
-    };
+  for (const legacy of [false, true]) {
+    test(
+      legacy
+        ? '300 legacy DVD adoption preserves the reviewed Blu-ray and undoes cleanly'
+        : '300 Work consolidation applies and undoes with both owned editions intact',
+      async ({ page }) => {
+        const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
+        const context = await createAuthenticatedRequestContext(credentials);
+        const ids = [];
+        let library;
+        const createMovie = async (format) => {
+          const response = await postWithCsrf(
+            context,
+            '/api/media',
+            {
+              title: '300',
+              year: 2007,
+              media_type: 'movie',
+              owned_formats: [format]
+            },
+            201
+          );
+          const { id } = await response.json();
+          ids.push(id);
+          return id;
+        };
+        const copiesFor = async (id) => {
+          const response = await context.get(`/api/media/${id}/editions`);
+          expect(response.status()).toBe(200);
+          return (await response.json()).editions.flatMap((edition) => edition.owned_copies.map((copy) => copy.id));
+        };
 
-    try {
-      library = await createLibraryInActiveScope(context, `Playwright 300 consolidation ${Date.now()}`);
-      const dvd = await createMovie('dvd');
-      const blu = await createMovie('bluray');
-      const dvdEdition = seedEdition(dvd, 'DVD', 'dvd', 'manual');
-      const bluEdition = seedEdition(blu, 'Blu-ray', 'bluray', 'blu-ray.com');
-      const preview = await (await context.get(`/api/media/${dvd}/consolidation?candidate_id=${blu}`)).json();
-      expect(preview.plan.owned_copy_count).toBe(2);
-      await updateSupportSessionStateForRequestContext(context, { reauthenticated_at: null });
+        try {
+          library = await createLibraryInActiveScope(context, `Playwright 300 consolidation ${Date.now()}`);
+          const dvd = await createMovie('dvd');
+          const blu = await createMovie('bluray');
+          const dvdCopies = legacy ? [] : [seedEdition(dvd, 'DVD', 'dvd', 'manual').copyId];
+          const bluEdition = seedEdition(blu, 'Blu-ray', 'bluray', 'blu-ray.com');
+          const preview = await (await context.get(`/api/media/${dvd}/consolidation?candidate_id=${blu}`)).json();
+          expect(preview.plan.owned_copy_count).toBe(legacy ? 1 : 2);
+          expect(preview.plan.legacy_adoption?.format || null).toBe(legacy ? 'dvd' : null);
+          await updateSupportSessionStateForRequestContext(context, { reauthenticated_at: null });
 
-      await requestWithCsrf(
-        context,
-        'POST',
-        `/api/media/${dvd}/consolidation/apply`,
-        {
-          compared_id: blu,
-          fingerprint: preview.plan.fingerprint
-        },
-        403
-      );
-      await page.context().addCookies((await context.storageState()).cookies);
-      await page.goto('/library/movies');
-      await page.locator('article').filter({ hasText: 'DVD' }).press('Enter');
-      await page.getByRole('button', { name: 'Find possible duplicates' }).click();
-      const drawer = page.getByRole('dialog', { name: 'Library Consolidation' });
-      await drawer.getByRole('button', { name: /Compare/ }).click();
-      await drawer.getByRole('button', { name: 'Apply consolidation' }).click();
-      await expect(drawer.getByText(/2 Editions and 2 Owned Copies/)).toBeVisible();
-      await drawer.getByRole('button', { name: 'Confirm Apply' }).click();
+          await requestWithCsrf(
+            context,
+            'POST',
+            `/api/media/${dvd}/consolidation/apply`,
+            {
+              compared_id: blu,
+              fingerprint: preview.plan.fingerprint,
+              adopt_legacy_edition: legacy
+            },
+            403
+          );
+          await page.context().addCookies((await context.storageState()).cookies);
+          await page.goto('/library/movies');
+          await page.locator('article').filter({ hasText: 'DVD' }).press('Enter');
+          await page.getByRole('button', { name: 'Find possible duplicates' }).click();
+          const drawer = page.getByRole('dialog', { name: 'Library Consolidation' });
+          await drawer.getByRole('button', { name: /Compare/ }).click();
+          if (legacy) {
+            await expect(drawer.getByText(/Exact release and copy ownership are unknown/)).toBeVisible();
+            await drawer.getByLabel('Create a legacy DVD Edition').check();
+          }
+          await drawer.getByRole('button', { name: 'Apply consolidation' }).click();
+          await expect(drawer.getByText(legacy ? /2 Editions and 1 Owned Copy/ : /2 Editions and 2 Owned Copies/)).toBeVisible();
+          await drawer.getByRole('button', { name: 'Confirm Apply' }).click();
 
-      const passwordDialog = page.getByRole('dialog', { name: 'Confirm your password' });
-      await expect(passwordDialog.getByLabel('Password')).toHaveAttribute('type', 'password');
-      await passwordDialog.getByLabel('Password').fill(credentials.password);
-      await passwordDialog.getByRole('button', { name: 'Confirm' }).click();
+          const passwordDialog = page.getByRole('dialog', { name: 'Confirm your password' });
+          await expect(passwordDialog.getByLabel('Password')).toHaveAttribute('type', 'password');
+          await passwordDialog.getByLabel('Password').fill(credentials.password);
+          await passwordDialog.getByRole('button', { name: 'Confirm' }).click();
 
-      await expect(drawer.getByText('Work consolidated.')).toBeVisible();
-      expect((await context.get(`/api/media/${blu}`)).status()).toBe(404);
-      expect((await copiesFor(dvd)).sort()).toEqual([dvdEdition.copyId, bluEdition.copyId].sort());
-      const later = seedEdition(dvd, 'Later 4K', 'uhd', 'manual');
+          await expect(drawer.getByText('Work consolidated.')).toBeVisible();
+          expect((await context.get(`/api/media/${blu}`)).status()).toBe(404);
+          expect((await copiesFor(dvd)).sort()).toEqual([...dvdCopies, bluEdition.copyId].sort());
+          if (legacy) {
+            const { editions } = await (await context.get(`/api/media/${dvd}/editions`)).json();
+            expect(editions).toHaveLength(2);
+            expect(editions.find((edition) => edition.provider === 'legacy_media')).toMatchObject({
+              format_label: 'DVD',
+              owned_copy_count: 0,
+              identifiers: []
+            });
+            expect(editions.some((edition) => edition.id === bluEdition.editionId)).toBe(true);
+          }
+          const later = seedEdition(dvd, 'Later 4K', 'uhd', 'manual');
 
-      await drawer.getByRole('button', { name: 'Undo consolidation' }).click();
-      await drawer.getByRole('button', { name: 'Confirm Undo' }).click();
-      await expect(drawer.getByText('Work consolidation undone.')).toBeVisible();
-      expect((await copiesFor(dvd)).sort()).toEqual([dvdEdition.copyId, later.copyId].sort());
-      expect(await copiesFor(blu)).toEqual([bluEdition.copyId]);
-    } finally {
-      try {
-        for (const id of ids) {
-          await requestWithCsrf(context, 'DELETE', `/api/media/${id}?library_id=${library.id}`, undefined, [200, 404]);
+          await drawer.getByRole('button', { name: 'Undo consolidation' }).click();
+          await drawer.getByRole('button', { name: 'Confirm Undo' }).click();
+          await expect(drawer.getByText('Work consolidation undone.')).toBeVisible();
+          expect((await copiesFor(dvd)).sort()).toEqual([...dvdCopies, later.copyId].sort());
+          expect(await copiesFor(blu)).toEqual([bluEdition.copyId]);
+          if (legacy) {
+            const { editions } = await (await context.get(`/api/media/${dvd}/editions`)).json();
+            expect(editions.map(({ id }) => id)).toEqual([later.editionId]);
+          }
+        } finally {
+          try {
+            for (const id of ids) {
+              await requestWithCsrf(context, 'DELETE', `/api/media/${id}?library_id=${library.id}`, undefined, [200, 404]);
+            }
+            if (library) await postWithCsrf(context, `/api/libraries/${library.id}/archive`, { confirm_name: library.name }, 200);
+          } finally {
+            await context.dispose();
+          }
         }
-        if (library) await postWithCsrf(context, `/api/libraries/${library.id}/archive`, { confirm_name: library.name }, 200);
-      } finally {
-        await context.dispose();
       }
-    }
-  });
+    );
+  }
 
   test('300 Edition consolidation preserves two Blu-ray copies and the separate DVD', async ({ page }) => {
     const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });

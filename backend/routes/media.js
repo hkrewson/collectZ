@@ -18421,7 +18421,7 @@ router.get('/:id/consolidation', requireSessionAuth, requireRole('admin', 'suppo
     return {
       survivor: { ...survivor, editions: undefined },
       comparison: { ...comparison, editions: undefined },
-      plan: { ...buildDistinctEditionsPlan(survivor, comparison), blockers: review.blockers, fingerprint: review.fingerprint }
+      plan: { ...buildDistinctEditionsPlan(survivor, comparison), blockers: review.blockers, fingerprint: review.fingerprint, legacy_adoption: review.legacyAdoption }
     };
   });
 
@@ -18432,10 +18432,12 @@ router.get('/:id/consolidation', requireSessionAuth, requireRole('admin', 'suppo
 async function mutateWorkConsolidation(req, res, action) {
   const id = Number(req.params.id);
   const comparedId = req.body?.compared_id;
+  const adoptLegacy = req.body?.adopt_legacy_edition;
   const proof = action === 'apply' ? req.body?.fingerprint : req.body?.operation_id;
   const proofPattern = action === 'apply' ? /^[0-9a-f]{64}$/ : /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
   if (!isConsolidationMediaId(id) || !isConsolidationMediaId(comparedId) || id === comparedId ||
-      typeof proof !== 'string' || !proofPattern.test(proof)) {
+      typeof proof !== 'string' || !proofPattern.test(proof) ||
+      (action === 'apply' && adoptLegacy !== undefined && typeof adoptLegacy !== 'boolean')) {
     return res.status(400).json({ error: 'A valid Work consolidation preview or history entry is required.' });
   }
   const anchor = await resolveMovieConsolidationScope(req, id);
@@ -18444,7 +18446,7 @@ async function mutateWorkConsolidation(req, res, action) {
   let result;
   try {
     result = await withAuthorizedScopeTransaction(pool, anchor, req.user.id,
-      (db) => mutate(db, anchor, req.user.id, id, comparedId, proof));
+      (db) => mutate(db, anchor, req.user.id, id, comparedId, proof, adoptLegacy === true));
   } catch (error) {
     if (error.status === 409 || error.status === 404) {
       return res.status(error.status).json({ error: error.message });

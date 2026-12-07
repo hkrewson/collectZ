@@ -6,6 +6,19 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.3 — Reviewed Legacy Movie Adoption
+
+- In a same-library Work comparison, offer to adopt one legacy movie format when exactly one supported physical format is recorded and it differs from every known physical format of the reviewed Editions.
+- Create a format-only Edition with provenance back to the historical row. Keep unknown exact release details and physical copy ownership visible.
+- Use the existing Work operation for Apply and Undo. Undo removes the provisional Edition only while it still matches the creation snapshot and has no dependent records.
+- Verify the historical 300 DVD alongside a reviewed Blu-ray, including the original Blu-ray copy and source evidence, through Apply and Undo.
+
+The canonical development stack verified Apply and Undo in the rollback-only 300 fixture and through the Library drawer. The format-only DVD has zero copies. The Blu-ray keeps its original Edition, copy, identifier, and observation. Undo restores the historical records, and a later copy link blocks Undo without discarding it.
+
+Backend and frontend unit checks, OpenAPI, RBAC, CodeQL, the standard local release gate, all 11 observability checks, migration authority through existing schema 164, Platform runtime authority, and Help > Releases readback passed. The final browser run recorded 71 passes, one provider-history check that passed on retry, and six edition-specific skips. Hosted Core runtime, secure-cookie Compose smoke, secret scan, and image/SBOM evidence remain pending.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.3.md`.
+
 ## 3.36.2 — Edition Consolidation Apply and Undo
 
 - Consolidate reviewed movie Editions from the same Work in the active library after explicit same-release confirmation. Show copy counts, source evidence, and identity or physical-format conflicts before Apply.

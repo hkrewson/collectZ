@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { randomUUID, createHash } = require('node:crypto');
 const pool = require('../db/pool');
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
+const { listReviewedEditions } = require('../services/editionReadback');
 const { mergeDuplicateIntoCanonical, revertDuplicateAttachIntoSeparateRow } = require('./repair-book-comic-duplicates');
 const { loadWorkPair, reviewWorkConsolidation, applyWorkConsolidation, undoWorkConsolidation } = require('../services/workConsolidation');
 
@@ -153,11 +154,48 @@ async function main() {
       const legacy = await movie('dvd');
       const reviewed = await movie('bluray');
       const reviewedEdition = await seedReviewedEdition(db, scope, actorId, reviewed.id, { label: 'Blu-ray', format: 'bluray', provider: 'blu-ray.com' });
-      const legacyPreview = await reviewWorkConsolidation(db, scope, ...(await loadWorkPair(db, scope, legacy.id, reviewed.id)));
-      const moved = await applyWorkConsolidation(db, scope, actorId, legacy.id, reviewed.id, legacyPreview.fingerprint);
+      const previewLegacy = async (left = legacy.id, right = reviewed.id) =>
+        reviewWorkConsolidation(db, scope, ...(await loadWorkPair(db, scope, left, right)));
+      const legacyPreview = await previewLegacy();
+      assert.equal(legacyPreview.legacyAdoption.format, 'dvd');
+      assert.deepEqual((await previewLegacy(reviewed.id, legacy.id)).legacyAdoption, legacyPreview.legacyAdoption);
+      assert.equal((await db.query('SELECT count(*)::int AS n FROM collection_works WHERE media_id=$1', [legacy.id])).rows[0].n, 0);
+      await db.query("UPDATE media SET owned_formats=ARRAY['dvd','bluray'] WHERE id=$1", [legacy.id]);
+      await assert.rejects(applyWorkConsolidation(db, scope, actorId, legacy.id, reviewed.id, legacyPreview.fingerprint, true), /changed after preview/);
+      const ambiguous = await previewLegacy();
+      assert.equal(ambiguous.legacyAdoption, null);
+      await assert.rejects(applyWorkConsolidation(db, scope, actorId, legacy.id, reviewed.id, ambiguous.fingerprint, true), /distinct physical format/);
+      await db.query("UPDATE media SET owned_formats=ARRAY['bluray'] WHERE id=$1", [legacy.id]);
+      assert.equal((await previewLegacy()).legacyAdoption, null);
+      await db.query("UPDATE media SET owned_formats=ARRAY['dvd'] WHERE id=$1", [legacy.id]);
+      const { fingerprint } = await previewLegacy();
+      const moved = await applyWorkConsolidation(db, scope, actorId, legacy.id, reviewed.id, fingerprint, true);
+      assert.equal(moved.edition_count, 2);
+      assert.deepEqual(await applyWorkConsolidation(db, scope, actorId, legacy.id, reviewed.id, fingerprint, true), moved);
+      await assert.rejects(applyWorkConsolidation(db, scope, actorId, legacy.id, reviewed.id, fingerprint), /different legacy Edition choice/);
       const { id: newWorkId } = (await db.query('SELECT id FROM collection_works WHERE media_id = $1', [legacy.id])).rows[0];
       await verifyEdition(db, reviewedEdition, newWorkId);
-      await undoWorkConsolidation(db, scope, actorId, legacy.id, reviewed.id, moved.id);
+      const editions = await listReviewedEditions(db, { ...scope, mediaId: legacy.id });
+      const adopted = editions.find(({ id }) => id === moved.adopted_edition_id);
+      assert.equal(adopted.provider, 'legacy_media');
+      assert.equal(adopted.provider_item_id, legacy.public_id);
+      assert.equal(adopted.format_label, 'DVD');
+      assert.deepEqual(adopted.owned_copies, []);
+      assert.deepEqual(adopted.identifiers, []);
+      assert.equal(adopted.release_date, null);
+
+      const laterCopy = (await db.query(
+        `INSERT INTO owned_copies (space_id, library_id, edition_id, source_kind, source_item_key)
+         VALUES ($1,$2,$3,'manual-note',$4) RETURNING id`, [scope.spaceId, scope.libraryId, adopted.id, randomUUID()]
+      )).rows[0];
+      await assert.rejects(undoWorkConsolidation(db, scope, actorId, legacy.id, reviewed.id, moved.id), /has later links/);
+      assert.equal((await db.query('SELECT id FROM owned_copies WHERE id=$1', [laterCopy.id])).rowCount, 1);
+      await db.query('DELETE FROM owned_copies WHERE id=$1', [laterCopy.id]);
+      const undoneLegacy = await undoWorkConsolidation(db, scope, actorId, legacy.id, reviewed.id, moved.id);
+      assert.equal(undoneLegacy.undone, true);
+      assert.deepEqual(await undoWorkConsolidation(db, scope, actorId, legacy.id, reviewed.id, moved.id), undoneLegacy);
+      assert.equal((await db.query('SELECT id FROM collection_editions WHERE id=$1', [adopted.id])).rowCount, 0);
+      assert.equal((await db.query('SELECT public_id FROM media WHERE id=$1', [legacy.id])).rows[0].public_id, legacy.public_id);
       await verifyEdition(db, reviewedEdition, reviewedEdition.workId);
       assert.equal((await db.query('SELECT id FROM collection_works WHERE media_id = $1', [legacy.id])).rowCount, 0);
       const flatDvd = await movie('dvd');
@@ -170,7 +208,7 @@ async function main() {
   } catch (error) {
     if (error !== rollback) throw error;
   }
-  console.log('300 DVD and Blu-ray Apply and Undo passed with both editions, copies, identifiers, observations, and the later 4K edition preserved.');
+  console.log('300 DVD and Blu-ray Apply and Undo passed with both editions, copies, identifiers, observations, and the later 4K edition preserved. Legacy DVD adoption, retry, and safe undo passed.');
 }
 
 if (require.main === module) {

@@ -1,6 +1,7 @@
 'use strict';
 
 const { createHash, randomUUID } = require('node:crypto');
+const { normalizeOwnedFormats, getOwnedFormatLabel } = require('./mediaFormats');
 const { mergeDuplicateIntoCanonical, revertDuplicateAttachIntoSeparateRow } = require('../scripts/repair-book-comic-duplicates');
 
 // These projections have mutable links to the movie but independent identity.
@@ -85,6 +86,52 @@ async function hasActiveEditionConsolidation(db, editionIds) {
   )).rowCount > 0;
 }
 
+function proposeLegacyEdition(survivor, compared, first, second) {
+  const left = first.links.collection_editions;
+  const right = second.links.collection_editions;
+  if (Boolean(left.length) === Boolean(right.length)) return null;
+  const legacy = left.length ? compared : survivor;
+  const reviewed = left.length ? left : right;
+  const formats = normalizeOwnedFormats('movie', [...(legacy.owned_formats || []), legacy.format]);
+  const [format] = formats;
+  if (formats.length !== 1 || format === 'digital') return null;
+  if (reviewed.some((edition) => {
+    const physical = normalizeOwnedFormats('movie', edition.owned_formats, edition.format_label).filter((value) => value !== 'digital');
+    return !physical.length || physical.includes(format);
+  })) return null;
+  return { media_id: legacy.id, title: legacy.title, format, format_label: getOwnedFormatLabel('movie', format) };
+}
+
+async function createLegacyEdition(db, scope, actorId, workId, legacy, publicId) {
+  return (await db.query(
+    `INSERT INTO collection_editions AS e
+       (space_id, library_id, work_id, source_provider, source_item_id, edition_name, format_label, owned_formats, reviewed_at, reviewed_by)
+     VALUES ($1, $2, $3, 'legacy_media', $4, $5, $6, ARRAY[$7::text], CURRENT_TIMESTAMP, $8)
+     RETURNING to_jsonb(e) AS snapshot`,
+    [scope.spaceId, scope.libraryId, workId, publicId, `Legacy ${legacy.format_label}`, legacy.format_label, legacy.format, actorId]
+  )).rows[0].snapshot;
+}
+
+async function removeLegacyEdition(db, scope, edition) {
+  const params = [edition.id, scope.spaceId, scope.libraryId];
+  // Serialize with FK inserts so no dependent record can be added after the checks.
+  const current = await db.query(
+    `SELECT id FROM collection_editions e WHERE id = $1 AND space_id = $2 AND library_id = $3
+        AND to_jsonb(e) = $4::jsonb FOR UPDATE`, [...params, edition]
+  );
+  if (!current.rowCount) fail('The adopted legacy Edition changed. Review its later edits before undoing.');
+  const { rows: [linked] } = await db.query(
+    `SELECT EXISTS (SELECT 1 FROM owned_copies WHERE edition_id = $1)
+         OR EXISTS (SELECT 1 FROM edition_source_observations WHERE edition_id = $1)
+         OR EXISTS (SELECT 1 FROM collection_object_identifiers WHERE edition_id = $1)
+         OR EXISTS (SELECT 1 FROM wanted_items WHERE linked_edition_id = $1)
+         OR EXISTS (SELECT 1 FROM edition_consolidations WHERE survivor_id = $1 OR compared_id = $1) AS present`,
+    [edition.id]
+  );
+  if (linked.present) fail('The adopted legacy Edition has later links. Review those records before undoing.');
+  await db.query('DELETE FROM collection_editions WHERE id = $1 AND space_id = $2 AND library_id = $3', params);
+}
+
 async function reviewWorkConsolidation(db, scope, survivor, compared, lock = false) {
   const first = await readWorkGraph(db, scope, survivor.id, lock);
   const second = await readWorkGraph(db, scope, compared.id, lock);
@@ -141,7 +188,9 @@ async function reviewWorkConsolidation(db, scope, survivor, compared, lock = fal
   for (const [kind, present] of Object.entries(unsupported)) {
     if (present) blockers.push(`The pair has ${kind} that require separate review before consolidation.`);
   }
-  return { first, second, blockers: [...new Set(blockers)], fingerprint: digest({ survivor, compared, first, second, unsupported }) };
+  const legacyAdoption = proposeLegacyEdition(survivor, compared, first, second);
+  return { first, second, legacyAdoption, blockers: [...new Set(blockers)],
+    fingerprint: digest({ survivor, compared, first, second, unsupported, legacyAdoption }) };
 }
 
 function publicOperation(history) {
@@ -150,7 +199,8 @@ function publicOperation(history) {
     id: op.id,
     compared_id: history.duplicate_media_id,
     compared_title: history.snapshot.media.title,
-    edition_count: op.workLinks.collection_editions.length,
+    edition_count: op.workLinks.collection_editions.length + Number(Boolean(op.adoptedEdition)),
+    adopted_edition_id: op.adoptedEdition?.id || null,
     applied_at: history.applied_at,
     undone: Boolean(history.reverted_at)
   };
@@ -178,12 +228,13 @@ async function moveLinks(db, scope, table, column, ids, from, to, cast) {
   if (result.rowCount !== ids.length) fail('A linked record changed. Reload Library Consolidation before retrying.');
 }
 
-async function applyWorkConsolidation(db, scope, actorId, survivorId, comparedId, fingerprint) {
+async function applyWorkConsolidation(db, scope, actorId, survivorId, comparedId, fingerprint, adoptLegacy = false) {
   const [survivor, compared] = await loadWorkPair(db, scope, survivorId, comparedId, true);
   if (!survivor) fail('Movie record not found in the active library.', 404);
   const [prior] = await operationHistory(db, survivorId, comparedId, true);
   if (prior?.context.workConsolidation.fingerprint === fingerprint) {
     if (prior.reverted_at) fail('This preview was already applied and undone. Open a fresh preview.');
+    if (adoptLegacy !== Boolean(prior.context.workConsolidation.adoptedEdition)) fail('This preview was already applied with a different legacy Edition choice.');
     return publicOperation(prior);
   }
   if (!compared) fail('Movie record not found in the active library.', 404);
@@ -191,6 +242,7 @@ async function applyWorkConsolidation(db, scope, actorId, survivorId, comparedId
   const review = await reviewWorkConsolidation(db, scope, survivor, compared, true);
   if (review.fingerprint !== fingerprint) fail('The records changed after preview. Review them again before applying.');
   if (review.blockers.length) fail(review.blockers[0]);
+  if (adoptLegacy && !review.legacyAdoption) fail('The legacy movie does not establish a distinct physical format.');
   let targetWork = review.first.work;
   if (!targetWork) {
     targetWork = (await db.query(
@@ -208,7 +260,12 @@ async function applyWorkConsolidation(db, scope, actorId, survivorId, comparedId
   for (const [table, column] of Object.entries(MEDIA_LINKS)) {
     await moveLinks(db, scope, table, column, mediaLinks[table], comparedId, survivorId, 'int');
   }
+  const legacy = review.legacyAdoption;
+  const adoptedEdition = adoptLegacy
+    ? await createLegacyEdition(db, scope, actorId, targetWork.id, legacy, legacy.media_id === survivorId ? survivor.public_id : compared.public_id)
+    : null;
   const operation = {
+    adoptedEdition,
     id: randomUUID(), fingerprint, originalWork: review.second.work, targetWorkId: targetWork.id,
     createdTargetWork: !review.first.work, workLinks, mediaLinks
   };
@@ -249,6 +306,7 @@ async function undoWorkConsolidation(db, scope, actorId, survivorId, comparedId,
   if (await hasActiveEditionConsolidation(db, operation.workLinks.collection_editions)) {
     fail('Undo the active Edition consolidation before restoring the moved Editions.');
   }
+  if (operation.adoptedEdition) await removeLegacyEdition(db, scope, operation.adoptedEdition);
   await revertDuplicateAttachIntoSeparateRow(db, survivor, comparedId, actorId, operation);
 
   if (operation.originalWork) {

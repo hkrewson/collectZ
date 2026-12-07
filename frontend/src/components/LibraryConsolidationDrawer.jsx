@@ -60,7 +60,7 @@ function RecordSummary({ record, label }) {
   );
 }
 
-function EditionHierarchy({ plan }) {
+function EditionHierarchy({ plan, adoptLegacy, onAdoptLegacy, disabled }) {
   return (
     <section className="space-y-3">
       <h3 className="font-medium text-ink">One Work with distinct Editions</h3>
@@ -72,7 +72,7 @@ function EditionHierarchy({ plan }) {
         </ul>
       )}
       <p className="text-sm text-dim">
-        {plan.survivor_title} · {plan.edition_count} Editions · {plan.owned_copy_count} Owned Copies
+        {plan.survivor_title} · {plan.edition_count + Number(adoptLegacy)} Editions · {plan.owned_copy_count} Owned Copies
       </p>
       {plan.fields_to_review.length > 0 && (
         <details className="text-sm text-dim">
@@ -97,7 +97,9 @@ function EditionHierarchy({ plan }) {
               {[
                 edition.action === 'move' ? `Move from ${edition.from_title}` : 'Keep on this Work',
                 edition.format_label,
-                edition.provider_item_id && `${edition.provider} ${edition.provider_item_id}`
+                edition.provider === 'legacy_media'
+                  ? 'Legacy format · exact release unknown'
+                  : edition.provider_item_id && `${edition.provider} ${edition.provider_item_id}`
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -128,8 +130,20 @@ function EditionHierarchy({ plan }) {
           </li>
         ))}
       </ul>
-      {plan.legacy_record_ids.length > 0 && (
-        <p className="text-sm text-dim">Legacy formats need review before they can become Editions or Owned Copies.</p>
+      {plan.legacy_adoption ? (
+        <div className="space-y-1">
+          <label className="flex items-center gap-2 text-sm text-ink">
+            <input type="checkbox" checked={adoptLegacy} disabled={disabled} onChange={(event) => onAdoptLegacy(event.target.checked)} />
+            Create a legacy {plan.legacy_adoption.format_label} Edition
+          </label>
+          <p className="text-sm text-dim">
+            From the legacy {plan.legacy_adoption.title} record’s format. Exact release and copy ownership are unknown.
+          </p>
+        </div>
+      ) : (
+        plan.legacy_record_ids.length > 0 && (
+          <p className="text-sm text-dim">Legacy formats need review before they can become Editions or Owned Copies.</p>
+        )
       )}
     </section>
   );
@@ -142,6 +156,7 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
   const [revision, setRevision] = useState(0);
   const [confirmation, setConfirmation] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [adoptedPreview, setAdoptedPreview] = useState(null);
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
   const endpoint = `/media/${pair.survivor}/consolidation${pair.candidate ? `?candidate_id=${pair.candidate}` : ''}`;
@@ -180,7 +195,9 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
       await apiCall(
         'post',
         `/media/${pair.survivor}/consolidation/${action}`,
-        action === 'apply' ? { compared_id: comparedId, fingerprint: proof } : { compared_id: comparedId, operation_id: proof },
+        action === 'apply'
+          ? { compared_id: comparedId, fingerprint: proof, adopt_legacy_edition: confirmation.adoptLegacy }
+          : { compared_id: comparedId, operation_id: proof },
         { requireRecentReauthentication: true, reauthenticationReason: 'Confirm your password to change this Work consolidation.' }
       );
       setNotice(action === 'apply' ? 'Work consolidated.' : 'Work consolidation undone.');
@@ -192,6 +209,7 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
       setRevision((value) => value + 1);
     } finally {
       setConfirmation(null);
+      setAdoptedPreview(null);
       setSaving(false);
     }
   }
@@ -245,7 +263,8 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
                   {current.data.operations.map((operation) => (
                     <div key={operation.id} className="flex items-center justify-between gap-3 border-y border-edge py-2">
                       <span className="text-sm text-dim">
-                        {operation.compared_title} · {operation.edition_count} Editions moved
+                        {operation.compared_title} ·{' '}
+                        {operation.adopted_edition_id ? 'Legacy Edition adopted' : `${operation.edition_count} Editions moved`}
                       </span>
                       <button
                         type="button"
@@ -256,7 +275,8 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
                             action: 'undo',
                             comparedId: operation.compared_id,
                             proof: operation.id,
-                            title: operation.compared_title
+                            title: operation.compared_title,
+                            adoptLegacy: Boolean(operation.adopted_edition_id)
                           })
                         }
                       >
@@ -324,7 +344,12 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
                 <RecordSummary record={current.data.survivor} label="Proposed surviving record" />
                 <RecordSummary record={current.data.comparison} label="Compared record" />
               </div>
-              <EditionHierarchy plan={current.data.plan} />
+              <EditionHierarchy
+                plan={current.data.plan}
+                adoptLegacy={adoptedPreview === current.data.plan.fingerprint}
+                onAdoptLegacy={(checked) => setAdoptedPreview(checked ? current.data.plan.fingerprint : null)}
+                disabled={saving || Boolean(confirmation) || current.data.plan.blockers?.length > 0}
+              />
               {current.data.plan.blockers?.length > 0 && (
                 <ul aria-label="Apply blockers" className="space-y-1 border-l-2 border-warn pl-3 text-sm text-warn">
                   {current.data.plan.blockers.map((blocker) => (
@@ -343,7 +368,8 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
                       comparedId: pair.candidate,
                       proof: current.data.plan.fingerprint,
                       title: current.data.plan.survivor_title,
-                      editions: current.data.plan.edition_count,
+                      adoptLegacy: adoptedPreview === current.data.plan.fingerprint,
+                      editions: current.data.plan.edition_count + Number(adoptedPreview === current.data.plan.fingerprint),
                       copies: current.data.plan.owned_copy_count
                     })
                   }
@@ -358,9 +384,14 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
           <footer className="space-y-3 border-t border-edge p-4 sm:px-6">
             <p className="text-sm text-ink">
               {confirmation.action === 'apply'
-                ? `Keep ${confirmation.title} with ${confirmation.editions} Editions and ${confirmation.copies} Owned Copies?`
+                ? `Keep ${confirmation.title} with ${confirmation.editions} Editions and ${confirmation.copies} Owned ${confirmation.copies === 1 ? 'Copy' : 'Copies'}?`
                 : `Restore ${confirmation.title} and return its moved Editions and links?`}
             </p>
+            {confirmation.action === 'undo' && confirmation.adoptLegacy && (
+              <p className="text-sm text-dim">
+                Undo also removes the provisional legacy Edition if it still has no edits or linked records.
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn-ghost" disabled={saving} onClick={() => setConfirmation(null)}>
                 Cancel
