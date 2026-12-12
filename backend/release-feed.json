@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.6",
+      "version": "3.36.6",
+      "date": "2026-12-12",
+      "status": null,
+      "summary": "Plex movie sync follows the current Work after consolidation and returns to the restored Work after Undo. Physical formats and reviewed copies remain in the library.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Plex adds Digital alongside the movie's existing owned formats.",
+            "Movie sync updates the playback variant in the same transaction as its provider identity.",
+            "Work Undo tolerates normal provider observation updates and preserves those timestamps. Changes to authority or locks still block Undo."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.5",
       "version": "3.36.5",
       "date": "2026-12-06",
@@ -149,24 +166,6 @@
             "Streams custom-format PostgreSQL dumps into a versioned AES-256-GCM archive using scrypt and a separately managed passphrase.",
             "Verifies the full archive before it releases decrypted bytes to the PostgreSQL restore command.",
             "Provides a scratch rehearsal that checks migrated schema, fixture rows and binary values, and rejects wrong passphrases, tampering and truncation."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.35.2",
-      "version": "3.35.2",
-      "date": "2026-12-05",
-      "status": null,
-      "summary": "Adds a publisher and verifier for signed first-party release manifests.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Signs versioned manifests with Ed25519 and checks artifact size and SHA-256.",
-            "Validates product, channel, launcher compatibility, validity window and independently configured signer trust.",
-            "Supports overlapping signer keys and optional mandatory signer IDs.",
-            "Persists the highest accepted release version and sequence after every successful stateful check."
           ]
         }
       ]

@@ -598,14 +598,14 @@ async function mergeDuplicateIntoCanonical(client, canonicalRow, duplicateRow, m
   };
 }
 
-function fieldControlState(row = {}) {
+function fieldControlState(row, { ignoreObservation }) {
   return JSON.stringify({
     field_path: row.field_path,
     authority: row.authority,
     provider_write_mode: row.provider_write_mode,
     locked: Boolean(row.locked),
     source_provider_connection_id: row.source_provider_connection_id || null,
-    last_observed_at: row.last_observed_at ? new Date(row.last_observed_at).toISOString() : null,
+    last_observed_at: !ignoreObservation && row.last_observed_at ? new Date(row.last_observed_at).toISOString() : null,
     decided_by: row.decided_by ?? null,
     decided_at: row.decided_at ? new Date(row.decided_at).toISOString() : null
   });
@@ -615,6 +615,7 @@ async function restoreDuplicateFieldControls(client, duplicateId, snapshot = {},
   const moved = Array.isArray(context.mergedCanonicalFieldControls)
     ? context.mergedCanonicalFieldControls
     : [];
+  const observations = new Map();
   for (const expected of moved) {
     const current = await client.query(
       `SELECT * FROM canonical_media_field_controls
@@ -623,11 +624,14 @@ async function restoreDuplicateFieldControls(client, duplicateId, snapshot = {},
       [context.canonicalMediaId || expected.media_id, expected.field_path]
     );
     const row = current.rows[0];
-    if (!row || fieldControlState(row) !== fieldControlState(expected)) {
+    // A provider refresh can advance the observation without changing authority.
+    const options = { ignoreObservation: Boolean(context.workConsolidation) };
+    if (!row || fieldControlState(row, options) !== fieldControlState(expected, options)) {
       const error = new Error('Canonical field control changed after merge');
       error.code = 'CANONICAL_FIELD_CONTROL_CONFLICT';
       throw error;
     }
+    if (options.ignoreObservation && row.last_observed_at) observations.set(row.field_path, row.last_observed_at);
     await client.query(
       'DELETE FROM canonical_media_field_controls WHERE media_id = $1 AND field_path = $2',
       [row.media_id, row.field_path]
@@ -640,7 +644,7 @@ async function restoreDuplicateFieldControls(client, duplicateId, snapshot = {},
           source_provider_connection_id, last_observed_at, decided_by, decided_at, created_at, updated_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
       [row.space_id, duplicateId, row.field_path, row.authority, row.provider_write_mode, row.locked,
-        row.source_provider_connection_id, row.last_observed_at, row.decided_by, row.decided_at,
+        row.source_provider_connection_id, observations.get(row.field_path) ?? row.last_observed_at, row.decided_by, row.decided_at,
         row.created_at, row.updated_at]
     );
   }

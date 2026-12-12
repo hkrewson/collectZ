@@ -6,6 +6,19 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.6 — Plex Movie Re-sync Through Work Consolidation
+
+- Re-sync the Plex identity and playback variant against the surviving Work after consolidating the 300 DVD and Blu-ray records.
+- Preserve the DVD and Blu-ray formats, reviewed Edition, and existing Owned Copy during sync.
+- Allow Undo after an ordinary Plex refresh. Re-sync against the restored Work and verify the Plex identity and variant keep their IDs.
+- Run the 300 Plex HTTP smoke in hosted Core Compose CI.
+
+The canonical Docker stack passed the 300 Plex HTTP fixture. The active Plex identity and playback variant kept their IDs on the surviving Work, then returned to the restored Work after Undo. Re-sync preserved the physical formats, Edition IDs, and the existing Blu-ray copy. Help > Releases serves 3.36.6.
+
+Backend and frontend checks, OpenAPI, API smoke, RBAC, migration rehearsal through schema 164, runtime role and Platform authority certification, dependency audits, local preflight, and all 11 observability checks passed. CodeQL reported zero active findings. The full browser run recorded 71 passes, six edition-specific skips, and one valuation check that passed on retry. The focused rerun passed both 300 Work scenarios and the valuation check after stabilizing DVD card selection. Hosted Core runtime, secure-cookie Compose smoke, secret scan, and image/SBOM certification remain pending.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.6.md`.
+
 ## 3.36.5 — Fresh Blu-ray.com Scans Through Work Consolidation
 
 - Match fresh owned captures to the current Work through the exact Blu-ray.com product and scoped Edition.

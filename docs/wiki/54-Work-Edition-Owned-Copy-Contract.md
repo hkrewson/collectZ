@@ -101,3 +101,9 @@ Apply and Undo for Work consolidation move the capture and compatibility variant
 A new receipt resolves its product in the active library at review and again when applied. A different provider product remains a separate Edition, even when the title and year match. The current Edition’s copy count includes copies grouped under an active Edition consolidation. In batch review, **Include** keeps those copies and records the new observation. **Include and add a copy** binds one extra copy to the exact reviewed Edition. If the Edition has zero copies, ordinary Include records the first one.
 
 When Work Undo restores a moved Edition, fresh receipts applied to that Edition during consolidation follow the immutable observation back to the restored Work. A fresh scan after Undo resolves that Work independently of the older receipt.
+
+## Plex movie re-sync after Work consolidation
+
+A Plex movie re-sync follows the workspace provider identity to the current Work. It refreshes the associated playback variant and adds the digital format alongside existing physical formats. Reviewed Editions and Owned Copies retain their IDs.
+
+Work Undo restores the original Plex identity and variant links. An observation timestamp from a Plex refresh follows its field control back to the restored Work. A change to the field's authority, provider, lock, or write mode still requires review before Undo can proceed.

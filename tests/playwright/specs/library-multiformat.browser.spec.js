@@ -209,7 +209,8 @@ test.describe('library multi-format browser regressions', () => {
           );
           await page.context().addCookies((await context.storageState()).cookies);
           await page.goto('/library/movies');
-          await page.locator('article').filter({ hasText: 'DVD' }).press('Enter');
+          const dvdCard = page.locator('article').filter({ has: page.getByText('DVD', { exact: true }) });
+          await dvdCard.getByText('DVD', { exact: true }).click();
           await page.getByRole('button', { name: 'Find possible duplicates' }).click();
           const drawer = page.getByRole('dialog', { name: 'Library Consolidation' });
           await drawer.getByRole('button', { name: /Compare/ }).click();

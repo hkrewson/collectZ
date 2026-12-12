@@ -602,6 +602,7 @@ jobs:
 
           docker compose -p "${CI_PROJECT}" --env-file .env.ci exec -T backend node scripts/api-integration-smoke.js
           docker compose -p "${CI_PROJECT}" --env-file .env.ci exec -T -e BASE_URL=http://frontend:3000 backend node scripts/bluray-consolidation-replay-smoke.js
+          docker compose -p "${CI_PROJECT}" --env-file .env.ci exec -T -e BASE_URL=http://frontend:3000 backend node scripts/plex-work-consolidation-smoke.js
 
   rbac-regression:
     name: core-rbac-regression

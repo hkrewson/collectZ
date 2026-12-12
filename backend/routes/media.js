@@ -6453,7 +6453,7 @@ async function runPlexImport({ req, config, sectionIds = [], scopeContext = null
       [mediaId, key, String(value)]
     );
   };
-  const upsertMediaVariant = async (mediaId, variant) => {
+  const upsertMediaVariant = async (mediaId, variant, client = pool) => {
     if (!variant) return;
     const payload = [
       mediaId,
@@ -6476,7 +6476,7 @@ async function runPlexImport({ req, config, sectionIds = [], scopeContext = null
     ];
 
     const byPart = variant.source_part_id
-      ? await pool.query(
+      ? await client.query(
         `UPDATE media_variants
          SET media_id = $1,
              source_item_key = COALESCE($3, source_item_key),
@@ -6501,12 +6501,11 @@ async function runPlexImport({ req, config, sectionIds = [], scopeContext = null
       )
       : { rows: [] };
     if (byPart.rows.length > 0) {
-      variantsUpdated += 1;
-      return;
+      return 'updated';
     }
 
     const byItem = variant.source_item_key
-      ? await pool.query(
+      ? await client.query(
         `UPDATE media_variants
          SET media_id = $1,
              source_item_key = COALESCE($3, source_item_key),
@@ -6531,11 +6530,10 @@ async function runPlexImport({ req, config, sectionIds = [], scopeContext = null
       )
       : { rows: [] };
     if (byItem.rows.length > 0) {
-      variantsUpdated += 1;
-      return;
+      return 'updated';
     }
 
-    await pool.query(
+    await client.query(
       `INSERT INTO media_variants (
          media_id, source, source_item_key, source_media_id, source_part_id,
          edition, file_path, container, video_codec, audio_codec, resolution,
@@ -6545,7 +6543,11 @@ async function runPlexImport({ req, config, sectionIds = [], scopeContext = null
        )`,
       payload
     );
-    variantsCreated += 1;
+    return 'created';
+  };
+  const countVariantWrite = (result) => {
+    if (result === 'created') variantsCreated += 1;
+    if (result === 'updated') variantsUpdated += 1;
   };
   const upsertMediaSeason = async (mediaId, mediaRow, variant) => {
     if (!mediaId || !mediaRow || mediaRow.media_type !== 'tv_series') return;
@@ -6653,7 +6655,7 @@ async function runPlexImport({ req, config, sectionIds = [], scopeContext = null
     }
     for (const variant of seasonVariants) {
       try {
-        await upsertMediaVariant(mediaId, variant);
+        countVariantWrite(await upsertMediaVariant(mediaId, variant));
       } catch (error) {
         summary.enrichmentErrors.push({
           title: `show:${plexRatingKey}:season:${variant?.season_number || 'unknown'}`,
@@ -6839,6 +6841,7 @@ async function runPlexImport({ req, config, sectionIds = [], scopeContext = null
         ...media,
         plex_rating_key: plexItemKey
       }, scopeContext);
+      const isMovie = media.media_type === 'movie';
       const reconciled = await withDedupLock(dedupKey, async () =>
         plexIdentitySession.reconcileItem({ plexGuid, plexItemKey, item: media }, async ({
           client,
@@ -6947,11 +6950,22 @@ async function runPlexImport({ req, config, sectionIds = [], scopeContext = null
 
           const ownedFormatState = buildOwnedFormatsPayload(media.media_type || 'movie', media.owned_formats, media.format);
           if (existing) {
+            let ownedFormats = ownedFormatState.ownedFormats;
+            if (isMovie) {
+              const { rows: [current] } = await client.query(
+                'SELECT owned_formats, format FROM media WHERE id = $1 FOR UPDATE',
+                [existing.id]
+              );
+              if (!current) throw new Error('Plex canonical update target was not found');
+              ownedFormats = buildMergedOwnedFormatsPayload(
+                'movie', current.owned_formats, current.format, media.owned_formats, media.format
+              ).ownedFormats;
+            }
             const adoptProviderTitle = ['external_identity', 'legacy_plex_guid', 'legacy_plex_item', 'plex_item_key']
               .includes(existingMatchedBy)
               && shouldRepairPlexAudioTitle(existing, media);
             const updateParams = [
-              ownedFormatState.ownedFormats,
+              ownedFormats,
               `Imported from Plex section ${item.sectionId}`,
               existing.id
             ];
@@ -6969,7 +6983,8 @@ async function runPlexImport({ req, config, sectionIds = [], scopeContext = null
             if (identityKind !== 'guid') await upsertMediaMetadata(existing.id, 'plex_guid', plexGuid, client);
             if (identityKind !== 'item') await upsertMediaMetadata(existing.id, 'plex_item_key', plexItemKey, client);
             await upsertMediaMetadata(existing.id, 'plex_section_id', item.sectionId, client);
-            return { type: 'updated', mediaId: existing.id, adoptProviderTitle };
+            const variantWrite = isMovie ? await upsertMediaVariant(existing.id, item.variant, client) : null;
+            return { type: 'updated', mediaId: existing.id, adoptProviderTitle, variantWrite };
           }
 
           const inserted = await client.query(
@@ -6994,11 +7009,13 @@ async function runPlexImport({ req, config, sectionIds = [], scopeContext = null
           if (identityKind !== 'guid') await upsertMediaMetadata(insertedId, 'plex_guid', plexGuid, client);
           if (identityKind !== 'item') await upsertMediaMetadata(insertedId, 'plex_item_key', plexItemKey, client);
           await upsertMediaMetadata(insertedId, 'plex_section_id', item.sectionId, client);
-          return { type: 'created', mediaId: insertedId };
+          const variantWrite = isMovie ? await upsertMediaVariant(insertedId, item.variant, client) : null;
+          return { type: 'created', mediaId: insertedId, variantWrite };
         })
       );
 
       const mediaId = reconciled.mediaId;
+      countVariantWrite(reconciled.value?.variantWrite);
       if (reconciled.value?.type === 'created') {
         createdMediaIds.push(mediaId);
         summary.created += 1;
@@ -7009,7 +7026,9 @@ async function runPlexImport({ req, config, sectionIds = [], scopeContext = null
         audioTitlesRepaired += 1;
       }
       try {
-        if (shouldPersistVariant(media.media_type, item.variant)) await upsertMediaVariant(mediaId, item.variant);
+        if (!isMovie && shouldPersistVariant(media.media_type, item.variant)) {
+          countVariantWrite(await upsertMediaVariant(mediaId, item.variant));
+        }
         await upsertMediaSeason(mediaId, media, item.variant);
         if (String(item.raw?.type || '').toLowerCase() === 'show') {
           await upsertPlexShowSeasons(mediaId, item.sectionId, plexRatingKey);
