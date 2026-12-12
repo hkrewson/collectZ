@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-12T17:29:21.552Z",
-  "appVersion": "3.36.6",
+  "generatedAt": "2026-12-12T18:00:10.702Z",
+  "appVersion": "3.36.7",
   "scope": "release_evidence_first",
   "outputIntent": "Local or release-shaped observability evidence artifact",
   "checks": [
@@ -8,8 +8,8 @@
       "name": "canonical_stack_preflight",
       "kind": "automated",
       "status": "passed",
-      "startedAt": "2026-12-12T17:27:17.175Z",
-      "durationMs": 359,
+      "startedAt": "2026-12-12T17:57:45.605Z",
+      "durationMs": 523,
       "exitCode": 0,
       "stdout": "{\"composeProject\":\"collectz-private\",\"healthOrigin\":\"http://localhost:3201\",\"applicationNetwork\":\"collectz-private_internal\",\"services\":[{\"service\":\"db\",\"running\":true,\"health\":\"healthy\"},{\"service\":\"backend\",\"running\":true,\"health\":\"healthy\"},{\"service\":\"frontend\",\"running\":true,\"health\":\"healthy\"}]}",
       "stderr": ""
@@ -19,32 +19,32 @@
       "kind": "automated",
       "status": "passed",
       "command": "bash ops/monitoring/verify-monitoring-persistence.sh",
-      "startedAt": "2026-12-12T17:27:17.536Z",
-      "durationMs": 1325,
+      "startedAt": "2026-12-12T17:57:46.128Z",
+      "durationMs": 1563,
       "exitCode": 0,
-      "stdout": "Starting monitoring example stack...\nWriting persistence markers...\nRecreating monitoring example stack without removing volumes...\nVerifying markers survived recreate...\nMonitoring persistence rehearsal passed.\nMarker value: collectz-monitoring-persistence-1797096437\n",
-      "stderr": " Volume collectz-observability-monitoring_grafana_data Creating \n Network collectz-observability-monitoring_default Creating \n Volume collectz-observability-monitoring_prometheus_data Creating \n Volume collectz-observability-monitoring_prometheus_data Created \n Volume collectz-observability-monitoring_grafana_data Created \n Network collectz-observability-monitoring_default Created \n Container collectz-observability-monitoring-prometheus-1 Creating \n Container collectz-observability-monitoring-prometheus-1 Created \n Container collectz-observability-monitoring-grafana-1 Creating \n Container collectz-observability-monitoring-grafana-1 Created \n Container collectz-observability-monitoring-prometheus-1 Starting \n Container collectz-observability-monitoring-prometheus-1 Started \n Container collectz-observability-monitoring-grafana-1 Starting \n Container collectz-observability-monitoring-grafana-1 Started \n Container collectz-observability-monitoring-grafana-1 Stopping \n Container collectz-observability-monitoring-grafana-1 Stopped \n Container collectz-observability-monitoring-grafana-1 Removing \n Container collectz-observability-monitoring-grafana-1 Removed \n Container collectz-observability-monitoring-prometheus-1 Stopping \n Container collectz-observability-monitoring-prometheus-1 Stopped \n Container collectz-observability-monitoring-prometheus-1 Removing \n Container collectz-observability-monitoring-prometheus-1 Removed \n Network collectz-observability-monitoring_default Removing \n Network collectz-observability-monitoring_default Removed \n Network collectz-observability-monitoring_default Creating \n Network collectz-observability-monitoring_default Created \n Container collectz-observability-monitoring-prometheus-1 Creating \n Container collectz-observability-monitoring-prometheus-1 Created \n Container collectz-observability-monitoring-grafana-1 Creating \n Container collectz-observability-monitoring-grafana-1 Created \n Container collectz-observability-monitoring-prometheus-1 Starting \n Container collectz-observability-monitoring-prometheus-1 Started \n Container collectz-observability-monitoring-grafana-1 Starting \n Container collectz-observability-monitoring-grafana-1 Started \n"
+      "stdout": "Starting monitoring example stack...\nWriting persistence markers...\nRecreating monitoring example stack without removing volumes...\nVerifying markers survived recreate...\nMonitoring persistence rehearsal passed.\nMarker value: collectz-monitoring-persistence-1797098266\n",
+      "stderr": " Volume collectz-observability-monitoring_prometheus_data Creating \n Volume collectz-observability-monitoring_grafana_data Creating \n Network collectz-observability-monitoring_default Creating \n Volume collectz-observability-monitoring_grafana_data Created \n Volume collectz-observability-monitoring_prometheus_data Created \n Network collectz-observability-monitoring_default Created \n Container collectz-observability-monitoring-prometheus-1 Creating \n Container collectz-observability-monitoring-prometheus-1 Created \n Container collectz-observability-monitoring-grafana-1 Creating \n Container collectz-observability-monitoring-grafana-1 Created \n Container collectz-observability-monitoring-prometheus-1 Starting \n Container collectz-observability-monitoring-prometheus-1 Started \n Container collectz-observability-monitoring-grafana-1 Starting \n Container collectz-observability-monitoring-grafana-1 Started \n Container collectz-observability-monitoring-grafana-1 Stopping \n Container collectz-observability-monitoring-grafana-1 Stopped \n Container collectz-observability-monitoring-grafana-1 Removing \n Container collectz-observability-monitoring-grafana-1 Removed \n Container collectz-observability-monitoring-prometheus-1 Stopping \n Container collectz-observability-monitoring-prometheus-1 Stopped \n Container collectz-observability-monitoring-prometheus-1 Removing \n Container collectz-observability-monitoring-prometheus-1 Removed \n Network collectz-observability-monitoring_default Removing \n Network collectz-observability-monitoring_default Removed \n Network collectz-observability-monitoring_default Creating \n Network collectz-observability-monitoring_default Created \n Container collectz-observability-monitoring-prometheus-1 Creating \n Container collectz-observability-monitoring-prometheus-1 Created \n Container collectz-observability-monitoring-grafana-1 Creating \n Container collectz-observability-monitoring-grafana-1 Created \n Container collectz-observability-monitoring-prometheus-1 Starting \n Container collectz-observability-monitoring-prometheus-1 Started \n Container collectz-observability-monitoring-grafana-1 Starting \n Container collectz-observability-monitoring-grafana-1 Started \n"
     },
     {
       "name": "graylog_persistence_rehearsal",
       "kind": "automated",
       "status": "passed",
       "command": "bash ops/logging/verify-graylog-persistence.sh",
-      "startedAt": "2026-12-12T17:27:18.862Z",
-      "durationMs": 5335,
+      "startedAt": "2026-12-12T17:57:47.691Z",
+      "durationMs": 5628,
       "exitCode": 0,
-      "stdout": "Starting Graylog example stack...\nWriting persistence markers...\nRecreating Graylog example stack without removing volumes...\nVerifying markers survived recreate...\nGraylog persistence rehearsal passed.\nMarker value: collectz-graylog-persistence-1797096438\n",
-      "stderr": " Network collectz-observability-graylog_default Creating \n Volume collectz-observability-graylog_graylog_opensearch_data Creating \n Volume collectz-observability-graylog_graylog_mongo_data Creating \n Volume collectz-observability-graylog_graylog_data Creating \n Volume collectz-observability-graylog_graylog_opensearch_data Created \n Volume collectz-observability-graylog_graylog_mongo_data Created \n Volume collectz-observability-graylog_graylog_data Created \n Network collectz-observability-graylog_default Created \n Container collectz-observability-graylog-opensearch-1 Creating \n Container collectz-observability-graylog-mongodb-1 Creating \n Container collectz-observability-graylog-opensearch-1 Created \n Container collectz-observability-graylog-mongodb-1 Created \n Container collectz-observability-graylog-graylog-1 Creating \n Container collectz-observability-graylog-graylog-1 Created \n Container collectz-observability-graylog-mongodb-1 Starting \n Container collectz-observability-graylog-opensearch-1 Starting \n Container collectz-observability-graylog-mongodb-1 Started \n Container collectz-observability-graylog-opensearch-1 Started \n Container collectz-observability-graylog-graylog-1 Starting \n Container collectz-observability-graylog-graylog-1 Started \n Container collectz-observability-graylog-graylog-1 Stopping \n Container collectz-observability-graylog-graylog-1 Stopped \n Container collectz-observability-graylog-graylog-1 Removing \n Container collectz-observability-graylog-graylog-1 Removed \n Container collectz-observability-graylog-opensearch-1 Stopping \n Container collectz-observability-graylog-mongodb-1 Stopping \n Container collectz-observability-graylog-mongodb-1 Stopped \n Container collectz-observability-graylog-mongodb-1 Removing \n Container collectz-observability-graylog-mongodb-1 Removed \n Container collectz-observability-graylog-opensearch-1 Stopped \n Container collectz-observability-graylog-opensearch-1 Removing \n Container collectz-observability-graylog-opensearch-1 Removed \n Network collectz-observability-graylog_default Removing \n Network collectz-observability-graylog_default Removed \n Network collectz-observability-graylog_default Creating \n Network collectz-observability-graylog_default Created \n Container collectz-observability-graylog-mongodb-1 Creating \n Container collectz-observability-graylog-opensearch-1 Creating \n Container collectz-observability-graylog-mongodb-1 Created \n Container collectz-observability-graylog-opensearch-1 Created \n Container collectz-observability-graylog-graylog-1 Creating \n Container collectz-observability-graylog-graylog-1 Created \n Container collectz-observability-graylog-mongodb-1 Starting \n Container collectz-observability-graylog-opensearch-1 Starting \n Container collectz-observability-graylog-mongodb-1 Started \n Container collectz-observability-graylog-opensearch-1 Started \n Container collectz-observability-graylog-graylog-1 Starting \n Container collectz-observability-graylog-graylog-1 Started \n"
+      "stdout": "Starting Graylog example stack...\nWriting persistence markers...\nRecreating Graylog example stack without removing volumes...\nVerifying markers survived recreate...\nGraylog persistence rehearsal passed.\nMarker value: collectz-graylog-persistence-1797098267\n",
+      "stderr": " Volume collectz-observability-graylog_graylog_data Creating \n Network collectz-observability-graylog_default Creating \n Volume collectz-observability-graylog_graylog_opensearch_data Creating \n Volume collectz-observability-graylog_graylog_mongo_data Creating \n Volume collectz-observability-graylog_graylog_mongo_data Created \n Volume collectz-observability-graylog_graylog_opensearch_data Created \n Volume collectz-observability-graylog_graylog_data Created \n Network collectz-observability-graylog_default Created \n Container collectz-observability-graylog-mongodb-1 Creating \n Container collectz-observability-graylog-opensearch-1 Creating \n Container collectz-observability-graylog-opensearch-1 Created \n Container collectz-observability-graylog-mongodb-1 Created \n Container collectz-observability-graylog-graylog-1 Creating \n Container collectz-observability-graylog-graylog-1 Created \n Container collectz-observability-graylog-mongodb-1 Starting \n Container collectz-observability-graylog-opensearch-1 Starting \n Container collectz-observability-graylog-mongodb-1 Started \n Container collectz-observability-graylog-opensearch-1 Started \n Container collectz-observability-graylog-graylog-1 Starting \n Container collectz-observability-graylog-graylog-1 Started \n Container collectz-observability-graylog-graylog-1 Stopping \n Container collectz-observability-graylog-graylog-1 Stopped \n Container collectz-observability-graylog-graylog-1 Removing \n Container collectz-observability-graylog-graylog-1 Removed \n Container collectz-observability-graylog-mongodb-1 Stopping \n Container collectz-observability-graylog-opensearch-1 Stopping \n Container collectz-observability-graylog-mongodb-1 Stopped \n Container collectz-observability-graylog-mongodb-1 Removing \n Container collectz-observability-graylog-mongodb-1 Removed \n Container collectz-observability-graylog-opensearch-1 Stopped \n Container collectz-observability-graylog-opensearch-1 Removing \n Container collectz-observability-graylog-opensearch-1 Removed \n Network collectz-observability-graylog_default Removing \n Network collectz-observability-graylog_default Removed \n Network collectz-observability-graylog_default Creating \n Network collectz-observability-graylog_default Created \n Container collectz-observability-graylog-mongodb-1 Creating \n Container collectz-observability-graylog-opensearch-1 Creating \n Container collectz-observability-graylog-opensearch-1 Created \n Container collectz-observability-graylog-mongodb-1 Created \n Container collectz-observability-graylog-graylog-1 Creating \n Container collectz-observability-graylog-graylog-1 Created \n Container collectz-observability-graylog-mongodb-1 Starting \n Container collectz-observability-graylog-opensearch-1 Starting \n Container collectz-observability-graylog-mongodb-1 Started \n Container collectz-observability-graylog-opensearch-1 Started \n Container collectz-observability-graylog-graylog-1 Starting \n Container collectz-observability-graylog-graylog-1 Started \n"
     },
     {
       "name": "loki_persistence_rehearsal",
       "kind": "automated",
       "status": "passed",
       "command": "bash ops/logging/verify-loki-persistence.sh",
-      "startedAt": "2026-12-12T17:27:24.198Z",
-      "durationMs": 3084,
+      "startedAt": "2026-12-12T17:57:53.319Z",
+      "durationMs": 4376,
       "exitCode": 0,
-      "stdout": "Starting Loki example stack...\nWriting persistence markers...\nRecreating Loki example stack without removing volumes...\nVerifying markers survived recreate...\nLoki persistence rehearsal passed.\nMarker value: collectz-loki-persistence-1797096444\n",
+      "stdout": "Starting Loki example stack...\nWriting persistence markers...\nRecreating Loki example stack without removing volumes...\nVerifying markers survived recreate...\nLoki persistence rehearsal passed.\nMarker value: collectz-loki-persistence-1797098273\n",
       "stderr": " Volume collectz-observability-loki_loki_data Creating \n Volume collectz-observability-loki_promtail_positions Creating \n Volume collectz-observability-loki_loki_data Created \n Container collectz-observability-loki-loki-1 Creating \n Volume collectz-observability-loki_promtail_positions Created \n Container collectz-observability-loki-loki-1 Created \n Container collectz-observability-loki-promtail-1 Creating \n Container collectz-observability-loki-promtail-1 Created \n Container collectz-observability-loki-loki-1 Starting \n Container collectz-observability-loki-loki-1 Started \n Container collectz-observability-loki-promtail-1 Starting \n Container collectz-observability-loki-promtail-1 Started \n Container collectz-observability-loki-promtail-1 Stopping \n Container collectz-observability-loki-promtail-1 Stopped \n Container collectz-observability-loki-promtail-1 Removing \n Container collectz-observability-loki-promtail-1 Removed \n Container collectz-observability-loki-loki-1 Stopping \n Container collectz-observability-loki-loki-1 Stopped \n Container collectz-observability-loki-loki-1 Removing \n Container collectz-observability-loki-loki-1 Removed \n Container collectz-observability-loki-loki-1 Creating \n Container collectz-observability-loki-loki-1 Created \n Container collectz-observability-loki-promtail-1 Creating \n Container collectz-observability-loki-promtail-1 Created \n Container collectz-observability-loki-loki-1 Starting \n Container collectz-observability-loki-loki-1 Started \n Container collectz-observability-loki-promtail-1 Starting \n Container collectz-observability-loki-promtail-1 Started \n"
     },
     {
@@ -57,30 +57,30 @@
           "kind": "automated",
           "status": "passed",
           "command": "docker compose -p collectz-observability-graylog -f ops/logging/docker-compose.graylog.yml down -v --remove-orphans",
-          "startedAt": "2026-12-12T17:27:27.652Z",
-          "durationMs": 979,
+          "startedAt": "2026-12-12T17:57:58.154Z",
+          "durationMs": 1078,
           "exitCode": 0,
           "stdout": "",
-          "stderr": " Container collectz-observability-graylog-graylog-1 Stopping \n Container collectz-observability-graylog-graylog-1 Stopped \n Container collectz-observability-graylog-graylog-1 Removing \n Container collectz-observability-graylog-graylog-1 Removed \n Container collectz-observability-graylog-opensearch-1 Stopping \n Container collectz-observability-graylog-mongodb-1 Stopping \n Container collectz-observability-graylog-mongodb-1 Stopped \n Container collectz-observability-graylog-mongodb-1 Removing \n Container collectz-observability-graylog-mongodb-1 Removed \n Container collectz-observability-graylog-opensearch-1 Stopped \n Container collectz-observability-graylog-opensearch-1 Removing \n Container collectz-observability-graylog-opensearch-1 Removed \n Network collectz-observability-graylog_default Removing \n Volume collectz-observability-graylog_graylog_mongo_data Removing \n Volume collectz-observability-graylog_graylog_data Removing \n Volume collectz-observability-graylog_graylog_opensearch_data Removing \n Volume collectz-observability-graylog_graylog_data Removed \n Volume collectz-observability-graylog_graylog_opensearch_data Removed \n Volume collectz-observability-graylog_graylog_mongo_data Removed \n Network collectz-observability-graylog_default Removed \n"
+          "stderr": " Container collectz-observability-graylog-graylog-1 Stopping \n Container collectz-observability-graylog-graylog-1 Stopped \n Container collectz-observability-graylog-graylog-1 Removing \n Container collectz-observability-graylog-graylog-1 Removed \n Container collectz-observability-graylog-opensearch-1 Stopping \n Container collectz-observability-graylog-mongodb-1 Stopping \n Container collectz-observability-graylog-mongodb-1 Stopped \n Container collectz-observability-graylog-mongodb-1 Removing \n Container collectz-observability-graylog-mongodb-1 Removed \n Container collectz-observability-graylog-opensearch-1 Stopped \n Container collectz-observability-graylog-opensearch-1 Removing \n Container collectz-observability-graylog-opensearch-1 Removed \n Network collectz-observability-graylog_default Removing \n Volume collectz-observability-graylog_graylog_data Removing \n Volume collectz-observability-graylog_graylog_opensearch_data Removing \n Volume collectz-observability-graylog_graylog_mongo_data Removing \n Volume collectz-observability-graylog_graylog_mongo_data Removed \n Volume collectz-observability-graylog_graylog_data Removed \n Volume collectz-observability-graylog_graylog_opensearch_data Removed \n Network collectz-observability-graylog_default Removed \n"
         },
         {
           "name": "graylog_stack_up",
           "kind": "automated",
           "status": "passed",
           "command": "docker compose -p collectz-observability-graylog -f ops/logging/docker-compose.graylog.yml up -d",
-          "startedAt": "2026-12-12T17:27:28.631Z",
-          "durationMs": 496,
+          "startedAt": "2026-12-12T17:57:59.232Z",
+          "durationMs": 914,
           "exitCode": 0,
           "stdout": "",
-          "stderr": " Network collectz-observability-graylog_default Creating \n Volume collectz-observability-graylog_graylog_mongo_data Creating \n Volume collectz-observability-graylog_graylog_opensearch_data Creating \n Volume collectz-observability-graylog_graylog_data Creating \n Volume collectz-observability-graylog_graylog_mongo_data Created \n Volume collectz-observability-graylog_graylog_opensearch_data Created \n Volume collectz-observability-graylog_graylog_data Created \n Network collectz-observability-graylog_default Created \n Container collectz-observability-graylog-opensearch-1 Creating \n Container collectz-observability-graylog-mongodb-1 Creating \n Container collectz-observability-graylog-mongodb-1 Created \n Container collectz-observability-graylog-opensearch-1 Created \n Container collectz-observability-graylog-graylog-1 Creating \n Container collectz-observability-graylog-graylog-1 Created \n Container collectz-observability-graylog-mongodb-1 Starting \n Container collectz-observability-graylog-opensearch-1 Starting \n Container collectz-observability-graylog-mongodb-1 Started \n Container collectz-observability-graylog-opensearch-1 Started \n Container collectz-observability-graylog-graylog-1 Starting \n Container collectz-observability-graylog-graylog-1 Started \n"
+          "stderr": " Network collectz-observability-graylog_default Creating \n Volume collectz-observability-graylog_graylog_opensearch_data Creating \n Volume collectz-observability-graylog_graylog_mongo_data Creating \n Volume collectz-observability-graylog_graylog_data Creating \n Volume collectz-observability-graylog_graylog_opensearch_data Created \n Volume collectz-observability-graylog_graylog_mongo_data Created \n Volume collectz-observability-graylog_graylog_data Created \n Network collectz-observability-graylog_default Created \n Container collectz-observability-graylog-opensearch-1 Creating \n Container collectz-observability-graylog-mongodb-1 Creating \n Container collectz-observability-graylog-opensearch-1 Created \n Container collectz-observability-graylog-mongodb-1 Created \n Container collectz-observability-graylog-graylog-1 Creating \n Container collectz-observability-graylog-graylog-1 Created \n Container collectz-observability-graylog-mongodb-1 Starting \n Container collectz-observability-graylog-opensearch-1 Starting \n Container collectz-observability-graylog-mongodb-1 Started \n Container collectz-observability-graylog-opensearch-1 Started \n Container collectz-observability-graylog-graylog-1 Starting \n Container collectz-observability-graylog-graylog-1 Started \n"
         },
         {
           "name": "graylog_ready",
           "kind": "automated",
           "status": "passed",
-          "command": "curl -fsS -u admin:[REDACTED] -H X-Requested-By: collectz-evidence http://localhost:55187/api/system/inputs",
-          "startedAt": "2026-12-12T17:27:29.127Z",
-          "durationMs": 12371,
+          "command": "curl -fsS -u admin:[REDACTED] -H X-Requested-By: collectz-evidence http://localhost:55199/api/system/inputs",
+          "startedAt": "2026-12-12T17:58:00.146Z",
+          "durationMs": 20685,
           "exitCode": 0,
           "stdout": "{\"inputs\":[],\"total\":0}",
           "stderr": ""
@@ -90,10 +90,10 @@
           "kind": "automated",
           "status": "passed",
           "command": "docker compose -p collectz-private --env-file .env -f docker-compose.yml -f docker-compose.localhost.yml -f .ci/docker-compose.build.yml -f .ci/docker-compose.platform.yml up -d --build backend",
-          "startedAt": "2026-12-12T17:27:41.499Z",
-          "durationMs": 5325,
+          "startedAt": "2026-12-12T17:58:20.831Z",
+          "durationMs": 15671,
           "exitCode": 0,
-          "stdout": "#1 [internal] load local bake definitions\n#1 reading from stdin 1.20kB done\n#1 DONE 0.0s\n\n#2 [migrate internal] load build definition from Dockerfile\n#2 transferring dockerfile: 735B done\n#2 DONE 0.0s\n\n#3 [migrate internal] load metadata for docker.io/library/node:24.22.1-alpine\n#3 DONE 0.0s\n\n#4 [migrate internal] load .dockerignore\n#4 transferring context: 145B done\n#4 DONE 0.0s\n\n#5 [backend 1/9] FROM docker.io/library/node:24.22.1-alpine\n#5 DONE 0.0s\n\n#6 [backend internal] load build context\n#6 transferring context: 21.66kB 0.0s done\n#6 DONE 0.0s\n\n#7 [migrate 6/9] COPY . .\n#7 CACHED\n\n#8 [migrate 4/9] COPY package*.json ./\n#8 CACHED\n\n#9 [migrate 7/9] RUN mkdir -p uploads && chown -R node:node /app\n#9 CACHED\n\n#10 [migrate 2/9] WORKDIR /app\n#10 CACHED\n\n#11 [migrate 5/9] RUN npm ci --omit=dev   && npm cache clean --force   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx\n#11 CACHED\n\n#12 [migrate 8/9] COPY docker-entrypoint.sh /usr/local/bin/collectz-backend-entrypoint\n#12 CACHED\n\n#13 [migrate 3/9] RUN apk upgrade --no-cache   && apk add --no-cache su-exec\n#13 CACHED\n\n#14 [migrate 9/9] RUN chmod +x /usr/local/bin/collectz-backend-entrypoint\n#14 CACHED\n\n#15 [migrate] exporting to image\n#15 exporting layers done\n#15 writing image sha256:f48e5d096b29600a7a70683c167cd2798faeb2ec0a78387bed02badcc2b45dea 0.0s done\n#15 naming to docker.io/library/collectz-backend:ci 0.0s done\n#15 DONE 0.1s\n\n#16 [backend] exporting to image\n#16 exporting layers done\n#16 writing image sha256:5cfc4c223615b0b826dfff32a3b81504faa1cf79ed2564d0cd8fc20f7496cd06 done\n#16 naming to docker.io/library/collectz-backend:ci 0.0s done\n#16 DONE 0.0s\n\n#17 [backend] resolving provenance for metadata file\n#17 DONE 0.1s\n\n#18 [migrate] resolving provenance for metadata file\n#18 DONE 0.1s\n",
+          "stdout": "#1 [internal] load local bake definitions\n#1 reading from stdin 1.20kB done\n#1 DONE 0.0s\n\n#2 [migrate internal] load build definition from Dockerfile\n#2 transferring dockerfile: 735B done\n#2 DONE 0.0s\n\n#3 [migrate internal] load metadata for docker.io/library/node:24.22.1-alpine\n#3 DONE 0.0s\n\n#4 [migrate internal] load .dockerignore\n#4 transferring context: 145B done\n#4 DONE 0.0s\n\n#5 [backend 1/9] FROM docker.io/library/node:24.22.1-alpine\n#5 DONE 0.0s\n\n#6 [migrate internal] load build context\n#6 transferring context: 33.71kB 0.0s done\n#6 DONE 0.0s\n\n#7 [migrate 4/9] COPY package*.json ./\n#7 CACHED\n\n#8 [migrate 3/9] RUN apk upgrade --no-cache   && apk add --no-cache su-exec\n#8 CACHED\n\n#9 [migrate 2/9] WORKDIR /app\n#9 CACHED\n\n#10 [migrate 5/9] RUN npm ci --omit=dev   && npm cache clean --force   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx\n#10 CACHED\n\n#7 [backend 4/9] COPY package*.json ./\n#7 CACHED\n\n#9 [backend 2/9] WORKDIR /app\n#9 CACHED\n\n#8 [backend 3/9] RUN apk upgrade --no-cache   && apk add --no-cache su-exec\n#8 CACHED\n\n#10 [backend 5/9] RUN npm ci --omit=dev   && npm cache clean --force   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx\n#10 CACHED\n\n#11 [backend 6/9] COPY . .\n#11 DONE 0.2s\n\n#12 [migrate 7/9] RUN mkdir -p uploads && chown -R node:node /app\n#12 DONE 9.5s\n\n#13 [backend 8/9] COPY docker-entrypoint.sh /usr/local/bin/collectz-backend-entrypoint\n#13 DONE 0.0s\n\n#14 [backend 9/9] RUN chmod +x /usr/local/bin/collectz-backend-entrypoint\n#14 DONE 0.1s\n\n#15 [migrate] exporting to image\n#15 exporting layers\n#15 exporting layers 0.4s done\n#15 writing image sha256:2e4c63d60354157892d4ff586d1ef252bd5c8c44eb9df923e942d052ef9c63c9 done\n#15 naming to docker.io/library/collectz-backend:ci done\n#15 DONE 0.4s\n\n#16 [backend] exporting to image\n#16 exporting layers 0.4s done\n#16 writing image sha256:fd3aab91821b1c61936c2948831a09f131e88533eba0268a2899ee6ea6d3fc1e done\n#16 naming to docker.io/library/collectz-backend:ci done\n#16 DONE 0.4s\n\n#17 [migrate] resolving provenance for metadata file\n#17 DONE 0.1s\n\n#18 [backend] resolving provenance for metadata file\n#18 DONE 0.1s\n",
           "stderr": " Image collectz-backend:ci Building \n Image collectz-backend:ci Building \n Image collectz-backend:ci Built \n Image collectz-backend:ci Built \n Container collectz-private-db-1 Running \n Container collectz-private-migrate-1 Recreate \n Container collectz-private-migrate-1 Recreated \n Container collectz-private-backend-1 Recreate \n Container collectz-private-backend-1 Recreated \n Container collectz-private-db-1 Waiting \n Container collectz-private-db-1 Healthy \n Container collectz-private-migrate-1 Starting \n Container collectz-private-migrate-1 Started \n Container collectz-private-migrate-1 Waiting \n Container collectz-private-migrate-1 Exited \n Container collectz-private-backend-1 Starting \n Container collectz-private-backend-1 Started \n"
         },
         {
@@ -101,21 +101,21 @@
           "kind": "automated",
           "status": "passed",
           "command": "curl -fsS http://localhost:3201/api/health",
-          "startedAt": "2026-12-12T17:27:46.824Z",
-          "durationMs": 1051,
+          "startedAt": "2026-12-12T17:58:36.502Z",
+          "durationMs": 1065,
           "exitCode": 0,
-          "stdout": "{\"status\":\"ok\",\"app\":\"collectZ\",\"version\":\"3.36.6\",\"frontend\":\"3.36.6\",\"backend\":\"3.36.6\",\"build\":\"v3.36.6\"}",
+          "stdout": "{\"status\":\"ok\",\"app\":\"collectZ\",\"version\":\"3.36.7\",\"frontend\":\"3.36.7\",\"backend\":\"3.36.7\",\"build\":\"v3.36.7\"}",
           "stderr": ""
         },
         {
           "name": "graylog_smoke",
           "kind": "automated",
           "status": "passed",
-          "command": "docker compose -p collectz-private --env-file .env -f docker-compose.yml -f docker-compose.localhost.yml -f .ci/docker-compose.build.yml -f .ci/docker-compose.platform.yml exec -T backend sh -lc BASE_URL=\"http://frontend:3000\" ADMIN_EMAIL=\"observability-evidence-1797096447282@example.com\" ADMIN_PASSWORD=\"[REDACTED]\" GRAYLOG_URL=\"http://graylog:9000\" GRAYLOG_USERNAME=\"admin\" GRAYLOG_PASSWORD=\"[REDACTED]\" OPENSEARCH_URL=\"http://opensearch:9200\" node scripts/structured-log-smoke.js",
-          "startedAt": "2026-12-12T17:27:47.875Z",
-          "durationMs": 11806,
+          "command": "docker compose -p collectz-private --env-file .env -f docker-compose.yml -f docker-compose.localhost.yml -f .ci/docker-compose.build.yml -f .ci/docker-compose.platform.yml exec -T backend sh -lc BASE_URL=\"http://frontend:3000\" ADMIN_EMAIL=\"observability-evidence-1797098277697@example.com\" ADMIN_PASSWORD=\"[REDACTED]\" GRAYLOG_URL=\"http://graylog:9000\" GRAYLOG_USERNAME=\"admin\" GRAYLOG_PASSWORD=\"[REDACTED]\" OPENSEARCH_URL=\"http://opensearch:9200\" node scripts/structured-log-smoke.js",
+          "startedAt": "2026-12-12T17:58:37.568Z",
+          "durationMs": 11911,
           "exitCode": 0,
-          "stdout": "Ensuring Graylog GELF UDP input exists for structured-log-smoke-a654232a-a072-4853-8956-1e361f4267b1...\nLogging into collectZ admin session...\nEnabling external_log_export_enabled...\nWaiting 11000ms for feature-flag cache to settle...\nToggling metrics_enabled to emit a deterministic audit event...\nPolling Graylog for exported event...\nStructured log smoke passed.\n{\n  \"source\": \"graylog-search\",\n  \"message\": {\n    \"app_version\": \"3.36.6\",\n    \"detail_next_enabled\": \"true\",\n    \"gl2_remote_ip\": \"172.23.0.3\",\n    \"gl2_remote_port\": 52876,\n    \"source\": \"collectz-backend\",\n    \"gl2_source_input\": \"6b1d8414ab3bef53eabb8be9\",\n    \"action\": \"admin.feature_flag.update\",\n    \"details\": \"{\\\"key\\\":\\\"external_log_export_enabled\\\",\\\"previousEnabled\\\":false,\\\"nextEnabled\\\":true,\\\"envOverride\\\":null}\",\n    \"gl2_source_node\": \"f5bcc14f-abec-44de-8a18-d97f9a8590b2\",\n    \"outcome\": \"success\",\n    \"timestamp\": \"2026-12-12T17:27:48.361Z\",\n    \"gl2_accounted_message_size\": 572,\n    \"method\": \"PATCH\",\n    \"level\": 6,\n    \"streams\": [\n      \"000000000000000000000001\"\n    ],\n    \"gl2_message_id\": \"01M9NMQVW90000005XV4NNERD2\",\n    \"ip_address\": \"172.23.0.3\",\n    \"message\": \"admin.feature_flag.update\",\n    \"env\": \"development\",\n    \"detail_key\": \"external_log_export_enabled\",\n    \"entity_type\": \"feature_flag\",\n    \"route\": \"/feature-flags/:key\",\n    \"user_id\": 4143,\n    \"service\": \"backend\",\n    \"_id\": \"59c36ec0-f651-11f1-864a-12ede5404519\",\n    \"request_id\": \"structured-log-smoke-a654232a-a072-4853-8956-1e361f4267b1\",\n    \"detail_previous_enabled\": \"false\"\n  }\n}\n",
+          "stdout": "Ensuring Graylog GELF UDP input exists for structured-log-smoke-dffba81d-e8b4-4fe1-8a7d-03eeb43d42f3...\nLogging into collectZ admin session...\nEnabling external_log_export_enabled...\nWaiting 11000ms for feature-flag cache to settle...\nToggling metrics_enabled to emit a deterministic audit event...\nPolling Graylog for exported event...\nStructured log smoke passed.\n{\n  \"source\": \"graylog-search\",\n  \"message\": {\n    \"app_version\": \"3.36.7\",\n    \"detail_next_enabled\": \"true\",\n    \"gl2_remote_ip\": \"172.23.0.3\",\n    \"gl2_remote_port\": 56435,\n    \"source\": \"collectz-backend\",\n    \"gl2_source_input\": \"6b1d8b4dccb0b626682e0f86\",\n    \"action\": \"admin.feature_flag.update\",\n    \"details\": \"{\\\"key\\\":\\\"external_log_export_enabled\\\",\\\"previousEnabled\\\":false,\\\"nextEnabled\\\":true,\\\"envOverride\\\":null}\",\n    \"gl2_source_node\": \"fe44d73c-77cc-4b85-a25f-89789df74981\",\n    \"outcome\": \"success\",\n    \"timestamp\": \"2026-12-12T17:58:38.100Z\",\n    \"gl2_accounted_message_size\": 572,\n    \"method\": \"PATCH\",\n    \"level\": 6,\n    \"streams\": [\n      \"000000000000000000000001\"\n    ],\n    \"gl2_message_id\": \"01M9NPGA8M0000007WG716AYPB\",\n    \"ip_address\": \"172.23.0.3\",\n    \"message\": \"admin.feature_flag.update\",\n    \"env\": \"development\",\n    \"detail_key\": \"external_log_export_enabled\",\n    \"entity_type\": \"feature_flag\",\n    \"route\": \"/feature-flags/:key\",\n    \"user_id\": 4206,\n    \"service\": \"backend\",\n    \"_id\": \"a84fef60-f655-11f1-b502-46803dd1d74a\",\n    \"request_id\": \"structured-log-smoke-dffba81d-e8b4-4fe1-8a7d-03eeb43d42f3\",\n    \"detail_previous_enabled\": \"false\"\n  }\n}\n",
           "stderr": ""
         },
         {
@@ -123,15 +123,15 @@
           "kind": "automated",
           "status": "passed",
           "command": "docker compose -p collectz-observability-graylog -f ops/logging/docker-compose.graylog.yml down",
-          "startedAt": "2026-12-12T17:27:59.681Z",
-          "durationMs": 3893,
+          "startedAt": "2026-12-12T17:58:49.480Z",
+          "durationMs": 3905,
           "exitCode": 0,
           "stdout": "",
           "stderr": " Container collectz-observability-graylog-graylog-1 Stopping \n Container collectz-observability-graylog-graylog-1 Stopped \n Container collectz-observability-graylog-graylog-1 Removing \n Container collectz-observability-graylog-graylog-1 Removed \n Container collectz-observability-graylog-mongodb-1 Stopping \n Container collectz-observability-graylog-opensearch-1 Stopping \n Container collectz-observability-graylog-mongodb-1 Stopped \n Container collectz-observability-graylog-mongodb-1 Removing \n Container collectz-observability-graylog-mongodb-1 Removed \n Container collectz-observability-graylog-opensearch-1 Stopped \n Container collectz-observability-graylog-opensearch-1 Removing \n Container collectz-observability-graylog-opensearch-1 Removed \n Network collectz-observability-graylog_default Removing \n Network collectz-observability-graylog_default Removed \n"
         }
       ],
-      "startedAt": "2026-12-12T17:27:27.282Z",
-      "durationMs": 36292
+      "startedAt": "2026-12-12T17:57:57.697Z",
+      "durationMs": 55689
     },
     {
       "name": "loki_collector_smoke",
@@ -143,21 +143,21 @@
           "kind": "automated",
           "status": "passed",
           "command": "docker compose -p collectz-private --env-file .env -f docker-compose.yml -f docker-compose.localhost.yml -f .ci/docker-compose.build.yml -f .ci/docker-compose.platform.yml up -d --build backend",
-          "startedAt": "2026-12-12T17:28:04.211Z",
-          "durationMs": 5608,
+          "startedAt": "2026-12-12T17:58:53.994Z",
+          "durationMs": 4956,
           "exitCode": 0,
-          "stdout": "#1 [internal] load local bake definitions\n#1 reading from stdin 1.20kB done\n#1 DONE 0.0s\n\n#2 [backend internal] load build definition from Dockerfile\n#2 transferring dockerfile: 735B 0.0s done\n#2 DONE 0.0s\n\n#3 [migrate internal] load metadata for docker.io/library/node:24.22.1-alpine\n#3 DONE 0.0s\n\n#4 [backend internal] load .dockerignore\n#4 transferring context: 145B done\n#4 DONE 0.0s\n\n#5 [backend 1/9] FROM docker.io/library/node:24.22.1-alpine\n#5 DONE 0.0s\n\n#6 [migrate internal] load build context\n#6 transferring context: 21.66kB done\n#6 DONE 0.0s\n\n#7 [backend 8/9] COPY docker-entrypoint.sh /usr/local/bin/collectz-backend-entrypoint\n#7 CACHED\n\n#8 [backend 3/9] RUN apk upgrade --no-cache   && apk add --no-cache su-exec\n#8 CACHED\n\n#9 [backend 7/9] RUN mkdir -p uploads && chown -R node:node /app\n#9 CACHED\n\n#10 [backend 2/9] WORKDIR /app\n#10 CACHED\n\n#11 [backend 6/9] COPY . .\n#11 CACHED\n\n#12 [backend 4/9] COPY package*.json ./\n#12 CACHED\n\n#13 [backend 5/9] RUN npm ci --omit=dev   && npm cache clean --force   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx\n#13 CACHED\n\n#14 [backend 9/9] RUN chmod +x /usr/local/bin/collectz-backend-entrypoint\n#14 CACHED\n\n#11 [migrate 6/9] COPY . .\n#11 CACHED\n\n#9 [migrate 7/9] RUN mkdir -p uploads && chown -R node:node /app\n#9 CACHED\n\n#10 [migrate 2/9] WORKDIR /app\n#10 CACHED\n\n#13 [migrate 5/9] RUN npm ci --omit=dev   && npm cache clean --force   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx\n#13 CACHED\n\n#12 [migrate 4/9] COPY package*.json ./\n#12 CACHED\n\n#7 [migrate 8/9] COPY docker-entrypoint.sh /usr/local/bin/collectz-backend-entrypoint\n#7 CACHED\n\n#8 [migrate 3/9] RUN apk upgrade --no-cache   && apk add --no-cache su-exec\n#8 CACHED\n\n#14 [migrate 9/9] RUN chmod +x /usr/local/bin/collectz-backend-entrypoint\n#14 CACHED\n\n#15 [backend] exporting to image\n#15 exporting layers done\n#15 writing image sha256:5cfc4c223615b0b826dfff32a3b81504faa1cf79ed2564d0cd8fc20f7496cd06 done\n#15 naming to docker.io/library/collectz-backend:ci done\n#15 DONE 0.0s\n\n#16 [migrate] exporting to image\n#16 exporting layers done\n#16 writing image sha256:f48e5d096b29600a7a70683c167cd2798faeb2ec0a78387bed02badcc2b45dea done\n#16 naming to docker.io/library/collectz-backend:ci done\n#16 DONE 0.0s\n\n#17 [migrate] resolving provenance for metadata file\n#17 DONE 0.1s\n\n#18 [backend] resolving provenance for metadata file\n#18 DONE 0.1s\n",
-          "stderr": " Image collectz-backend:ci Building \n Image collectz-backend:ci Building \n Image collectz-backend:ci Built \n Image collectz-backend:ci Built \n Container collectz-private-db-1 Running \n Container collectz-private-backend-1 Recreate \n Container collectz-private-backend-1 Recreated \n Container collectz-private-db-1 Waiting \n Container collectz-private-db-1 Healthy \n Container collectz-private-migrate-1 Starting \n Container collectz-private-migrate-1 Started \n Container collectz-private-migrate-1 Waiting \n Container collectz-private-migrate-1 Exited \n Container collectz-private-backend-1 Starting \n Container collectz-private-backend-1 Started \n"
+          "stdout": "#1 [internal] load local bake definitions\n#1 reading from stdin 1.20kB done\n#1 DONE 0.0s\n\n#2 [backend internal] load build definition from Dockerfile\n#2 transferring dockerfile: 735B done\n#2 DONE 0.0s\n\n#3 [migrate internal] load metadata for docker.io/library/node:24.22.1-alpine\n#3 DONE 0.0s\n\n#4 [backend internal] load .dockerignore\n#4 transferring context: 145B done\n#4 DONE 0.0s\n\n#5 [migrate 1/9] FROM docker.io/library/node:24.22.1-alpine\n#5 DONE 0.0s\n\n#6 [backend internal] load build context\n#6 transferring context: 21.71kB 0.0s done\n#6 DONE 0.0s\n\n#7 [migrate 8/9] COPY docker-entrypoint.sh /usr/local/bin/collectz-backend-entrypoint\n#7 CACHED\n\n#8 [migrate 2/9] WORKDIR /app\n#8 CACHED\n\n#9 [migrate 3/9] RUN apk upgrade --no-cache   && apk add --no-cache su-exec\n#9 CACHED\n\n#10 [migrate 5/9] RUN npm ci --omit=dev   && npm cache clean --force   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx\n#10 CACHED\n\n#11 [migrate 7/9] RUN mkdir -p uploads && chown -R node:node /app\n#11 CACHED\n\n#12 [migrate 6/9] COPY . .\n#12 CACHED\n\n#13 [migrate 4/9] COPY package*.json ./\n#13 CACHED\n\n#14 [migrate 9/9] RUN chmod +x /usr/local/bin/collectz-backend-entrypoint\n#14 CACHED\n\n#7 [backend 8/9] COPY docker-entrypoint.sh /usr/local/bin/collectz-backend-entrypoint\n#7 CACHED\n\n#8 [backend 2/9] WORKDIR /app\n#8 CACHED\n\n#10 [backend 5/9] RUN npm ci --omit=dev   && npm cache clean --force   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx\n#10 CACHED\n\n#9 [backend 3/9] RUN apk upgrade --no-cache   && apk add --no-cache su-exec\n#9 CACHED\n\n#13 [backend 4/9] COPY package*.json ./\n#13 CACHED\n\n#11 [backend 7/9] RUN mkdir -p uploads && chown -R node:node /app\n#11 CACHED\n\n#12 [backend 6/9] COPY . .\n#12 CACHED\n\n#14 [backend 9/9] RUN chmod +x /usr/local/bin/collectz-backend-entrypoint\n#14 CACHED\n\n#15 [migrate] exporting to image\n#15 exporting layers done\n#15 writing image sha256:2e4c63d60354157892d4ff586d1ef252bd5c8c44eb9df923e942d052ef9c63c9 done\n#15 naming to docker.io/library/collectz-backend:ci done\n#15 DONE 0.0s\n\n#16 [backend] exporting to image\n#16 exporting layers done\n#16 writing image sha256:fd3aab91821b1c61936c2948831a09f131e88533eba0268a2899ee6ea6d3fc1e done\n#16 naming to docker.io/library/collectz-backend:ci done\n#16 DONE 0.0s\n\n#17 [migrate] resolving provenance for metadata file\n#17 DONE 0.1s\n\n#18 [backend] resolving provenance for metadata file\n#18 DONE 0.0s\n",
+          "stderr": " Image collectz-backend:ci Building \n Image collectz-backend:ci Building \n Image collectz-backend:ci Built \n Image collectz-backend:ci Built \n Container collectz-private-db-1 Running \n Container collectz-private-migrate-1 Recreate \n Container collectz-private-migrate-1 Recreated \n Container collectz-private-backend-1 Recreate \n Container collectz-private-backend-1 Recreated \n Container collectz-private-db-1 Waiting \n Container collectz-private-db-1 Healthy \n Container collectz-private-migrate-1 Starting \n Container collectz-private-migrate-1 Started \n Container collectz-private-migrate-1 Waiting \n Container collectz-private-migrate-1 Exited \n Container collectz-private-backend-1 Starting \n Container collectz-private-backend-1 Started \n"
         },
         {
           "name": "backend_ready_stdout_json",
           "kind": "automated",
           "status": "passed",
           "command": "curl -fsS http://localhost:3201/api/health",
-          "startedAt": "2026-12-12T17:28:09.819Z",
-          "durationMs": 1060,
+          "startedAt": "2026-12-12T17:58:58.950Z",
+          "durationMs": 1053,
           "exitCode": 0,
-          "stdout": "{\"status\":\"ok\",\"app\":\"collectZ\",\"version\":\"3.36.6\",\"frontend\":\"3.36.6\",\"backend\":\"3.36.6\",\"build\":\"v3.36.6\"}",
+          "stdout": "{\"status\":\"ok\",\"app\":\"collectZ\",\"version\":\"3.36.7\",\"frontend\":\"3.36.7\",\"backend\":\"3.36.7\",\"build\":\"v3.36.7\"}",
           "stderr": ""
         },
         {
@@ -165,8 +165,8 @@
           "kind": "automated",
           "status": "passed",
           "command": "docker compose -p collectz-observability-loki -f ops/logging/docker-compose.loki.yml up -d",
-          "startedAt": "2026-12-12T17:28:10.879Z",
-          "durationMs": 1685,
+          "startedAt": "2026-12-12T17:59:00.003Z",
+          "durationMs": 2163,
           "exitCode": 0,
           "stdout": "",
           "stderr": " Container collectz-observability-loki-promtail-1 Running \n Container collectz-observability-loki-loki-1 Recreate \n Container collectz-observability-loki-loki-1 Recreated \n Container collectz-observability-loki-loki-1 Starting \n Container collectz-observability-loki-loki-1 Started \n"
@@ -175,11 +175,11 @@
           "name": "loki_smoke",
           "kind": "automated",
           "status": "passed",
-          "command": "docker compose -p collectz-private --env-file .env -f docker-compose.yml -f docker-compose.localhost.yml -f .ci/docker-compose.build.yml -f .ci/docker-compose.platform.yml exec -T backend sh -lc BASE_URL=\"http://frontend:3000\" ADMIN_EMAIL=\"observability-evidence-1797096483860@example.com\" ADMIN_PASSWORD=\"[REDACTED]\" LOKI_URL=\"http://loki:3100\" node scripts/structured-log-loki-smoke.js",
-          "startedAt": "2026-12-12T17:28:12.564Z",
-          "durationMs": 11472,
+          "command": "docker compose -p collectz-private --env-file .env -f docker-compose.yml -f docker-compose.localhost.yml -f .ci/docker-compose.build.yml -f .ci/docker-compose.platform.yml exec -T backend sh -lc BASE_URL=\"http://frontend:3000\" ADMIN_EMAIL=\"observability-evidence-1797098333629@example.com\" ADMIN_PASSWORD=\"[REDACTED]\" LOKI_URL=\"http://loki:3100\" node scripts/structured-log-loki-smoke.js",
+          "startedAt": "2026-12-12T17:59:02.166Z",
+          "durationMs": 11458,
           "exitCode": 0,
-          "stdout": "Logging into collectZ admin session...\nEnabling external_log_export_enabled...\nWaiting 11000ms for feature-flag cache to settle...\nToggling metrics_enabled to emit a deterministic audit event...\nPolling Loki for exported event...\nLoki structured log smoke passed.\n{\n  \"source\": \"loki-query\",\n  \"line\": \"{\\\"version\\\":\\\"1.1\\\",\\\"host\\\":\\\"collectz-backend\\\",\\\"short_message\\\":\\\"admin.feature_flag.update\\\",\\\"timestamp\\\":1797096492.954,\\\"level\\\":6,\\\"_service\\\":\\\"backend\\\",\\\"_env\\\":\\\"development\\\",\\\"_app_version\\\":\\\"3.36.6\\\",\\\"_action\\\":\\\"admin.feature_flag.update\\\",\\\"_entity_type\\\":\\\"feature_flag\\\",\\\"_user_id\\\":4144,\\\"_ip_address\\\":\\\"172.23.0.3\\\",\\\"_request_id\\\":\\\"structured-log-smoke-02e9be85-f7a1-4eb1-b51e-5133172721bd\\\",\\\"_route\\\":\\\"/feature-flags/:key\\\",\\\"_method\\\":\\\"PATCH\\\",\\\"_outcome\\\":\\\"success\\\",\\\"_details\\\":{\\\"key\\\":\\\"external_log_export_enabled\\\",\\\"previousEnabled\\\":false,\\\"nextEnabled\\\":true,\\\"envOverride\\\":null},\\\"_detail_key\\\":\\\"external_log_export_enabled\\\",\\\"_detail_previous_enabled\\\":\\\"false\\\",\\\"_detail_next_enabled\\\":\\\"true\\\"}\"\n}\n",
+          "stdout": "Logging into collectZ admin session...\nEnabling external_log_export_enabled...\nWaiting 11000ms for feature-flag cache to settle...\nToggling metrics_enabled to emit a deterministic audit event...\nPolling Loki for exported event...\nLoki structured log smoke passed.\n{\n  \"source\": \"loki-query\",\n  \"line\": \"{\\\"version\\\":\\\"1.1\\\",\\\"host\\\":\\\"collectz-backend\\\",\\\"short_message\\\":\\\"admin.feature_flag.update\\\",\\\"timestamp\\\":1797098342.546,\\\"level\\\":6,\\\"_service\\\":\\\"backend\\\",\\\"_env\\\":\\\"development\\\",\\\"_app_version\\\":\\\"3.36.7\\\",\\\"_action\\\":\\\"admin.feature_flag.update\\\",\\\"_entity_type\\\":\\\"feature_flag\\\",\\\"_user_id\\\":4207,\\\"_ip_address\\\":\\\"172.23.0.3\\\",\\\"_request_id\\\":\\\"structured-log-smoke-12242e51-06a8-4555-be30-87cc918501cb\\\",\\\"_route\\\":\\\"/feature-flags/:key\\\",\\\"_method\\\":\\\"PATCH\\\",\\\"_outcome\\\":\\\"success\\\",\\\"_details\\\":{\\\"key\\\":\\\"external_log_export_enabled\\\",\\\"previousEnabled\\\":false,\\\"nextEnabled\\\":true,\\\"envOverride\\\":null},\\\"_detail_key\\\":\\\"external_log_export_enabled\\\",\\\"_detail_previous_enabled\\\":\\\"false\\\",\\\"_detail_next_enabled\\\":\\\"true\\\"}\"\n}\n",
           "stderr": ""
         },
         {
@@ -187,15 +187,15 @@
           "kind": "automated",
           "status": "passed",
           "command": "docker compose -p collectz-observability-loki -f ops/logging/docker-compose.loki.yml down",
-          "startedAt": "2026-12-12T17:28:24.036Z",
-          "durationMs": 1695,
+          "startedAt": "2026-12-12T17:59:13.624Z",
+          "durationMs": 1718,
           "exitCode": 0,
           "stdout": "",
           "stderr": " Container collectz-observability-loki-promtail-1 Stopping \n Container collectz-observability-loki-promtail-1 Stopped \n Container collectz-observability-loki-promtail-1 Removing \n Container collectz-observability-loki-promtail-1 Removed \n Container collectz-observability-loki-loki-1 Stopping \n Container collectz-observability-loki-loki-1 Stopped \n Container collectz-observability-loki-loki-1 Removing \n Container collectz-observability-loki-loki-1 Removed \n"
         }
       ],
-      "startedAt": "2026-12-12T17:28:03.860Z",
-      "durationMs": 21871
+      "startedAt": "2026-12-12T17:58:53.629Z",
+      "durationMs": 21713
     },
     {
       "name": "syslog_collector_smoke",
@@ -207,10 +207,10 @@
           "kind": "automated",
           "status": "passed",
           "command": "docker compose -p collectz-private --env-file .env -f docker-compose.yml -f docker-compose.localhost.yml -f .ci/docker-compose.build.yml -f .ci/docker-compose.platform.yml up -d --build backend",
-          "startedAt": "2026-12-12T17:28:26.260Z",
-          "durationMs": 4746,
+          "startedAt": "2026-12-12T17:59:15.891Z",
+          "durationMs": 4727,
           "exitCode": 0,
-          "stdout": "#1 [internal] load local bake definitions\n#1 reading from stdin 1.20kB done\n#1 DONE 0.0s\n\n#2 [backend internal] load build definition from Dockerfile\n#2 transferring dockerfile: 735B done\n#2 DONE 0.0s\n\n#3 [backend internal] load metadata for docker.io/library/node:24.22.1-alpine\n#3 DONE 0.0s\n\n#4 [migrate internal] load .dockerignore\n#4 transferring context: 145B done\n#4 DONE 0.0s\n\n#5 [backend 1/9] FROM docker.io/library/node:24.22.1-alpine\n#5 DONE 0.0s\n\n#6 [backend internal] load build context\n#6 transferring context: 21.66kB done\n#6 DONE 0.0s\n\n#7 [backend 5/9] RUN npm ci --omit=dev   && npm cache clean --force   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx\n#7 CACHED\n\n#8 [backend 2/9] WORKDIR /app\n#8 CACHED\n\n#9 [backend 7/9] RUN mkdir -p uploads && chown -R node:node /app\n#9 CACHED\n\n#10 [backend 3/9] RUN apk upgrade --no-cache   && apk add --no-cache su-exec\n#10 CACHED\n\n#11 [backend 8/9] COPY docker-entrypoint.sh /usr/local/bin/collectz-backend-entrypoint\n#11 CACHED\n\n#12 [backend 4/9] COPY package*.json ./\n#12 CACHED\n\n#13 [backend 6/9] COPY . .\n#13 CACHED\n\n#14 [backend 9/9] RUN chmod +x /usr/local/bin/collectz-backend-entrypoint\n#14 CACHED\n\n#15 [migrate] exporting to image\n#15 exporting layers done\n#15 writing image sha256:f48e5d096b29600a7a70683c167cd2798faeb2ec0a78387bed02badcc2b45dea done\n#15 naming to docker.io/library/collectz-backend:ci done\n#15 DONE 0.0s\n\n#16 [backend] exporting to image\n#16 exporting layers done\n#16 writing image sha256:5cfc4c223615b0b826dfff32a3b81504faa1cf79ed2564d0cd8fc20f7496cd06 done\n#16 naming to docker.io/library/collectz-backend:ci done\n#16 DONE 0.0s\n\n#17 [backend] resolving provenance for metadata file\n#17 DONE 0.0s\n\n#18 [migrate] resolving provenance for metadata file\n#18 DONE 0.0s\n",
+          "stdout": "#1 [internal] load local bake definitions\n#1 reading from stdin 1.20kB done\n#1 DONE 0.0s\n\n#2 [migrate internal] load build definition from Dockerfile\n#2 transferring dockerfile: 735B done\n#2 DONE 0.0s\n\n#3 [backend internal] load metadata for docker.io/library/node:24.22.1-alpine\n#3 DONE 0.0s\n\n#4 [migrate internal] load .dockerignore\n#4 transferring context: 145B done\n#4 DONE 0.0s\n\n#5 [backend 1/9] FROM docker.io/library/node:24.22.1-alpine\n#5 DONE 0.0s\n\n#6 [backend internal] load build context\n#6 transferring context: 21.71kB done\n#6 DONE 0.0s\n\n#7 [backend 5/9] RUN npm ci --omit=dev   && npm cache clean --force   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx\n#7 CACHED\n\n#8 [backend 8/9] COPY docker-entrypoint.sh /usr/local/bin/collectz-backend-entrypoint\n#8 CACHED\n\n#9 [backend 2/9] WORKDIR /app\n#9 CACHED\n\n#10 [backend 7/9] RUN mkdir -p uploads && chown -R node:node /app\n#10 CACHED\n\n#11 [backend 6/9] COPY . .\n#11 CACHED\n\n#12 [backend 4/9] COPY package*.json ./\n#12 CACHED\n\n#13 [backend 3/9] RUN apk upgrade --no-cache   && apk add --no-cache su-exec\n#13 CACHED\n\n#14 [backend 9/9] RUN chmod +x /usr/local/bin/collectz-backend-entrypoint\n#14 CACHED\n\n#15 [migrate] exporting to image\n#15 exporting layers done\n#15 writing image sha256:2e4c63d60354157892d4ff586d1ef252bd5c8c44eb9df923e942d052ef9c63c9 done\n#15 naming to docker.io/library/collectz-backend:ci done\n#15 DONE 0.0s\n\n#16 [backend] exporting to image\n#16 exporting layers done\n#16 writing image sha256:fd3aab91821b1c61936c2948831a09f131e88533eba0268a2899ee6ea6d3fc1e done\n#16 naming to docker.io/library/collectz-backend:ci done\n#16 DONE 0.0s\n\n#17 [migrate] resolving provenance for metadata file\n#17 DONE 0.0s\n\n#18 [backend] resolving provenance for metadata file\n#18 DONE 0.0s\n",
           "stderr": " Image collectz-backend:ci Building \n Image collectz-backend:ci Building \n Image collectz-backend:ci Built \n Image collectz-backend:ci Built \n Container collectz-private-db-1 Running \n Container collectz-private-backend-1 Recreate \n Container collectz-private-backend-1 Recreated \n Container collectz-private-db-1 Waiting \n Container collectz-private-db-1 Healthy \n Container collectz-private-migrate-1 Starting \n Container collectz-private-migrate-1 Started \n Container collectz-private-migrate-1 Waiting \n Container collectz-private-migrate-1 Exited \n Container collectz-private-backend-1 Starting \n Container collectz-private-backend-1 Started \n"
         },
         {
@@ -218,10 +218,10 @@
           "kind": "automated",
           "status": "passed",
           "command": "curl -fsS http://localhost:3201/api/health",
-          "startedAt": "2026-12-12T17:28:31.006Z",
-          "durationMs": 1057,
+          "startedAt": "2026-12-12T17:59:20.618Z",
+          "durationMs": 1059,
           "exitCode": 0,
-          "stdout": "{\"status\":\"ok\",\"app\":\"collectZ\",\"version\":\"3.36.6\",\"frontend\":\"3.36.6\",\"backend\":\"3.36.6\",\"build\":\"v3.36.6\"}",
+          "stdout": "{\"status\":\"ok\",\"app\":\"collectZ\",\"version\":\"3.36.7\",\"frontend\":\"3.36.7\",\"backend\":\"3.36.7\",\"build\":\"v3.36.7\"}",
           "stderr": ""
         },
         {
@@ -229,8 +229,8 @@
           "kind": "automated",
           "status": "passed",
           "command": "docker compose -p collectz-observability-syslog -f ops/logging/docker-compose.syslog.yml up -d --force-recreate syslog-collector",
-          "startedAt": "2026-12-12T17:28:32.063Z",
-          "durationMs": 215,
+          "startedAt": "2026-12-12T17:59:21.677Z",
+          "durationMs": 213,
           "exitCode": 0,
           "stdout": "",
           "stderr": " Volume collectz-observability-syslog_syslog_data Creating \n Volume collectz-observability-syslog_syslog_data Created \n Container collectz-observability-syslog-syslog-collector-1 Creating \n Container collectz-observability-syslog-syslog-collector-1 Created \n Container collectz-observability-syslog-syslog-collector-1 Starting \n Container collectz-observability-syslog-syslog-collector-1 Started \n"
@@ -239,11 +239,11 @@
           "name": "syslog_smoke",
           "kind": "automated",
           "status": "passed",
-          "command": "docker compose -p collectz-private --env-file .env -f docker-compose.yml -f docker-compose.localhost.yml -f .ci/docker-compose.build.yml -f .ci/docker-compose.platform.yml exec -T backend sh -lc BASE_URL=\"http://frontend:3000\" ADMIN_EMAIL=\"observability-evidence-1797096505926@example.com\" ADMIN_PASSWORD=\"[REDACTED]\" node scripts/structured-log-syslog-smoke.js",
-          "startedAt": "2026-12-12T17:28:32.278Z",
-          "durationMs": 11413,
+          "command": "docker compose -p collectz-private --env-file .env -f docker-compose.yml -f docker-compose.localhost.yml -f .ci/docker-compose.build.yml -f .ci/docker-compose.platform.yml exec -T backend sh -lc BASE_URL=\"http://frontend:3000\" ADMIN_EMAIL=\"observability-evidence-1797098355542@example.com\" ADMIN_PASSWORD=\"[REDACTED]\" node scripts/structured-log-syslog-smoke.js",
+          "startedAt": "2026-12-12T17:59:21.890Z",
+          "durationMs": 11429,
           "exitCode": 0,
-          "stdout": "Logging into collectZ admin session...\nEnabling external_log_export_enabled...\nWaiting 11000ms for feature-flag cache to settle...\nToggling metrics_enabled to emit a deterministic audit event...\nPolling syslog collector log for exported event...\nSyslog structured log smoke passed.\n{\n  \"source\": \"syslog-tail\",\n  \"line\": \"<14>1 2026-12-12T17:28:32.640Z collectz-backend backend - admin.feature_flag.update [collectz@41058 action=\\\"admin.feature_flag.update\\\" entity_type=\\\"feature_flag\\\" user_id=\\\"4145\\\" request_id=\\\"structured-log-smoke-a5b30dc6-3c76-40f7-868e-7a16262c55b0\\\" route=\\\"/feature-flags/:key\\\" method=\\\"PATCH\\\" outcome=\\\"success\\\" detail_key=\\\"external_log_export_enabled\\\"] {\\\"version\\\":\\\"1.1\\\",\\\"host\\\":\\\"collectz-backend\\\",\\\"short_message\\\":\\\"admin.feature_flag.update\\\",\\\"timestamp\\\":1797096512.64,\\\"level\\\":6,\\\"_service\\\":\\\"backend\\\",\\\"_env\\\":\\\"development\\\",\\\"_app_version\\\":\\\"3.36.6\\\",\\\"_action\\\":\\\"admin.feature_flag.update\\\",\\\"_entity_type\\\":\\\"feature_flag\\\",\\\"_user_id\\\":4145,\\\"_ip_address\\\":\\\"172.23.0.3\\\",\\\"_request_id\\\":\\\"structured-log-smoke-a5b30dc6-3c76-40f7-868e-7a16262c55b0\\\",\\\"_route\\\":\\\"/feature-flags/:key\\\",\\\"_method\\\":\\\"PATCH\\\",\\\"_outcome\\\":\\\"success\\\",\\\"_details\\\":{\\\"key\\\":\\\"external_log_export_enabled\\\",\\\"previousEnabled\\\":false,\\\"nextEnabled\\\":true,\\\"envOverride\\\":null},\\\"_detail_key\\\":\\\"external_log_export_enabled\\\",\\\"_detail_previous_enabled\\\":\\\"false\\\",\\\"_detail_next_enabled\\\":\\\"true\\\"}\"\n}\n",
+          "stdout": "Logging into collectZ admin session...\nEnabling external_log_export_enabled...\nWaiting 11000ms for feature-flag cache to settle...\nToggling metrics_enabled to emit a deterministic audit event...\nPolling syslog collector log for exported event...\nSyslog structured log smoke passed.\n{\n  \"source\": \"syslog-tail\",\n  \"line\": \"<14>1 2026-12-12T17:59:22.260Z collectz-backend backend - admin.feature_flag.update [collectz@41058 action=\\\"admin.feature_flag.update\\\" entity_type=\\\"feature_flag\\\" user_id=\\\"4208\\\" request_id=\\\"structured-log-smoke-bae27ad0-7cea-421e-9d24-077c64281596\\\" route=\\\"/feature-flags/:key\\\" method=\\\"PATCH\\\" outcome=\\\"success\\\" detail_key=\\\"external_log_export_enabled\\\"] {\\\"version\\\":\\\"1.1\\\",\\\"host\\\":\\\"collectz-backend\\\",\\\"short_message\\\":\\\"admin.feature_flag.update\\\",\\\"timestamp\\\":1797098362.26,\\\"level\\\":6,\\\"_service\\\":\\\"backend\\\",\\\"_env\\\":\\\"development\\\",\\\"_app_version\\\":\\\"3.36.7\\\",\\\"_action\\\":\\\"admin.feature_flag.update\\\",\\\"_entity_type\\\":\\\"feature_flag\\\",\\\"_user_id\\\":4208,\\\"_ip_address\\\":\\\"172.23.0.3\\\",\\\"_request_id\\\":\\\"structured-log-smoke-bae27ad0-7cea-421e-9d24-077c64281596\\\",\\\"_route\\\":\\\"/feature-flags/:key\\\",\\\"_method\\\":\\\"PATCH\\\",\\\"_outcome\\\":\\\"success\\\",\\\"_details\\\":{\\\"key\\\":\\\"external_log_export_enabled\\\",\\\"previousEnabled\\\":false,\\\"nextEnabled\\\":true,\\\"envOverride\\\":null},\\\"_detail_key\\\":\\\"external_log_export_enabled\\\",\\\"_detail_previous_enabled\\\":\\\"false\\\",\\\"_detail_next_enabled\\\":\\\"true\\\"}\"\n}\n",
           "stderr": ""
         },
         {
@@ -251,14 +251,14 @@
           "kind": "automated",
           "status": "passed",
           "command": "docker compose -p collectz-observability-syslog -f ops/logging/docker-compose.syslog.yml down",
-          "startedAt": "2026-12-12T17:28:43.691Z",
-          "durationMs": 3241,
+          "startedAt": "2026-12-12T17:59:33.319Z",
+          "durationMs": 3229,
           "exitCode": 0,
           "stdout": "",
           "stderr": " Container collectz-observability-syslog-syslog-collector-1 Stopping \n Container collectz-observability-syslog-syslog-collector-1 Stopped \n Container collectz-observability-syslog-syslog-collector-1 Removing \n Container collectz-observability-syslog-syslog-collector-1 Removed \n"
         }
       ],
-      "startedAt": "2026-12-12T17:28:25.926Z",
+      "startedAt": "2026-12-12T17:59:15.542Z",
       "durationMs": 21006
     },
     {
@@ -271,37 +271,37 @@
           "kind": "automated",
           "status": "passed",
           "command": "docker compose -p collectz-private --env-file .env -f docker-compose.yml -f docker-compose.localhost.yml -f .ci/docker-compose.build.yml -f .ci/docker-compose.platform.yml up -d --build backend",
-          "startedAt": "2026-12-12T17:28:47.468Z",
-          "durationMs": 4808,
+          "startedAt": "2026-12-12T17:59:37.091Z",
+          "durationMs": 4642,
           "exitCode": 0,
-          "stdout": "#1 [internal] load local bake definitions\n#1 reading from stdin 1.20kB done\n#1 DONE 0.0s\n\n#2 [backend internal] load build definition from Dockerfile\n#2 transferring dockerfile: 735B done\n#2 DONE 0.0s\n\n#3 [backend internal] load metadata for docker.io/library/node:24.22.1-alpine\n#3 DONE 0.0s\n\n#4 [backend internal] load .dockerignore\n#4 transferring context: 145B done\n#4 DONE 0.0s\n\n#5 [backend 1/9] FROM docker.io/library/node:24.22.1-alpine\n#5 DONE 0.0s\n\n#6 [backend internal] load build context\n#6 transferring context: 21.66kB done\n#6 DONE 0.0s\n\n#7 [migrate 8/9] COPY docker-entrypoint.sh /usr/local/bin/collectz-backend-entrypoint\n#7 CACHED\n\n#8 [migrate 7/9] RUN mkdir -p uploads && chown -R node:node /app\n#8 CACHED\n\n#9 [migrate 2/9] WORKDIR /app\n#9 CACHED\n\n#10 [migrate 6/9] COPY . .\n#10 CACHED\n\n#11 [migrate 3/9] RUN apk upgrade --no-cache   && apk add --no-cache su-exec\n#11 CACHED\n\n#12 [migrate 4/9] COPY package*.json ./\n#12 CACHED\n\n#13 [migrate 5/9] RUN npm ci --omit=dev   && npm cache clean --force   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx\n#13 CACHED\n\n#14 [migrate 9/9] RUN chmod +x /usr/local/bin/collectz-backend-entrypoint\n#14 CACHED\n\n#15 [migrate] exporting to image\n#15 exporting layers done\n#15 writing image sha256:f48e5d096b29600a7a70683c167cd2798faeb2ec0a78387bed02badcc2b45dea done\n#15 naming to docker.io/library/collectz-backend:ci done\n#15 DONE 0.0s\n\n#16 [backend] exporting to image\n#16 exporting layers done\n#16 writing image sha256:5cfc4c223615b0b826dfff32a3b81504faa1cf79ed2564d0cd8fc20f7496cd06 done\n#16 naming to docker.io/library/collectz-backend:ci done\n#16 DONE 0.0s\n\n#17 [migrate] resolving provenance for metadata file\n#17 DONE 0.0s\n\n#18 [backend] resolving provenance for metadata file\n#18 DONE 0.0s\n",
-          "stderr": " Image collectz-backend:ci Building \n Image collectz-backend:ci Building \n Image collectz-backend:ci Built \n Image collectz-backend:ci Built \n Container collectz-private-db-1 Running \n Container collectz-private-backend-1 Recreate \n Container collectz-private-backend-1 Recreated \n Container collectz-private-db-1 Waiting \n Container collectz-private-db-1 Healthy \n Container collectz-private-migrate-1 Starting \n Container collectz-private-migrate-1 Started \n Container collectz-private-migrate-1 Waiting \n Container collectz-private-migrate-1 Exited \n Container collectz-private-backend-1 Starting \n Container collectz-private-backend-1 Started \n"
+          "stdout": "#1 [internal] load local bake definitions\n#1 reading from stdin 1.20kB done\n#1 DONE 0.0s\n\n#2 [migrate internal] load build definition from Dockerfile\n#2 transferring dockerfile: 735B done\n#2 DONE 0.0s\n\n#3 [backend internal] load metadata for docker.io/library/node:24.22.1-alpine\n#3 DONE 0.0s\n\n#4 [migrate internal] load .dockerignore\n#4 transferring context: 145B done\n#4 DONE 0.0s\n\n#5 [migrate 1/9] FROM docker.io/library/node:24.22.1-alpine\n#5 DONE 0.0s\n\n#6 [migrate internal] load build context\n#6 transferring context: 21.71kB done\n#6 DONE 0.0s\n\n#7 [backend 6/9] COPY . .\n#7 CACHED\n\n#8 [backend 3/9] RUN apk upgrade --no-cache   && apk add --no-cache su-exec\n#8 CACHED\n\n#9 [backend 5/9] RUN npm ci --omit=dev   && npm cache clean --force   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx\n#9 CACHED\n\n#10 [backend 4/9] COPY package*.json ./\n#10 CACHED\n\n#11 [backend 2/9] WORKDIR /app\n#11 CACHED\n\n#12 [backend 7/9] RUN mkdir -p uploads && chown -R node:node /app\n#12 CACHED\n\n#13 [backend 8/9] COPY docker-entrypoint.sh /usr/local/bin/collectz-backend-entrypoint\n#13 CACHED\n\n#14 [backend 9/9] RUN chmod +x /usr/local/bin/collectz-backend-entrypoint\n#14 CACHED\n\n#15 [backend] exporting to image\n#15 exporting layers done\n#15 writing image sha256:fd3aab91821b1c61936c2948831a09f131e88533eba0268a2899ee6ea6d3fc1e done\n#15 naming to docker.io/library/collectz-backend:ci done\n#15 DONE 0.0s\n\n#16 [migrate] exporting to image\n#16 exporting layers done\n#16 writing image sha256:2e4c63d60354157892d4ff586d1ef252bd5c8c44eb9df923e942d052ef9c63c9 done\n#16 naming to docker.io/library/collectz-backend:ci done\n#16 DONE 0.0s\n\n#17 [backend] resolving provenance for metadata file\n#17 DONE 0.0s\n\n#18 [migrate] resolving provenance for metadata file\n#18 DONE 0.0s\n",
+          "stderr": " Image collectz-backend:ci Building \n Image collectz-backend:ci Building \n Image collectz-backend:ci Built \n Image collectz-backend:ci Built \n Container collectz-private-db-1 Running \n Container collectz-private-migrate-1 Recreate \n Container collectz-private-migrate-1 Recreated \n Container collectz-private-backend-1 Recreate \n Container collectz-private-backend-1 Recreated \n Container collectz-private-db-1 Waiting \n Container collectz-private-db-1 Healthy \n Container collectz-private-migrate-1 Starting \n Container collectz-private-migrate-1 Started \n Container collectz-private-migrate-1 Waiting \n Container collectz-private-migrate-1 Exited \n Container collectz-private-backend-1 Starting \n Container collectz-private-backend-1 Started \n"
         },
         {
           "name": "backend_ready_unreachable_syslog",
           "kind": "automated",
           "status": "passed",
           "command": "curl -fsS http://localhost:3201/api/health",
-          "startedAt": "2026-12-12T17:28:52.277Z",
-          "durationMs": 1051,
+          "startedAt": "2026-12-12T17:59:41.733Z",
+          "durationMs": 1057,
           "exitCode": 0,
-          "stdout": "{\"status\":\"ok\",\"app\":\"collectZ\",\"version\":\"3.36.6\",\"frontend\":\"3.36.6\",\"backend\":\"3.36.6\",\"build\":\"v3.36.6\"}",
+          "stdout": "{\"status\":\"ok\",\"app\":\"collectZ\",\"version\":\"3.36.7\",\"frontend\":\"3.36.7\",\"backend\":\"3.36.7\",\"build\":\"v3.36.7\"}",
           "stderr": ""
         },
         {
           "name": "nonblocking_smoke",
           "kind": "automated",
           "status": "passed",
-          "command": "docker compose -p collectz-private --env-file .env -f docker-compose.yml -f docker-compose.localhost.yml -f .ci/docker-compose.build.yml -f .ci/docker-compose.platform.yml exec -T backend sh -lc BASE_URL=\"http://frontend:3000\" ADMIN_EMAIL=\"observability-evidence-1797096527130@example.com\" ADMIN_PASSWORD=\"[REDACTED]\" node scripts/structured-log-nonblocking-smoke.js",
-          "startedAt": "2026-12-12T17:28:53.328Z",
-          "durationMs": 21525,
+          "command": "docker compose -p collectz-private --env-file .env -f docker-compose.yml -f docker-compose.localhost.yml -f .ci/docker-compose.build.yml -f .ci/docker-compose.platform.yml exec -T backend sh -lc BASE_URL=\"http://frontend:3000\" ADMIN_EMAIL=\"observability-evidence-1797098376737@example.com\" ADMIN_PASSWORD=\"[REDACTED]\" node scripts/structured-log-nonblocking-smoke.js",
+          "startedAt": "2026-12-12T17:59:42.790Z",
+          "durationMs": 21463,
           "exitCode": 0,
-          "stdout": "Logging into collectZ admin session...\nEnabling external_log_export_enabled...\nWaiting 11000ms for feature-flag cache to settle...\nToggling metrics_enabled to emit a deterministic audit event...\nStructured log non-blocking smoke passed.\nRequest ID: structured-log-smoke-a0ce3c66-d181-439f-aa5a-a284045eec7a\nActivity row: 1463753\nHealth version: 3.36.6\n",
+          "stdout": "Logging into collectZ admin session...\nEnabling external_log_export_enabled...\nWaiting 11000ms for feature-flag cache to settle...\nToggling metrics_enabled to emit a deterministic audit event...\nStructured log non-blocking smoke passed.\nRequest ID: structured-log-smoke-9c88e6e8-fba6-481f-9c7c-776bf81d8dc8\nActivity row: 1465075\nHealth version: 3.36.7\n",
           "stderr": ""
         }
       ],
-      "startedAt": "2026-12-12T17:28:47.130Z",
-      "durationMs": 27723
+      "startedAt": "2026-12-12T17:59:36.737Z",
+      "durationMs": 27516
     },
     {
       "name": "auxiliary_stack_cleanup",
@@ -313,41 +313,41 @@
           "kind": "automated",
           "status": "passed",
           "command": "docker compose -p collectz-observability-monitoring -f ops/monitoring/docker-compose.monitoring.yml down -v --remove-orphans",
-          "startedAt": "2026-12-12T17:29:15.056Z",
-          "durationMs": 549,
+          "startedAt": "2026-12-12T18:00:04.426Z",
+          "durationMs": 522,
           "exitCode": 0,
           "stdout": "",
-          "stderr": " Container collectz-observability-monitoring-grafana-1 Stopping \n Container collectz-observability-monitoring-grafana-1 Stopped \n Container collectz-observability-monitoring-grafana-1 Removing \n Container collectz-observability-monitoring-grafana-1 Removed \n Container collectz-observability-monitoring-prometheus-1 Stopping \n Container collectz-observability-monitoring-prometheus-1 Stopped \n Container collectz-observability-monitoring-prometheus-1 Removing \n Container collectz-observability-monitoring-prometheus-1 Removed \n Volume collectz-observability-monitoring_grafana_data Removing \n Network collectz-observability-monitoring_default Removing \n Volume collectz-observability-monitoring_prometheus_data Removing \n Volume collectz-observability-monitoring_grafana_data Removed \n Volume collectz-observability-monitoring_prometheus_data Removed \n Network collectz-observability-monitoring_default Removed \n"
+          "stderr": " Container collectz-observability-monitoring-grafana-1 Stopping \n Container collectz-observability-monitoring-grafana-1 Stopped \n Container collectz-observability-monitoring-grafana-1 Removing \n Container collectz-observability-monitoring-grafana-1 Removed \n Container collectz-observability-monitoring-prometheus-1 Stopping \n Container collectz-observability-monitoring-prometheus-1 Stopped \n Container collectz-observability-monitoring-prometheus-1 Removing \n Container collectz-observability-monitoring-prometheus-1 Removed \n Volume collectz-observability-monitoring_prometheus_data Removing \n Network collectz-observability-monitoring_default Removing \n Volume collectz-observability-monitoring_grafana_data Removing \n Volume collectz-observability-monitoring_prometheus_data Removed \n Volume collectz-observability-monitoring_grafana_data Removed \n Network collectz-observability-monitoring_default Removed \n"
         },
         {
           "name": "cleanup_graylog",
           "kind": "automated",
           "status": "passed",
           "command": "docker compose -p collectz-observability-graylog -f ops/logging/docker-compose.graylog.yml down -v --remove-orphans",
-          "startedAt": "2026-12-12T17:29:15.605Z",
-          "durationMs": 89,
+          "startedAt": "2026-12-12T18:00:04.948Z",
+          "durationMs": 85,
           "exitCode": 0,
           "stdout": "",
-          "stderr": " Volume collectz-observability-graylog_graylog_opensearch_data Removing \n Volume collectz-observability-graylog_graylog_data Removing \n Volume collectz-observability-graylog_graylog_mongo_data Removing \n Volume collectz-observability-graylog_graylog_opensearch_data Removed \n Volume collectz-observability-graylog_graylog_data Removed \n Volume collectz-observability-graylog_graylog_mongo_data Removed \n"
+          "stderr": " Volume collectz-observability-graylog_graylog_mongo_data Removing \n Volume collectz-observability-graylog_graylog_data Removing \n Volume collectz-observability-graylog_graylog_opensearch_data Removing \n Volume collectz-observability-graylog_graylog_data Removed \n Volume collectz-observability-graylog_graylog_mongo_data Removed \n Volume collectz-observability-graylog_graylog_opensearch_data Removed \n"
         },
         {
           "name": "cleanup_loki",
           "kind": "automated",
           "status": "passed",
           "command": "docker compose -p collectz-observability-loki -f ops/logging/docker-compose.loki.yml down -v --remove-orphans",
-          "startedAt": "2026-12-12T17:29:15.694Z",
-          "durationMs": 86,
+          "startedAt": "2026-12-12T18:00:05.033Z",
+          "durationMs": 78,
           "exitCode": 0,
           "stdout": "",
-          "stderr": " Volume collectz-observability-loki_promtail_positions Removing \n Volume collectz-observability-loki_loki_data Removing \n Volume collectz-observability-loki_loki_data Removed \n Volume collectz-observability-loki_promtail_positions Removed \n"
+          "stderr": " Volume collectz-observability-loki_loki_data Removing \n Volume collectz-observability-loki_promtail_positions Removing \n Volume collectz-observability-loki_loki_data Removed \n Volume collectz-observability-loki_promtail_positions Removed \n"
         },
         {
           "name": "cleanup_syslog",
           "kind": "automated",
           "status": "passed",
           "command": "docker compose -p collectz-observability-syslog -f ops/logging/docker-compose.syslog.yml down -v --remove-orphans",
-          "startedAt": "2026-12-12T17:29:15.780Z",
-          "durationMs": 63,
+          "startedAt": "2026-12-12T18:00:05.111Z",
+          "durationMs": 65,
           "exitCode": 0,
           "stdout": "",
           "stderr": " Volume collectz-observability-syslog_syslog_data Removing \n Volume collectz-observability-syslog_syslog_data Removed \n"
@@ -359,10 +359,10 @@
       "kind": "automated",
       "status": "passed",
       "command": "docker compose -p collectz-private --env-file .env -f docker-compose.yml -f docker-compose.localhost.yml -f .ci/docker-compose.build.yml -f .ci/docker-compose.platform.yml up -d --build backend",
-      "startedAt": "2026-12-12T17:29:15.844Z",
-      "durationMs": 4643,
+      "startedAt": "2026-12-12T18:00:05.176Z",
+      "durationMs": 4461,
       "exitCode": 0,
-      "stdout": "#1 [internal] load local bake definitions\n#1 reading from stdin 1.20kB done\n#1 DONE 0.0s\n\n#2 [backend internal] load build definition from Dockerfile\n#2 transferring dockerfile: 735B done\n#2 DONE 0.0s\n\n#3 [migrate internal] load metadata for docker.io/library/node:24.22.1-alpine\n#3 DONE 0.0s\n\n#4 [backend internal] load .dockerignore\n#4 transferring context: 145B done\n#4 DONE 0.0s\n\n#5 [backend 1/9] FROM docker.io/library/node:24.22.1-alpine\n#5 DONE 0.0s\n\n#6 [backend internal] load build context\n#6 transferring context: 21.66kB done\n#6 DONE 0.0s\n\n#7 [backend 8/9] COPY docker-entrypoint.sh /usr/local/bin/collectz-backend-entrypoint\n#7 CACHED\n\n#8 [backend 5/9] RUN npm ci --omit=dev   && npm cache clean --force   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx\n#8 CACHED\n\n#9 [backend 3/9] RUN apk upgrade --no-cache   && apk add --no-cache su-exec\n#9 CACHED\n\n#10 [backend 4/9] COPY package*.json ./\n#10 CACHED\n\n#11 [backend 6/9] COPY . .\n#11 CACHED\n\n#12 [backend 7/9] RUN mkdir -p uploads && chown -R node:node /app\n#12 CACHED\n\n#13 [backend 2/9] WORKDIR /app\n#13 CACHED\n\n#14 [backend 9/9] RUN chmod +x /usr/local/bin/collectz-backend-entrypoint\n#14 CACHED\n\n#15 [migrate] exporting to image\n#15 exporting layers done\n#15 writing image sha256:f48e5d096b29600a7a70683c167cd2798faeb2ec0a78387bed02badcc2b45dea done\n#15 naming to docker.io/library/collectz-backend:ci done\n#15 DONE 0.0s\n\n#16 [backend] exporting to image\n#16 exporting layers done\n#16 writing image sha256:5cfc4c223615b0b826dfff32a3b81504faa1cf79ed2564d0cd8fc20f7496cd06 done\n#16 naming to docker.io/library/collectz-backend:ci done\n#16 DONE 0.0s\n\n#17 [backend] resolving provenance for metadata file\n#17 DONE 0.0s\n\n#18 [migrate] resolving provenance for metadata file\n#18 DONE 0.0s\n",
+      "stdout": "#1 [internal] load local bake definitions\n#1 reading from stdin 1.20kB done\n#1 DONE 0.0s\n\n#2 [migrate internal] load build definition from Dockerfile\n#2 transferring dockerfile: 735B done\n#2 DONE 0.0s\n\n#3 [backend internal] load metadata for docker.io/library/node:24.22.1-alpine\n#3 DONE 0.0s\n\n#4 [backend internal] load .dockerignore\n#4 transferring context: 145B done\n#4 DONE 0.0s\n\n#5 [migrate 1/9] FROM docker.io/library/node:24.22.1-alpine\n#5 DONE 0.0s\n\n#6 [backend internal] load build context\n#6 transferring context: 21.71kB done\n#6 DONE 0.0s\n\n#7 [migrate 7/9] RUN mkdir -p uploads && chown -R node:node /app\n#7 CACHED\n\n#8 [migrate 8/9] COPY docker-entrypoint.sh /usr/local/bin/collectz-backend-entrypoint\n#8 CACHED\n\n#9 [migrate 3/9] RUN apk upgrade --no-cache   && apk add --no-cache su-exec\n#9 CACHED\n\n#10 [migrate 5/9] RUN npm ci --omit=dev   && npm cache clean --force   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx\n#10 CACHED\n\n#11 [migrate 2/9] WORKDIR /app\n#11 CACHED\n\n#12 [migrate 6/9] COPY . .\n#12 CACHED\n\n#13 [migrate 4/9] COPY package*.json ./\n#13 CACHED\n\n#14 [migrate 9/9] RUN chmod +x /usr/local/bin/collectz-backend-entrypoint\n#14 CACHED\n\n#15 [backend] exporting to image\n#15 exporting layers done\n#15 writing image sha256:fd3aab91821b1c61936c2948831a09f131e88533eba0268a2899ee6ea6d3fc1e done\n#15 naming to docker.io/library/collectz-backend:ci done\n#15 DONE 0.0s\n\n#16 [migrate] exporting to image\n#16 exporting layers done\n#16 writing image sha256:2e4c63d60354157892d4ff586d1ef252bd5c8c44eb9df923e942d052ef9c63c9 done\n#16 naming to docker.io/library/collectz-backend:ci done\n#16 DONE 0.0s\n\n#17 [backend] resolving provenance for metadata file\n#17 DONE 0.0s\n\n#18 [migrate] resolving provenance for metadata file\n#18 DONE 0.0s\n",
       "stderr": " Image collectz-backend:ci Building \n Image collectz-backend:ci Building \n Image collectz-backend:ci Built \n Image collectz-backend:ci Built \n Container collectz-private-db-1 Running \n Container collectz-private-backend-1 Recreate \n Container collectz-private-backend-1 Recreated \n Container collectz-private-db-1 Waiting \n Container collectz-private-db-1 Healthy \n Container collectz-private-migrate-1 Starting \n Container collectz-private-migrate-1 Started \n Container collectz-private-migrate-1 Waiting \n Container collectz-private-migrate-1 Exited \n Container collectz-private-backend-1 Starting \n Container collectz-private-backend-1 Started \n"
     },
     {
@@ -370,10 +370,10 @@
       "kind": "automated",
       "status": "passed",
       "command": "curl -fsS http://localhost:3201/api/health",
-      "startedAt": "2026-12-12T17:29:20.487Z",
+      "startedAt": "2026-12-12T18:00:09.637Z",
       "durationMs": 1065,
       "exitCode": 0,
-      "stdout": "{\"status\":\"ok\",\"app\":\"collectZ\",\"version\":\"3.36.6\",\"frontend\":\"3.36.6\",\"backend\":\"3.36.6\",\"build\":\"v3.36.6\"}",
+      "stdout": "{\"status\":\"ok\",\"app\":\"collectZ\",\"version\":\"3.36.7\",\"frontend\":\"3.36.7\",\"backend\":\"3.36.7\",\"build\":\"v3.36.7\"}",
       "stderr": ""
     }
   ],

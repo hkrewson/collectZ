@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.7",
+      "version": "3.36.7",
+      "date": "2026-12-12",
+      "status": null,
+      "summary": "BookOrbit re-sync follows the surviving record after merge and the restored record after Undo. Routine provider observations no longer block Undo.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Undo preserves the latest observation timestamp for fields moved with a BookOrbit identity. Changes to field authority, write mode, or locks still require review.",
+            "Undo restores the surviving record’s previous import source when its last linked BookOrbit identity returns to the restored record.",
+            "BookOrbit observations follow the identity in readback and keep the original observed record UUID, Comic Vine and other provider IDs, and selected metadata source.",
+            "A Core Compose smoke re-syncs a linked comic twice on either side of Undo to check that it creates no duplicate."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.6",
       "version": "3.36.6",
       "date": "2026-12-12",
@@ -149,23 +167,6 @@
             "Encrypts redacted exports in the browser with an independent export passphrase and an authenticated versioned envelope.",
             "Recovers the exact original JSON or CSV bytes with the offline verifier.",
             "Runs the hosted local-edition browser check through Admin Settings. The workspace-route check runs on Platform."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.35.3",
-      "version": "3.35.3",
-      "date": "2026-12-05",
-      "status": null,
-      "summary": "Adds opt-in encrypted PostgreSQL backups and an authenticated restore workflow for a new database.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Streams custom-format PostgreSQL dumps into a versioned AES-256-GCM archive using scrypt and a separately managed passphrase.",
-            "Verifies the full archive before it releases decrypted bytes to the PostgreSQL restore command.",
-            "Provides a scratch rehearsal that checks migrated schema, fixture rows and binary values, and rejects wrong passphrases, tampering and truncation."
           ]
         }
       ]

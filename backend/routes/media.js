@@ -12423,6 +12423,9 @@ router.post('/merge-revert', requireSessionAuth, requireRole('admin', 'support_a
     });
   } catch (error) {
     if (error.code === 'LIBRARY_CONSOLIDATION_REQUIRED') return res.status(409).json({ error: error.message });
+    if (error.code === 'CANONICAL_FIELD_CONTROL_CONFLICT') {
+      return res.status(409).json({ error: error.message, code: error.code });
+    }
     throw error;
   }
   const mergeDetails = await loadScopedMergeDetails(canonicalMediaId, scopeContext);

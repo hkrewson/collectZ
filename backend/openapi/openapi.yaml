@@ -14057,6 +14057,14 @@
                 "schema": { "$ref": "#/components/schemas/Error" }
               }
             }
+          },
+          "409": {
+            "description": "Field control changed after merge, or Undo must run through Library Consolidation",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
           }
         }
       }

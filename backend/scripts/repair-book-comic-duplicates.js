@@ -133,7 +133,7 @@ function buildClusterFromRows(rows = []) {
   };
 }
 
-async function loadRows(client, ids = []) {
+async function loadRows(client, ids = [], { forUpdate = false } = {}) {
   const result = await client.query(
     `SELECT id, title, media_type, import_source, library_id, space_id, type_details,
             original_title, release_date, year, format, owned_formats, genre, director, cast_members,
@@ -144,7 +144,7 @@ async function loadRows(client, ids = []) {
             series_id, added_by, created_at, updated_at
        FROM media
       WHERE id = ANY($1::int[])
-      ORDER BY id ASC`,
+      ORDER BY id ASC${forUpdate ? ' FOR UPDATE' : ''}`,
     [ids]
   );
   return result.rows || [];
@@ -342,6 +342,7 @@ function buildAttachContext({ duplicateSnapshot, canonicalRow, canonicalRelation
   return {
     duplicateSnapshot,
     previousCanonicalTypeDetails: toPlainTypeDetails(canonicalRow.type_details),
+    previousCanonicalImportSource: canonicalRow.import_source,
     previousCanonicalFormat: canonicalRelationState.canonicalFormat ?? canonicalRow.format ?? null,
     previousCanonicalOwnedFormats: Array.isArray(canonicalRelationState.canonicalOwnedFormats)
       ? canonicalRelationState.canonicalOwnedFormats
@@ -615,6 +616,19 @@ async function restoreDuplicateFieldControls(client, duplicateId, snapshot = {},
   const moved = Array.isArray(context.mergedCanonicalFieldControls)
     ? context.mergedCanonicalFieldControls
     : [];
+  const bookOrbitConnections = new Set();
+  const identityIds = context.reassignedExternalIdentityIds || [];
+  if (!context.workConsolidation && identityIds.length > 0) {
+    const { rows } = await client.query(
+      `SELECT DISTINCT i.provider_connection_id
+         FROM external_media_identities i
+         JOIN provider_connections c ON c.space_id = i.space_id AND c.id = i.provider_connection_id
+        WHERE i.id = ANY($1::uuid[]) AND i.media_id = $2 AND i.active AND c.provider_type = 'bookorbit'`,
+      [identityIds, context.canonicalMediaId]
+    );
+    for (const row of rows) bookOrbitConnections.add(row.provider_connection_id);
+  }
+
   const observations = new Map();
   for (const expected of moved) {
     const current = await client.query(
@@ -625,11 +639,15 @@ async function restoreDuplicateFieldControls(client, duplicateId, snapshot = {},
     );
     const row = current.rows[0];
     // A provider refresh can advance the observation without changing authority.
-    const options = { ignoreObservation: Boolean(context.workConsolidation) };
+    const options = {
+      ignoreObservation: Boolean(context.workConsolidation)
+        || bookOrbitConnections.has(expected.source_provider_connection_id)
+    };
     if (!row || fieldControlState(row, options) !== fieldControlState(expected, options)) {
-      const error = new Error('Canonical field control changed after merge');
-      error.code = 'CANONICAL_FIELD_CONTROL_CONFLICT';
-      throw error;
+      throw Object.assign(new Error('Canonical field control changed after merge'), {
+        code: 'CANONICAL_FIELD_CONTROL_CONFLICT',
+        status: 409
+      });
     }
     if (options.ignoreObservation && row.last_observed_at) observations.set(row.field_path, row.last_observed_at);
     await client.query(
@@ -648,6 +666,7 @@ async function restoreDuplicateFieldControls(client, duplicateId, snapshot = {},
         row.created_at, row.updated_at]
     );
   }
+  return bookOrbitConnections.size > 0;
 }
 
 function parseJsonText(value, fallback = null) {
@@ -1082,7 +1101,7 @@ async function revertDuplicateAttachIntoSeparateRow(client, canonicalRow, duplic
 
   await restoreDuplicateMediaRow(client, snapshot.media);
   context.canonicalMediaId = canonicalRow.id;
-  await restoreDuplicateFieldControls(client, duplicateId, snapshot, context);
+  const hasReassignedBookOrbitIdentity = await restoreDuplicateFieldControls(client, duplicateId, snapshot, context);
   const reassignedExternalIdentityIds = Array.isArray(context.reassignedExternalIdentityIds)
     ? context.reassignedExternalIdentityIds
     : [];
@@ -1098,6 +1117,18 @@ async function revertDuplicateAttachIntoSeparateRow(client, canonicalRow, duplic
         toMediaId: duplicateId
       })
     : [];
+  if (hasReassignedBookOrbitIdentity && Object.hasOwn(context, 'previousCanonicalImportSource')) {
+    await client.query(
+      `UPDATE media m SET import_source = $2
+        WHERE m.id = $1 AND m.import_source = 'bookorbit'
+          AND NOT EXISTS (
+            SELECT 1 FROM external_media_identities i
+             JOIN provider_connections c ON c.space_id = i.space_id AND c.id = i.provider_connection_id
+            WHERE i.media_id = m.id AND i.space_id = m.space_id AND i.active AND c.provider_type = 'bookorbit'
+          )`,
+      [canonicalRow.id, context.previousCanonicalImportSource]
+    );
+  }
   await restoreDuplicateMetadata(client, duplicateId, snapshot.media_metadata || []);
   if (!workConsolidation) await restoreDuplicateVariants(client, duplicateId, snapshot.media_variants || []);
   await restoreDuplicateSeasons(client, duplicateId, snapshot.media_seasons || []);
@@ -1313,7 +1344,7 @@ async function runManualMediaMergeApply(options = {}) {
     return rows[0].library_id;
   });
   return withAuthorizedScopeTransaction(pool, { spaceId, libraryId: exactLibraryId }, actorId, async (client) => {
-    const rows = await loadRows(client, [canonicalId, duplicateId]);
+    const rows = await loadRows(client, [canonicalId, duplicateId], { forUpdate: true });
     if (rows.length !== 2) {
       throw new Error('Manual merge apply requires both records to exist');
     }
@@ -1404,7 +1435,7 @@ async function runManualMediaMergeRevert(options = {}) {
   }
 
   return withAuthorizedScopeTransaction(pool, { spaceId, libraryId }, actorId, async (client) => {
-    const rows = await loadRows(client, [canonicalId]);
+    const rows = await loadRows(client, [canonicalId], { forUpdate: true });
     const canonicalRow = rows[0];
     if (
       !canonicalRow ||

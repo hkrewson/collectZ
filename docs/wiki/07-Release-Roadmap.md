@@ -6,6 +6,21 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.7 — BookOrbit Re-sync Through Canonical Merge and Undo
+
+- Use the supported same-library book and comic merge path to reassign a BookOrbit provider identity without creating a duplicate.
+- Verify repeated sync against the surviving record and against the restored record after Undo. Preserve BookOrbit and external provider IDs, the selected metadata source, and immutable source observations.
+- Allow Undo after a routine BookOrbit observation refresh. Continue to reject changes to field authority, write mode, and locks.
+- Run the BookOrbit comic fixture in hosted Core Compose CI.
+
+The canonical development stack synced the BookOrbit fixture for Groo: Death and Taxes #3 twice after merge and twice after Undo. It kept the BookOrbit identity, Comic Vine and Goodreads IDs, selected metadata source, edition-group evidence, and original observation fingerprints. Undo restored the former survivor’s recorded import source and rejected a later manual lock change. Help > Releases serves 3.36.7.
+
+Backend unit tests, OpenAPI, API integration, BookOrbit import and identity regression, Plex consolidation, RBAC, migration rehearsal through schema 164, runtime role and Platform authority checks passed. CodeQL reported no active findings. The full browser run recorded 71 passes and six edition-specific skips. A provenance drawer check passed on retry and again in the focused run.
+
+Dependency audits, local release preflight, and all 11 observability checks passed. Hosted Core runtime, secure-cookie Compose smoke, secret scan, and image/SBOM certification remain pending.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.7.md`.
+
 ## 3.36.6 — Plex Movie Re-sync Through Work Consolidation
 
 - Re-sync the Plex identity and playback variant against the surviving Work after consolidating the 300 DVD and Blu-ray records.

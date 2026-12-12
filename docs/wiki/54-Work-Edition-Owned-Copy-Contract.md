@@ -107,3 +107,9 @@ When Work Undo restores a moved Edition, fresh receipts applied to that Edition 
 A Plex movie re-sync follows the workspace provider identity to the current Work. It refreshes the associated playback variant and adds the digital format alongside existing physical formats. Reviewed Editions and Owned Copies retain their IDs.
 
 Work Undo restores the original Plex identity and variant links. An observation timestamp from a Plex refresh follows its field control back to the restored Work. A change to the field's authority, provider, lock, or write mode still requires review before Undo can proceed.
+
+## BookOrbit re-sync after canonical merge
+
+For books and comics, the same-library canonical merge reassigns the BookOrbit identity to the surviving record. Subsequent sync uses that identity. Provider observation readback follows the current record and preserves the original observed record UUID, metadata source, provider identifiers, and edition-group evidence.
+
+Undo restores the identity to the original record. Observation timestamps from the reassigned BookOrbit connection can advance without blocking Undo. A change to the moved field control's authority, provider, write mode, or lock still blocks it. Observations collected during the merge stay immutable and follow the restored identity in readback. Merge receipts created in 3.36.7 capture the surviving record’s previous import source so Undo can restore it when no BookOrbit identity remains on that record.
