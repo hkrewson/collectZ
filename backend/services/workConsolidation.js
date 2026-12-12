@@ -114,10 +114,11 @@ async function createLegacyEdition(db, scope, actorId, workId, legacy, publicId)
 
 async function removeLegacyEdition(db, scope, edition) {
   const params = [edition.id, scope.spaceId, scope.libraryId];
+  // Moving the Edition between Works bumps updated_at. Compare its actual saved fields.
   // Serialize with FK inserts so no dependent record can be added after the checks.
   const current = await db.query(
     `SELECT id FROM collection_editions e WHERE id = $1 AND space_id = $2 AND library_id = $3
-        AND to_jsonb(e) = $4::jsonb FOR UPDATE`, [...params, edition]
+        AND to_jsonb(e) - 'updated_at' = $4::jsonb - 'updated_at' FOR UPDATE`, [...params, edition]
   );
   if (!current.rowCount) fail('The adopted legacy Edition changed. Review its later edits before undoing.');
   const { rows: [linked] } = await db.query(
@@ -166,10 +167,13 @@ async function reviewWorkConsolidation(db, scope, survivor, compared, lock = fal
   )).rows[0].count) {
     blockers.push('A linked capture or wanted item belongs to a different library.');
   }
+  const comparedHistory = (await db.query(
+    `SELECT to_jsonb(h) AS receipt FROM media_repair_history h
+      WHERE canonical_media_id = $1 ORDER BY id ${lock ? 'FOR UPDATE' : ''}`, [compared.id]
+  )).rows.map(({ receipt }) => receipt);
   const unsupported = (await db.query(
     `SELECT
-       EXISTS (SELECT 1 FROM media_repair_history WHERE canonical_media_id = $2 OR
-                 (canonical_media_id = ANY($1::int[]) AND reverted_at IS NULL)) AS history,
+       EXISTS (SELECT 1 FROM media_repair_history WHERE canonical_media_id = $1 AND reverted_at IS NULL) AS history,
        EXISTS (SELECT 1 FROM object_relationships WHERE ((source_type = 'media' AND source_id = $2)
                                                          OR (target_type = 'media' AND target_id = $2))) AS relationships,
        EXISTS (SELECT 1 FROM media_loans WHERE media_id = $2)
@@ -183,14 +187,15 @@ async function reviewWorkConsolidation(db, scope, survivor, compared, lock = fal
        OR EXISTS (SELECT 1 FROM import_staging_rows WHERE applied_media_id = $2) AS imports,
        EXISTS (SELECT 1 FROM plex_reconciliation_reviews WHERE existing_media_id = $2 OR resolved_media_id = $2)
        OR EXISTS (SELECT 1 FROM media_series_memberships WHERE media_id = $2) AS integrations`,
-    [[survivor.id, compared.id], compared.id]
+    [survivor.id, compared.id]
   )).rows[0];
+  unsupported.history = unsupported.history || comparedHistory.some(({ context }) => !context.workConsolidation);
   for (const [kind, present] of Object.entries(unsupported)) {
     if (present) blockers.push(`The pair has ${kind} that require separate review before consolidation.`);
   }
   const legacyAdoption = proposeLegacyEdition(survivor, compared, first, second);
-  return { first, second, legacyAdoption, blockers: [...new Set(blockers)],
-    fingerprint: digest({ survivor, compared, first, second, unsupported, legacyAdoption }) };
+  return { first, second, comparedHistory, legacyAdoption, blockers: [...new Set(blockers)],
+    fingerprint: digest({ survivor, compared, first, second, comparedHistory, unsupported, legacyAdoption }) };
 }
 
 function publicOperation(history) {
@@ -267,7 +272,9 @@ async function applyWorkConsolidation(db, scope, actorId, survivorId, comparedId
   const operation = {
     adoptedEdition,
     id: randomUUID(), fingerprint, originalWork: review.second.work, targetWorkId: targetWork.id,
-    createdTargetWork: !review.first.work, workLinks, mediaLinks
+    createdTargetWork: !review.first.work, workLinks, mediaLinks,
+    // The compared media row owns these receipts through a cascading foreign key.
+    suspendedHistory: review.comparedHistory
   };
   await mergeDuplicateIntoCanonical(db, survivor, compared, {
     action: 'library_work_consolidation',
@@ -276,12 +283,27 @@ async function applyWorkConsolidation(db, scope, actorId, survivorId, comparedId
   return publicOperation((await operationHistory(db, survivorId, comparedId))[0]);
 }
 
+function hasSuspendedOperation(receipt, comparedId, operationId) {
+  return (receipt.context.workConsolidation.suspendedHistory || []).some((nested) =>
+    !nested.reverted_at && (
+      (nested.duplicate_media_id === comparedId && nested.context.workConsolidation.id === operationId) ||
+      hasSuspendedOperation(nested, comparedId, operationId)
+    )
+  );
+}
+
 async function undoWorkConsolidation(db, scope, actorId, survivorId, comparedId, operationId) {
   const [survivor] = await loadWorkPair(db, scope, survivorId, comparedId, true);
   if (!survivor) fail('Movie record not found in the active library.', 404);
   const [history] = await operationHistory(db, survivorId, comparedId, true);
   const operation = history?.context.workConsolidation;
-  if (!operation || operation.id !== operationId) fail('Work consolidation history was not found.', 404);
+  if (!operation || operation.id !== operationId) {
+    const currentHistory = await operationHistory(db, survivorId);
+    if (currentHistory.some((receipt) => !receipt.reverted_at && hasSuspendedOperation(receipt, comparedId, operationId))) {
+      fail('Undo the newer consolidation before undoing this Work.');
+    }
+    fail('Work consolidation history was not found.', 404);
+  }
   if (history.reverted_at) return publicOperation(history);
   if (digest(survivor.type_details || {}) !== digest(operation.appliedFields.typeDetails) ||
       operation.appliedFields.ownedFormats.some((format) => !(survivor.owned_formats || []).includes(format))) {
@@ -308,6 +330,19 @@ async function undoWorkConsolidation(db, scope, actorId, survivorId, comparedId,
   }
   if (operation.adoptedEdition) await removeLegacyEdition(db, scope, operation.adoptedEdition);
   await revertDuplicateAttachIntoSeparateRow(db, survivor, comparedId, actorId, operation);
+
+  const suspendedHistory = operation.suspendedHistory || [];
+  if (suspendedHistory.length) {
+    const restored = await db.query(
+      `INSERT INTO media_repair_history
+         (id, canonical_media_id, duplicate_media_id, repair_type, snapshot, context, applied_at, reverted_at, created_at, updated_at)
+       SELECT id, canonical_media_id, duplicate_media_id, repair_type, snapshot, context, applied_at, reverted_at, created_at, updated_at
+         FROM jsonb_populate_recordset(NULL::media_repair_history, $1::jsonb)
+        WHERE canonical_media_id = $2`,
+      [JSON.stringify(suspendedHistory), comparedId]
+    );
+    if (restored.rowCount !== suspendedHistory.length) fail('The earlier Work history could not be restored.');
+  }
 
   if (operation.originalWork) {
     const original = operation.originalWork;

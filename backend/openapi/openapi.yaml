@@ -12793,7 +12793,7 @@
       "post": {
         "tags": ["Media"],
         "summary": "Apply the reviewed distinct-Editions Work plan in one transaction",
-        "description": "Requires an admin or support-admin session with recent reauthentication and exact-library content management authority. Returns the same operation receipt on a safe request retry.",
+        "description": "Requires an admin or support-admin session with recent reauthentication and exact-library content management authority. Returns the same operation receipt on a safe request retry. A compared Work with existing Work consolidation history carries its prior receipts into the new receipt.",
         "security": [{ "cookieSession": [], "csrfHeader": [] }],
         "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647 } }],
         "requestBody": {
@@ -12823,7 +12823,7 @@
       "post": {
         "tags": ["Media"],
         "summary": "Undo the exact Work consolidation and restore the compared record",
-        "description": "Requires an admin or support-admin session with recent reauthentication and exact-library content management authority. Returns the same operation receipt on a safe request retry.",
+        "description": "Requires an admin or support-admin session with recent reauthentication and exact-library content management authority. Returns the same operation receipt on a safe request retry. Undo the newest Work consolidation before undoing an earlier hop.",
         "security": [{ "cookieSession": [], "csrfHeader": [] }],
         "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647 } }],
         "requestBody": {
@@ -12843,7 +12843,7 @@
           "401": { "description": "Session required" },
           "403": { "description": "Scope, role or recent reauthentication required" },
           "404": { "description": "Record or operation not found in the active library" },
-          "409": { "description": "Stale preview or consolidation conflict" }
+          "409": { "description": "Out-of-order Undo or consolidation conflict" }
         }
       }
     },

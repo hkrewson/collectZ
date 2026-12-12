@@ -76,6 +76,12 @@ Apply keeps the selected movie as the compatibility record, retains its conflict
 
 Movie identity disagreements, overlapping exclusive Work identifiers or watch states, and attached records with unsupported lifecycle rules require prior review. Apply binds to the current preview and runs in the same exact-library transaction as the repair. Undo binds to the recorded operation and rejects conflicting edits. Both mutations use an authorized, recently reauthenticated session. A legacy format with no reviewed Edition remains a format label.
 
+## Multi-hop movie Work consolidation
+
+A compared movie Work with its own Work consolidation history can move into a new surviving Work in the same library. Apply stores its prior receipts in the newer receipt before removing the compared movie. Blu-ray.com capture replay and Plex re-sync follow the current catalog record. Editions, copies, identifiers, and observations keep their IDs.
+
+Undo runs from the newest consolidation back. Undo restores the intermediate Work and its previous receipts together, so the earlier operation becomes available again on that Work. Attempting the earlier Undo through the current survivor returns a conflict. An absorbed movie remains unavailable until restored. The existing authorization, preview fingerprint, and linked-record checks apply to each hop.
+
 ## Same-release Edition consolidation
 
 - Start in the movie’s Editions section. Compare two reviewed Editions of the same Work, choose which Edition remains visible, and confirm both describe the same release. Incompatible physical formats, conflicting product identifiers, different known markets, and active grouping on either Edition stop Apply.

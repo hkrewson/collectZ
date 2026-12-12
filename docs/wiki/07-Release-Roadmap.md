@@ -6,6 +6,19 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.8 — Multi-Hop Movie Work Consolidation
+
+- Let a surviving movie Work with prior Work consolidation receipts move into another Work in the same library.
+- Preserve the prior receipts. Undo the newest consolidation first so the earlier Undo becomes available on the restored Work.
+- Replay a Blu-ray.com capture and re-sync Plex through two consolidations and both stages of Undo using three 300 records.
+- Keep Edition, Owned Copy, capture, observation, and Plex identity IDs stable. Reject out-of-order Undo before changing any records.
+
+The three-record 300 fixture passed on the canonical stack and in a secure-cookie Core backend using a migration-built scratch database. Plex and Blu-ray.com replay moved from the intermediate Work to the final survivor and returned in reverse order. All three Edition and Owned Copy IDs were preserved. Both out-of-order requests left the scoped library state unchanged.
+
+Backend unit and integration checks, OpenAPI, RBAC, migration rehearsal through schema 164, non-owner runtime and Platform authority checks passed. The browser suite recorded 71 passes and six edition-specific skips. The existing provenance drawer check passed on retry and again in a focused run. CodeQL reported zero active findings. The local release gate and all 11 observability checks passed. Help > Releases serves 3.36.8. Hosted Compose, Core runtime, browser, RBAC, secret scan, and image/SBOM certification remain pending.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.8.md`.
+
 ## 3.36.7 — BookOrbit Re-sync Through Canonical Merge and Undo
 
 - Use the supported same-library book and comic merge path to reassign a BookOrbit provider identity without creating a duplicate.

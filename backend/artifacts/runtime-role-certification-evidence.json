@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-12T17:52:38.487Z",
+  "generated_at": "2026-12-12T21:18:23.218Z",
   "certification": "runtime-role",
   "latest_migration": 164,
   "legacy_baseline": 163,
@@ -95,7 +95,7 @@
     "brokerMappingCount": 1
   },
   "runtime_authority": {
-    "generatedAt": "2026-12-12T17:52:39.345Z",
+    "generatedAt": "2026-12-12T21:18:24.151Z",
     "status": "passed",
     "certificationMode": "migration_built_runtime_authority",
     "authority": {

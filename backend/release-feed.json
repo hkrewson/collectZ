@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.8",
+      "version": "3.36.8",
+      "date": "2026-12-12",
+      "status": null,
+      "summary": "A movie already consolidated in the Library can be combined with a third record. Blu-ray.com capture replay and Plex re-sync follow the current Work as you consolidate and undo.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Work consolidation preserves the intermediate movie’s earlier Undo receipts.",
+            "Undo restores the intermediate Work along with its previous receipts. An out-of-order Undo returns a conflict before changing the library.",
+            "The three-record 300 regression verifies stable Edition and Owned Copy IDs, capture provenance, and Plex playback identity across both hops and both Undo steps."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.7",
       "version": "3.36.7",
       "date": "2026-12-12",
@@ -150,23 +167,6 @@
             "Adds a credential-free TLS probe with explicit protocol and group profiles.",
             "Publishes the Cloudflare Tunnel and self-hosted ingress procedures, public provider observations, and release readiness criteria.",
             "Tracks QUIC observations, operator-confirmed enforcement, and origin certificate verification separately."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.35.4",
-      "version": "3.35.4",
-      "date": "2026-12-05",
-      "status": null,
-      "summary": "Adds opt-in encrypted JSON and CSV downloads and verified offline recovery. Plaintext downloads remain available.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Encrypts redacted exports in the browser with an independent export passphrase and an authenticated versioned envelope.",
-            "Recovers the exact original JSON or CSV bytes with the offline verifier.",
-            "Runs the hosted local-edition browser check through Admin Settings. The workspace-route check runs on Platform."
           ]
         }
       ]
