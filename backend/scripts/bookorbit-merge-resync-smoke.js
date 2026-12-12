@@ -73,9 +73,20 @@ async function main() {
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     actorId = await createScopedSmokeUser({ pool, email, password, name: 'BookOrbit merge smoke', role: 'admin' });
+    const { rows: [fixtureScope] } = await pool.query(
+      `SELECT l.space_id, l.id AS library_id
+         FROM users u
+         JOIN libraries l ON l.id = u.active_library_id
+        WHERE u.id = $1`,
+      [actorId]
+    );
+    assert.ok(fixtureScope?.space_id && fixtureScope.library_id, 'BookOrbit smoke fixture scope was not created');
+    const { space_id: spaceId, library_id: libraryId } = fixtureScope;
+
     await post('/api/auth/login', { email, password });
     await post('/api/auth/reauthenticate', { password });
-    const { active_space_id: spaceId, active_library_id: libraryId } = await get('/api/auth/scope');
+    const { active_library_id: activeLibraryId } = await get('/api/auth/scope');
+    assert.equal(activeLibraryId, libraryId, 'BookOrbit smoke session must use the fixture library');
     const connectionsPath = `/api/spaces/${spaceId}/integrations/bookorbit-connections`;
     const { connection } = await post(connectionsPath, {
       name: 'BookOrbit merge fixture',

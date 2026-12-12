@@ -17,7 +17,7 @@ The canonical development stack synced the BookOrbit fixture for Groo: Death and
 
 Backend unit tests, OpenAPI, API integration, BookOrbit import and identity regression, Plex consolidation, RBAC, migration rehearsal through schema 164, runtime role and Platform authority checks passed. CodeQL reported no active findings. The full browser run recorded 71 passes and six edition-specific skips. A provenance drawer check passed on retry and again in the focused run.
 
-Dependency audits, local release preflight, and all 11 observability checks passed. Hosted Core runtime, secure-cookie Compose smoke, secret scan, and image/SBOM certification remain pending.
+Dependency audits, local release preflight, and all 11 observability checks passed. The first hosted Core Compose run failed in the BookOrbit fixture because Core omits the workspace ID from its public auth scope. The corrected fixture reads its seeded scope and passed against a production-mode Core backend with secure cookies and a migration-built scratch database. Hosted Compose and its downstream release gates still need to pass.
 
 References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.7.md`.
 
