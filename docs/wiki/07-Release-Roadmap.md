@@ -6,6 +6,15 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.37.0 — BookOrbit-Linked Book Work Consolidation
+
+**Status:** Planned. The Library workflow starts with books in the same library and one active BookOrbit catalog identity across the pair.
+
+- Compare Work evidence and show each existing Edition and Owned Copy. Use ISBN and other edition-level identifiers as Edition evidence. Keep conflicting Work identities, multiple active BookOrbit identities, and unsupported dependent moves blocked for review.
+- Apply and Undo under the existing Library authorization, preview, and receipt rules. Move the reviewed BookOrbit identity with the Work when needed. Keep distinct print, digital, and audio Editions and preserve existing identifiers, ownership, and immutable source observations.
+- Use a BookOrbit-linked book fixture with two Editions and legitimate owned copies. Re-sync while consolidated and again after Undo. Verify that the provider identity follows the surviving and restored Works, IDs and provenance remain stable, and repeat sync creates no duplicates. Include a conflicting identity and a sibling-library pair as controls.
+- Keep Edition-to-Edition consolidation and additional book providers in the backlog.
+
 ## 3.36.23 — Browse and Filter Blu-ray Batch Review
 
 - Show captured editions in a searchable, paginated list with match and review-status filters. Surface the matched title, Edition and planned outcome before opening a row.
@@ -14,7 +23,9 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 
 The browser verified identifier search, match and status filters, comparison return, the three-row Apply, and explicit additional-copy confirmation. The API smoke applied three included rows, kept the pending capture in the active batch, and applied it separately. Core browser regression had 76 first-pass successes, one provider-cover case that passed on retry, and six skips. Backend unit, OpenAPI, workspace ownership, RBAC, the migration-chain authority check through 167, and Core and Platform runtime checks passed. Help > Releases serves 3.36.23.
 
-The local release gate, dependency audits, CodeQL, and all 11 observability checks passed. Hosted certification remains pending, including secure-cookie Compose, Gitleaks, Trivy, and SBOM generation.
+The local release gate, dependency audits, CodeQL, and all 11 observability checks passed. Hosted release CI, CodeQL, and the Docker Hub mirror passed for the commit tagged `v3.36.23`.
+
+Movie workflow closeout. A read-only check ran the current batch matcher against a retained development batch of 103 Blu-ray.com captures. Of 102 pending rows, 95 resolved to exact Editions with copies, four matched an existing Work, and three had no match. The batch already held one applied row. On a separate 300 fixture, both preview paths compared the same pair. The Library preview explicitly proposed DVD Edition adoption and passed Apply, Undo, and capture replay checks. Workspace Merge Review remains available for collection merge recovery and legacy operator history. Broader parity and retirement remain backlog work. Production was serving 3.35.1 at closeout.
 
 References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.23.md`.
 

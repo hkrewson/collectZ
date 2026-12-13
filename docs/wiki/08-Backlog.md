@@ -193,7 +193,7 @@ Work Apply and Undo for supported distinct movie Editions moved to roadmap 3.36.
 
 Edition Apply and Undo for reviewed movie releases moved to roadmap 3.36.2. Additional media types and more complex consolidation groups remain unscheduled.
 
-- BookOrbit-linked comic Work review moved to 3.36.21. Comic Edition consolidation, other comic providers, and book Work review remain unscheduled. Prove that the Work, physical Edition, copy, and provider identifiers survive merge, re-sync, and Undo before broadening another source or media type.
+- BookOrbit-linked comic Work review moved to 3.36.21. BookOrbit-linked Book Work review moved to 3.37.0. Comic Edition consolidation, book Edition consolidation, and additional providers remain unscheduled. Prove that the Work, physical Edition, copy, and provider identifiers survive merge, re-sync, and Undo before broadening another source or media type.
 
 Legacy movie adoption moved to roadmap 3.36.3. Adoption for other media families remains unscheduled.
 
@@ -220,7 +220,7 @@ Legacy movie adoption moved to roadmap 3.36.3. Adoption for other media families
     - Add unit, API, migration/init-parity, Core RBAC, browser, accessibility, runtime, and retained-data rehearsal coverage for every supported decision and revert path.
     - Seed fixtures for one Work with two Editions, duplicate Editions with two legitimate copies, duplicate receipt replay, exclusive-identifier collision, changed-after-preview, multi-hop merge, and scoped same-title records in another library.
     - Pilot with movies and physical editions before adopting books, comics, games, audio, collectibles, or Events.
-    - Compare Library and existing Merge Review plans/results during a transition period.
+    - Movie preview comparison and retained Blu-ray batch validation are recorded under 3.36.23. Verify remaining operator recovery and collection merge parity before retiring Workspace Merge Review.
     - Retire or redirect the Workspace Merge Review entry only after Library parity, operator recovery, and provider re-sync durability are proven in the running stack.
 
 **Open product decisions for Apply**
