@@ -71,11 +71,11 @@ async function main() {
     const preview = async (survivor, compared) => (await get(
       `${endpoint}?survivor_id=${survivor.editionId}&compared_id=${compared.editionId}`
     )).review;
-    const apply = async (review) => post(`${endpoint}/apply`, {
+    const apply = async (review, reason = null) => post(`${endpoint}/apply`, {
       survivor_id: review.survivor.id, compared_id: review.compared.id,
-      fingerprint: review.fingerprint, confirmed_same_release: true
+      fingerprint: review.fingerprint, confirmed_same_release: true, reason
     });
-    const undo = (receipt, expected = 200) => post(`${endpoint}/undo`, { operation_id: receipt.id }, expected);
+    const undo = (receipt, expected = 200, reason = null) => post(`${endpoint}/undo`, { operation_id: receipt.id, reason }, expected);
     const history = async () => (await get(endpoint)).history;
     const state = () => scoped(async (db) => {
       const result = {};
@@ -157,7 +157,8 @@ async function main() {
     const firstPlan = await preview(second, first);
     assert.deepEqual(firstPlan.blockers, []);
     assert.deepEqual(Object.keys(await get(`${endpoint}?survivor_id=${second.editionId}&compared_id=${first.editionId}`)), ['review']);
-    const inner = await apply(firstPlan);
+    const inner = await apply(firstPlan, 'Matched the Edition UPC.');
+    assert.deepEqual(await apply(firstPlan, 'Retry should keep the first reason.'), inner);
     await assertPlexResync('first-edition-merge');
     await assertStage(second, [[second, first], [third], [dvd]], inner);
 
@@ -188,7 +189,7 @@ async function main() {
     )), /newer Edition consolidation/);
     assert.ok(isDeepStrictEqual(await state(), before), 'Out-of-order Undo changed scoped library state');
 
-    assert.equal((await undo(outer)).undone, true);
+    assert.equal((await undo(outer, 200, 'Restore the previous group.')).undone, true);
     await assertPlexResync('undo-second-edition-merge');
     await assertStage(second, [[second, first], [third], [dvd]], inner);
     assert.deepEqual((await history()).map(({ undo_available }) => undo_available), [true, false, false]);
@@ -208,7 +209,9 @@ async function main() {
       ['undo', inner.id, [second.editionId, first.editionId], 2, false]
     ]);
     assert.deepEqual(events.map(({ occurred_at }) => occurred_at), events.map(({ occurred_at }) => occurred_at).sort());
-    assert.deepEqual(Object.keys(events[0]).sort(), ['action', 'copy_count', 'editions', 'occurred_at', 'operation_id', 'undo_available']);
+    assert.deepEqual(Object.keys(events[0]).sort(), ['action', 'copy_count', 'editions', 'occurred_at', 'operation_id', 'reason', 'reviewer_name', 'undo_available']);
+    assert.deepEqual(events.map(({ reason }) => reason), ['Matched the Edition UPC.', null, 'Restore the previous group.', null]);
+    assert.ok(events.every(({ reviewer_name }) => typeof reviewer_name === 'string' && reviewer_name.length > 0));
 
     const scan = async (visible, copyCount) => {
       const { batch } = await post('/api/capture-batches', {

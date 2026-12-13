@@ -253,6 +253,8 @@ function workEvents(receipt, survivorTitle, undoAvailable) {
       editions: summary?.editions ?? null,
       edition_count: summary?.editions.length ?? publicOperation(receipt).edition_count,
       copy_count: summary?.copy_count ?? null,
+      actor_id: summary?.actor_id ?? null,
+      reason: summary?.reason ?? null,
       legacy_edition: summary?.legacy_edition ?? (operation.adoptedEdition ? 'Legacy Edition' : null),
       undo_available: action === 'merge' && undoAvailable && !receipt.reverted_at
     };
@@ -273,7 +275,7 @@ async function moveLinks(db, scope, table, column, ids, from, to, cast) {
   if (result.rowCount !== ids.length) fail('A linked record changed. Reload Library Consolidation before retrying.');
 }
 
-async function applyWorkConsolidation(db, scope, actorId, survivorId, comparedId, fingerprint, adoptLegacy = false) {
+async function applyWorkConsolidation(db, scope, actorId, survivorId, comparedId, fingerprint, adoptLegacy = false, reason = null) {
   const [survivor, compared] = await loadWorkPair(db, scope, survivorId, comparedId, true);
   if (!survivor) fail('Movie record not found in the active library.', 404);
   const [prior] = await operationHistory(db, survivorId, comparedId, true);
@@ -316,8 +318,12 @@ async function applyWorkConsolidation(db, scope, actorId, survivorId, comparedId
     // The compared media row owns these receipts through a cascading foreign key.
     suspendedHistory: review.comparedHistory,
     survivorTitle: survivor.title,
-    applySummary: await summarizeMovedEditions(db, scope, targetWork.id,
-      [...workLinks.collection_editions, ...(adoptedEdition ? [adoptedEdition.id] : [])], adoptedEdition),
+    applySummary: {
+      ...await summarizeMovedEditions(db, scope, targetWork.id,
+        [...workLinks.collection_editions, ...(adoptedEdition ? [adoptedEdition.id] : [])], adoptedEdition),
+      actor_id: actorId,
+      reason
+    },
     priorEvents: prior?.reverted_at ? [
       ...(prior.context.workConsolidation.priorEvents || []), ...workEvents(prior, survivor.title, false)
     ] : []
@@ -338,7 +344,7 @@ function hasSuspendedOperation(receipt, comparedId, operationId) {
   );
 }
 
-async function undoWorkConsolidation(db, scope, actorId, survivorId, comparedId, operationId) {
+async function undoWorkConsolidation(db, scope, actorId, survivorId, comparedId, operationId, reason = null) {
   const [survivor] = await loadWorkPair(db, scope, survivorId, comparedId, true);
   if (!survivor) fail('Movie record not found in the active library.', 404);
   const [history] = await operationHistory(db, survivorId, comparedId, true);
@@ -379,7 +385,7 @@ async function undoWorkConsolidation(db, scope, actorId, survivorId, comparedId,
   if (operation.adoptedEdition) await removeLegacyEdition(db, scope, operation.adoptedEdition);
   await revertDuplicateAttachIntoSeparateRow(db, survivor, comparedId, actorId, operation);
   await db.query(`UPDATE media_repair_history SET context=jsonb_set(context, '{workConsolidation,undoSummary}', $2::jsonb)
-    WHERE id=$1`, [history.id, JSON.stringify(undoSummary)]);
+    WHERE id=$1`, [history.id, JSON.stringify({ ...undoSummary, actor_id: actorId, reason })]);
 
   const suspendedHistory = operation.suspendedHistory || [];
   if (suspendedHistory.length) {
@@ -476,9 +482,17 @@ async function listWorkConsolidations(db, scope, media) {
       history.set(`${event.operation_id}:${event.action}`, event);
     }
   }
+  const events = [...history.values()].sort((a, b) => a.occurred_at.localeCompare(b.occurred_at));
+  const reviewerIds = [...new Set(events.map(({ actor_id }) => actor_id).filter(Boolean))];
+  const { rows: reviewers } = reviewerIds.length
+    ? await db.query('SELECT id, name FROM users WHERE id = ANY($1::int[])', [reviewerIds])
+    : { rows: [] };
+  const names = new Map(reviewers.map(({ id, name }) => [id, name]));
   return {
     operations: receipts.filter((row) => !row.reverted_at).map(publicOperation),
-    history: [...history.values()].sort((a, b) => a.occurred_at.localeCompare(b.occurred_at))
+    history: events.map(({ actor_id: actorId, ...event }) => ({
+      ...event, reason: event.reason ?? null, reviewer_name: names.get(actorId) ?? null
+    }))
   };
 }
 

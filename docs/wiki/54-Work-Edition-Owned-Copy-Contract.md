@@ -98,6 +98,8 @@ Undo runs from the newest consolidation back. Undo restores the intermediate Wor
 
 The Library Work timeline shows both merges and Undo steps oldest first. Each new receipt records the surviving and compared movie, the Editions moved or provisionally adopted, and the count of Owned Copies attached to those Editions. Undo records its own count before restoring the Editions. Earlier receipts retain their recorded Edition count. The final Work's timeline can offer Undo for the exact restored Work in the same library, using the existing authenticated Undo endpoint.
 
+Work and Edition Apply and Undo accept an optional reason. Each event stores its own reason with the reviewer reference in the consolidation transaction. History returns the current reviewer display name when available and the saved reason. It omits internal actor IDs. A retry preserves the first event's details. Earlier events can have no recorded reason, and Work receipts created before this change may lack a reviewer reference.
+
 ## Same-release Edition consolidation
 
 - Start in the movie’s Editions section. Compare two reviewed Editions of the same Work, choose which Edition remains visible, and confirm both describe the same release. Incompatible physical formats, conflicting product identifiers, and different known markets stop Apply. Compare a visible Edition or group to a separate Edition you want to keep. Check all source Editions in the group for conflicts.

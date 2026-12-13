@@ -29,11 +29,13 @@ async function readRows(db, scope, workId) {
 
 async function readReceiptRows(db, scope, workId) {
   return (await db.query(
-    `SELECT c.*, compared.edition_name AS compared_name,
+    `SELECT c.*, compared.edition_name AS compared_name, applied.name AS applied_name, undone.name AS undone_name,
         EXTRACT(EPOCH FROM c.applied_at) AS applied_order, EXTRACT(EPOCH FROM c.undone_at) AS undone_order
       FROM edition_consolidations c
       JOIN collection_editions compared ON compared.id=c.compared_id
        AND compared.space_id=c.space_id AND compared.library_id=c.library_id
+      LEFT JOIN users applied ON applied.id=c.applied_by
+      LEFT JOIN users undone ON undone.id=c.undone_by
       WHERE c.space_id=$1 AND c.library_id=$2 AND compared.work_id=$3
       ORDER BY c.applied_at DESC, c.id`,
     [scope.spaceId, scope.libraryId, workId]
@@ -86,8 +88,8 @@ function historyEdition(edition) {
   return { id, name, format, provider, product_id };
 }
 
-function historySummary(editions, copyCount) {
-  return { editions: editions.map(historyEdition), copy_count: copyCount };
+function historySummary(editions, copyCount, reason) {
+  return { editions: editions.map(historyEdition), copy_count: copyCount, reason };
 }
 
 function publicHistory(receipts, rows, undoable) {
@@ -106,6 +108,8 @@ function publicHistory(receipts, rows, undoable) {
       occurred_at: at,
       editions: summary?.editions ?? [receipt.survivor_id, receipt.compared_id].map((id) => historyEdition(byId.get(id) || { id })),
       copy_count: summary?.copy_count ?? null,
+      reviewer_name: (action === 'merge' ? receipt.applied_name : receipt.undone_name) ?? null,
+      reason: summary?.reason ?? null,
       undo_available: action === 'merge' && undoable.has(receipt.id)
     }));
 }
@@ -205,7 +209,7 @@ async function getEditionConsolidation(db, scope, mediaId, pair = null) {
   return { review: reviewPair(left, right, evidence, receipts), receipts, members: [...left, ...right] };
 }
 
-async function applyEditionConsolidation(db, scope, actorId, mediaId, pair, fingerprint) {
+async function applyEditionConsolidation(db, scope, actorId, mediaId, pair, fingerprint, reason = null) {
   const { review, receipts, members } = await getEditionConsolidation(db, scope, mediaId, pair);
   const prior = receipts.find((row) => row.fingerprint === fingerprint &&
     row.survivor_id === pair.survivorId && row.compared_id === pair.comparedId);
@@ -219,12 +223,12 @@ async function applyEditionConsolidation(db, scope, actorId, mediaId, pair, fing
     `INSERT INTO edition_consolidations (space_id,library_id,survivor_id,compared_id,fingerprint,applied_by,applied_at,applied_summary)
       VALUES ($1,$2,$3,$4,$5,$6,clock_timestamp(),$7) RETURNING *`,
     [scope.spaceId, scope.libraryId, pair.survivorId, pair.comparedId, fingerprint, actorId,
-      JSON.stringify(historySummary(members, review.copies.length))]
+      JSON.stringify(historySummary(members, review.copies.length, reason))]
   );
   return publicReceipt({ ...result.rows[0], compared_name: review.compared.name });
 }
 
-async function undoEditionConsolidation(db, scope, actorId, mediaId, operationId) {
+async function undoEditionConsolidation(db, scope, actorId, mediaId, operationId, reason = null) {
   const workId = await lockMovieWork(db, scope, mediaId);
   const receipts = await readReceiptRows(db, scope, workId);
   const receipt = receipts.find(({ id }) => id === operationId);
@@ -244,7 +248,7 @@ async function undoEditionConsolidation(db, scope, actorId, mediaId, operationId
   const { rows } = await db.query(
     `UPDATE edition_consolidations SET undone_at=clock_timestamp(), undone_by=$1, undone_summary=$5
       WHERE id=$2 AND space_id=$3 AND library_id=$4 RETURNING *`,
-    [actorId, operationId, scope.spaceId, scope.libraryId, JSON.stringify(historySummary(members, copies.rowCount))]
+    [actorId, operationId, scope.spaceId, scope.libraryId, JSON.stringify(historySummary(members, copies.rowCount, reason))]
   );
   return publicReceipt({ ...rows[0], compared_name: receipt.compared_name });
 }

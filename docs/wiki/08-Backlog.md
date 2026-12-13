@@ -187,7 +187,13 @@ Explicit non-goals for this program:
 
 Work Apply and Undo for supported distinct movie Editions moved to roadmap 3.36.1. Additional Work field resolution, linked relationships, and overlapping watch-state policies stay here.
 
+- Start field resolution with an explicit choice for non-identity metadata. Preview the chosen value, make Undo restore the prior value, and reject stale Apply or Undo if it would overwrite edits made afterward. Keep conflicting strong identifiers blocked for identity review.
+- Add dependent relationships separately. Verify that each link is in the active library, detect collisions before Apply, and restore the same relationship identities and targets on Undo. Define a separate privacy and preservation policy for overlapping per-account watch history before enabling that case.
+- Treat duplicate Owned Copy cleanup as its own operation. Require evidence that both records describe one physical copy, keep source observations, and verify Undo and replay. Use the same-release two-copy fixture as the control case that must still preserve both legitimate copies.
+
 Edition Apply and Undo for reviewed movie releases moved to roadmap 3.36.2. Additional media types and more complex consolidation groups remain unscheduled.
+
+- Extend native review to books or comics one workflow at a time. Prove that the Work, physical Edition, copy, and provider identifiers survive merge, re-sync, and Undo before broadening another source or media type.
 
 Legacy movie adoption moved to roadmap 3.36.3. Adoption for other media families remains unscheduled.
 
@@ -205,7 +211,7 @@ Legacy movie adoption moved to roadmap 3.36.3. Adoption for other media families
    - Multi-hop movie Work consolidation with Blu-ray.com replay and Plex re-sync moved to 3.36.8. Multi-hop Edition consolidation and Blu-ray.com replay moved to 3.36.9. Fresh Blu-ray.com scans through Edition consolidation and Undo moved to 3.36.10. Plex re-sync through Edition consolidation moved to 3.36.11. Edition re-sync with other providers remains open.
 
 9. **Audit, provenance, and operator visibility**
-   - Edition merge and Undo dates, affected Editions and copy counts, and next available Undo in the Library drawer moved to 3.36.13. Work merge and Undo history moved to 3.36.14. Reviewer and reason readback for suggestion decisions moved to 3.36.16. Actor and reason detail for Work and Edition mutations remains open.
+   - Edition merge and Undo dates, affected Editions and copy counts, and next available Undo in the Library drawer moved to 3.36.13. Work merge and Undo history moved to 3.36.14. Reviewer and reason readback for suggestion decisions moved to 3.36.16. Reviewer and reason detail for Work and Edition mutations moved to 3.36.17.
    - Keep internal snapshots and actor identifiers out of ordinary API readback while exposing enough sanitized evidence to understand the result.
    - Rejection, deferral, and deferred restoration in the Library moved to 3.36.15. Dismissed suggestion recovery moved to 3.36.16. These decisions use the Workspace Merge Review feedback records.
    - Add metrics and bounded structured logs for preview, apply, conflict, revert, and provider reappearance without logging collection content or credentials unnecessarily.

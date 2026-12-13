@@ -18432,7 +18432,7 @@ router.post('/:id/consolidation/suggestion', requireSessionAuth, requireRole('ad
   const { compared_id: comparedId, decision, feedback_id: feedbackId, reason } = req.body || {};
   if (!isConsolidationMediaId(id) || !isConsolidationMediaId(comparedId) || id === comparedId ||
       !['reject', 'defer', 'restore'].includes(decision) ||
-      (reason != null && (typeof reason !== 'string' || reason.length > 1000)) ||
+      !isConsolidationReason(reason) ||
       (decision === 'restore' && !isConsolidationMediaId(feedbackId))) {
     return res.status(400).json({ error: 'Choose two different movies and a valid suggestion decision.' });
   }
@@ -18483,24 +18483,30 @@ router.post('/:id/consolidation/suggestion', requireSessionAuth, requireRole('ad
   return res.json({ decision, ...(decision === 'restore' && { remaining_outcome: result.remaining_outcome }) });
 }));
 
+function isConsolidationReason(value) {
+  return value == null || (typeof value === 'string' && value.length <= 1000);
+}
+
 async function mutateWorkConsolidation(req, res, action) {
   const id = Number(req.params.id);
   const comparedId = req.body?.compared_id;
   const adoptLegacy = req.body?.adopt_legacy_edition;
+  const reason = req.body?.reason;
   const proof = action === 'apply' ? req.body?.fingerprint : req.body?.operation_id;
   const proofPattern = action === 'apply' ? /^[0-9a-f]{64}$/ : /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
   if (!isConsolidationMediaId(id) || !isConsolidationMediaId(comparedId) || id === comparedId ||
-      typeof proof !== 'string' || !proofPattern.test(proof) ||
+      typeof proof !== 'string' || !proofPattern.test(proof) || !isConsolidationReason(reason) ||
       (action === 'apply' && adoptLegacy !== undefined && typeof adoptLegacy !== 'boolean')) {
     return res.status(400).json({ error: 'A valid Work consolidation preview or history entry is required.' });
   }
   const anchor = await resolveMovieConsolidationScope(req, id);
   if (!anchor) return res.status(404).json({ error: 'Movie record not found in the active library.' });
-  const mutate = action === 'apply' ? applyWorkConsolidation : undoWorkConsolidation;
   let result;
   try {
     result = await withAuthorizedScopeTransaction(pool, anchor, req.user.id,
-      (db) => mutate(db, anchor, req.user.id, id, comparedId, proof, adoptLegacy === true));
+      (db) => action === 'apply'
+        ? applyWorkConsolidation(db, anchor, req.user.id, id, comparedId, proof, adoptLegacy === true, reason?.trim() || null)
+        : undoWorkConsolidation(db, anchor, req.user.id, id, comparedId, proof, reason?.trim() || null));
   } catch (error) {
     if (error.status === 409 || error.status === 404) {
       return res.status(error.status).json({ error: error.message });
@@ -18527,7 +18533,7 @@ const editionUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 async function handleEditionConsolidation(req, res, action) {
   const id = Number(req.params.id);
   const input = action === 'preview' ? req.query : req.body || {};
-  const { survivor_id: survivorId, compared_id: comparedId, operation_id: operationId, fingerprint } = input;
+  const { survivor_id: survivorId, compared_id: comparedId, operation_id: operationId, fingerprint, reason } = input;
   const hasPair = survivorId !== undefined || comparedId !== undefined;
   const uuid = (value) => typeof value === 'string' && editionUuid.test(value);
   const validPair = uuid(survivorId) && uuid(comparedId) && survivorId !== comparedId;
@@ -18535,7 +18541,7 @@ async function handleEditionConsolidation(req, res, action) {
       (action === 'preview' && hasPair && !validPair) ||
       (action === 'apply' && (!validPair || input.confirmed_same_release !== true ||
         typeof fingerprint !== 'string' || !/^[0-9a-f]{64}$/.test(fingerprint))) ||
-      (action === 'undo' && !uuid(operationId))) {
+      (action === 'undo' && !uuid(operationId)) || (action !== 'preview' && !isConsolidationReason(reason))) {
     return res.status(400).json({ error: 'Choose two different Editions and confirm the preview, or choose an operation to undo.' });
   }
   const anchor = await resolveMovieConsolidationScope(req, id);
@@ -18547,8 +18553,8 @@ async function handleEditionConsolidation(req, res, action) {
         const response = await getEditionConsolidation(db, anchor, id, pair);
         return pair ? { review: response.review } : response;
       }
-      if (action === 'apply') return applyEditionConsolidation(db, anchor, req.user.id, id, pair, fingerprint);
-      return undoEditionConsolidation(db, anchor, req.user.id, id, operationId);
+      if (action === 'apply') return applyEditionConsolidation(db, anchor, req.user.id, id, pair, fingerprint, reason?.trim() || null);
+      return undoEditionConsolidation(db, anchor, req.user.id, id, operationId, reason?.trim() || null);
     });
     if (action !== 'preview') {
       await logActivity(req, `media.edition_consolidation_${action}`, 'media', id, {

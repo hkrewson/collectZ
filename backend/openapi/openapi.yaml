@@ -12796,6 +12796,8 @@
                           } },
                           "edition_count": { "type": "integer", "minimum": 0 },
                           "copy_count": { "type": ["integer", "null"], "minimum": 0 },
+                          "reviewer_name": { "type": ["string", "null"] },
+                          "reason": { "type": ["string", "null"] },
                           "legacy_edition": { "type": ["string", "null"] },
                           "undo_available": { "type": "boolean", "description": "Use the event survivor ID to target the recorded Work. Undo still validates the current library state." }
                         }
@@ -12873,7 +12875,7 @@
           "content": { "application/json": { "schema": {
             "type": "object",
             "required": ["compared_id", "fingerprint"],
-            "properties": {
+            "properties": { "reason": { "type": ["string", "null"], "maxLength": 1000 },
               "compared_id": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
               "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
               "adopt_legacy_edition": { "type": "boolean", "default": false,
@@ -12903,7 +12905,7 @@
           "content": { "application/json": { "schema": {
             "type": "object",
             "required": ["compared_id", "operation_id"],
-            "properties": {
+            "properties": { "reason": { "type": ["string", "null"], "maxLength": 1000 },
               "compared_id": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
               "operation_id": { "type": "string", "pattern": "^[0-9a-f-]{36}$" }
             }
@@ -12957,6 +12959,8 @@
                           }
                         } },
                         "copy_count": { "type": ["integer", "null"], "minimum": 0, "description": "Copies in the group when the event occurred. Null when the event predates count recording." },
+                          "reviewer_name": { "type": ["string", "null"] },
+                          "reason": { "type": ["string", "null"] },
                         "undo_available": { "type": "boolean", "description": "True for the active merge that can be undone next in its Edition chain." }
                       }
                     } }
@@ -12985,7 +12989,7 @@
           "content": { "application/json": { "schema": {
             "type": "object",
             "required": ["survivor_id", "compared_id", "fingerprint", "confirmed_same_release"],
-            "properties": {
+            "properties": { "reason": { "type": ["string", "null"], "maxLength": 1000 },
               "survivor_id": { "type": "string", "format": "uuid" },
               "compared_id": { "type": "string", "format": "uuid" },
               "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
@@ -13015,7 +13019,7 @@
           "content": { "application/json": { "schema": {
             "type": "object",
             "required": ["operation_id"],
-            "properties": { "operation_id": { "type": "string", "format": "uuid" } }
+            "properties": { "reason": { "type": ["string", "null"], "maxLength": 1000 }, "operation_id": { "type": "string", "format": "uuid" } }
           } } }
         },
         "responses": {

@@ -6,6 +6,16 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.17 — Reviewer and Reason for Consolidation Apply and Undo
+
+- Capture an optional reason for Work and Edition Apply and Undo.
+- Show the current reviewer display name and the saved reason in the authorized Library history.
+- Verify the 300 fixtures keep their Work, Edition, and Owned Copy behavior and project no internal actor IDs.
+
+The 300 browser and API fixtures verified separate Apply and Undo reasons on Work and Edition history. The Edition API kept the first reason on retry. Core browser regression recorded 72 first-pass successes, two cases that passed on retry (art purchase context and provider-cover readback), and six skips. Unit, OpenAPI, workspace ownership, RBAC, Work and Edition API, and Core and Platform runtime checks passed in the canonical containers. Local release preflight and all 11 observability checks passed. Help > Releases serves 3.36.17 and local CodeQL reported zero active results. Hosted secure-cookie Compose, Gitleaks, and image/SBOM checks remain pending for this release.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.17.md`.
+
 ## 3.36.16 — Dismissed Suggestion Recovery in the Library
 
 - Restore a dismissed or deferred suggestion from either movie in its exact library.

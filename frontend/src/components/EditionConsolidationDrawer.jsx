@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ConsolidationEventDetails, ConsolidationReasonField } from './ConsolidationReasonField';
 
 function editionLabel(edition) {
   return [edition.name, edition.format, [edition.provider, edition.product_id].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
@@ -12,6 +13,8 @@ export default function EditionConsolidationDrawer({ mediaId, apiCall, onClose, 
   const [review, setReview] = useState(null);
   const [confirmation, setConfirmation] = useState(false);
   const [undo, setUndo] = useState(null);
+  const [applyReason, setApplyReason] = useState('');
+  const [undoReason, setUndoReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState('');
@@ -49,6 +52,7 @@ export default function EditionConsolidationDrawer({ mediaId, apiCall, onClose, 
     setNotice('');
     setReview(null);
     setConfirmation(false);
+    setApplyReason('');
     try {
       const params = new URLSearchParams({ survivor_id: survivor, compared_id: compared });
       const data = await apiCall('get', `${endpoint}?${params}`);
@@ -69,8 +73,14 @@ export default function EditionConsolidationDrawer({ mediaId, apiCall, onClose, 
         'post',
         `${endpoint}/${action}`,
         action === 'apply'
-          ? { survivor_id: survivor, compared_id: compared, fingerprint: review.fingerprint, confirmed_same_release: true }
-          : { operation_id: undo },
+          ? {
+              survivor_id: survivor,
+              compared_id: compared,
+              fingerprint: review.fingerprint,
+              confirmed_same_release: true,
+              reason: applyReason.trim()
+            }
+          : { operation_id: undo, reason: undoReason.trim() },
         { requireRecentReauthentication: true, reauthenticationReason: 'Confirm your password to change this Edition consolidation.' }
       );
       setNotice(action === 'apply' ? 'Editions consolidated.' : 'Edition consolidation undone.');
@@ -196,6 +206,7 @@ export default function EditionConsolidationDrawer({ mediaId, apiCall, onClose, 
                     />
                     These records represent the same release
                   </label>
+                  <ConsolidationReasonField value={applyReason} onChange={setApplyReason} disabled={busy} />
                   <button type="button" className="btn-primary" disabled={!confirmation || busy} onClick={() => mutate('apply')}>
                     Apply Edition consolidation
                   </button>
@@ -234,10 +245,12 @@ export default function EditionConsolidationDrawer({ mediaId, apiCall, onClose, 
                             : `${event.copy_count} ${event.copy_count === 1 ? 'copy' : 'copies'} affected`}
                         </p>
                       </div>
+                      <ConsolidationEventDetails reviewerName={event.reviewer_name} reason={event.reason} />
                       {event.undo_available &&
                         (undo === event.operation_id ? (
                           <div className="space-y-2 border-l-2 border-brand pl-3">
                             <p>Restore the previous grouping for {groupedLabels}?</p>
+                            <ConsolidationReasonField value={undoReason} onChange={setUndoReason} disabled={busy} />
                             <div className="flex gap-2">
                               <button type="button" className="btn-secondary" disabled={busy} onClick={() => setUndo(null)}>
                                 Cancel
@@ -248,7 +261,15 @@ export default function EditionConsolidationDrawer({ mediaId, apiCall, onClose, 
                             </div>
                           </div>
                         ) : (
-                          <button type="button" className="btn-secondary" disabled={busy} onClick={() => setUndo(event.operation_id)}>
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            disabled={busy}
+                            onClick={() => {
+                              setUndoReason('');
+                              setUndo(event.operation_id);
+                            }}
+                          >
                             Undo Edition consolidation
                           </button>
                         ))}

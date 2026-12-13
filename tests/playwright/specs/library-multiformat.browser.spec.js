@@ -375,6 +375,7 @@ test.describe('library multi-format browser regressions', () => {
           }
           await drawer.getByRole('button', { name: 'Apply consolidation' }).click();
           await expect(drawer.getByText(legacy ? /2 Editions and 1 Owned Copy/ : /2 Editions and 2 Owned Copies/)).toBeVisible();
+          await drawer.getByLabel('Decision reason (optional)').fill('Verified both records describe 300.');
           await drawer.getByRole('button', { name: 'Confirm Apply' }).click();
 
           const passwordDialog = page.getByRole('dialog', { name: 'Confirm your password' });
@@ -383,6 +384,11 @@ test.describe('library multi-format browser regressions', () => {
           await passwordDialog.getByRole('button', { name: 'Confirm' }).click();
 
           await expect(drawer.getByText('Work consolidated.')).toBeVisible();
+          const history = drawer.getByRole('region', { name: 'Consolidation history' });
+          await expect(history.getByText('Verified both records describe 300.')).toBeVisible();
+          const saved = (await (await context.get(`/api/media/${dvd}/consolidation`)).json()).history[0];
+          expect(saved).toMatchObject({ reviewer_name: expect.any(String), reason: 'Verified both records describe 300.' });
+          expect(saved).not.toHaveProperty('actor_id');
           expect((await context.get(`/api/media/${blu}`)).status()).toBe(404);
           expect((await copiesFor(dvd)).sort()).toEqual([...dvdCopies, bluEdition.copyId].sort());
           if (legacy) {
@@ -398,8 +404,10 @@ test.describe('library multi-format browser regressions', () => {
           const later = seedEdition(dvd, 'Later 4K', 'uhd', 'manual');
 
           await drawer.getByRole('button', { name: 'Undo consolidation' }).click();
+          await drawer.getByLabel('Decision reason (optional)').fill('Restore separate catalog records for this fixture.');
           await drawer.getByRole('button', { name: 'Confirm Undo' }).click();
           await expect(drawer.getByText('Work consolidation undone.')).toBeVisible();
+          await expect(history.getByText('Restore separate catalog records for this fixture.')).toBeVisible();
           expect((await copiesFor(dvd)).sort()).toEqual([...dvdCopies, later.copyId].sort());
           expect(await copiesFor(blu)).toEqual([bluEdition.copyId]);
           if (legacy) {
@@ -590,6 +598,7 @@ test.describe('library multi-format browser regressions', () => {
       const apply = drawer.getByRole('button', { name: 'Apply Edition consolidation' });
       await expect(apply).toBeDisabled();
       await drawer.getByLabel('These records represent the same release').check();
+      await drawer.getByLabel('Decision reason (optional)').fill('Verified the disc release identifier.');
       await apply.click();
       const password = page.getByRole('dialog', { name: 'Confirm your password' });
       await password.getByLabel('Password').fill(credentials.password);
@@ -604,6 +613,7 @@ test.describe('library multi-format browser regressions', () => {
       await expect(events).toHaveCount(1);
       await expect(events.nth(0)).toContainText('Grouped 300 Blu-ray (second copy)');
       await expect(events.nth(0)).toContainText('2 copies affected');
+      await expect(events.nth(0)).toContainText('Verified the disc release identifier.');
       await expect(events.nth(0).getByRole('button', undoButton)).toBeVisible();
 
       await drawer.getByLabel('Edition to keep').selectOption(third.editionId);
@@ -627,6 +637,7 @@ test.describe('library multi-format browser regressions', () => {
       const undo = drawer.getByRole('button', undoButton);
       await expect(undo).toHaveCount(1);
       await undo.click();
+      await drawer.getByLabel('Decision reason (optional)').fill('Restore the earlier Edition grouping.');
       await drawer.getByRole('button', { name: 'Confirm Undo' }).click();
       await expect(drawer.getByText('Edition consolidation undone.')).toBeVisible();
       expect(await ownedCopies()).toEqual(afterFirstHop);
@@ -634,6 +645,7 @@ test.describe('library multi-format browser regressions', () => {
       await expect(events.nth(2)).toContainText('Merge undone');
       await expect(events.nth(2)).toContainText('Separated from 300 Blu-ray (third copy)');
       await expect(events.nth(2)).toContainText('3 copies affected');
+      await expect(events.nth(2)).toContainText('Restore the earlier Edition grouping.');
       await expect(events.nth(0).getByRole('button', undoButton)).toBeVisible();
 
       await undo.click();

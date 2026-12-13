@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ConsolidationEventDetails, ConsolidationReasonField } from './ConsolidationReasonField';
 import { posterUrl } from './app/AppPrimitives';
 import { getOwnedFormatLabels } from './app/mediaFormats';
 
@@ -237,7 +238,7 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
 
   async function confirmChange() {
     if (!confirmation || saving) return;
-    const { action, comparedId, proof, survivorId = pair.survivor } = confirmation;
+    const { action, comparedId, proof, survivorId = pair.survivor, reason: eventReason = '' } = confirmation;
     setSaving(true);
     setActionError('');
     try {
@@ -245,8 +246,8 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
         'post',
         `/media/${survivorId}/consolidation/${action}`,
         action === 'apply'
-          ? { compared_id: comparedId, fingerprint: proof, adopt_legacy_edition: confirmation.adoptLegacy }
-          : { compared_id: comparedId, operation_id: proof },
+          ? { compared_id: comparedId, fingerprint: proof, adopt_legacy_edition: confirmation.adoptLegacy, reason: eventReason.trim() }
+          : { compared_id: comparedId, operation_id: proof, reason: eventReason.trim() },
         { requireRecentReauthentication: true, reauthenticationReason: 'Confirm your password to change this Work consolidation.' }
       );
       setNotice(action === 'apply' ? 'Work consolidated.' : 'Work consolidation undone.');
@@ -374,6 +375,7 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
                               {merged ? 'Provisional Edition added' : 'Provisional Edition removed'} · {event.legacy_edition}
                             </p>
                           )}
+                          <ConsolidationEventDetails reviewerName={event.reviewer_name} reason={event.reason} />
                           {event.undo_available && (
                             <button
                               type="button"
@@ -484,17 +486,9 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
                   ))}
                 </ul>
               )}
-              <label className="block max-w-lg space-y-1 text-sm">
-                <span>Decision reason (optional)</span>
-                <textarea
-                  className="input w-full"
-                  rows={2}
-                  maxLength={1000}
-                  value={reason}
-                  disabled={saving || Boolean(confirmation)}
-                  onChange={(event) => setDecisionNote({ endpoint, text: event.target.value })}
-                />
-              </label>
+              {!confirmation && (
+                <ConsolidationReasonField value={reason} disabled={saving} onChange={(text) => setDecisionNote({ endpoint, text })} />
+              )}
               <div className="flex flex-wrap gap-2">
                 {current.data.plan.fingerprint && !current.data.plan.blockers?.length && (
                   <button
@@ -548,6 +542,11 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
                 Undo also removes the provisional legacy Edition if it still has no edits or linked records.
               </p>
             )}
+            <ConsolidationReasonField
+              value={confirmation.reason || ''}
+              disabled={saving}
+              onChange={(text) => setConfirmation({ ...confirmation, reason: text })}
+            />
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn-ghost" disabled={saving} onClick={() => setConfirmation(null)}>
                 Cancel
