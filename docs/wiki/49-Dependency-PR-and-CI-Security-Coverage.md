@@ -39,7 +39,7 @@ Keep `@zxing/browser@0.2.1` and `@zxing/library@0.23.0` together until dedicated
 
 ## CodeQL Decision
 
-GitHub's CodeQL/code scanning documentation lists public repositories on GitHub.com as supported for CodeQL code scanning, and the CodeQL project describes CodeQL as free for open source. collectZ is a public repository, so adding CodeQL is appropriate as a low-cost source scanning layer.
+CodeQL runs automatically for public repositories. The current CollectZ repository is private, and GitHub rejected uploads from the 3.36.13 release commit and the Dependabot S3 update because Code Scanning was disabled. On a private repository, enable GitHub Code Security with advanced code scanning and set the repository Actions variable `CODEQL_ENABLED` to `true` to run the hosted analysis.
 
 CodeQL does not replace the existing dependency, secret, image, RBAC, browser, or runtime-smoke gates. It fills a different lane: source-level static analysis for JavaScript/TypeScript issues that dependency and container scanners do not prove.
 

@@ -122,6 +122,7 @@ Security and release gates in CI:
 Source code scanning:
 
 - `.github/workflows/codeql.yml` runs CodeQL for JavaScript/TypeScript on pushes, pull requests, a weekly schedule, and manual dispatch.
+- Public repositories run the job by default. For a private repository with GitHub Code Security and advanced code scanning enabled, set the repository Actions variable `CODEQL_ENABLED` to `true`. Otherwise the analysis job is skipped.
 - CodeQL is an advisory source-analysis layer at introduction; it does not replace dependency scanning, gitleaks, Trivy, SBOM, RBAC, browser regression, or runtime-smoke gates.
 - Maintain `docs/wiki/49-Dependency-PR-and-CI-Security-Coverage.md` as the coverage map for dependency PR disposition and CI security posture.
 - Use `npm run release:local-gate:full` when local CodeQL, secret scan, runtime smoke, browser regression, and image/SBOM readiness should be attempted before push.

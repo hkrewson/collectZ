@@ -19,6 +19,8 @@ permissions:
 jobs:
   analyze:
     name: Analyze JavaScript/TypeScript
+    # Private repositories require GitHub Code Security. Opt in after enabling it.
+    if: ${{ github.event.repository.visibility == 'public' || vars.CODEQL_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
