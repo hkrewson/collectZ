@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.22",
+      "version": "3.36.22",
+      "date": "2026-12-13",
+      "status": null,
+      "summary": "In Import > Review Queue, see whether a Blu-ray.com capture matches an exact Edition, an existing Work, or several possible Works. Open the Library comparison directly from an ambiguous row.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Pending rows show matches from the active movie library, including the Edition label and existing copy count when available.",
+            "Returning from Library comparison refreshes the match. Including the capture remains a separate decision.",
+            "Apply rechecks the reviewed target and returns stale choices to review. Exact product matches continue to follow their Edition through consolidation and Undo."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.21",
       "version": "3.36.21",
       "date": "2026-12-13",
@@ -148,24 +165,6 @@
             "The drawer keeps both merges and Undo events visible after a group is restored.",
             "Each currently undoable merge shows its Undo action beside the event.",
             "Existing receipts still show their date and the recorded Edition endpoints. Copy counts that were never recorded display as unavailable."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.12",
-      "version": "3.36.12",
-      "date": "2026-12-12",
-      "status": null,
-      "summary": "The release workflow mirrors both CollectZ images from GHCR to Docker Hub after release preflight. Docker Hub receives the same image manifests by digest.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Release CI mirrors the version and commit tags, plus any minor and latest tags that still point to those builds in GHCR.",
-            "Image scans and SBOM generation use the build digests. The mirror checks that published Docker Hub tags resolve to those digests.",
-            "The mirror uses the existing GitHub Actions Docker Hub credentials.",
-            "Staged CSV review uses the authorized library to narrow match lookups when opening, refreshing, or applying a row."
           ]
         }
       ]

@@ -421,10 +421,13 @@ const EDITION_COPY_COUNT = `(SELECT count(*)::int
 async function findReviewedBluRayEditions(db, scope, productIds) {
   const { rows } = await db.query(
     `WITH matches AS (
-       SELECT e.source_item_id, e.id AS edition_id, visible.edition_id AS visible_edition_id, w.media_id, m.title, m.year
+       SELECT e.source_item_id, e.id AS edition_id, visible.edition_id AS visible_edition_id, w.media_id, m.title, m.year,
+              COALESCE(current_edition.edition_name, current_edition.release_title, current_edition.format_label) AS edition_label
          FROM collection_editions e
          JOIN collection_edition_membership visible ON visible.source_id = e.id
            AND visible.space_id = e.space_id AND visible.library_id = e.library_id
+         JOIN collection_editions current_edition ON current_edition.id = visible.edition_id
+           AND current_edition.space_id = visible.space_id AND current_edition.library_id = visible.library_id
          JOIN collection_works w ON w.id = e.work_id AND w.space_id = e.space_id AND w.library_id = e.library_id
          JOIN media m ON m.id = w.media_id AND m.space_id = w.space_id AND m.library_id = w.library_id
         WHERE e.space_id = $1 AND e.library_id = $2

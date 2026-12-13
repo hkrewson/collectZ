@@ -135,6 +135,8 @@ A new receipt resolves its product in the active library at review and again whe
 
 When Work Undo restores a moved Edition, fresh receipts applied to that Edition during consolidation follow the immutable observation back to the restored Work. A fresh scan after Undo resolves that Work independently of the older receipt.
 
+Pending reviews show the current exact Edition or Work matches. Exact Edition evidence comes from the Blu-ray.com product ID. Work candidates come from the title and available year within the active movie library. When multiple Works match, authorized users can open Library Consolidation to compare the candidates. Closing that comparison refreshes the batch. If a reviewed Work is no longer eligible or the match changes between Work and Edition, Apply keeps the row in review until Include is confirmed again.
+
 ## Plex movie re-sync after Work consolidation
 
 A Plex movie re-sync follows the workspace provider identity to the current Work. It refreshes the associated playback variant and adds the digital format alongside existing physical formats. Reviewed Editions and Owned Copies retain their IDs.

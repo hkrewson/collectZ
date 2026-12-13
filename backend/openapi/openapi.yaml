@@ -4566,7 +4566,9 @@
           "planned_outcome": { "type": "string" },
           "selected_media_id": { "type": ["integer", "null"] },
           "existing_edition_id": { "type": ["string", "null"], "format": "uuid", "description": "The visible Edition in the library for the exact provider match, including the current consolidation survivor." },
+          "existing_edition_label": { "type": ["string", "null"], "description": "The current visible Edition’s name, release title, or format." },
           "existing_owned_copy_count": { "type": "integer", "minimum": 0 },
+          "match_changed": { "type": "boolean", "description": "The included row’s previously approved library target no longer matches and requires a fresh Include decision." },
           "additional_copy_edition_id": { "type": ["string", "null"], "format": "uuid" },
           "candidates": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
           "reason": { "type": ["string", "null"] }, "apply_status": { "type": ["string", "null"] }, "apply_error": { "type": ["string", "null"] }
@@ -6117,6 +6119,7 @@
     },
     "/api/capture-batches/{id}": { "get": {
       "tags": ["Capture"], "summary": "Read one batch and its conflict-first edition review items",
+      "description": "Unapplied rows include current exact-Edition and same-library movie Work matches. Library consolidation can resolve an ambiguous Work match. Any obsolete approval must be reviewed again before applying.",
       "security": [{ "cookieSession": [] }, { "bearerAuth": [] }, { "mobileBearerAuth": [] }],
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
       "responses": { "200": { "description": "Batch review detail", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CaptureBatchDetailResponse" } } } }, "404": { "description": "Batch not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } } }

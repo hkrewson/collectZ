@@ -635,7 +635,7 @@ These are product-level capability gaps discovered from the current shape of the
 - Bring browser capture, Blu-ray.com collection batches, scanner/OCR intake, file-import staging, and future provider conflicts into one navigable queue only when their provider-specific decisions remain explicit.
 - Keep compact list/batch readback in the queue and use the standard drawer for detailed comparison, mapping, provenance, and apply decisions.
 - Preserve independent row outcomes, failed-only retry, incremental batch apply, explicit Include/Skip decisions, and the existing rule that unapplied rows do not disappear when another row succeeds.
-- Do not flatten Plex reconciliation conflicts, Dashboard Review findings, or merge/consolidation decisions into a generic row shape merely to place every review task on one page. Link to their owning workflow when their decision contract materially differs.
+- Link to provider-specific workflows for Plex reconciliation conflicts and Dashboard Review findings. Blu-ray.com movie batches link to Library Consolidation as of 3.36.22.
 
 **Connected Sources**
 - Treat this as an operational status and history surface, not a collection of primary `Import now` buttons.

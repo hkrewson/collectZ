@@ -1,6 +1,6 @@
 {
   "name": "collectz-frontend",
-  "version": "3.36.21",
+  "version": "3.36.22",
   "private": true,
   "dependencies": {
     "@zxing/browser": "^0.2.0",

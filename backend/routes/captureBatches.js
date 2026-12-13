@@ -12,7 +12,7 @@ const { logActivity } = require('../services/audit');
 const { optionalNonNegativeInt, deriveCaptureBatchReviewStatus } = require('../services/captureBatchProgress');
 const captureItemsRouter = require('./captureItems');
 const { collectionStatusPolicy } = require('../services/bluRayCollectionStatus');
-const { findReviewedBluRayEdition, findReviewedBluRayEditions } = require('../services/workEditionOwnedCopy');
+const { findReviewedBluRayEditions } = require('../services/workEditionOwnedCopy');
 
 const router = express.Router();
 const requireWorkspaceContentManageForMutation = createRequireWorkspaceContentManageForMutation({ pool });
@@ -119,9 +119,11 @@ function shapeBatch(row) {
   };
 }
 
-function shapeItem(row, edition) {
+function shapeItem(row, match) {
   const decision = object(row.review_decision);
   const batchReview = object(decision.batch_review);
+  const current = match || batchReview;
+  const selection = reviewedTarget(batchReview, current);
   return {
     id: row.id,
     item_key: row.capture_batch_item_key,
@@ -131,20 +133,20 @@ function shapeItem(row, edition) {
     source_context: object(row.source_context),
     status: row.status,
     linked_media_id: row.linked_media_id,
-    classification: batchReview.classification || 'needs_review',
+    classification: current.classification || 'needs_review',
     decision: batchReview.decision || 'pending',
-    selected_media_id: edition?.media_id ?? batchReview.selected_media_id ?? null,
-    existing_edition_id: edition?.visible_edition_id ?? batchReview.existing_edition_id ?? null,
-    existing_owned_copy_count: edition?.owned_copy_count ?? batchReview.existing_owned_copy_count ?? 0,
+    selected_media_id: selection.valid ? selection.mediaId : current.selected_media_id ?? null,
+    existing_edition_id: current.existing_edition_id ?? null,
+    existing_edition_label: current.existing_edition_label ?? null,
+    existing_owned_copy_count: current.existing_owned_copy_count ?? 0,
     additional_copy_edition_id: batchReview.additional_copy_edition_id || null,
-    candidates: edition
-      ? [{ media_id: edition.media_id, title: edition.title, year: edition.year }]
-      : Array.isArray(batchReview.candidates) ? batchReview.candidates : [],
-    reason: batchReview.reason || null,
+    match_changed: Boolean(match && batchReview.decision === 'include' && !selection.valid),
+    candidates: Array.isArray(current.candidates) ? current.candidates : [],
+    reason: current.reason || null,
     apply_status: batchReview.apply_status || null,
     apply_error: batchReview.apply_error || null,
-    disposition: batchReview.disposition || collectionStatusPolicy(row.capture_batch_source_status).disposition,
-    planned_outcome: batchReview.planned_outcome || collectionStatusPolicy(row.capture_batch_source_status).outcome,
+    disposition: current.disposition || collectionStatusPolicy(row.capture_batch_source_status).disposition,
+    planned_outcome: current.planned_outcome || collectionStatusPolicy(row.capture_batch_source_status).outcome,
     updated_at: row.updated_at
   };
 }
@@ -165,10 +167,9 @@ async function findBatch(req, id, scope) {
   return result.rows[0] || null;
 }
 
-async function classifyItem(req, scope, item) {
+function classifyItem(item, edition, candidates = []) {
   const productId = clean(item.product_id ?? item.bluray_product_id, 255);
   const title = clean(item.title, 500);
-  const year = positiveInt(item.year);
   const policy = collectionStatusPolicy(item.status);
   const policyFields = { disposition: policy.disposition, planned_outcome: policy.outcome };
   if (policy.automaticSkip) {
@@ -189,9 +190,6 @@ async function classifyItem(req, scope, item) {
     return { ...policyFields, classification: 'missing_identity', decision: 'pending', reason: 'The provider product ID is missing.' };
   }
 
-  const edition = await withAuthorizedScopeTransaction(pool, scope, req.user.id, (db) =>
-    findReviewedBluRayEdition(db, scope, productId)
-  );
   if (edition) {
     return {
       classification: 'exact_edition',
@@ -199,6 +197,7 @@ async function classifyItem(req, scope, item) {
       decision: 'pending',
       selected_media_id: edition.media_id,
       existing_edition_id: edition.visible_edition_id,
+      existing_edition_label: edition.edition_label,
       existing_owned_copy_count: edition.owned_copy_count,
       candidates: [{ media_id: edition.media_id, title: edition.title, year: edition.year }],
       planned_outcome: policy.disposition === 'owned' && edition.owned_copy_count > 0
@@ -209,34 +208,22 @@ async function classifyItem(req, scope, item) {
   }
 
   if (!title) return { ...policyFields, classification: 'missing_identity', decision: 'pending', reason: 'The collection row has no title.' };
-  const candidates = await scopedQuery(
-    req,
-    scope,
-    `SELECT id AS media_id, title, year, owned_formats
-       FROM media
-      WHERE space_id = $1 AND library_id = $2 AND media_type = 'movie'
-        AND lower(regexp_replace(btrim(title), '\\s+', ' ', 'g')) = lower($3)
-        AND ($4::int IS NULL OR year = $4)
-      ORDER BY updated_at DESC, id DESC
-      LIMIT 5`,
-    [scope.spaceId, scope.libraryId, title, year]
-  );
-  if (candidates.rowCount === 1) {
+  if (candidates.length === 1) {
     return {
       classification: 'existing_work',
       ...policyFields,
       decision: 'pending',
-      selected_media_id: candidates.rows[0].media_id,
-      candidates: candidates.rows,
+      selected_media_id: candidates[0].media_id,
+      candidates: candidates,
       reason: 'One existing movie matches this title and year; confirm Include after reviewing its evidence.'
     };
   }
-  if (candidates.rowCount > 1) {
+  if (candidates.length > 1) {
     return {
       classification: 'needs_choice',
       ...policyFields,
       decision: 'pending',
-      candidates: candidates.rows,
+      candidates: candidates,
       reason: 'More than one existing movie matches.'
     };
   }
@@ -247,6 +234,73 @@ async function classifyItem(req, scope, item) {
     candidates: [],
     reason: 'No existing movie matches; review will create it only after you confirm Include.'
   };
+}
+
+function capturedMatchInput(row) {
+  const source = object(row.source_context);
+  return {
+    title: row.title,
+    status: row.capture_batch_source_status,
+    enrichment_status: source.enrichment_status,
+    product_id: source.identifiers?.bluray_product_id,
+    year: Object.hasOwn(source, 'match_year') ? source.match_year : source.page_metadata?.release_details?.year
+  };
+}
+
+async function loadBatchMatches(req, scope, inputs) {
+  const keys = inputs.flatMap((item, index) => {
+    const productId = clean(item.product_id ?? item.bluray_product_id, 255);
+    const year = positiveInt(item.year);
+    return productId && isEnrichedItem(item) && collectionStatusPolicy(item.status).importable
+      ? [{ index, product_id: productId, title: clean(item.title, 500), year: year <= 2147483647 ? year : null }]
+      : [];
+  });
+  if (!keys.length) return inputs.map((item) => classifyItem(item));
+  return withAuthorizedScopeTransaction(pool, scope, req.user.id, async (db) => {
+    const editions = await findReviewedBluRayEditions(db, scope, [...new Set(keys.map((key) => key.product_id))]);
+    const byProduct = new Map(editions.map((edition) => [edition.source_item_id, edition]));
+    const search = keys.filter(({ product_id, title }) => title && !byProduct.has(product_id));
+    const candidates = new Map();
+    if (search.length) {
+      const { rows } = await db.query(
+        `SELECT input.index, movie.*
+           FROM jsonb_to_recordset($3::jsonb) AS input(index int, title text, year int)
+           CROSS JOIN LATERAL (
+             SELECT m.id AS media_id, m.title, m.year, m.owned_formats
+               FROM media m
+              WHERE m.space_id=$1 AND m.library_id=$2 AND m.media_type='movie'
+                AND lower(regexp_replace(btrim(m.title), '[[:space:]]+', ' ', 'g')) = lower(input.title)
+                AND (input.year IS NULL OR m.year = input.year)
+              ORDER BY m.updated_at DESC, m.id DESC LIMIT 5
+           ) movie`,
+        [scope.spaceId, scope.libraryId, JSON.stringify(search)]
+      );
+      for (const { index, ...movie } of rows) {
+        const group = candidates.get(index) || [];
+        group.push(movie);
+        candidates.set(index, group);
+      }
+    }
+    return inputs.map((item, index) => classifyItem(item,
+      byProduct.get(clean(item.product_id ?? item.bluray_product_id, 255)), candidates.get(index)));
+  });
+}
+
+function reviewedTarget(saved, current) {
+  const selected = saved.selected_media_id;
+  switch (current.classification) {
+    case 'exact_edition':
+      // Exact matches follow the provider product when its Work or visible Edition changes.
+      return { valid: saved.classification === 'exact_edition', mediaId: current.selected_media_id };
+    case 'existing_work':
+    case 'needs_choice':
+      return { valid: !['new_work', 'exact_edition'].includes(saved.classification)
+        && Boolean(current.candidates?.some(({ media_id }) => media_id === selected)), mediaId: selected ?? null };
+    case 'new_work':
+      return { valid: saved.classification === 'new_work', mediaId: null };
+    default:
+      return { valid: false, mediaId: null };
+  }
 }
 
 function sourceContextForItem(batch, item, productId) {
@@ -302,6 +356,7 @@ function sourceContextForItem(batch, item, productId) {
       rotten_tomatoes_url: clean(metadata.rotten_tomatoes_url, 2000),
       trailer_url: clean(metadata.trailer_url, 2000)
     },
+    match_year: year,
     captured_at: clean(item.captured_at, 50) || new Date().toISOString(),
     collection_batch_id: batch.id
   };
@@ -379,18 +434,10 @@ router.get(
       ORDER BY capture_batch_position, id`,
       [batch.id, scope.spaceId, scope.libraryId]
     );
-    // Pending exact matches show the current group, while the saved confirmation
-    // still refers to the Edition the reviewer actually approved.
-    const exactItems = new Map(items.rows
-      .filter((row) => row.status !== 'converted' && row.review_decision?.batch_review?.classification === 'exact_edition')
-      .map((row) => [row.id, row.source_context?.identifiers?.bluray_product_id])
-      .filter(([, productId]) => productId));
-    const productIds = [...new Set(exactItems.values())];
-    const editions = productIds.length
-      ? await withAuthorizedScopeTransaction(pool, scope, req.user.id, (db) => findReviewedBluRayEditions(db, scope, productIds))
-      : [];
-    const editionByProduct = new Map(editions.map((edition) => [edition.source_item_id, edition]));
-    const shaped = items.rows.map((row) => shapeItem(row, editionByProduct.get(exactItems.get(row.id))));
+    const pending = items.rows.filter((row) => row.status !== 'converted');
+    const matches = await loadBatchMatches(req, scope, pending.map(capturedMatchInput));
+    const matchById = new Map(pending.map(({ id }, index) => [id, matches[index]]));
+    const shaped = items.rows.map((row) => shapeItem(row, matchById.get(row.id)));
     const enrichedItemCount = shaped.filter((item) => item.source_context.enrichment_status === 'enriched').length;
     const enrichmentFailedItemCount = shaped.filter((item) => item.source_context.enrichment_status === 'failed').length;
     const counts = shaped.reduce((result, item) => {
@@ -422,13 +469,14 @@ router.post(
     const items = Array.isArray(req.body?.items) ? req.body.items : [];
     if (!items.length || items.length > 50) return res.status(400).json({ error: 'Submit between 1 and 50 collection items.' });
 
+    const classifications = await loadBatchMatches(req, scope, items.map(object));
     const saved = [];
     for (let index = 0; index < items.length; index += 1) {
       const item = object(items[index]);
       const productId = clean(item.product_id ?? item.bluray_product_id, 255);
       const itemKey = clean(item.item_key ?? productId, 255);
       if (!itemKey) return res.status(400).json({ error: `Item ${index + 1} needs item_key or product_id.` });
-      const classification = await classifyItem(req, scope, item);
+      const classification = classifications[index];
       classification.decision_source = 'automatic';
       const sourceContext = sourceContextForItem(batch, item, productId);
       sourceContext.client_capture_id = `bluray-batch:${batch.id}:${itemKey}`;
@@ -549,45 +597,40 @@ router.patch(
     }
     const row = current.rows[0];
     if (row.status === 'converted') return res.status(409).json({ error: 'This Edition has already been applied.' });
-    const productId = object(object(row.source_context).identifiers).bluray_product_id;
-    const edition = statusPolicy.disposition === 'owned' && productId
-      ? await withAuthorizedScopeTransaction(pool, scope, req.user.id, (db) => findReviewedBluRayEdition(db, scope, productId))
-      : null;
+    const [match] = await loadBatchMatches(req, scope, [capturedMatchInput(row)]);
     const additionalCopyEditionId = req.body?.additional_copy_edition_id;
     if (additionalCopyEditionId !== undefined) {
       if (typeof additionalCopyEditionId !== 'string' || !isUuid(additionalCopyEditionId) ||
           decision !== 'include' || statusPolicy.disposition !== 'owned') {
         return res.status(400).json({ error: 'Confirm the exact Blu-ray Edition to add a copy.' });
       }
-      if (edition?.visible_edition_id !== additionalCopyEditionId || edition.owned_copy_count === 0) {
+      if (match.existing_edition_id !== additionalCopyEditionId || !match.existing_owned_copy_count) {
         return res.status(409).json({ error: 'The Blu-ray Edition changed. Refresh the review before confirming an additional copy.' });
       }
     }
     const review = object(row.review_decision);
+    const previous = object(review.batch_review);
+    const requestedMediaId = positiveInt(req.body?.selected_media_id);
+    const selection = reviewedTarget(previous, match);
+    const selectedMediaId = requestedMediaId ?? (selection.valid ? selection.mediaId : match.selected_media_id) ?? null;
+    if (decision === 'include' && !['exact_edition', 'existing_work', 'needs_choice', 'new_work'].includes(match.classification)) {
+      return res.status(409).json({ error: 'Resolve the Edition evidence before including this item.' });
+    }
+    if (decision === 'include' && (
+      (match.classification === 'needs_choice' && !selectedMediaId) ||
+      (selectedMediaId && !match.candidates?.some(({ media_id }) => media_id === selectedMediaId))
+    )) {
+      return res.status(409).json({ error: 'Choose a current movie match for this Edition.' });
+    }
     const batchReview = {
-      ...object(review.batch_review),
+      ...match,
       decision,
+      selected_media_id: selectedMediaId,
       decision_source: 'reviewer',
       apply_status: null,
       apply_error: null,
       additional_copy_edition_id: additionalCopyEditionId ?? null
     };
-    const selectedMediaId = positiveInt(req.body?.selected_media_id);
-    if (decision === 'include' && batchReview.classification === 'needs_choice' && !selectedMediaId && !batchReview.selected_media_id) {
-      return res.status(409).json({ error: 'Choose which movie should receive this Edition.' });
-    }
-    if (selectedMediaId) {
-      const media = await scopedQuery(req, scope, `SELECT id, title, year FROM media WHERE id = $1 AND space_id = $2 AND library_id = $3 AND media_type = 'movie'`, [
-        selectedMediaId,
-        scope.spaceId,
-        scope.libraryId
-      ]);
-      if (!media.rowCount) return res.status(409).json({ error: 'Selected movie is outside the active library.' });
-      batchReview.selected_media_id = selectedMediaId;
-      if (batchReview.classification !== 'needs_choice') {
-        batchReview.candidates = media.rows.map((movie) => ({ media_id: movie.id, title: movie.title, year: movie.year }));
-      }
-    }
     const result = await scopedQuery(
       req,
       scope,
@@ -595,7 +638,7 @@ router.patch(
       [JSON.stringify({ ...review, batch_review: batchReview }), itemId]
     );
     if (!result.rowCount) return res.status(409).json({ error: 'This Edition has already been applied.' });
-    return res.json({ item: shapeItem(result.rows[0], edition) });
+    return res.json({ item: shapeItem(result.rows[0]) });
   })
 );
 
@@ -636,15 +679,17 @@ router.post(
       return res
         .status(409)
         .json({ error: 'No reviewed editions are included. Review edition evidence and choose Include before applying.' });
+    const currentMatches = await loadBatchMatches(req, scope, pending.rows.map(capturedMatchInput));
     await scopedQuery(req, scope, `UPDATE capture_batches SET status = 'applying', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [
       batch.id
     ]);
     const results = [];
-    for (const row of pending.rows) {
+    for (const [index, row] of pending.rows.entries()) {
       const batchReview = object(object(row.review_decision).batch_review);
       const sourceContext = object(row.source_context);
       const mappingProductId = clean(object(sourceContext.identifiers).bluray_product_id, 255);
-      const selectedMediaId = positiveInt(batchReview.selected_media_id);
+      const selection = reviewedTarget(batchReview, currentMatches[index]);
+      const selectedMediaId = selection.mediaId;
       const match = selectedMediaId
         ? {
             id: `batch-media-${selectedMediaId}`,
@@ -661,8 +706,8 @@ router.post(
       batchReq.applyingCaptureBatch = true;
       batchReq.body = { match, media_type: 'movie', additional_copy_edition_id: batchReview.additional_copy_edition_id || undefined };
       try {
-        if (batchReview.classification === 'needs_choice' && !selectedMediaId) {
-          throw new Error('Choose which movie should receive this Edition.');
+        if (!selection.valid) {
+          throw new Error('The library match changed. Review this Edition and choose Include again.');
         }
         await captureItemsRouter.importCaptureItemForRequest(batchReq, recorder, row.id);
         if (recorder.record.statusCode >= 400 || !recorder.record.body?.ok)

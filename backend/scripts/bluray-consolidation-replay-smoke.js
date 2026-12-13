@@ -158,6 +158,8 @@ async function main() {
       const { items: [item] } = await get(path);
       return {
         item,
+        read: async () => (await get(path)).items[0],
+        applyExpect: (expected) => post(`${path}/apply`, {}, expected),
         stage: (body, expected) => patch(`${path}/items/${item.id}`, { decision: 'include', ...body }, expected),
         apply: async (expectedMedia) => {
           const { results } = await post(`${path}/apply`, {});
@@ -175,10 +177,23 @@ async function main() {
       assert.equal(row.existing_owned_copy_count, copyCount);
     };
     const editionsFor = async (id) => (await get(`/api/media/${id}/editions`)).editions;
+    const pending = await scan(String(Number(productId) + 300000), '0883929191995');
+    assert.equal(pending.item.classification, 'needs_choice');
+    assert.deepEqual(pending.item.candidates.map(({ media_id }) => media_id).sort(), [dvd.id, bluRay.id].sort());
+    await pending.stage({ selected_media_id: bluRay.id });
     const secondPlan = (await get(`${workEndpoint}?candidate_id=${bluRay.id}`)).plan;
     const secondApply = await post(`${workEndpoint}/apply`, {
       compared_id: bluRay.id, fingerprint: secondPlan.fingerprint, adopt_legacy_edition: true
     });
+    const refreshed = await pending.read();
+    assert.equal(refreshed.classification, 'existing_work');
+    assert.equal(refreshed.selected_media_id, dvd.id);
+    assert.equal(refreshed.match_changed, true);
+    const rejected = await pending.applyExpect(207);
+    assert.equal(rejected.results[0].ok, false);
+    assert.match(rejected.results[0].error, /library match changed/i);
+    await pending.stage({});
+    assert.equal((await pending.read()).match_changed, false);
 
     const fresh = await scan(productId, '085391139041');
     assert.notEqual(fresh.item.id, capture.id);
@@ -208,6 +223,9 @@ async function main() {
 
     const secondUndo = await post(`${workEndpoint}/undo`, { compared_id: bluRay.id, operation_id: secondApply.id });
     assert.equal(secondUndo.undone, true);
+    const pendingAfterUndo = await pending.read();
+    assert.equal(pendingAfterUndo.classification, 'needs_choice');
+    assert.equal(pendingAfterUndo.selected_media_id, dvd.id);
     assert.equal((await fresh.replay(dvd.id)).import.media_id, bluRay.id);
     assert.equal((await anotherCopy.replay(dvd.id)).mapping.ownership.work.id, original.work.id);
 

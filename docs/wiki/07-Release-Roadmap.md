@@ -6,6 +6,18 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.22 — Blu-ray Import Review and Library Comparison
+
+- Resolve pending Blu-ray.com movie captures against the active library and show exact Edition, existing Work, ambiguous Work, or no-match status.
+- Open the existing Library comparison for ambiguous Works. Returning to the batch refreshes the match and leaves Include as an explicit review decision.
+- Recheck the reviewed target at Apply. If it is no longer valid, keep the row in review. Verify the workflow with the 300 consolidation and Undo fixture.
+
+The 300 fixture refreshed pending Work candidates after merge and Undo, rejected an obsolete selection at Apply, and preserved Edition and Owned Copy behavior through replay and rescans. The browser covered the comparison shortcut and refreshed the batch without saving a decision. The full browser regression had 75 first-pass successes, one provider observation test that passed on retry, and six skips. Backend unit, OpenAPI, scope ownership, RBAC, migration 167, and Core and Platform runtime checks passed on the canonical development stack. Help > Releases serves 3.36.22.
+
+The local release gate, dependency audits, CodeQL, and all 11 observability checks passed. Hosted certification remains pending, including secure-cookie Compose in the CI configuration and Gitleaks, Trivy, and SBOM gates.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.22.md`.
+
 ## 3.36.21 — BookOrbit Comic Work Consolidation in the Library
 
 - Compare same-library copies of the same comic issue with one active BookOrbit catalog identity across the pair.
@@ -14,7 +26,7 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 
 The Groo issue fixture preserved both Edition and Owned Copy IDs, the BookOrbit catalog identity, Comic Vine and Goodreads IDs, the series membership, and immutable source observations. Re-sync produced no duplicate records. The browser suite had 74 first-pass successes, one provider observation case that passed on retry, and six skips. The 300 Work and Edition checks, RBAC, migration-chain authority, and Core and Platform runtime contracts passed.
 
-Local release preflight and all 11 observability checks passed. Help > Releases serves 3.36.21. Hosted secure-cookie Compose, Gitleaks, image scanning, and SBOM generation remain pending.
+Local release preflight and all 11 observability checks passed. Hosted release checks, CodeQL, and the Docker Hub mirror passed for 3.36.21.
 
 References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.21.md`.
 

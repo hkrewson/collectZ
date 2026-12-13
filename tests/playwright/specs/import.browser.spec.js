@@ -377,6 +377,88 @@ test.describe('import browser regressions', () => {
     await expect(page.getByRole('button', { name: 'Choose Calibre CSV file', exact: true })).toBeEnabled();
   });
 
+  test('Blu-ray Import Review opens an ambiguous Work comparison and reloads matches on return', async ({ page }) => {
+    const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
+    await signInThroughUi(page, credentials);
+    const batchId = '74657876-2222-4333-8444-555555555555';
+    const batch = {
+      id: batchId,
+      source_provider: 'blu-ray.com',
+      status: 'ready',
+      received_item_count: 1,
+      enriched_item_count: 1,
+      applied_item_count: 0
+    };
+    const dvd = { media_id: 901, title: '300', year: 2007, owned_formats: ['dvd'] };
+    const bluray = { media_id: 902, title: '300', year: 2007, owned_formats: ['bluray'] };
+    let resolved = false;
+    let comparisonOpened = false;
+    let batchWrites = 0;
+    await page.route('**/api/capture-batches?status=active', (route) => route.fulfill({ json: { batches: [batch] } }));
+    await page.route(`**/api/capture-batches/${batchId}`, (route) =>
+      route.fulfill({
+        json: {
+          batch,
+          items: [
+            {
+              id: 801,
+              title: '300 Blu-ray capture',
+              classification: resolved ? 'existing_work' : 'needs_choice',
+              decision: 'pending',
+              status: 'new',
+              disposition: 'owned',
+              source_status: 'Owned',
+              selected_media_id: resolved ? dvd.media_id : null,
+              candidates: resolved ? [dvd] : [dvd, bluray],
+              source_context: { enrichment_status: 'enriched', identifiers: { bluray_product_id: '700' } }
+            }
+          ]
+        }
+      })
+    );
+    await page.route(`**/api/capture-batches/${batchId}/items/*`, (route) => {
+      batchWrites += 1;
+      return route.fulfill({ status: 500, json: { error: 'Unexpected batch write' } });
+    });
+    await page.route('**/api/media/901/consolidation?candidate_id=902', (route) => {
+      comparisonOpened = true;
+      return route.fulfill({
+        json: {
+          survivor: { ...dvd, id: dvd.media_id },
+          comparison: { ...bluray, id: bluray.media_id },
+          plan: {
+            survivor_title: '300',
+            edition_count: 0,
+            owned_copy_count: 0,
+            warnings: [],
+            editions: [],
+            fields_to_review: [],
+            legacy_record_ids: [],
+            blockers: []
+          }
+        }
+      });
+    });
+
+    await page.goto('/library/import/review');
+    await page.getByRole('button', { name: /Blu-ray collection/ }).click();
+    const batchDrawer = page.getByTestId('capture-batch-review-drawer');
+    await expect(batchDrawer.getByText(/Multiple Work matches/)).toBeVisible();
+    await expect(batchDrawer.getByRole('button', { name: 'Include', exact: true })).toBeDisabled();
+    await batchDrawer.getByRole('button', { name: 'Compare in Library' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Library Consolidation' });
+    await expect(drawer.getByRole('heading', { name: 'One Work with distinct Editions' })).toBeVisible();
+    expect(comparisonOpened).toBe(true);
+    resolved = true;
+    await drawer.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(batchDrawer.getByRole('heading', { name: '300 Blu-ray capture' })).toBeVisible();
+    await expect(batchDrawer.getByText(/Existing Work match/)).toBeVisible();
+    await expect(batchDrawer.getByRole('button', { name: 'Compare in Library' })).toHaveCount(0);
+    await expect(batchDrawer.getByRole('button', { name: 'Apply included items' })).toBeDisabled();
+    expect(batchWrites).toBe(0);
+    await expect(page).toHaveURL(/\/library\/import\/review$/);
+  });
+
   test('collection batch review stays conflict-first and requires an importable collection state', async ({ page }) => {
     const credentials = await createFreshUserCredentials({ noCache: true });
     const batchId = '11111111-2222-4333-8444-555555555555';
@@ -503,6 +585,7 @@ test.describe('import browser regressions', () => {
     await page.getByLabel('Show full collected set').check();
     await page.getByRole('button', { name: 'Next edition' }).click();
     await expect(page.getByRole('heading', { name: 'Explicitly owned edition', exact: true })).toBeVisible();
+    await expect(reviewDrawer.getByText(/Exact Edition match/)).toBeVisible();
     await expect(page.getByText('4K Ultra HD + Blu-ray')).toBeVisible();
     await expect(page.getByText('SteelBook')).toBeVisible();
     await expect(page.getByText('012345678905')).toBeVisible();

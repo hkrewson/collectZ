@@ -444,6 +444,7 @@ export default function DashboardContent({
           Spinner={Spinner}
           importWorkspace
           onNavigate={setActiveTab}
+          canCompareLibrary={['admin', 'support_admin'].includes(user?.role)}
           canManageContent={canManageContent}
         />
       );

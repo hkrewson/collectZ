@@ -15,8 +15,19 @@ import {
 import { batchEditionEvidence, canIncludeBatchEdition } from '../lib/batchEditionEvidence';
 import { captureBatchSummary } from '../lib/captureBatchSummary';
 import ImportWorkspaceHeader from './ImportWorkspaceHeader';
+import LibraryConsolidationDrawer from './LibraryConsolidationDrawer';
 
 const BATCH_REVIEW_TABS = ['Overview', 'Editions', 'Technical', 'Source', 'Provenance'];
+const BATCH_MATCH_LABELS = {
+  exact_edition: 'Exact Edition match',
+  existing_work: 'Existing Work match',
+  needs_choice: 'Multiple Work matches',
+  new_work: 'No library match',
+  missing_identity: 'Missing identity',
+  needs_review: 'Needs review',
+  needs_status_mapping: 'Collection status needs review',
+  excluded_source_state: 'Excluded collection status'
+};
 
 const STATUS_TABS = [
   { id: 'active', label: 'Active' },
@@ -122,21 +133,33 @@ function dateLabel(value) {
   return date.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onApply, onReload, canManageContent = true }) {
+function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onApply, onReload, onCompare, canManageContent = true }) {
   const [tab, setTab] = useState('Editions');
   const [showFull, setShowFull] = useState(false);
   const [cursor, setCursor] = useState(0);
   const [target, setTarget] = useState(null);
+  const [comparison, setComparison] = useState(null);
   const allItems = Array.isArray(detail?.items) ? detail.items : [];
   const conflictItems = allItems.filter(
     (item) =>
+      item.match_changed ||
       ['pending', 'needs_choice', 'missing_identity', 'needs_review'].includes(item.decision) ||
       ['needs_choice', 'missing_identity', 'needs_review', 'needs_status_mapping'].includes(item.classification)
   );
   const visibleItems = showFull ? allItems : conflictItems;
   const item = visibleItems.length ? visibleItems[Math.min(cursor, visibleItems.length - 1)] : null;
-  const selectedMovie = target?.itemId === item?.id ? target?.mediaId : item?.selected_media_id;
+  const candidates = item?.candidates || [];
+  const selectedMovie =
+    target && target.itemId === item?.id && (!target.mediaId || candidates.some(({ media_id }) => media_id === target.mediaId))
+      ? target.mediaId
+      : item?.selected_media_id;
   const requiresMovie = item?.classification === 'needs_choice';
+  const comparisonAnchor = selectedMovie || candidates[0]?.media_id;
+  const alternatives = candidates.filter(({ media_id }) => media_id !== comparisonAnchor);
+  const comparisonMovie =
+    comparison?.itemId === item?.id && alternatives.some(({ media_id }) => media_id === comparison.mediaId)
+      ? comparison.mediaId
+      : alternatives[0]?.media_id;
   const evidence = batchEditionEvidence(item || {});
   const batch = detail?.batch;
   const summary = captureBatchSummary(batch);
@@ -251,7 +274,7 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
                     <div>
                       <h3 className="font-medium text-ink">{item.title || 'Untitled edition'}</h3>
                       <p className="mt-1 text-xs text-ghost">
-                        {item.classification.replaceAll('_', ' ')} · {item.source_status || 'status not provided'}
+                        {BATCH_MATCH_LABELS[item.classification] || 'Needs review'} · {item.source_status || 'status not provided'}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -267,6 +290,11 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
                     </div>
                   </div>
                   {item.reason ? <p className="mt-3 text-sm text-dim">{item.reason}</p> : null}
+                  {item.match_changed && (
+                    <p className="mt-3 text-sm text-warn" role="status">
+                      The library match changed. Review it and choose Include again.
+                    </p>
+                  )}
                   {item.planned_outcome ? (
                     <div className="mt-3 rounded-md border border-edge bg-raised/40 p-3 text-sm text-ink">
                       <span className="text-xs font-medium uppercase tracking-wide text-ghost">CollectZ outcome</span>
@@ -289,7 +317,7 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
                         onChange={(event) => setTarget({ itemId: item.id, mediaId: Number(event.target.value) })}
                       >
                         <option value="">Choose a movie</option>
-                        {item.candidates.map((candidate) => (
+                        {candidates.map((candidate) => (
                           <option key={candidate.media_id} value={candidate.media_id}>
                             {[candidate.title, candidate.year, ...(candidate.owned_formats || [])].filter(Boolean).join(' · ')} (#
                             {candidate.media_id})
@@ -297,12 +325,41 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
                         ))}
                       </select>
                     </label>
-                  ) : item.candidates?.length ? (
+                  ) : candidates.length ? (
                     <div className="mt-3 text-xs text-ghost">
-                      Matches:{' '}
-                      {item.candidates.map((candidate) => `${candidate.title}${candidate.year ? ` (${candidate.year})` : ''}`).join(' · ')}
+                      {candidates.map((candidate) => `${candidate.title}${candidate.year ? ` (${candidate.year})` : ''}`).join(' · ')}
+                      {item.existing_edition_label && ` · ${item.existing_edition_label}`}
                     </div>
                   ) : null}
+                  {requiresMovie && onCompare && comparisonAnchor && comparisonMovie && item.status !== 'converted' && (
+                    <div className="mt-3 flex flex-wrap items-end gap-3">
+                      {alternatives.length > 1 && (
+                        <label className="text-sm text-dim">
+                          Compare with
+                          <select
+                            className="input mt-1"
+                            value={comparisonMovie}
+                            disabled={working}
+                            onChange={(event) => setComparison({ itemId: item.id, mediaId: Number(event.target.value) })}
+                          >
+                            {alternatives.map(({ media_id, title, year, owned_formats }) => (
+                              <option key={media_id} value={media_id}>
+                                {[title, year, ...(owned_formats || [])].filter(Boolean).join(' · ')} (#{media_id})
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      <button
+                        type="button"
+                        className="btn-secondary btn-sm"
+                        disabled={working}
+                        onClick={() => onCompare({ mediaId: comparisonAnchor, candidateId: comparisonMovie })}
+                      >
+                        Compare in Library
+                      </button>
+                    </div>
+                  )}
                   <div className="mt-4 grid gap-4 sm:grid-cols-[5rem_1fr]">
                     {evidence.coverUrl ? (
                       <img
@@ -347,7 +404,10 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
                         working ||
                         !canManageContent ||
                         item.status === 'converted' ||
-                        (item.decision === 'include' && !item.additional_copy_edition_id && selectedMovie === item.selected_media_id) ||
+                        (item.decision === 'include' &&
+                          !item.match_changed &&
+                          !item.additional_copy_edition_id &&
+                          selectedMovie === item.selected_media_id) ||
                         (requiresMovie && !selectedMovie) ||
                         !canIncludeBatchEdition(item)
                       }
@@ -1032,6 +1092,7 @@ export default function CaptureInboxView({
   Spinner,
   importWorkspace = false,
   onNavigate,
+  canCompareLibrary = false,
   canManageContent = true
 }) {
   const editorRef = useRef(null);
@@ -1040,6 +1101,7 @@ export default function CaptureInboxView({
   const [batchDetail, setBatchDetail] = useState(null);
   const [batchDetailLoading, setBatchDetailLoading] = useState(false);
   const [batchReviewWorking, setBatchReviewWorking] = useState(false);
+  const [libraryComparison, setLibraryComparison] = useState(null);
   const [pagination, setPagination] = useState({ page: 1, limit: 50, total: 0, total_pages: 1 });
   const [status, setStatus] = useState('active');
   const [reviewFilter, setReviewFilter] = useState('all');
@@ -2273,9 +2335,20 @@ export default function CaptureInboxView({
           onDecision={stageBatchDecision}
           onApply={applyCaptureBatch}
           onReload={() => batchDetail?.batch?.id && openCaptureBatch(batchDetail.batch.id)}
+          onCompare={canCompareLibrary ? setLibraryComparison : null}
           canManageContent={canManageContent}
         />
       ) : null}
+      {libraryComparison && (
+        <LibraryConsolidationDrawer
+          {...libraryComparison}
+          apiCall={apiCall}
+          onClose={() => {
+            setLibraryComparison(null);
+            if (batchDetail?.batch?.id) openCaptureBatch(batchDetail.batch.id);
+          }}
+        />
+      )}
     </FixedPageShell>
   );
 }
