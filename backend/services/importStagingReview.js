@@ -27,7 +27,7 @@ function hashSnapshot(value) {
   return crypto.createHash('sha256').update(JSON.stringify(stable(value))).digest('hex');
 }
 
-async function buildStagedMatchSnapshot(client, normalizedData) {
+async function buildStagedMatchSnapshot(client, scope, normalizedData) {
   const title = normalizeTitle(normalizedData?.title);
   const mediaType = clean(normalizedData?.media_type);
   const year = Number(normalizedData?.year) || null;
@@ -48,7 +48,7 @@ async function buildStagedMatchSnapshot(client, normalizedData) {
       FROM media m
       LEFT JOIN collection_works w
         ON w.media_id = m.id AND w.space_id = m.space_id AND w.library_id = m.library_id
-     WHERE m.media_type = $1
+     WHERE m.space_id = $7 AND m.library_id = $8 AND m.media_type = $1
        AND (
          regexp_replace(lower(m.title), '[^a-z0-9]+', ' ', 'g') = $2
          OR ($3 <> '' AND regexp_replace(lower(COALESCE(m.upc, '')), '[^a-z0-9]', '', 'g') = $3)
@@ -58,7 +58,8 @@ async function buildStagedMatchSnapshot(client, normalizedData) {
            SELECT 1
              FROM collection_object_identifiers oi
              LEFT JOIN collection_editions oe ON oi.target_kind = 'edition' AND oe.id = oi.edition_id
-            WHERE ((oi.target_kind = 'work' AND oi.work_id = w.id)
+            WHERE oi.space_id = $7 AND oi.library_id = $8
+              AND ((oi.target_kind = 'work' AND oi.work_id = w.id)
                 OR (oi.target_kind = 'edition' AND oe.work_id = w.id))
               AND (
                 ($3 <> '' AND oi.identifier_scheme IN ('gs1.upc','gs1.ean') AND regexp_replace(lower(oi.identifier_value_normalized), '[^a-z0-9]', '', 'g') = $3)
@@ -69,7 +70,7 @@ async function buildStagedMatchSnapshot(client, normalizedData) {
        )
      ORDER BY (m.year IS NOT DISTINCT FROM $6) DESC, m.updated_at DESC, m.id
      LIMIT 12
-  `, [mediaType, title, identifiers.upc, identifiers.isbn, identifiers.asin, year]);
+  `, [mediaType, title, identifiers.upc, identifiers.isbn, identifiers.asin, year, scope.spaceId, scope.libraryId]);
 
   const workIds = found.rows.map((row) => row.work_id).filter(Boolean);
   const editionRows = workIds.length ? await client.query(`

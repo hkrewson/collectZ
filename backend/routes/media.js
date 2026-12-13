@@ -14284,14 +14284,14 @@ function formatImportStagingBatch(row, rows = undefined, applyRuns = undefined, 
   return result;
 }
 
-async function evaluateImportStagingRows(client, rows, { persist = false, reviewerId = null } = {}) {
+async function evaluateImportStagingRows(client, scope, rows, { persist = false, reviewerId = null } = {}) {
   const evaluated = [];
   for (const row of rows) {
     if (row.apply_status === 'applied') {
       evaluated.push({ ...row, current_match: row.match_snapshot || {}, match_stale: false });
       continue;
     }
-    const current = await buildStagedMatchSnapshot(client, row.normalized_data);
+    const current = await buildStagedMatchSnapshot(client, scope, row.normalized_data);
     const stale = Boolean(row.match_snapshot_hash) && row.match_snapshot_hash !== current.planHash;
     if (persist) {
       const selected = row.selected_candidate_key && candidateKeys(current).has(row.selected_candidate_key)
@@ -14458,7 +14458,7 @@ router.get('/import-staging/:id/rows/:rowId', asyncHandler(async (req, res) => {
     if (!found.rowCount) return null;
     const row = found.rows[0];
     if (row.apply_status === 'applied' || batch.rows[0].status !== 'ready') return { batch: batch.rows[0], row };
-    const currentMatch = await buildStagedMatchSnapshot(client, row.normalized_data);
+    const currentMatch = await buildStagedMatchSnapshot(client, scope, row.normalized_data);
     return { batch: batch.rows[0], row: { ...row, current_match: currentMatch, match_stale: false } };
   });
   if (!result) return res.status(404).json({ error: 'Staged row not found' });
@@ -14538,7 +14538,7 @@ router.patch('/import-staging/:id/rows/:rowId', asyncHandler(async (req, res) =>
     if (found.rows[0].apply_status === 'applied') return { applied: true };
     if (Number(found.rows[0].row_revision) !== expectedRowRevision) return { conflict: 'row' };
     const validated = validateNormalized(req.body?.proposed || found.rows[0].normalized_data);
-    const match = await buildStagedMatchSnapshot(client, validated.normalizedData);
+    const match = await buildStagedMatchSnapshot(client, scope, validated.normalizedData);
     const requestedSelection = req.body?.selectedCandidateKey === undefined
       ? found.rows[0].selected_candidate_key
       : (req.body.selectedCandidateKey || null);
@@ -14620,7 +14620,7 @@ router.post(
       WHERE batch_id=$1 AND apply_status<>'applied' ORDER BY row_number`,
         [req.params.id]
       );
-      await evaluateImportStagingRows(client, rows.rows, { persist: true, reviewerId: req.user.id });
+      await evaluateImportStagingRows(client, scope, rows.rows, { persist: true, reviewerId: req.user.id });
       const currentPage = await loadImportStagingRowPage(client, req.params.id, req.query);
       return formatImportStagingBatch(found.rows[0], currentPage.rows, undefined, currentPage);
     });
@@ -14772,7 +14772,7 @@ router.post(
           if (!row.included || row.status !== 'valid' || !row.selected_candidate_key) {
             throw Object.assign(new Error('The row is not ready to Apply.'), { code: 'TARGET_CONFLICT' });
           }
-          const currentMatch = await buildStagedMatchSnapshot(client, row.normalized_data);
+          const currentMatch = await buildStagedMatchSnapshot(client, scope, row.normalized_data);
           if (!row.match_snapshot_hash || row.match_snapshot_hash !== currentMatch.planHash) {
             throw Object.assign(new Error('The row match evidence is stale.'), { code: 'STALE_TARGET' });
           }

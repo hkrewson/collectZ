@@ -79,12 +79,12 @@ async function main() {
       'UPDATE import_staging_rows SET included=true WHERE id=$1', [stagedRow.id]);
     assert(siblingWrite.rowCount === 0, 'Sibling staged review write reached another library row');
     const initialMatch = await withAuthorizedScopeTransaction(pool, first, first.actorId, (client) =>
-      buildStagedMatchSnapshot(client, { title: 'Fixture', media_type: 'movie', year: 2024, identifiers: {} }));
+      buildStagedMatchSnapshot(client, first, { title: 'Fixture', media_type: 'movie', year: 2024, identifiers: {} }));
     assert(initialMatch.candidates.length === 1 && initialMatch.candidates[0].mediaId === Number(target.id),
       'Scoped compatibility candidate was not found');
     await scoped(first, `UPDATE media SET title='Fixture target changed' WHERE id=$1`, [target.id]);
     const changedMatch = await withAuthorizedScopeTransaction(pool, first, first.actorId, (client) =>
-      buildStagedMatchSnapshot(client, { title: 'Fixture', media_type: 'movie', year: 2024, identifiers: {} }));
+      buildStagedMatchSnapshot(client, first, { title: 'Fixture', media_type: 'movie', year: 2024, identifiers: {} }));
     assert(initialMatch.planHash !== changedMatch.planHash && changedMatch.candidates.length === 0,
       'Relevant target change did not stale the staged match fingerprint');
     assert(Number((await scoped(first, 'SELECT count(*)::int n FROM media', [])).rows[0].n) === canonicalCountBeforeReview,

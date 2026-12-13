@@ -849,6 +849,9 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     needs: [prepare, migration-check, dependency-scan, frontend-quality, secret-scan, compose-smoke, rbac-regression, browser-regression, runtime-smoke]
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+      tags: ${{ steps.meta.outputs.tags }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -886,6 +889,7 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Build and push backend
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: ./backend
@@ -903,6 +907,9 @@ jobs:
   frontend:
     runs-on: ubuntu-latest
     needs: [prepare, migration-check, dependency-scan, frontend-quality, secret-scan, compose-smoke, rbac-regression, browser-regression, runtime-smoke]
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+      tags: ${{ steps.meta.outputs.tags }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -940,6 +947,7 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Build and push frontend
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: ./frontend
@@ -980,7 +988,7 @@ jobs:
       - name: Scan backend image (critical vulnerabilities)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ghcr.io/${{ needs.prepare.outputs.owner_lc }}/collectz-backend:${{ needs.prepare.outputs.version }}
+          image-ref: ghcr.io/${{ needs.prepare.outputs.owner_lc }}/collectz-backend@${{ needs.backend.outputs.digest }}
           format: table
           exit-code: '1'
           ignore-unfixed: true
@@ -990,7 +998,7 @@ jobs:
       - name: Scan frontend image (critical vulnerabilities)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ghcr.io/${{ needs.prepare.outputs.owner_lc }}/collectz-frontend:${{ needs.prepare.outputs.version }}
+          image-ref: ghcr.io/${{ needs.prepare.outputs.owner_lc }}/collectz-frontend@${{ needs.frontend.outputs.digest }}
           format: table
           exit-code: '1'
           ignore-unfixed: true
@@ -1000,14 +1008,14 @@ jobs:
       - name: Generate backend SBOM (CycloneDX JSON)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ghcr.io/${{ needs.prepare.outputs.owner_lc }}/collectz-backend:${{ needs.prepare.outputs.version }}
+          image-ref: ghcr.io/${{ needs.prepare.outputs.owner_lc }}/collectz-backend@${{ needs.backend.outputs.digest }}
           format: cyclonedx
           output: backend-sbom.cdx.json
 
       - name: Generate frontend SBOM (CycloneDX JSON)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ghcr.io/${{ needs.prepare.outputs.owner_lc }}/collectz-frontend:${{ needs.prepare.outputs.version }}
+          image-ref: ghcr.io/${{ needs.prepare.outputs.owner_lc }}/collectz-frontend@${{ needs.frontend.outputs.digest }}
           format: cyclonedx
           output: frontend-sbom.cdx.json
 
@@ -1163,6 +1171,51 @@ jobs:
         with:
           name: preflight-go-no-go
           path: preflight-go-no-go.md
+
+  dockerhub-mirror:
+    name: Mirror release images to Docker Hub
+    runs-on: ubuntu-latest
+    needs: [prepare, backend, frontend, release-preflight]
+    if: github.repository == 'hkrewson/collectZ' && github.event_name == 'push'
+    permissions:
+      contents: read
+      packages: read
+    concurrency:
+      group: collectz-dockerhub-mirror
+      queue: max
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Copy and verify published image digests
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          MINOR_TAG: ${{ needs.prepare.outputs.major_minor }}
+          BACKEND_DIGEST: ${{ needs.backend.outputs.digest }}
+          FRONTEND_DIGEST: ${{ needs.frontend.outputs.digest }}
+          BACKEND_TAGS: ${{ needs.backend.outputs.tags }}
+          FRONTEND_TAGS: ${{ needs.frontend.outputs.tags }}
+        run: |
+          bash scripts/mirror-dockerhub-image.sh collectz-backend "$BACKEND_DIGEST" "$BACKEND_TAGS"
+          bash scripts/mirror-dockerhub-image.sh collectz-frontend "$FRONTEND_DIGEST" "$FRONTEND_TAGS"
 
   auto-tag:
     runs-on: ubuntu-latest

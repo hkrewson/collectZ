@@ -28,13 +28,17 @@ test('candidate keys include nested editions and owned copies', () => {
 test('exact edition identifier ranks as high-confidence explainable evidence', async () => {
   const client = {
     calls: 0,
-    async query() {
+    async query(sql, params) {
       this.calls += 1;
-      if (this.calls === 1) return { rows: [{
-        media_id: 8, public_id: '00000000-0000-4000-8000-000000000008', title: 'Fixture', media_type: 'movie',
-        year: 2024, format: 'Blu-ray', upc: null, type_details: {}, media_updated_at: '2026-01-01',
-        work_id: '00000000-0000-4000-8000-000000000001', work_updated_at: '2026-01-01'
-      }] };
+      if (this.calls === 1) {
+        assert.match(sql, /m\.space_id = \$7 AND m\.library_id = \$8/);
+        assert.deepEqual(params.slice(-2), [10, 20]);
+        return { rows: [{
+          media_id: 8, public_id: '00000000-0000-4000-8000-000000000008', title: 'Fixture', media_type: 'movie',
+          year: 2024, format: 'Blu-ray', upc: null, type_details: {}, media_updated_at: '2026-01-01',
+          work_id: '00000000-0000-4000-8000-000000000001', work_updated_at: '2026-01-01'
+        }] };
+      }
       return { rows: [{
         id: '00000000-0000-4000-8000-000000000002', work_id: '00000000-0000-4000-8000-000000000001',
         edition_name: 'Collector', format_label: 'Blu-ray', release_date: '2024-01-02', source_provider: 'fixture',
@@ -43,7 +47,7 @@ test('exact edition identifier ranks as high-confidence explainable evidence', a
       }] };
     }
   };
-  const snapshot = await buildStagedMatchSnapshot(client, {
+  const snapshot = await buildStagedMatchSnapshot(client, { spaceId: 10, libraryId: 20 }, {
     title: 'Fixture', media_type: 'movie', year: 2024,
     identifiers: { upc: '043396439580' }
   });

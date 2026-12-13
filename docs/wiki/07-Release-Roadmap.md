@@ -6,6 +6,21 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.12 — Docker Hub Release Mirror
+
+- Mirror both CollectZ release images to Docker Hub after the GHCR builds and release preflight pass.
+- Scan, generate SBOMs, and mirror by the same build digests.
+- Verify the published semver and commit tags and mirror the moving minor and latest tags when GHCR still points them at this release.
+- Use the existing Docker Hub repository variable and secret. Keep the production deploy flow and manual stable promotion separate.
+
+The Buildx dry runs preserved the exact reviewed 3.36.10 GHCR manifest digests for both images. Script checks covered a normal mirror, superseded moving tags, incorrect source and destination digests, missing release tags, and invalid inputs. The hosted Docker Hub login, transfer, and tag readback remain pending for 3.36.12.
+
+Help > Releases serves 3.36.12. Backend unit tests, OpenAPI, RBAC, Core and control-plane runtime smoke, migration rehearsal through 165, dependency audits, local preflight, and all 11 observability checks passed.
+
+The browser gate exposed an existing staged CSV match timeout on the retained dev database. The match query now takes the already-authorized workspace and library IDs at read, refresh, review, and Apply. The Delicious Library browser case passed after the change. Scoped import staging and Edition matching also passed in Docker. The final Core browser run recorded 71 first-pass successes, one book Edition drawer case that passed on retry, and six skips. CodeQL found no active results. Hosted secure-cookie Compose, Gitleaks, image/SBOM, and the authenticated mirror run remain pending.
+
+References include `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.12.md`.
+
 ## 3.36.11 — Plex Re-sync Through Edition Consolidation
 
 - Re-sync Plex after both Edition merges and both Undo steps on one 300 Work with three Blu-ray Editions and a separate DVD.

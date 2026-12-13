@@ -46,6 +46,14 @@ Pipeline behavior:
 
 Result: nav/version + `/api/health` build fields come from image build, not operator runtime commands.
 
+### Docker Hub mirror
+
+On a successful main or version-tag push in the upstream repository, the **Mirror release images to Docker Hub** job copies the scanned GHCR manifests to `docker.io/hkrewson/collectz-backend` and `docker.io/hkrewson/collectz-frontend` by digest. It uses the repository variable `DOCKERHUB_USERNAME` and the Actions secret `DOCKERHUB_TOKEN`, whose account must have write access to both repositories.
+
+The job verifies each copied tag against its build digest and prints that result in the job log. It copies the version and commit tags. It also copies the minor and latest tags when their GHCR digests still match the current release, so a late job skips a moving tag that has already advanced. Stable tags continue through separate GHCR promotion.
+
+If publishing fails, check the mirror job's login, copy, or digest verification step and rerun the failed job. A mirror failure is reported separately from the already-published GHCR images.
+
 Supported Node baseline:
 
 - The supported Node 24 maintenance-LTS baseline is `24.22.1` or a later Node 24 security patch. Production images use the exact patch tag `node:24.22.1-alpine`; update the Dockerfiles, operational helper images, CI selectors, `.nvmrc`, and engine range together when the baseline advances.

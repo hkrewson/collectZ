@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.12",
+      "version": "3.36.12",
+      "date": "2026-12-12",
+      "status": null,
+      "summary": "The release workflow mirrors both CollectZ images from GHCR to Docker Hub after release preflight. Docker Hub receives the same image manifests by digest.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Release CI mirrors the version and commit tags, plus any minor and latest tags that still point to those builds in GHCR.",
+            "Image scans and SBOM generation use the build digests. The mirror checks that published Docker Hub tags resolve to those digests.",
+            "The mirror uses the existing GitHub Actions Docker Hub credentials.",
+            "Staged CSV review uses the authorized library to narrow match lookups when opening, refreshing, or applying a row."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.11",
       "version": "3.36.11",
       "date": "2026-12-12",
@@ -150,23 +168,6 @@
             "Preview and opt into a legacy Edition when the historical record establishes a single distinct physical format.",
             "Keep the exact release and copy ownership unverified. The adoption creates no Owned Copy and keeps the existing reviewed Edition and its evidence.",
             "Undo restores the original layout. Later edits or links on the adopted Edition require review before Undo."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.2",
-      "version": "3.36.2",
-      "date": "2026-12-06",
-      "status": null,
-      "summary": "Consolidate records for the same release from the movie’s Editions section. Each physical copy keeps its own record.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Preview copy counts and product identifiers before confirming two Editions represent the same release.",
-            "Group the Editions under the selected survivor while retaining the original copy records, identifiers, and source observations.",
-            "Restore the original Edition grouping from the consolidation’s history. Different physical formats and conflicting product identifiers block Apply."
           ]
         }
       ]

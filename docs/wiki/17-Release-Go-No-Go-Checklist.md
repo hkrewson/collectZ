@@ -44,6 +44,7 @@ Minimum closeout expectation:
 16. If either runtime contract fails, preserve the hosted Core job's Compose logs/step output or the local control-plane artifact's `failedPhase`, relevant canonical container logs, and redacted cleanup readback. Repair the concrete runtime/configuration assumption and rerun the affected check; one edition's passing check does not waive the other.
 17. Confirm `latest` and moving minor tags are release-publish outputs, while `stable` remains a separate manual promotion decision.
 18. When any of `rbac-regression`, `browser-regression`, hosted `runtime-smoke`, or canonical-stack control-plane runtime certification fail, inspect the exact failing artifact or step log and repair the concrete runtime/spec assumption locally before calling the release push-ready.
+19. Confirm the upstream **Mirror release images to Docker Hub** job is green. Its log must verify that the backend and frontend semver tags resolve to the GHCR build digests used by the image scan and SBOM jobs. If the mirror fails, inspect the login, copy, or digest verification step and rerun the failed job.
 
 Stable promotion expectation:
 

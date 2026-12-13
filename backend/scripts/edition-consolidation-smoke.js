@@ -63,7 +63,7 @@ async function main() {
     assert.deepEqual(bluRay.contributing_sources.map(({ provider }) => provider), ['file_import']);
     assert.equal(bluRay.identifiers.filter((identifier) => identifier.normalized_value === upc).length, 2);
     checkCopies(grouped, dvd, [dvd.copyId]);
-    const stage = await buildStagedMatchSnapshot(db, { title: '300', media_type: 'movie', year: 2007, identifiers: { upc } });
+    const stage = await buildStagedMatchSnapshot(db, scope, { title: '300', media_type: 'movie', year: 2007, identifiers: { upc } });
     const targets = stage.candidates.find((candidate) => candidate.mediaId === mediaId).editions;
     assert.deepEqual(targets.map(({ id }) => id).sort(), [first.editionId, dvd.editionId].sort());
     assert.deepEqual(targets.find(({ id }) => id === first.editionId).ownedCopies.map(({ id }) => id).sort(),
