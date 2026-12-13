@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-13T06:26:04.428Z",
+  "generated_at": "2026-12-13T18:43:54.457Z",
   "certification": "runtime-role",
-  "latest_migration": 166,
-  "legacy_baseline": 165,
+  "latest_migration": 167,
+  "legacy_baseline": 166,
   "runtime_role": "ephemeral (redacted)",
   "provisioning_inventory": {
     "contractVersion": 1,
@@ -70,6 +70,7 @@
         "allows(integer, integer, integer)",
         "allows_library(integer, integer)",
         "allows_workspace(integer)",
+        "move_work_relationships(integer, integer, uuid, integer, boolean)",
         "worker_allows_global(text, text)",
         "worker_allows_ingest(integer, integer, text)",
         "worker_allows_lifecycle(integer, integer, text, text)",
@@ -95,15 +96,15 @@
     "brokerMappingCount": 1
   },
   "runtime_authority": {
-    "generatedAt": "2026-12-13T06:26:05.648Z",
+    "generatedAt": "2026-12-13T18:43:55.616Z",
     "status": "passed",
     "certificationMode": "migration_built_runtime_authority",
     "authority": {
       "source": "append_only_migration_chain",
       "databaseOrigin": "empty_database",
-      "expectedMigrationVersion": 166,
-      "appliedMigrationVersion": 166,
-      "appliedMigrationCount": 166,
+      "expectedMigrationVersion": 167,
+      "appliedMigrationVersion": 167,
+      "appliedMigrationCount": 167,
       "everyMigrationApplied": true
     },
     "runtime": {
@@ -131,14 +132,14 @@
       {
         "id": "migration_chain_reaches_expected_version",
         "pass": true,
-        "expected": 166,
-        "actual": 166
+        "expected": 167,
+        "actual": 167
       },
       {
         "id": "migration_chain_contains_every_version",
         "pass": true,
-        "expected": 166,
-        "actual": 166
+        "expected": 167,
+        "actual": 167
       },
       {
         "id": "required_bootstrap_rows_present",
@@ -162,7 +163,7 @@
       "label": "legacy baseline migrated with seeded row",
       "pass": true,
       "detail": {
-        "baseline": 165
+        "baseline": 166
       }
     },
     {
@@ -181,7 +182,7 @@
       "label": "runtime role verifies schema current",
       "pass": true,
       "detail": {
-        "version": 166
+        "version": 167
       }
     },
     {
@@ -200,7 +201,7 @@
       "pass": true,
       "detail": {
         "certificationMode": "migration_built_runtime_authority",
-        "migrationVersion": 166
+        "migrationVersion": 167
       }
     },
     {

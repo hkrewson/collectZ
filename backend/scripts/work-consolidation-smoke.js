@@ -64,6 +64,7 @@ async function main() {
     `SELECT l.id AS library_id, l.space_id, sm.user_id AS actor_id
      FROM libraries l JOIN space_memberships sm ON sm.space_id = l.space_id
      JOIN library_memberships lm ON lm.library_id = l.id AND lm.user_id = sm.user_id
+     JOIN users u ON u.id = sm.user_id AND u.role IN ('admin','support_admin')
      WHERE l.archived_at IS NULL AND sm.suspended_at IS NULL AND sm.role IN ('owner','admin')
      ORDER BY l.id LIMIT 1`
   )).rows[0];
@@ -81,6 +82,19 @@ async function main() {
       )).rows[0];
       const dvd = await movie('dvd');
       const bluRay = await movie('bluray');
+      const related = await movie('digital');
+      const createLink = async (source, target, kind, archived = false) => (await db.query(
+        `INSERT INTO object_relationships
+           (source_type,source_id,target_type,target_id,relationship_type,library_id,space_id,created_by,archived_at)
+         VALUES ('media',$1,'media',$2,$3,$4,$5,$6,CASE WHEN $7 THEN NOW() END) RETURNING id`,
+        [source, target, kind, scope.libraryId, scope.spaceId, actorId, archived]
+      )).rows[0].id;
+      const outgoing = await createLink(bluRay.id, related.id, 'purchased_with');
+      const incoming = await createLink(related.id, bluRay.id, 'included_with');
+      const linkEndpoints = async () => (await db.query(
+        'SELECT id, source_id, target_id FROM object_relationships WHERE id=ANY($1::int[]) ORDER BY id',
+        [[outgoing, incoming]]
+      )).rows;
       const dvdEdition = await seedReviewedEdition(db, scope, actorId, dvd.id, { label: 'DVD', format: 'dvd', provider: 'manual' });
       const bluRayEdition = await seedReviewedEdition(db, scope, actorId, bluRay.id, { label: 'Blu-ray', format: 'bluray', provider: 'blu-ray.com' });
       await assert.rejects(mergeDuplicateIntoCanonical(db, dvd, bluRay, null, actorId),
@@ -120,6 +134,9 @@ async function main() {
       await db.query('UPDATE media SET tmdb_id = NULL WHERE id = ANY($1::int[])', [[dvd.id, bluRay.id]]);
       const before = await review();
       assert.deepEqual(before.blockers, []);
+      assert.deepEqual(before.relationshipReview.links.map(({ id, outcome }) => [id, outcome]), [
+        [outgoing, 'requires_move'], [incoming, 'requires_move']
+      ]);
       assert.deepEqual(before.metadataChoices, [
         { key: 'original_title', survivor: 'Surviving original title', comparison: 'Compared original title', selectable: true },
         { key: 'overview', survivor: null, comparison: 'Blu-ray overview', selectable: true }
@@ -135,6 +152,11 @@ async function main() {
       const workMetadata = async () => (await db.query('SELECT overview, original_title FROM media WHERE id = $1', [dvd.id])).rows[0];
       assert.deepEqual(await workMetadata(), { overview: 'Revised Blu-ray overview', original_title: 'Surviving original title' });
       assert.equal((await db.query('SELECT id FROM media WHERE id = $1', [bluRay.id])).rowCount, 0);
+      const appliedLinks = [
+        { id: outgoing, source_id: dvd.id, target_id: related.id },
+        { id: incoming, source_id: related.id, target_id: dvd.id }
+      ];
+      assert.deepEqual(await linkEndpoints(), appliedLinks);
       await verifyEdition(db, dvdEdition, dvdEdition.workId);
       await verifyEdition(db, bluRayEdition, dvdEdition.workId);
       assert.equal((await db.query('SELECT media_id FROM external_media_identities WHERE id = $1', [external.id])).rows[0].media_id, dvd.id);
@@ -147,6 +169,7 @@ async function main() {
       await db.query('UPDATE media SET overview = $2 WHERE id = $1', [dvd.id, 'Edited after Apply']);
       await assert.rejects(undoWorkConsolidation(db, scope, actorId, dvd.id, bluRay.id, applied.id), /overwrite those edits/);
       assert.equal((await workMetadata()).overview, 'Edited after Apply');
+      assert.deepEqual(await linkEndpoints(), appliedLinks);
       await verifyEdition(db, bluRayEdition, dvdEdition.workId);
       await db.query('UPDATE media SET overview = $2 WHERE id = $1', [dvd.id, 'Revised Blu-ray overview']);
       const undone = await undoWorkConsolidation(db, scope, actorId, dvd.id, bluRay.id, applied.id);
@@ -158,6 +181,10 @@ async function main() {
       assert.equal(restored.notes, 'Edited after preview');
       assert.equal(restored.overview, 'Revised Blu-ray overview');
       assert.equal(restored.original_title, 'Compared original title');
+      assert.deepEqual(await linkEndpoints(), [
+        { id: outgoing, source_id: bluRay.id, target_id: related.id },
+        { id: incoming, source_id: related.id, target_id: bluRay.id }
+      ]);
       await verifyEdition(db, dvdEdition, dvdEdition.workId);
       await verifyEdition(db, bluRayEdition, bluRayEdition.workId);
       await verifyEdition(db, laterEdition, dvdEdition.workId);
@@ -172,13 +199,6 @@ async function main() {
       const legacy = await movie('dvd');
       const reviewed = await movie('bluray');
       const reviewedEdition = await seedReviewedEdition(db, scope, actorId, reviewed.id, { label: 'Blu-ray', format: 'bluray', provider: 'blu-ray.com' });
-      const related = await movie('digital');
-      const createLink = async (source, target, kind, archived = false) => (await db.query(
-        `INSERT INTO object_relationships
-           (source_type,source_id,target_type,target_id,relationship_type,library_id,space_id,created_by,archived_at)
-         VALUES ('media',$1,'media',$2,$3,$4,$5,$6,CASE WHEN $7 THEN NOW() END) RETURNING id`,
-        [source, target, kind, scope.libraryId, scope.spaceId, actorId, archived]
-      )).rows[0].id;
       const links = [];
       links.push(await createLink(dvd.id, related.id, 'companion_to'));
       links.push(await createLink(bluRay.id, related.id, 'companion_to'));
@@ -186,13 +206,13 @@ async function main() {
       links.push(await createLink(related.id, bluRay.id, 'includes'));
       links.push(await createLink(bluRay.id, related.id, 'part_of', true));
       const linked = await review();
-      assert.deepEqual(linked.relationshipReview.links.map(({ id, direction, outcome }) => [id, direction, outcome]), [
+      assert.deepEqual(linked.relationshipReview.links.filter(({ id }) => links.includes(id)).map(({ id, direction, outcome }) => [id, direction, outcome]), [
         [links[1], 'outgoing', 'collision'],
         [links[2], 'outgoing', 'self_link'],
         [links[3], 'incoming', 'requires_move']
       ]);
       assert.equal(linked.relationshipReview.unavailable_count, 1);
-      await assert.rejects(applyWorkConsolidation(db, scope, actorId, dvd.id, bluRay.id, linked.fingerprint), /relationships/);
+      await assert.rejects(applyWorkConsolidation(db, scope, actorId, dvd.id, bluRay.id, linked.fingerprint), /conflicting relationships/);
       assert.equal((await db.query('SELECT id FROM object_relationships WHERE id = ANY($1::int[])', [links])).rowCount, links.length);
       const previewLegacy = async (left = legacy.id, right = reviewed.id) =>
         reviewWorkConsolidation(db, scope, ...(await loadWorkPair(db, scope, left, right)));

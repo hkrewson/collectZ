@@ -5050,7 +5050,9 @@ CREATE INDEX IF NOT EXISTS idx_tv_device_expiry ON tv_device_authorizations(expi
   { version: 165, description: 'Resolve chained Edition consolidations and enforce reverse-order Undo',
     up: require('fs').readFileSync(require('path').join(__dirname, 'editionConsolidationChains.sql'), 'utf8') },
   { version: 166, description: 'Keep Edition consolidation history summaries',
-    up: require('fs').readFileSync(require('path').join(__dirname, 'editionConsolidationHistory.sql'), 'utf8') }
+    up: require('fs').readFileSync(require('path').join(__dirname, 'editionConsolidationHistory.sql'), 'utf8') },
+  { version: 167, description: 'Authorize exact-library Work relationship moves from consolidation receipts',
+    up: require('fs').readFileSync(require('path').join(__dirname, 'workRelationshipConsolidation.sql'), 'utf8') }
 ];
 
 async function runMigrationsForClient(client, options = {}) {

@@ -148,6 +148,7 @@ async function previewWorkRelationships(db, scope, survivorId, comparedId, lock)
     [scope.spaceId, [survivorId, comparedId]]
   );
   const links = [];
+  const moves = [];
   let unavailableCount = 0;
   const owners = new Map();
   const linkKey = (sourceType, sourceId, targetType, targetId, kind) =>
@@ -188,8 +189,11 @@ async function previewWorkRelationships(db, scope, survivorId, comparedId, lock)
       counterpart_title: owner.title,
       outcome: selfLink ? 'self_link' : collision ? 'collision' : 'requires_move'
     });
+    if (!selfLink && !collision) {
+      moves.push({ id: row.id, outgoing, counterpart_type: ownerType, counterpart_id: ownerId, kind: row.relationship_type });
+    }
   }
-  return { rows, links, unavailable_count: unavailableCount };
+  return { rows, moves, links, unavailable_count: unavailableCount };
 }
 
 async function reviewWorkConsolidation(db, scope, survivor, compared, lock = false) {
@@ -230,12 +234,17 @@ async function reviewWorkConsolidation(db, scope, survivor, compared, lock = fal
     `SELECT to_jsonb(h) AS receipt FROM media_repair_history h
       WHERE canonical_media_id = $1 ORDER BY id ${lock ? 'FOR UPDATE' : ''}`, [compared.id]
   )).rows.map(({ receipt }) => receipt);
-  const { rows: relationshipRows, ...relationshipReview } = await previewWorkRelationships(db, scope, survivor.id, compared.id, lock);
+  const { rows: relationshipRows, moves: relationshipMoves, ...relationshipReview } =
+    await previewWorkRelationships(db, scope, survivor.id, compared.id, lock);
+  if (relationshipReview.links.some(({ outcome }) => outcome !== 'requires_move')) {
+    blockers.push('Resolve conflicting relationships before applying.');
+  }
+  if (relationshipReview.unavailable_count) {
+    blockers.push('Review archived or out-of-library relationships separately before applying.');
+  }
   const unsupported = (await db.query(
     `SELECT
        EXISTS (SELECT 1 FROM media_repair_history WHERE canonical_media_id = $1 AND reverted_at IS NULL) AS history,
-       EXISTS (SELECT 1 FROM object_relationships WHERE ((source_type = 'media' AND source_id = $2)
-                                                         OR (target_type = 'media' AND target_id = $2))) AS relationships,
        EXISTS (SELECT 1 FROM media_loans WHERE media_id = $2)
        OR EXISTS (SELECT 1 FROM media_loan_reminders WHERE media_id = $2) AS loans,
        EXISTS (SELECT 1 FROM provider_observation_field_reviews WHERE media_id = $2)
@@ -262,7 +271,7 @@ async function reviewWorkConsolidation(db, scope, survivor, compared, lock = fal
       key, survivor: survivor[key], comparison: compared[key],
       selectable: !controlledPaths.has(`media.${key}`)
     }));
-  return { first, second, comparedHistory, legacyAdoption, metadataChoices, relationshipReview, blockers: [...new Set(blockers)],
+  return { first, second, comparedHistory, legacyAdoption, metadataChoices, relationshipReview, relationshipMoves, blockers: [...new Set(blockers)],
     fingerprint: digest({ survivor, compared, first, second, comparedHistory, unsupported, legacyAdoption, relationshipRows, relationshipReview }) };
 }
 
@@ -398,7 +407,7 @@ async function applyWorkConsolidation(db, scope, actorId, survivorId, comparedId
     ? await createLegacyEdition(db, scope, actorId, targetWork.id, legacy, legacy.media_id === survivorId ? survivor.public_id : compared.public_id)
     : null;
   const operation = {
-    adoptedEdition, metadataChanges,
+    adoptedEdition, metadataChanges, relationshipMoves: review.relationshipMoves,
     id: randomUUID(), fingerprint, originalWork: review.second.work, targetWorkId: targetWork.id,
     createdTargetWork: !review.first.work, workLinks, mediaLinks,
     // The compared media row owns these receipts through a cascading foreign key.

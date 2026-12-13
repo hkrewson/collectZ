@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-13T06:25:57.465Z",
+  "generatedAt": "2026-12-13T18:42:25.005Z",
   "status": "passed",
   "manifestSchemaVersion": 1,
   "baselineVersion": 127,
-  "latestVersion": 166,
+  "latestVersion": 167,
   "certifiedMigrationVersions": [
     128,
     129,
@@ -43,7 +43,8 @@
     163,
     164,
     165,
-    166
+    166,
+    167
   ],
   "selectorMatches": [
     {
@@ -169,6 +170,10 @@
     {
       "version": 165,
       "description": "Resolve chained Edition consolidations and enforce reverse-order Undo"
+    },
+    {
+      "version": 167,
+      "description": "Authorize exact-library Work relationship moves from consolidation receipts"
     }
   ],
   "fixturePolicy": {
@@ -245,13 +250,13 @@
       {
         "id": 1,
         "user_id": 1,
-        "expires_at": "2026-12-20T06:25:58.540Z",
+        "expires_at": "2026-12-20T18:42:25.643Z",
         "storedCredentialPresent": true
       },
       {
         "id": 2,
         "user_id": 1,
-        "expires_at": "2026-12-20T06:25:58.540Z",
+        "expires_at": "2026-12-20T18:42:25.644Z",
         "storedCredentialPresent": true
       }
     ],
@@ -307,7 +312,7 @@
             "libraries:read"
           ],
           "revoked_at": null,
-          "expires_at": "2026-12-20T06:25:58.544Z",
+          "expires_at": "2026-12-20T18:42:25.646Z",
           "storedCredentialPresent": true
         }
       ],
@@ -323,7 +328,7 @@
             "/api/libraries"
           ],
           "revoked_at": null,
-          "expires_at": "2026-12-20T06:25:58.545Z",
+          "expires_at": "2026-12-20T18:42:25.647Z",
           "storedCredentialPresent": true
         }
       ]

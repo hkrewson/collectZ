@@ -247,6 +247,12 @@ async function markDuplicateAttachHistoryReverted(client, canonicalMediaId, dupl
   );
 }
 
+async function moveReviewedWorkRelationships(client, canonicalId, duplicateId, operation, actorId, undo) {
+  if (!operation?.relationshipMoves?.length) return;
+  await client.query('SELECT collectz_scope.move_work_relationships($1,$2,$3,$4,$5)',
+    [canonicalId, duplicateId, operation.id, actorId, undo]);
+}
+
 async function deleteCanonicalMetadata(client, mediaId, key) {
   await client.query(
     `DELETE FROM media_metadata
@@ -583,6 +589,7 @@ async function mergeDuplicateIntoCanonical(client, canonicalRow, duplicateRow, m
   const mergedFieldControls = await mergeDuplicateFieldControls(client, canonicalRow.id, duplicateRow.id);
   attachContext.mergedCanonicalFieldControls = mergedFieldControls;
   await upsertDuplicateAttachHistory(client, canonicalRow.id, duplicateRow.id, snapshot, attachContext);
+  await moveReviewedWorkRelationships(client, canonicalRow.id, duplicateRow.id, workConsolidation, identityActorId, false);
 
   await client.query('DELETE FROM media WHERE id = $1', [duplicateRow.id]);
 
@@ -1158,6 +1165,7 @@ async function revertDuplicateAttachIntoSeparateRow(client, canonicalRow, duplic
   }
   await revertCanonicalTaxonomyAndSeasons(client, canonicalRow.id, snapshot, context);
   if (history) {
+    await moveReviewedWorkRelationships(client, canonicalRow.id, duplicateId, workConsolidation, identityActorId, true);
     await markDuplicateAttachHistoryReverted(client, canonicalRow.id, duplicateId);
   } else {
     const revertedKey = `historical_duplicate_attach_reverted_at_${duplicateId}`;

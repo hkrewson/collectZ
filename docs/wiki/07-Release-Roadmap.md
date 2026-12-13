@@ -6,13 +6,25 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.20 — Apply and Undo Movie Work Relationship Moves
+
+- Move reviewed incoming and outgoing relationships within the selected library, preserving their IDs and provenance.
+- On Undo, restore both endpoints from the Work receipt. Reject self-links, collisions, out-of-library and archived links on Apply. Reject Undo when a moved link has since changed endpoints or been archived.
+- Verify the 300 DVD and Blu-ray Works retain their relationship, Edition, and Owned Copy IDs through Apply and Undo.
+
+The 300 fixtures preserved both relationship IDs and restored their incoming and outgoing endpoints. A conflicting pair was blocked. The API rehearsal carried the same link ID through two merges and both Undo steps while keeping editions, copies, and provider replay intact. Migration 167 passed fresh-install authority, upgrade and restore rehearsal, identity certification, and runtime-role certification. Browser regression had 72 first-pass successes, two cases that passed on retry (Delicious staging and valuation), and six skips. Hosted secure-cookie Compose, Gitleaks, image scanning, and SBOM generation remain pending.
+
+Local Core and Platform runtime certification, RBAC, release preflight, and all 11 observability checks passed. Help > Releases serves 3.36.20.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.20.md`.
+
 ## 3.36.19 — Review Linked Relationships Before Movie Work Consolidation
 
 - Show the compared record’s active, exact-library relationship counterparts and directions in the Library preview.
 - Identify a link already present on the survivor and a link that would point back to the survivor. Summarize archived or other-library links without exposing their details.
 - Keep relationship-dependent Apply blocked while the reversible endpoint move is designed. Verify that preview and a rejected Apply preserve all link IDs and both Works.
 
-The 300 backend fixture verified both directions, a collision, a self-link, and preservation of all links after a rejected Apply. Browser coverage verified that sibling-library link labels stay out of the API readback and drawer. Core browser regression had 73 first-pass successes, one valuation case that passed on retry, and six skips. OpenAPI, RBAC, relationship isolation, both runtime contracts, migration-chain authority, and all 11 observability checks passed locally. Help > Releases serves 3.36.19. Hosted secure-cookie Compose, Gitleaks, image scanning, and SBOM generation remain pending.
+The 300 backend fixture verified both directions, a collision, a self-link, and preservation of all links after a rejected Apply. Browser coverage verified that sibling-library link labels stay out of the API readback and drawer. Core browser regression had 73 first-pass successes, one valuation case that passed on retry, and six skips. OpenAPI, RBAC, relationship isolation, both runtime contracts, migration-chain authority, and all 11 observability checks passed locally. Help > Releases serves 3.36.19. Hosted release checks and CodeQL passed. The Docker Hub mirror verified both image digests.
 
 References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.19.md`.
 

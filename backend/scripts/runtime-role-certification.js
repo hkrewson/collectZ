@@ -46,6 +46,7 @@ const EXPECTED_RUNTIME_SCOPE_FUNCTIONS = [
   'allows(integer, integer, integer)',
   'allows_library(integer, integer)',
   'allows_workspace(integer)',
+  'move_work_relationships(integer, integer, uuid, integer, boolean)',
   'worker_allows_global(text, text)',
   'worker_allows_ingest(integer, integer, text)',
   'worker_allows_lifecycle(integer, integer, text, text)',

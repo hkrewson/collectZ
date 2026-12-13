@@ -90,7 +90,9 @@ Apply keeps the selected movie as the compatibility record and reassigns the rev
 
 Movie identity disagreements, overlapping exclusive Work identifiers or watch states, and attached records with unsupported lifecycle rules require prior review. Apply binds to the current preview and runs in the same exact-library transaction as the repair. Undo binds to the recorded operation and rejects conflicting edits. Both mutations use an authorized, recently reauthenticated session. A legacy format with no reviewed Edition remains a format label.
 
-The Work preview lists the compared movie’s active incoming and outgoing relationships when both endpoints are in the selected library. It identifies a would-be self-link, an active link of the same direction and type already on the survivor, or a link that would have to move. Archived and other-library relationships contribute only to an aggregate count. Any relationship on the compared movie blocks Apply. The endpoint and scope immutability guard remains in force.
+The Work preview lists the compared movie’s active incoming and outgoing relationships when both endpoints are in the selected library. Self-links, duplicate active links, archived relationships, and relationships outside the selected library block Apply. Archived and other-library relationships contribute only to an aggregate count.
+
+Apply moves the reviewed endpoint from the compared movie to the survivor while retaining the relationship ID, direction, type, label, notes, and creator. The Work receipt records the link and its unchanged counterpart. The database authorizes the endpoint update against an active receipt and an exact-library transaction; ordinary relationship writes cannot change either endpoint. Undo restores the compared movie before moving its links back and fails atomically if a reviewed link has since been archived, retargeted, or moved outside the library. Later label and note edits stay with the same relationship.
 
 ## Multi-hop movie Work consolidation
 

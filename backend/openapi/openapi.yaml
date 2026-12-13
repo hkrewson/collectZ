@@ -12890,7 +12890,7 @@
       "post": {
         "tags": ["Media"],
         "summary": "Apply the reviewed distinct-Editions Work plan in one transaction",
-        "description": "Requires an admin or support-admin session with recent reauthentication and exact-library content management authority. Returns the same operation receipt on a safe request retry. A compared Work with existing Work consolidation history carries its prior receipts into the new receipt.",
+        "description": "Requires an admin or support-admin session with recent reauthentication and exact-library content management authority. Moves reviewed, non-conflicting active same-library relationships at their existing IDs. Returns the same operation receipt on a safe request retry. A compared Work with existing Work consolidation history carries its prior receipts into the new receipt.",
         "security": [{ "cookieSession": [], "csrfHeader": [] }],
         "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647 } }],
         "requestBody": {
@@ -12923,7 +12923,7 @@
       "post": {
         "tags": ["Media"],
         "summary": "Undo the exact Work consolidation and restore the compared record",
-        "description": "Requires an admin or support-admin session with recent reauthentication and exact-library content management authority. Returns the same operation receipt on a safe request retry. Undo the newest Work consolidation before undoing an earlier hop.",
+        "description": "Requires an admin or support-admin session with recent reauthentication and exact-library content management authority. Restores reviewed relationship endpoints at their original IDs and rejects a changed or unavailable link. Returns the same operation receipt on a safe request retry. Undo the newest Work consolidation before undoing an earlier hop.",
         "security": [{ "cookieSession": [], "csrfHeader": [] }],
         "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647 } }],
         "requestBody": {

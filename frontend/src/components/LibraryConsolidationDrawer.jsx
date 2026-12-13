@@ -112,7 +112,7 @@ const WORK_METADATA_LABELS = { original_title: 'Original title', overview: 'Over
 const RELATIONSHIP_OUTCOMES = {
   self_link: 'Would link the surviving record to itself',
   collision: 'The surviving record already has this link',
-  requires_move: 'Would need to move to the surviving record'
+  requires_move: 'Moves to the surviving record on Apply'
 };
 
 function RelationshipReview({ review }) {
@@ -592,6 +592,7 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
                         title: current.data.plan.survivor_title,
                         adoptLegacy: adoptedPreview === current.data.plan.fingerprint,
                         metadataFields,
+                        relationshipCount: current.data.plan.relationship_review?.links.length || 0,
                         editions: current.data.plan.edition_count + Number(adoptedPreview === current.data.plan.fingerprint),
                         copies: current.data.plan.owned_copy_count
                       })
@@ -630,6 +631,12 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
             {confirmation.metadataFields?.length > 0 && (
               <p className="text-sm text-dim">
                 Use the compared record’s {confirmation.metadataFields.map((key) => WORK_METADATA_LABELS[key].toLowerCase()).join(' and ')}.
+              </p>
+            )}
+            {confirmation.relationshipCount > 0 && (
+              <p className="text-sm text-dim">
+                Move {confirmation.relationshipCount === 1 ? 'one relationship' : `${confirmation.relationshipCount} relationships`} to the
+                surviving record.
               </p>
             )}
             {confirmation.action === 'undo' && confirmation.adoptLegacy && (

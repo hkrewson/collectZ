@@ -128,6 +128,16 @@ async function main() {
     assert.deepEqual((await get(`/api/media/${dvd.id}/editions`)).editions, []);
 
     const uhd = await post('/api/media', { title: '300', year: 2007, media_type: 'movie', owned_formats: ['uhd'] }, 201);
+    const related = await post('/api/media', { title: 'Making of 300', media_type: 'book' }, 201);
+    const relationshipPath = (id) => `/api/object-relationships/media/${id}`;
+    const { relationship } = await post(relationshipPath(bluRayId), {
+      target_type: 'media', target_id: related.id, relationship_type: 'companion_to', label: '300 companion'
+    }, 201);
+    const assertRelationshipTarget = async (mediaId) => {
+      const { relationships } = await get(relationshipPath(related.id));
+      assert.deepEqual(relationships.map(({ id, source, target, label }) =>
+        [id, source.owner_id, target.owner_id, label]), [[relationship.id, mediaId, related.id, '300 companion']]);
+    };
     const scopeContext = { spaceId, libraryId };
     const [dvdEdition, uhdEdition] = await withAuthorizedScopeTransaction(pool, scopeContext, actorId, async (db) => [
       await seedReviewedEdition(db, scopeContext, actorId, dvd.id, { label: 'DVD', format: 'dvd', provider: 'manual' }),
@@ -165,7 +175,7 @@ async function main() {
     const snapshot = () => withAuthorizedScopeTransaction(pool, scopeContext, actorId, async (db) => {
       const state = {};
       for (const table of ['media', 'collection_works', 'collection_editions', 'owned_copies',
-        'capture_items', 'edition_source_observations', 'collection_object_identifiers']) {
+        'capture_items', 'edition_source_observations', 'collection_object_identifiers', 'object_relationships']) {
         state[table] = (await db.query(`SELECT to_jsonb(t) AS row FROM ${table} t WHERE library_id=$1 ORDER BY id`, [libraryId])).rows;
       }
       for (const table of ['media_repair_history', 'media_variants', 'canonical_media_field_controls', 'external_media_identities']) {
@@ -182,6 +192,7 @@ async function main() {
     await assertSources(dvd.id, dvdEdition.workId, 'Plex re-sync at the intermediate Work');
     await assertMedia(dvd.id, [dvdEdition, bluRayEdition]);
     const secondHop = await merge(uhd.id, dvd.id);
+    await assertRelationshipTarget(uhd.id);
     const fullTimeline = async () => (await get(consolidationPath(uhd.id))).history;
     const timeline = async () => (await fullTimeline()).filter(({ operation_id }) => [firstHop.id, secondHop.id].includes(operation_id));
     assert.deepEqual((await fullTimeline()).filter(({ operation_id }) => operation_id === applied.id).map(({ action }) => action), ['merge', 'undo']);
@@ -196,7 +207,7 @@ async function main() {
     await assertSources(uhd.id, uhdEdition.workId, 'Plex re-sync at the final Work');
     await assertMedia(uhd.id, [uhdEdition, dvdEdition, bluRayEdition]);
     const beforeRejectedUndo = await snapshot();
-    assert.equal(beforeRejectedUndo.media.length, 1);
+    assert.equal(beforeRejectedUndo.media.length, 2);
     assert.equal(beforeRejectedUndo.collection_works.length, 1);
     assert.equal(beforeRejectedUndo.owned_copies.length, 3);
     const rejected = await undo(uhd.id, bluRayId, firstHop, 409);
@@ -205,6 +216,7 @@ async function main() {
     assert.ok(isDeepStrictEqual(await snapshot(), beforeRejectedUndo), 'Out-of-order Undo changed scoped library state');
 
     assert.equal((await undo(uhd.id, dvd.id, secondHop)).undone, true);
+    await assertRelationshipTarget(dvd.id);
     assert.deepEqual((await timeline()).map(({ action, undo_available }) => [action, undo_available]), [
       ['merge', true], ['merge', false], ['undo', false]
     ]);
@@ -215,6 +227,7 @@ async function main() {
     await assertMedia(uhd.id, [uhdEdition]);
 
     assert.equal((await undo(dvd.id, bluRayId, firstHop)).undone, true);
+    await assertRelationshipTarget(bluRayId);
     assert.deepEqual((await timeline()).map(({ operation_id, action, survivor_id, copy_count, undo_available }) =>
       [operation_id, action, survivor_id, copy_count, undo_available]), [
       [firstHop.id, 'merge', dvd.id, 1, false],
@@ -227,7 +240,7 @@ async function main() {
     await assertMedia(dvd.id, [dvdEdition]);
     await assertMedia(uhd.id, [uhdEdition]);
     const final = await snapshot();
-    assert.equal(final.media.length, 3);
+    assert.equal(final.media.length, 4);
     assert.equal(final.collection_works.length, 3);
     assert.equal(final.collection_editions.length, 3);
     assert.equal(final.owned_copies.length, 3);

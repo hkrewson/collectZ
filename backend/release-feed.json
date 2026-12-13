@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.20",
+      "version": "3.36.20",
+      "date": "2026-12-13",
+      "status": null,
+      "summary": "Library Consolidation can move reviewed relationships to the surviving movie. Undo restores the original endpoints and keeps the same relationship records.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "The Apply confirmation includes how many relationships will move.",
+            "Duplicate links, self-links, and archived or other-library links still block Apply.",
+            "Undo checks that each moved link is still active with the reviewed endpoints and preserves later label and note edits."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.19",
       "version": "3.36.19",
       "date": "2026-12-13",
@@ -149,23 +166,6 @@
             "Verify that a Plex refresh updates the same playback variant and keeps the same Plex identity on the existing movie.",
             "Verify that Blu-ray.com replay follows the currently visible Edition and retains its original provider references.",
             "Assert that the DVD stays separate, all physical copies keep their IDs, and the sync creates no Work, Edition, or copy."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.10",
-      "version": "3.36.10",
-      "date": "2026-12-12",
-      "status": null,
-      "summary": "The Capture Inbox resolves a fresh Blu-ray.com scan to the Edition currently visible in the library, including after consolidation and Undo.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Include records source details and keeps existing copies.",
-            "Include and add a copy requires confirmation of the current visible Edition and adds one copy. The copy and its provenance stay with the exact provider release through Undo.",
-            "When an Edition changes after confirmation, Apply stops for review. Refresh the batch to see the current Edition and choose again."
           ]
         }
       ]
