@@ -6,6 +6,18 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.11 — Plex Re-sync Through Edition Consolidation
+
+- Re-sync Plex after both Edition merges and both Undo steps on one 300 Work with three Blu-ray Editions and a separate DVD.
+- Refresh the playback file and overview through the existing Plex sync path. Preserve the Plex identity, playback variant ID, and physical inventory.
+- Replay the saved Blu-ray.com capture at each step and verify that it finds the visible Edition. Assert that re-sync creates no duplicate Work, Edition, or copy.
+
+The 300 fixture passed four Plex refreshes on both the canonical stack and a production-mode Core backend with a migration-built scratch database. Each refresh updated the playback file and overview while preserving the Plex provider identity and playback variant. All three Blu-ray copy IDs and the separate DVD copy ID survived. Work, Edition, copy, capture, and source references stayed consistent, and Blu-ray.com replay resolved the current Edition after each change.
+
+Backend unit tests, OpenAPI, RBAC, migration rehearsal through 165, Core and control-plane runtime checks, dependency audits, local preflight, and all 11 observability checks passed. CodeQL found no active results. The configured Core browser suite recorded 71 first-pass successes, one provider-history retry that also passed separately, and six skips. Help > Releases serves 3.36.11. Hosted release certification remains pending, including the secure-cookie Compose, Gitleaks, and image/SBOM gates.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.11.md`.
+
 ## 3.36.10 — Fresh Blu-ray.com Capture Through Edition Consolidation
 
 - Resolve fresh Blu-ray.com scans to the visible Edition and show the current grouped copy count in pending batch review.

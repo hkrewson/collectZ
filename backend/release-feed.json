@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.11",
+      "version": "3.36.11",
+      "date": "2026-12-12",
+      "status": null,
+      "summary": "The 300 regression fixture now refreshes Plex after both Edition merges and both Undo steps while checking the Blu-ray and DVD inventory.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Verify that a Plex refresh updates the same playback variant and keeps the same Plex identity on the existing movie.",
+            "Verify that Blu-ray.com replay follows the currently visible Edition and retains its original provider references.",
+            "Assert that the DVD stays separate, all physical copies keep their IDs, and the sync creates no Work, Edition, or copy."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.10",
       "version": "3.36.10",
       "date": "2026-12-12",
@@ -150,23 +167,6 @@
             "Preview copy counts and product identifiers before confirming two Editions represent the same release.",
             "Group the Editions under the selected survivor while retaining the original copy records, identifiers, and source observations.",
             "Restore the original Edition grouping from the consolidation’s history. Different physical formats and conflicting product identifiers block Apply."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.1",
-      "version": "3.36.1",
-      "date": "2026-12-06",
-      "status": null,
-      "summary": "Apply the reviewed Work consolidation from the Movies Library and undo it from the surviving movie's consolidation history.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Confirm a fingerprinted preview and move distinct reviewed Editions under the chosen Work while keeping existing Owned Copies and source observations.",
-            "Restore the compared movie and the recorded links with Undo while preserving Editions added to the surviving Work afterward.",
-            "Require recent reauthentication and display blockers for conflicts or attached records that need separate review."
           ]
         }
       ]

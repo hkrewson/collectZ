@@ -116,6 +116,10 @@ A Plex movie re-sync follows the workspace provider identity to the current Work
 
 Work Undo restores the original Plex identity and variant links. An observation timestamp from a Plex refresh follows its field control back to the restored Work. A change to the field's authority, provider, lock, or write mode still requires review before Undo can proceed.
 
+## Plex movie re-sync through Edition consolidation
+
+Plex re-sync refreshes the existing Work and playback variant as physical Edition groups change. The Plex provider identity stays attached to the same Work. Physical Editions, Owned Copies, identifiers, and source observations retain their IDs and source associations. Blu-ray.com replay continues to report the currently visible Edition through both merges and newest-first Undo.
+
 ## BookOrbit re-sync after canonical merge
 
 For books and comics, the same-library canonical merge reassigns the BookOrbit identity to the surviving record. Subsequent sync uses that identity. Provider observation readback follows the current record and preserves the original observed record UUID, metadata source, provider identifiers, and edition-group evidence.

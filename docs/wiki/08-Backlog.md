@@ -202,7 +202,7 @@ Legacy movie adoption moved to roadmap 3.36.3. Adoption for other media families
    - Same-receipt Blu-ray.com replay moved to roadmap 3.36.4. Fresh Blu-ray.com matching, copy confirmation, and Work Undo moved to 3.36.5. Plex movie re-sync and Work Undo moved to 3.36.6. BookOrbit re-sync and canonical merge Undo moved to 3.36.7. Prove that Kavita, Metron, OPDS/CWA, CSV, scanner, and other provider identities resolve to surviving targets where their contracts apply.
    - Prevent a later provider refresh or Capture Inbox apply from recreating an absorbed Work or Edition.
    - Preserve exact-Edition intake semantics: an existing Work match may create a new Edition and Owned Copy without being treated as a duplicate Work import.
-   - Multi-hop movie Work consolidation with Blu-ray.com replay and Plex re-sync moved to 3.36.8. Multi-hop Edition consolidation and Blu-ray.com replay moved to 3.36.9. Fresh Blu-ray.com scans through Edition consolidation and Undo moved to 3.36.10. Other provider Edition re-sync proofs remain open.
+   - Multi-hop movie Work consolidation with Blu-ray.com replay and Plex re-sync moved to 3.36.8. Multi-hop Edition consolidation and Blu-ray.com replay moved to 3.36.9. Fresh Blu-ray.com scans through Edition consolidation and Undo moved to 3.36.10. Plex re-sync through Edition consolidation moved to 3.36.11. Edition re-sync with other providers remains open.
 
 9. **Audit, provenance, and operator visibility**
    - Show consolidation history in the normal Library drawer with who/when, decision type, reason, affected record counts, and revert state.

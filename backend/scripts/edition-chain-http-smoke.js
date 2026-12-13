@@ -3,10 +3,12 @@
 const assert = require('node:assert/strict');
 const { randomBytes, randomInt, randomUUID } = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
+const bcrypt = require('bcrypt');
 const pool = require('../db/pool');
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const { HttpClient } = require('./edition-readback-http-smoke');
 const { createScopedSmokeUser } = require('./helpers/scopedSmokeUser');
+const { createPlexMovieFixture } = require('./helpers/plexMovieFixture');
 const { seedReviewedEdition } = require('./work-consolidation-smoke');
 
 async function main() {
@@ -15,6 +17,8 @@ async function main() {
   const password = `Smoke-${randomBytes(24).toString('hex')}`;
   const productId = String(randomInt(800000, 900000));
   const upc = '085391139041';
+  const plex = createPlexMovieFixture();
+  const plexMovie = plex.movie;
   const http = new HttpClient();
   const post = (path, body, expected = 200) => http.request(path, { method: 'POST', csrf: true, expected, body });
   const get = (path) => http.request(path, { expected: 200 });
@@ -27,9 +31,12 @@ async function main() {
     const { rows: [scope] } = await pool.query('SELECT active_space_id AS "spaceId", active_library_id AS "libraryId" FROM users WHERE id=$1', [actorId]);
     ({ spaceId, libraryId } = scope);
     const scoped = (work) => withAuthorizedScopeTransaction(pool, scope, actorId, work);
+    await plex.connect(pool, spaceId);
     await post('/api/auth/login', { email, password });
     await post('/api/auth/reauthenticate', { password });
-    const movie = await post('/api/media', { title: '300', year: 2007, media_type: 'movie', owned_formats: ['dvd', 'bluray'] }, 201);
+    const [movieId] = await plex.sync(post, 1, 0);
+    assert.ok(movieId);
+    const movie = { id: movieId };
     const { item: capture } = await post('/api/capture-items', {
       title: '300', capture_type: 'manual_note', object_type: 'movie', client_capture_id: suffix,
       source_context: {
@@ -77,6 +84,46 @@ async function main() {
       }
       return result;
     });
+    const plexState = () => scoped(async (db) => ({
+      identities: (await db.query(
+        `SELECT i.id, i.provider_connection_id, i.identity_kind, i.external_id_normalized, i.media_id
+           FROM external_media_identities i WHERE i.space_id=$1
+             AND i.identity_kind='guid' AND i.active ORDER BY i.id`, [spaceId]
+      )).rows,
+      playback: (await db.query(
+        `SELECT v.id, v.media_id, v.source_item_key, v.source_media_id, v.source_part_id, v.file_path
+           FROM media_variants v JOIN media m ON m.id=v.media_id
+          WHERE m.space_id=$1 AND m.library_id=$2 AND v.source='plex' ORDER BY v.id`, [spaceId, libraryId]
+      )).rows,
+      movies: (await db.query(
+        'SELECT id, overview, owned_formats FROM media WHERE space_id=$1 AND library_id=$2 ORDER BY id', [spaceId, libraryId]
+      )).rows
+    }));
+    const initialPlex = await plexState();
+    assert.equal(initialPlex.identities.length, 1);
+    assert.equal(initialPlex.identities[0].media_id, movie.id);
+    assert.equal(initialPlex.identities[0].external_id_normalized, plexMovie.guid);
+    assert.equal(initialPlex.playback.length, 1);
+    assert.equal(initialPlex.playback[0].media_id, movie.id);
+    assert.equal(initialPlex.movies.length, 1);
+    const assertPlexResync = async (stage) => {
+      const beforeSync = await state();
+      const part = plexMovie.Media[0].Part[0];
+      part.file = `/fixture/300-${stage}.mkv`;
+      plexMovie.summary = `Plex overview refreshed at ${stage}`;
+      assert.deepEqual(await plex.sync(post, 0, 1), [], stage);
+      const afterSync = await state();
+      const { media: beforeMovies, ...beforeInventory } = beforeSync;
+      const { media: afterMovies, ...afterInventory } = afterSync;
+      assert.deepEqual(afterInventory, beforeInventory, `Plex changed physical inventory, capture, or Edition history at ${stage}`);
+      assert.equal(beforeMovies.length, 1);
+      assert.equal(afterMovies.length, 1);
+      assert.deepEqual(await plexState(), {
+        identities: initialPlex.identities,
+        playback: [{ ...initialPlex.playback[0], file_path: part.file }],
+        movies: [{ ...initialPlex.movies[0], overview: plexMovie.summary }]
+      }, `Plex identity, variant, or Work changed at ${stage}`);
+    };
     const assertStage = async (visible, groups, operation = null) => {
       const { editions } = await get(`/api/media/${movie.id}/editions`);
       const expected = groups.map(([root, ...members]) => [
@@ -109,6 +156,7 @@ async function main() {
     const firstPlan = await preview(second, first);
     assert.deepEqual(firstPlan.blockers, []);
     const inner = await apply(firstPlan);
+    await assertPlexResync('first-edition-merge');
     await assertStage(second, [[second, first], [third], [dvd]], inner);
 
     await scoped((db) => db.query(
@@ -126,6 +174,7 @@ async function main() {
     assert.deepEqual(secondPlan.copies.filter(({ edition_id }) => edition_id === second.editionId)
       .map(({ id }) => id).sort(), [first.copyId, second.copyId].sort());
     const outer = await apply(secondPlan);
+    await assertPlexResync('second-edition-merge');
     const before = await assertStage(third, [[third, second, first], [dvd]], outer);
     assert.match((await undo(inner, 409)).error, /newer Edition consolidation/);
     await assert.rejects(scoped((db) => db.query(
@@ -134,8 +183,10 @@ async function main() {
     assert.ok(isDeepStrictEqual(await state(), before), 'Out-of-order Undo changed scoped library state');
 
     assert.equal((await undo(outer)).undone, true);
+    await assertPlexResync('undo-second-edition-merge');
     await assertStage(second, [[second, first], [third], [dvd]], inner);
     assert.equal((await undo(inner)).undone, true);
+    await assertPlexResync('undo-first-edition-merge');
     const restored = await assertStage(first, [[first], [second], [third], [dvd]]);
     for (const table of ['collection_editions', 'owned_copies', 'edition_source_observations', 'capture_items']) {
       assert.ok(isDeepStrictEqual(restored[table], originalState[table]), `Edition chain changed source rows in ${table}`);
@@ -235,17 +286,23 @@ async function main() {
     await assertFreshReplay(extra, first, added.owned_copy.id);
     await assertCopies(first, [first.copyId, added.owned_copy.id]);
     assert.equal((await state()).owned_copies.length, 5);
-    await http.request(`/api/media/${movie.id}`, { method: 'DELETE', csrf: true, expected: 200 });
-    await http.request(`/api/capture-items/${capture.id}`, { method: 'DELETE', csrf: true, expected: 200 });
+    console.log('Plex refreshed the same identity and playback variant at both Edition merges and both Undo steps. One Work, four Editions, and four physical copies remained throughout, including the separate DVD.');
     console.log('300 Edition chain preserved the Blu-ray copies and separate DVD through two merges and reverse-order Undo. Fresh scans and replay found the visible Edition. Only confirmed Include added a copy.');
   } finally {
-    if (libraryId) {
-      await withAuthorizedScopeTransaction(pool, { spaceId, libraryId }, actorId, (db) =>
-        db.query('DELETE FROM media WHERE library_id=$1 AND space_id=$2', [libraryId, spaceId]));
-      await pool.query('DELETE FROM libraries WHERE id=$1 AND space_id=$2', [libraryId, spaceId]);
+    plex.close();
+    // Keep the isolated, append-only provider identity history and retire access.
+    try {
+      if (spaceId) await pool.query('DELETE FROM app_integrations WHERE space_id=$1', [spaceId]);
+    } finally {
+      if (actorId) {
+        await pool.query('DELETE FROM user_sessions WHERE user_id=$1', [actorId]);
+        const hash = await bcrypt.hash(randomBytes(32).toString('hex'), 12);
+        await pool.query(
+          "UPDATE users SET role='user', password=$2, active_space_id=NULL, active_library_id=NULL WHERE id=$1",
+          [actorId, hash]
+        );
+      }
     }
-    if (spaceId) await pool.query('DELETE FROM spaces WHERE id=$1 AND created_by=$2', [spaceId, actorId]);
-    if (actorId) await pool.query('DELETE FROM users WHERE id=$1 AND email=$2', [actorId, email]);
   }
 }
 
