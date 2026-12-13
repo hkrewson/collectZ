@@ -8,6 +8,47 @@ const suggestionNotices = {
   restore: 'Suggestion restored.'
 };
 
+function SavedSuggestions({ id, title, suggestions, disabled, onRestore }) {
+  if (!suggestions?.length) return null;
+  return (
+    <section aria-labelledby={id} className="space-y-2">
+      <h3 id={id} className="font-medium">
+        {title}
+      </h3>
+      <ul className="divide-y divide-edge border-y border-edge">
+        {suggestions.map((suggestion) => (
+          <li key={suggestion.feedback_id} className="flex flex-wrap items-start justify-between gap-3 px-2 py-3">
+            <div className="min-w-0 space-y-1 break-words">
+              <p>{suggestion.title}</p>
+              <p className="text-sm text-dim">{[suggestion.year, suggestion.format].filter(Boolean).join(' · ')}</p>
+              <p className="text-sm text-dim">
+                {suggestion.reviewer_name || 'Reviewer unavailable'}
+                {suggestion.created_at && (
+                  <>
+                    {' · '}
+                    <time dateTime={suggestion.created_at}>{new Date(suggestion.created_at).toLocaleDateString()}</time>
+                  </>
+                )}
+              </p>
+              {(suggestion.reason || suggestion.reason_code) && (
+                <p className="text-sm">{suggestion.reason || suggestion.reason_code.replaceAll('_', ' ')}</p>
+              )}
+            </div>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={disabled}
+              onClick={() => onRestore(suggestion.compared_id, suggestion.feedback_id)}
+            >
+              Restore suggestion
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function RecordSummary({ record, label }) {
   const cover = posterUrl(record.poster_path);
   const formats = getOwnedFormatLabels('movie', record.owned_formats?.length ? record.owned_formats : [record.format]);
@@ -165,8 +206,10 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
   const [adoptedPreview, setAdoptedPreview] = useState(null);
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
+  const [decisionNote, setDecisionNote] = useState(null);
   const endpoint = `/media/${pair.survivor}/consolidation${pair.candidate ? `?candidate_id=${pair.candidate}` : ''}`;
   const current = response?.endpoint === endpoint && response.revision === revision ? response : null;
+  const reason = decisionNote?.endpoint === endpoint ? decisionNote.text : '';
 
   useEffect(() => {
     const element = dialog.current;
@@ -225,12 +268,19 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
     setActionError('');
     setNotice('');
     try {
-      await apiCall('post', `/media/${pair.survivor}/consolidation/suggestion`, {
+      const saved = await apiCall('post', `/media/${pair.survivor}/consolidation/suggestion`, {
         compared_id: comparedId,
         decision,
-        ...(feedbackId && { feedback_id: feedbackId })
+        ...(feedbackId ? { feedback_id: feedbackId } : { reason: reason.trim() })
       });
-      setNotice(suggestionNotices[decision]);
+      setNotice(
+        saved?.remaining_outcome === 'deferred'
+          ? 'Dismissal removed. The suggestion is still deferred.'
+          : saved?.remaining_outcome === 'rejected'
+            ? 'Deferral removed. The suggestion is still marked as not duplicates.'
+            : suggestionNotices[decision]
+      );
+      setDecisionNote(null);
       setPair({ survivor: pair.survivor, candidate: null });
       setAdoptedPreview(null);
     } catch (error) {
@@ -373,31 +423,20 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
                   </li>
                 ))}
               </ul>
-              {current.data.deferred_suggestions?.length > 0 && (
-                <section aria-labelledby="deferred-suggestions-title" className="space-y-2">
-                  <h3 id="deferred-suggestions-title" className="font-medium">
-                    Deferred suggestions
-                  </h3>
-                  <ul className="divide-y divide-edge border-y border-edge">
-                    {current.data.deferred_suggestions.map((suggestion) => (
-                      <li key={suggestion.feedback_id} className="flex flex-wrap items-center justify-between gap-3 px-2 py-3">
-                        <div>
-                          <p>{suggestion.title}</p>
-                          <p className="text-sm text-dim">{[suggestion.year, suggestion.format].filter(Boolean).join(' · ')}</p>
-                        </div>
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          disabled={saving || Boolean(confirmation)}
-                          onClick={() => decideSuggestion('restore', suggestion.compared_id, suggestion.feedback_id)}
-                        >
-                          Restore suggestion
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
+              <SavedSuggestions
+                id="deferred-suggestions-title"
+                title="Deferred suggestions"
+                suggestions={current.data.deferred_suggestions}
+                disabled={saving || Boolean(confirmation)}
+                onRestore={(comparedId, feedbackId) => decideSuggestion('restore', comparedId, feedbackId)}
+              />
+              <SavedSuggestions
+                id="dismissed-suggestions-title"
+                title="Dismissed suggestions"
+                suggestions={current.data.dismissed_suggestions}
+                disabled={saving || Boolean(confirmation)}
+                onRestore={(comparedId, feedbackId) => decideSuggestion('restore', comparedId, feedbackId)}
+              />
             </>
           )}
           {current?.data?.plan && (
@@ -445,6 +484,17 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
                   ))}
                 </ul>
               )}
+              <label className="block max-w-lg space-y-1 text-sm">
+                <span>Decision reason (optional)</span>
+                <textarea
+                  className="input w-full"
+                  rows={2}
+                  maxLength={1000}
+                  value={reason}
+                  disabled={saving || Boolean(confirmation)}
+                  onChange={(event) => setDecisionNote({ endpoint, text: event.target.value })}
+                />
+              </label>
               <div className="flex flex-wrap gap-2">
                 {current.data.plan.fingerprint && !current.data.plan.blockers?.length && (
                   <button

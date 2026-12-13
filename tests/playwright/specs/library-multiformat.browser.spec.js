@@ -256,13 +256,45 @@ test.describe('library multi-format browser regressions', () => {
       expect((await getJson(endpoint(dvd.id))).candidates.map(({ id }) => id)).toEqual([blu.id]);
 
       await compare.click();
+      const reason = 'Keep the separately cataloged DVD and Blu-ray for review.';
+      await drawer.getByLabel('Decision reason (optional)').fill(reason);
       await drawer.getByRole('button', { name: 'Not duplicates', exact: true }).click();
       await expect(drawer.getByText('Marked as not duplicates.', { exact: true })).toBeVisible();
       await expect(compare).toHaveCount(0);
       await openReview('DVD');
       await expect(drawer.getByText('No likely duplicates in this library.')).toBeVisible();
+      const dismissed = drawer.getByRole('region', { name: 'Dismissed suggestions' });
+      const {
+        candidates,
+        dismissed_suggestions: [saved]
+      } = await getJson(endpoint(blu.id));
+      expect(candidates).toEqual([]);
+      expect(saved).toMatchObject({ compared_id: dvd.id, outcome: 'rejected', reason, reviewer_name: expect.any(String) });
+      expect(saved).not.toHaveProperty('created_by');
+      await expect(dismissed.getByText(saved.reviewer_name, { exact: false })).toBeVisible();
+      await expect(dismissed.getByText(reason)).toBeVisible();
+      await expect(dismissed.locator('time')).toHaveAttribute('datetime', saved.created_at);
+      expect(await readInventory()).toEqual(initial);
+
+      await postWithCsrf(
+        context,
+        '/api/media/merge-recommendations/defer',
+        {
+          canonical_id: dvd.id,
+          duplicate_id: blu.id,
+          reason_code: 'different_volume_or_edition'
+        },
+        200
+      );
+      await dismissed.getByRole('button', { name: 'Restore suggestion' }).click();
+      const deferredSection = drawer.getByRole('region', { name: 'Deferred suggestions' });
+      await expect(deferredSection.getByText('different volume or edition')).toBeVisible();
+      await expect(drawer.getByText('Dismissal removed. The suggestion is still deferred.')).toBeVisible();
+      await expect(compare).toHaveCount(0);
+      await deferredSection.getByRole('button', { name: 'Restore suggestion' }).click();
+      await expect(compare).toBeVisible();
       await expect(restore).toHaveCount(0);
-      expect((await getJson(endpoint(blu.id))).candidates).toEqual([]);
+      expect((await getJson(endpoint(blu.id))).candidates.map(({ id }) => id)).toEqual([dvd.id]);
       expect(await readInventory()).toEqual(initial);
     } finally {
       try {

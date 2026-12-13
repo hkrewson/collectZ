@@ -6,6 +6,19 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.16 — Dismissed Suggestion Recovery in the Library
+
+- Restore a dismissed or deferred suggestion from either movie in its exact library.
+- Show the reviewer display name, date, and saved reason in the Library drawer without projecting internal actor IDs.
+- Verify compatibility with Workspace Merge Review, including pairs that have both a dismissal and an earlier deferral.
+- Confirm the 300 DVD and Blu-ray Works, Editions, and Owned Copies survive recovery.
+
+The 300 browser fixture restored a dismissal while a Workspace deferral stayed active, then restored the remaining deferral and showed the pair again. It verified reviewer, date, and reason readback after refresh and preserved the original inventory IDs. The Work and Edition contract records the operator tasks still served by Workspace Merge Review.
+
+The Core browser gate reported 73 first-pass successes, one provider-cover case that passed on retry, and six skips. Unit, OpenAPI, workspace ownership, RBAC, feedback isolation, Workspace restoration, and Core and Platform runtime checks passed in the canonical containers. Observability passed all 11 checks and local CodeQL reported zero active results. Hosted secure-cookie Compose, Gitleaks, and image/SBOM checks remain pending for this release.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.16.md`.
+
 ## 3.36.15 — Duplicate Suggestion Decisions in the Library
 
 - Mark same-library movie pairs as Not duplicates or defer review from the comparison.
@@ -14,7 +27,7 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 
 The same-title DVD and Blu-ray fixture kept both original Works, Editions, and Owned Copies at each step. Both movies saw the pair disappear after Defer or Not duplicates. The deferred pair reappeared after restoration from the other movie's drawer. The decision endpoint rejected a sibling-library pair and an unmatched deferred entry. Workspace Merge Review's existing reject, defer, and restore smokes passed against the shared feedback.
 
-The Core browser suite passed with 74 passes and six skips. Backend unit, OpenAPI, workspace ownership, RBAC, feedback RLS, and Core and Platform runtime checks passed in the canonical containers. Migration authority stayed at 166. Local release preflight and all 11 observability checks passed. Help > Releases serves 3.36.15. Local CodeQL found zero active results. Hosted secure-cookie Compose, Gitleaks, and image/SBOM checks remain pending for this release.
+The Core browser suite passed with 74 passes and six skips. Backend unit, OpenAPI, workspace ownership, RBAC, feedback RLS, and Core and Platform runtime checks passed in the canonical containers. Migration authority stayed at 166. Local release preflight and all 11 observability checks passed. Help > Releases serves 3.36.15. Local CodeQL found zero active results. Hosted CodeQL and the complete release workflow passed, including verification of the Docker Hub mirror.
 
 References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.15.md`.
 

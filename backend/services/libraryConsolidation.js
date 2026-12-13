@@ -73,24 +73,29 @@ async function findLibraryDuplicateCandidates(db, record) {
   }));
 }
 
-async function listDeferredLibrarySuggestions(db, scope, mediaId) {
+async function listLibrarySuggestionDecisions(db, scope, mediaId) {
   const { rows } = await db.query(
-    `SELECT f.id AS feedback_id, m.id AS compared_id, m.title, m.year, m.format
+    `SELECT f.id AS feedback_id, m.id AS compared_id, m.title, m.year, m.format,
+            f.outcome, f.reason, f.context->>'reason_code' AS reason_code, f.created_at, u.name AS reviewer_name
        FROM media_merge_recommendation_feedback f
        JOIN media m ON m.id = CASE WHEN f.pair_low_media_id = $3 THEN f.pair_high_media_id ELSE f.pair_low_media_id END
         AND m.space_id = f.space_id AND m.library_id = f.library_id AND m.media_type = 'movie'
-      WHERE f.space_id = $1 AND f.library_id = $2 AND f.outcome = 'deferred'
+       LEFT JOIN users u ON u.id = f.created_by
+      WHERE f.space_id = $1 AND f.library_id = $2 AND f.outcome IN ('rejected', 'deferred')
         AND $3 IN (f.pair_low_media_id, f.pair_high_media_id)
-        AND NOT EXISTS (
+        AND (f.outcome = 'rejected' OR NOT EXISTS (
           SELECT 1 FROM media_merge_recommendation_feedback rejected
            WHERE rejected.space_id = f.space_id AND rejected.library_id = f.library_id
              AND rejected.pair_low_media_id = f.pair_low_media_id AND rejected.pair_high_media_id = f.pair_high_media_id
              AND rejected.outcome = 'rejected'
-        )
+        ))
       ORDER BY f.created_at DESC, f.id DESC`,
     [scope.spaceId, scope.libraryId, mediaId]
   );
-  return rows;
+  return {
+    deferred_suggestions: rows.filter(({ outcome }) => outcome === 'deferred'),
+    dismissed_suggestions: rows.filter(({ outcome }) => outcome === 'rejected')
+  };
 }
 
 async function readConsolidationSide(db, record, dependentCounts, actorId) {
@@ -191,4 +196,4 @@ function buildDistinctEditionsPlan(survivor, other) {
   };
 }
 
-module.exports = { summarizeRecord, findLibraryDuplicateCandidates, listDeferredLibrarySuggestions, readConsolidationSide, buildDistinctEditionsPlan };
+module.exports = { summarizeRecord, findLibraryDuplicateCandidates, listLibrarySuggestionDecisions, readConsolidationSide, buildDistinctEditionsPlan };

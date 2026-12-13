@@ -205,9 +205,9 @@ Legacy movie adoption moved to roadmap 3.36.3. Adoption for other media families
    - Multi-hop movie Work consolidation with Blu-ray.com replay and Plex re-sync moved to 3.36.8. Multi-hop Edition consolidation and Blu-ray.com replay moved to 3.36.9. Fresh Blu-ray.com scans through Edition consolidation and Undo moved to 3.36.10. Plex re-sync through Edition consolidation moved to 3.36.11. Edition re-sync with other providers remains open.
 
 9. **Audit, provenance, and operator visibility**
-   - Edition merge and Undo dates, affected Editions and copy counts, and next available Undo in the Library drawer moved to 3.36.13. Work merge and Undo history moved to 3.36.14. Actor or decision-reason detail remains open.
+   - Edition merge and Undo dates, affected Editions and copy counts, and next available Undo in the Library drawer moved to 3.36.13. Work merge and Undo history moved to 3.36.14. Reviewer and reason readback for suggestion decisions moved to 3.36.16. Actor and reason detail for Work and Edition mutations remains open.
    - Keep internal snapshots and actor identifiers out of ordinary API readback while exposing enough sanitized evidence to understand the result.
-   - Rejection, deferral, and deferred restoration in the Library moved to 3.36.15. These decisions use the Workspace Merge Review feedback records.
+   - Rejection, deferral, and deferred restoration in the Library moved to 3.36.15. Dismissed suggestion recovery moved to 3.36.16. These decisions use the Workspace Merge Review feedback records.
    - Add metrics and bounded structured logs for preview, apply, conflict, revert, and provider reappearance without logging collection content or credentials unnecessarily.
 
 10. **Testing, rollout, and retirement of the separate surface**

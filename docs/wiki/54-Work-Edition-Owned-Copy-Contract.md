@@ -69,7 +69,19 @@ The movie Library can preview one Work with distinct Editions. Both records must
 
 Work-level exclusive identifier disagreements remain explicit conflicts. Provider and Edition Source Observations retain their provenance, and the preview shows their counts alongside legacy dependencies. This read-only endpoint performs no redirects or data mutation. Future Apply must independently validate authorization, compare revisions, and preserve the complete dependent set and revert history.
 
-The Library comparison offers **Not duplicates** and **Defer**. Both actions save feedback against the unordered pair in its exact library and suppress the suggestion from either movie. The Library drawer lists deferred suggestions separately and lets the reviewer restore the matching deferred entry. Workspace Merge Review can also restore a rejected pair. These actions do not move or merge Works, Editions, Owned Copies, or provider identities.
+The Library comparison offers **Not duplicates** and **Defer**. Both actions save feedback against the unordered pair in its exact library and suppress the suggestion from either movie. The Library drawer lists dismissed and deferred suggestions separately with the reviewer display name, date, and saved reason. Reviewers can restore either decision from either movie in the exact library. Restoring one decision preserves any other active decision on the same pair. Workspace Merge Review uses the same feedback records. These actions do not move or merge Works, Editions, Owned Copies, or provider identities.
+
+## Library and Workspace Merge Review coverage
+
+| Task | Available workflow |
+| --- | --- |
+| Compare two movies, consolidate their Works or reviewed Editions, and undo the change | Library Consolidation and Edition Consolidation drawers |
+| Dismiss, defer, or restore suggestions for a particular movie | Library Consolidation drawer and Workspace Merge Review, using shared feedback |
+| Search or filter recommendations and suppressed pairs across the active review scope | Workspace Merge Review |
+| Review comic candidates or merge duplicate collection containers | Workspace Merge Review |
+| Inspect or revert a prior flat-record merge | Workspace Merge Review repair history |
+
+Keep Workspace Merge Review available for these operator tasks. Work field conflicts, dependent relationships, overlapping watch state, and duplicate Owned Copy resolution need separate review contracts before the Library handles those cases.
 
 
 ## Work Apply and Undo

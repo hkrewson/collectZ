@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.16",
+      "version": "3.36.16",
+      "date": "2026-12-13",
+      "status": null,
+      "summary": "Reviewers can see a saved suggestion decision, its reviewer, date, and optional reason, and restore dismissed or deferred pairs from either movie.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "The drawer lists dismissed suggestions alongside deferred suggestions.",
+            "Reject and defer accept an optional reason. Existing Workspace Merge Review decisions are visible in the same library.",
+            "Restoring a suggestion removes the selected decision. If another decision remains on the pair, the drawer shows that outcome.",
+            "Restoration preserves the original Works, Editions, and Owned Copies."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.15",
       "version": "3.36.15",
       "date": "2026-12-13",
@@ -151,23 +169,6 @@
             "Undo restores the surviving record’s previous import source when its last linked BookOrbit identity returns to the restored record.",
             "BookOrbit observations follow the identity in readback and keep the original observed record UUID, Comic Vine and other provider IDs, and selected metadata source.",
             "A Core Compose smoke re-syncs a linked comic twice on either side of Undo to check that it creates no duplicate."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.6",
-      "version": "3.36.6",
-      "date": "2026-12-12",
-      "status": null,
-      "summary": "Plex movie sync follows the current Work after consolidation and returns to the restored Work after Undo. Physical formats and reviewed copies remain in the library.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Plex adds Digital alongside the movie's existing owned formats.",
-            "Movie sync updates the playback variant in the same transaction as its provider identity.",
-            "Work Undo tolerates normal provider observation updates and preserves those timestamps. Changes to authority or locks still block Undo."
           ]
         }
       ]

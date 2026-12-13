@@ -170,7 +170,7 @@ const { listReviewedEditions } = require('../services/editionReadback');
 const {
   summarizeRecord: summarizeConsolidationRecord,
   findLibraryDuplicateCandidates,
-  listDeferredLibrarySuggestions,
+  listLibrarySuggestionDecisions,
   readConsolidationSide,
   buildDistinctEditionsPlan
 } = require('../services/libraryConsolidation');
@@ -2388,7 +2388,7 @@ async function loadScopedMergeRecommendationFeedbackHistory({
   };
 }
 
-async function restoreScopedMergeRecommendationFeedback({ feedbackId, scopeContext = null, deferredPair = null, db = pool } = {}) {
+async function restoreScopedMergeRecommendationFeedback({ feedbackId, scopeContext = null, suggestionPair = null, db = pool } = {}) {
   const id = Number(feedbackId || 0);
   if (!id) return null;
   const params = [id];
@@ -2397,10 +2397,10 @@ async function restoreScopedMergeRecommendationFeedback({ feedbackId, scopeConte
     libraryColumn: 'library_id'
   });
   let pairClause = '';
-  if (deferredPair) {
-    const { pairLowId, pairHighId } = buildRecommendationPairKey(...deferredPair);
+  if (suggestionPair) {
+    const { pairLowId, pairHighId } = buildRecommendationPairKey(...suggestionPair);
     params.push(pairLowId, pairHighId);
-    pairClause = ` AND outcome = 'deferred' AND pair_low_media_id = $${params.length - 1} AND pair_high_media_id = $${params.length}`;
+    pairClause = ` AND outcome IN ('deferred', 'rejected') AND pair_low_media_id = $${params.length - 1} AND pair_high_media_id = $${params.length}`;
   }
   const { rows: [row] } = await db.query(
     `DELETE FROM media_merge_recommendation_feedback
@@ -18405,7 +18405,7 @@ router.get('/:id/consolidation', requireSessionAuth, requireRole('admin', 'suppo
       return {
         record: summarizeConsolidationRecord(current),
         candidates: await findLibraryDuplicateCandidates(db, current),
-        deferred_suggestions: await listDeferredLibrarySuggestions(db, anchor, id),
+        ...await listLibrarySuggestionDecisions(db, anchor, id),
         ...await listWorkConsolidations(db, anchor, current)
       };
     }
@@ -18429,9 +18429,10 @@ router.get('/:id/consolidation', requireSessionAuth, requireRole('admin', 'suppo
 
 router.post('/:id/consolidation/suggestion', requireSessionAuth, requireRole('admin', 'support_admin'), asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
-  const { compared_id: comparedId, decision, feedback_id: feedbackId } = req.body || {};
+  const { compared_id: comparedId, decision, feedback_id: feedbackId, reason } = req.body || {};
   if (!isConsolidationMediaId(id) || !isConsolidationMediaId(comparedId) || id === comparedId ||
       !['reject', 'defer', 'restore'].includes(decision) ||
+      (reason != null && (typeof reason !== 'string' || reason.length > 1000)) ||
       (decision === 'restore' && !isConsolidationMediaId(feedbackId))) {
     return res.status(400).json({ error: 'Choose two different movies and a valid suggestion decision.' });
   }
@@ -18441,9 +18442,17 @@ router.post('/:id/consolidation/suggestion', requireSessionAuth, requireRole('ad
     const [canonical, duplicate] = await loadWorkPair(db, anchor, id, comparedId, true);
     if (!canonical || !duplicate) return null;
     if (decision === 'restore') {
-      return restoreScopedMergeRecommendationFeedback({
-        feedbackId, deferredPair: [id, comparedId], scopeContext: anchor, db
+      const restored = await restoreScopedMergeRecommendationFeedback({
+        feedbackId, suggestionPair: [id, comparedId], scopeContext: anchor, db
       });
+      if (!restored) return null;
+      const { pairLowId, pairHighId } = buildRecommendationPairKey(id, comparedId);
+      const { rows: [remaining] } = await db.query(
+        `SELECT outcome FROM media_merge_recommendation_feedback
+          WHERE space_id=$1 AND library_id=$2 AND pair_low_media_id=$3 AND pair_high_media_id=$4`,
+        [anchor.spaceId, anchor.libraryId, pairLowId, pairHighId]
+      );
+      return { ...restored, remaining_outcome: remaining?.outcome ?? null };
     }
     if (decision === 'defer') {
       const { pairLowId, pairHighId } = buildRecommendationPairKey(id, comparedId);
@@ -18460,16 +18469,18 @@ router.post('/:id/consolidation/suggestion', requireSessionAuth, requireRole('ad
       outcome: decision === 'reject' ? 'rejected' : 'deferred',
       scopeContext: anchor,
       userId: req.user.id,
+      reason: reason?.trim() || null,
       preview: { canonical, duplicate },
       db
     });
   });
-  if (!result) return res.status(404).json({ error: 'Movie pair or deferred suggestion not found in the active library.' });
+  if (!result) return res.status(404).json({ error: 'Movie pair or saved suggestion not found in the active library.' });
   if (result.conflict) return res.status(409).json({ error: 'This pair was already marked as not duplicates.' });
   await logActivity(req, `media.merge_recommendation.${decision}`, 'media', id, {
-    canonical_id: id, duplicate_id: comparedId, pair_key: result.pair_key, media_type: 'movie'
+    canonical_id: id, duplicate_id: comparedId, pair_key: result.pair_key, media_type: 'movie',
+    ...(decision === 'restore' && { restored_outcome: result.outcome })
   });
-  return res.json({ decision });
+  return res.json({ decision, ...(decision === 'restore' && { remaining_outcome: result.remaining_outcome }) });
 }));
 
 async function mutateWorkConsolidation(req, res, action) {
