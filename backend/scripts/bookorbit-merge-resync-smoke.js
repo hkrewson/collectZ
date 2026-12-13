@@ -11,8 +11,9 @@ const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const { setCanonicalFieldControl } = require('../services/canonicalMediaFieldControls');
 const { HttpClient } = require('./edition-readback-http-smoke');
 const { createScopedSmokeUser } = require('./helpers/scopedSmokeUser');
+const { seedReviewedEdition } = require('./work-consolidation-smoke');
 
-async function main() {
+async function main({ libraryConsolidation = false } = {}) {
   const suffix = randomUUID();
   const email = `bookorbit-merge-${suffix}@example.invalid`;
   const password = `Smoke-${randomBytes(24).toString('hex')}`;
@@ -56,6 +57,7 @@ async function main() {
           bookId: bookId + 2, title, libraryName: 'Comics', formats: ['cbz'],
           mediaKind: 'comic', status: 'available', editionName: 'Newsstand Edition'
         }],
+        ...(libraryConsolidation && { seriesId: String(bookId + 3), seriesName: 'Groo: Death and Taxes', seriesIndex: '3' }),
         comicMetadata: { issueNumber: '3' },
         updatedAt: `${observedYear}-12-12T12:00:00Z`
       }));
@@ -122,6 +124,10 @@ async function main() {
       identity: (await db.query(
         'SELECT id, media_id, external_id_normalized FROM external_media_identities WHERE space_id=$1 AND provider_connection_id=$2 AND active',
         [spaceId, connection.id]
+      )).rows,
+      memberships: (await db.query(
+        'SELECT id, media_id, provider_series_record_id FROM media_series_memberships WHERE space_id=$1 AND provider_connection_id=$2 ORDER BY id',
+        [spaceId, connection.id]
       )).rows
     }));
     const observationsFor = async (id) => (await get(`/api/media/${id}/provider-observations?limit=20`)).observations;
@@ -146,12 +152,72 @@ async function main() {
     const originalSurvivor = (await readState()).media.find(({ id }) => id === survivor.id);
     assert.notEqual(originalSurvivor.import_source, 'bookorbit');
     const merge = { canonical_id: survivor.id, duplicate_id: imported.id };
-    assert.equal((await post('/api/media/merge-apply', merge)).applied, true);
+    const endpoint = `/api/media/${survivor.id}/consolidation`;
+    if (libraryConsolidation) {
+      const { plan } = await get(`${endpoint}?candidate_id=${imported.id}`);
+      assert.equal(plan.edition_count, 0);
+      assert.equal(plan.owned_copy_count, 0);
+      assert.deepEqual(plan.blockers, []);
+      await withScope((db) => db.query("UPDATE media SET type_details = '{\"issue_number\":\"4\"}' WHERE id=$1", [survivor.id]));
+      const { plan: conflict } = await get(`${endpoint}?candidate_id=${imported.id}`);
+      assert.match(conflict.blockers[0], /issue.*conflict/i);
+      await post(`${endpoint}/apply`, { compared_id: imported.id, fingerprint: conflict.fingerprint }, 409);
+      await withScope((db) => db.query("UPDATE media SET type_details = '{}' WHERE id=$1", [survivor.id]));
+      await withScope(async (db) => {
+        await db.query('UPDATE media SET tmdb_id=$1 WHERE id=ANY($2::int[])', [bookId, [imported.id, survivor.id]]);
+        await db.query("UPDATE media SET title='Another comic #3' WHERE id=$1", [survivor.id]);
+      });
+      const { plan: differentTitle } = await get(`${endpoint}?candidate_id=${imported.id}`);
+      assert.ok(differentTitle.blockers.some((message) => message.includes('matching titles')));
+      await post(`${endpoint}/apply`, { compared_id: imported.id, fingerprint: differentTitle.fingerprint }, 409);
+      await withScope(async (db) => {
+        await db.query('UPDATE media SET tmdb_id = NULL WHERE id=ANY($1::int[])', [[imported.id, survivor.id]]);
+        await db.query('UPDATE media SET title=$2 WHERE id=$1', [survivor.id, title]);
+      });
+    }
+    const scope = { spaceId, libraryId };
+    const editions = libraryConsolidation ? await withScope(async (db) => [
+      await seedReviewedEdition(db, scope, actorId, survivor.id, { workKind: 'comic_book', label: 'Newsstand', format: 'physical', provider: 'manual' }),
+      await seedReviewedEdition(db, scope, actorId, imported.id, { workKind: 'comic_book', label: 'Direct Market', format: 'physical', provider: 'manual' })
+    ]) : [];
+    const checkEditions = async (id, expected) => {
+      const { editions: rows } = await get(`/api/media/${id}/editions`);
+      assert.deepEqual(rows.map(({ id, owned_copies }) => [id, owned_copies.map((copy) => copy.id)]).sort(),
+        expected.map(({ editionId, copyId }) => [editionId, [copyId]]).sort());
+    };
+    let operation;
+    const apply = async () => {
+      if (!libraryConsolidation) {
+        assert.equal((await post('/api/media/merge-apply', merge)).applied, true);
+        return;
+      }
+      const { candidates } = await get(endpoint);
+      assert.ok(candidates.some(({ id }) => id === imported.id));
+      const { plan } = await get(`${endpoint}?candidate_id=${imported.id}`);
+      assert.deepEqual(plan.blockers, []);
+      assert.equal(plan.edition_count, 2);
+      assert.equal(plan.owned_copy_count, 2);
+      const body = { compared_id: imported.id, fingerprint: plan.fingerprint };
+      operation = await post(`${endpoint}/apply`, body);
+      assert.deepEqual(await post(`${endpoint}/apply`, body), operation);
+      await checkEditions(survivor.id, editions);
+    };
+    const undo = (expected = 200) => libraryConsolidation
+      ? post(`${endpoint}/undo`, { compared_id: imported.id, operation_id: operation.id }, expected)
+      : post('/api/media/merge-revert', merge, expected);
+    await apply();
     await get(`/api/media/${imported.id}`, 404);
 
     const assertCurrent = async (mediaId, mediaIds) => {
-      const { media, identity: active } = await readState();
+      const { media, identity: active, memberships } = await readState();
       assert.deepEqual(active, [{ ...identity, media_id: mediaId }]);
+      if (libraryConsolidation) {
+        assert.equal(initial.memberships.length, 1);
+        assert.deepEqual(memberships, initial.memberships.map((row) => ({ ...row, media_id: mediaId })));
+        const expected = mediaIds.length === 1 ? editions : [editions[1]];
+        await checkEditions(mediaId, expected);
+        if (mediaIds.length === 2) await checkEditions(survivor.id, [editions[0]]);
+      }
       assert.deepEqual(media.map(({ id }) => id), mediaIds);
       const currentMedia = media.find(({ id }) => id === mediaId);
       assert.equal(currentMedia.import_source, 'bookorbit');
@@ -181,7 +247,7 @@ async function main() {
     assert.ok(mergedControl.last_observed_at > originalControl.last_observed_at);
     assert.equal(mergedObservations.length, 3);
 
-    assert.equal((await post('/api/media/merge-revert', merge)).reverted, true);
+    assert.equal((await undo())[libraryConsolidation ? 'undone' : 'reverted'], true);
     const restored = (await readState()).media.find(({ id }) => id === survivor.id);
     assert.deepEqual(restored, originalSurvivor);
     assert.deepEqual(await providerControl(imported.id), mergedControl);
@@ -200,16 +266,18 @@ async function main() {
     assert.deepEqual(nativeYears, [2002, 2003, 2003, 2004, 2004]);
     assert.deepEqual(await observationsFor(survivor.id), []);
     assert.deepEqual((await readState()).media.find(({ id }) => id === survivor.id), originalSurvivor);
-    assert.equal((await post('/api/media/merge-apply', merge)).applied, true);
+    await apply();
     await sync(0, 1);
     await withScope((db) => setCanonicalFieldControl(db, {
       spaceId, mediaId: survivor.id, fieldPath: 'type_details.bookorbit_comicvine_id',
       authority: 'manual', providerWriteMode: 'preserve', locked: true, actorId
     }));
-    const blocked = await post('/api/media/merge-revert', merge, 409);
-    assert.equal(blocked.code, 'CANONICAL_FIELD_CONTROL_CONFLICT');
+    const blocked = await undo(409);
+    if (!libraryConsolidation) assert.equal(blocked.code, 'CANONICAL_FIELD_CONTROL_CONFLICT');
     await assertCurrent(survivor.id, [survivor.id]);
-    console.log('BookOrbit comic re-sync followed merge and Undo, preserving the provider identity and immutable provenance without creating duplicate records.');
+    console.log(libraryConsolidation
+      ? 'BookOrbit comic Library Apply, Undo and re-sync preserved both Edition and Owned Copy IDs, catalog and provider IDs, series membership, and provenance.'
+      : 'BookOrbit comic re-sync followed canonical merge and Undo, preserving provider identity and provenance.');
   } finally {
     try {
       if (connectionPath) {
@@ -232,7 +300,7 @@ async function main() {
   }
 }
 
-main().catch((error) => {
+main().then(() => main({ libraryConsolidation: true })).catch((error) => {
   console.error(`BookOrbit merge re-sync smoke failed: ${error.stack}`);
   process.exitCode = 1;
 }).finally(() => pool.end());

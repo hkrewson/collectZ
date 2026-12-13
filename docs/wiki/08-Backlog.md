@@ -193,7 +193,7 @@ Work Apply and Undo for supported distinct movie Editions moved to roadmap 3.36.
 
 Edition Apply and Undo for reviewed movie releases moved to roadmap 3.36.2. Additional media types and more complex consolidation groups remain unscheduled.
 
-- Extend native review to books or comics one workflow at a time. Prove that the Work, physical Edition, copy, and provider identifiers survive merge, re-sync, and Undo before broadening another source or media type.
+- BookOrbit-linked comic Work review moved to 3.36.21. Comic Edition consolidation, other comic providers, and book Work review remain unscheduled. Prove that the Work, physical Edition, copy, and provider identifiers survive merge, re-sync, and Undo before broadening another source or media type.
 
 Legacy movie adoption moved to roadmap 3.36.3. Adoption for other media families remains unscheduled.
 

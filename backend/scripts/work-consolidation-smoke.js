@@ -8,14 +8,14 @@ const { listReviewedEditions } = require('../services/editionReadback');
 const { mergeDuplicateIntoCanonical, revertDuplicateAttachIntoSeparateRow } = require('./repair-book-comic-duplicates');
 const { loadWorkPair, reviewWorkConsolidation, applyWorkConsolidation, undoWorkConsolidation } = require('../services/workConsolidation');
 
-async function seedReviewedEdition(db, scope, actorId, mediaId, { label, format, provider, upc = null }) {
+async function seedReviewedEdition(db, scope, actorId, mediaId, { label, format, provider, upc = null, workKind = 'movie' }) {
   const [spaceId, libraryId] = [scope.spaceId, scope.libraryId];
   const sourceId = randomUUID();
   const hash = createHash('sha256').update(sourceId).digest('hex');
   await db.query(
     `INSERT INTO collection_works (space_id, library_id, media_id, work_kind, created_by)
-     VALUES ($1,$2,$3,'movie',$4) ON CONFLICT (space_id,library_id,media_id) DO NOTHING`,
-    [spaceId, libraryId, mediaId, actorId]
+     VALUES ($1,$2,$3,$4,$5) ON CONFLICT (space_id,library_id,media_id) DO NOTHING`,
+    [spaceId, libraryId, mediaId, workKind, actorId]
   );
   const { id: workId } = (await db.query(
     'SELECT id FROM collection_works WHERE space_id = $1 AND library_id = $2 AND media_id = $3',

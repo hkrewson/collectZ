@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.21",
+      "version": "3.36.21",
+      "date": "2026-12-13",
+      "status": null,
+      "summary": "Compare two comic records in the Library, keep one Work, and undo the decision if needed. Existing reviewed Editions and Owned Copies retain their IDs.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Comic Apply requires one active BookOrbit catalog identity across a same-library pair with matching issue evidence.",
+            "The BookOrbit identity and its series memberships follow the surviving Work on Apply and return to the original record on Undo when moved. Provider IDs and observations retain their provenance.",
+            "Conflicting issue metadata, multiple active provider identities, and unsupported dependent links require separate review."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.20",
       "version": "3.36.20",
       "date": "2026-12-13",
@@ -149,23 +166,6 @@
             "Image scans and SBOM generation use the build digests. The mirror checks that published Docker Hub tags resolve to those digests.",
             "The mirror uses the existing GitHub Actions Docker Hub credentials.",
             "Staged CSV review uses the authorized library to narrow match lookups when opening, refreshing, or applying a row."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.11",
-      "version": "3.36.11",
-      "date": "2026-12-12",
-      "status": null,
-      "summary": "The 300 regression fixture now refreshes Plex after both Edition merges and both Undo steps while checking the Blu-ray and DVD inventory.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Verify that a Plex refresh updates the same playback variant and keeps the same Plex identity on the existing movie.",
-            "Verify that Blu-ray.com replay follows the currently visible Edition and retains its original provider references.",
-            "Assert that the DVD stays separate, all physical copies keep their IDs, and the sync creates no Work, Edition, or copy."
           ]
         }
       ]

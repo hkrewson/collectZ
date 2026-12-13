@@ -6,13 +6,25 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.21 — BookOrbit Comic Work Consolidation in the Library
+
+- Compare same-library copies of the same comic issue with one active BookOrbit catalog identity across the pair.
+- Keep existing Edition and Owned Copy IDs, move the BookOrbit identity and its series memberships with the Work when required, and restore their original owner on Undo.
+- Repeatedly re-sync the Groo fixture while consolidated and after Undo. Verify exact inventory and provider IDs and keep stronger conflicts blocked.
+
+The Groo issue fixture preserved both Edition and Owned Copy IDs, the BookOrbit catalog identity, Comic Vine and Goodreads IDs, the series membership, and immutable source observations. Re-sync produced no duplicate records. The browser suite had 74 first-pass successes, one provider observation case that passed on retry, and six skips. The 300 Work and Edition checks, RBAC, migration-chain authority, and Core and Platform runtime contracts passed.
+
+Local release preflight and all 11 observability checks passed. Help > Releases serves 3.36.21. Hosted secure-cookie Compose, Gitleaks, image scanning, and SBOM generation remain pending.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.21.md`.
+
 ## 3.36.20 — Apply and Undo Movie Work Relationship Moves
 
 - Move reviewed incoming and outgoing relationships within the selected library, preserving their IDs and provenance.
 - On Undo, restore both endpoints from the Work receipt. Reject self-links, collisions, out-of-library and archived links on Apply. Reject Undo when a moved link has since changed endpoints or been archived.
 - Verify the 300 DVD and Blu-ray Works retain their relationship, Edition, and Owned Copy IDs through Apply and Undo.
 
-The 300 fixtures preserved both relationship IDs and restored their incoming and outgoing endpoints. A conflicting pair was blocked. The API rehearsal carried the same link ID through two merges and both Undo steps while keeping editions, copies, and provider replay intact. Migration 167 passed fresh-install authority, upgrade and restore rehearsal, identity certification, and runtime-role certification. Browser regression had 72 first-pass successes, two cases that passed on retry (Delicious staging and valuation), and six skips. Hosted secure-cookie Compose, Gitleaks, image scanning, and SBOM generation remain pending.
+The 300 fixtures preserved both relationship IDs and restored their incoming and outgoing endpoints. A conflicting pair was blocked. The API rehearsal carried the same link ID through two merges and both Undo steps while keeping editions, copies, and provider replay intact. Migration 167 passed fresh-install authority, upgrade and restore rehearsal, identity certification, and runtime-role certification. Browser regression had 72 first-pass successes, two cases that passed on retry (Delicious staging and valuation), and six skips. Hosted release checks and CodeQL passed. The Docker Hub mirror verified both image digests.
 
 Local Core and Platform runtime certification, RBAC, release preflight, and all 11 observability checks passed. Help > Releases serves 3.36.20.
 

@@ -7,6 +7,7 @@ const CANDIDATE_LIMIT = 20;
 function summarizeRecord(row) {
   return {
     id: row.id,
+    media_type: row.media_type,
     title: row.title,
     year: row.year,
     poster_path: row.poster_path,
@@ -36,16 +37,22 @@ async function findLibraryDuplicateCandidates(db, record) {
          FROM scoped_identifiers anchor
          JOIN scoped_identifiers candidate USING (target_kind, identifier_scheme, identifier_value_normalized)
         WHERE anchor.media_id = $3 AND candidate.media_id <> $3
+     ), linked_comics AS (
+       SELECT i.media_id FROM external_media_identities i
+       JOIN provider_connections c ON c.id = i.provider_connection_id AND c.space_id = i.space_id
+       WHERE i.space_id = $1 AND i.active AND i.identity_kind = 'book'
+         AND c.provider_type = 'bookorbit' AND c.status = 'active' AND $9 = 'comic_book'
      ), matches AS (
        SELECT m.*,
               (shared.media_id IS NOT NULL) AS same_reviewed_identifier,
-              (m.tmdb_id IS NOT NULL AND m.tmdb_id = $4) AS same_tmdb,
+              (m.media_type = 'movie' AND m.tmdb_id IS NOT NULL AND m.tmdb_id = $4) AS same_tmdb,
               COALESCE(NULLIF(REGEXP_REPLACE(m.upc, '[^0-9]', '', 'g'), '') =
                        NULLIF(REGEXP_REPLACE($5::text, '[^0-9]', '', 'g'), ''), FALSE) AS same_barcode,
               LOWER(REGEXP_REPLACE(BTRIM(m.title), '[[:space:]]+', ' ', 'g')) =
               LOWER(REGEXP_REPLACE(BTRIM($6::text), '[[:space:]]+', ' ', 'g')) AS same_title
          FROM media m LEFT JOIN shared_identifiers shared ON shared.media_id = m.id
-        WHERE m.space_id = $1 AND m.library_id = $2 AND m.media_type = 'movie' AND m.id <> $3
+        WHERE m.space_id = $1 AND m.library_id = $2 AND m.media_type = $9 AND m.id <> $3
+          AND ($9 = 'movie' OR EXISTS (SELECT 1 FROM linked_comics lc WHERE lc.media_id IN ($3, m.id)))
           AND NOT EXISTS (
             SELECT 1 FROM media_merge_recommendation_feedback feedback
              WHERE feedback.space_id = $1 AND feedback.library_id = $2
@@ -59,7 +66,7 @@ async function findLibraryDuplicateCandidates(db, record) {
       WHERE same_reviewed_identifier OR same_tmdb OR same_barcode OR (same_title AND (year = $7 OR year IS NULL OR $7 IS NULL))
       ORDER BY same_reviewed_identifier DESC, same_tmdb DESC NULLS LAST, same_barcode DESC, same_year DESC NULLS LAST, id
       LIMIT $8`,
-    [record.space_id, record.library_id, record.id, record.tmdb_id, record.upc, record.title, record.year, CANDIDATE_LIMIT]
+    [record.space_id, record.library_id, record.id, record.tmdb_id, record.upc, record.title, record.year, CANDIDATE_LIMIT, record.media_type]
   );
   return result.rows.map((row) => ({
     ...summarizeRecord(row),
@@ -73,13 +80,13 @@ async function findLibraryDuplicateCandidates(db, record) {
   }));
 }
 
-async function listLibrarySuggestionDecisions(db, scope, mediaId) {
+async function listLibrarySuggestionDecisions(db, scope, mediaId, mediaType) {
   const { rows } = await db.query(
     `SELECT f.id AS feedback_id, m.id AS compared_id, m.title, m.year, m.format,
             f.outcome, f.reason, f.context->>'reason_code' AS reason_code, f.created_at, u.name AS reviewer_name
        FROM media_merge_recommendation_feedback f
        JOIN media m ON m.id = CASE WHEN f.pair_low_media_id = $3 THEN f.pair_high_media_id ELSE f.pair_low_media_id END
-        AND m.space_id = f.space_id AND m.library_id = f.library_id AND m.media_type = 'movie'
+        AND m.space_id = f.space_id AND m.library_id = f.library_id AND m.media_type = $4
        LEFT JOIN users u ON u.id = f.created_by
       WHERE f.space_id = $1 AND f.library_id = $2 AND f.outcome IN ('rejected', 'deferred')
         AND $3 IN (f.pair_low_media_id, f.pair_high_media_id)
@@ -90,7 +97,7 @@ async function listLibrarySuggestionDecisions(db, scope, mediaId) {
              AND rejected.outcome = 'rejected'
         ))
       ORDER BY f.created_at DESC, f.id DESC`,
-    [scope.spaceId, scope.libraryId, mediaId]
+    [scope.spaceId, scope.libraryId, mediaId, mediaType]
   );
   return {
     deferred_suggestions: rows.filter(({ outcome }) => outcome === 'deferred'),
@@ -166,7 +173,7 @@ async function readConsolidationSide(db, record, dependentCounts, actorId) {
 
 function buildDistinctEditionsPlan(survivor, other) {
   const warnings = [];
-  if (survivor.tmdb_id && other.tmdb_id && survivor.tmdb_id !== other.tmdb_id) {
+  if (survivor.media_type === 'movie' && survivor.tmdb_id && other.tmdb_id && survivor.tmdb_id !== other.tmdb_id) {
     warnings.push('The records have different TMDB movie IDs.');
   }
   for (const identifier of survivor.identifiers.filter((item) => item.strength === 'exclusive')) {
@@ -182,6 +189,7 @@ function buildDistinctEditionsPlan(survivor, other) {
   return {
     decision: 'same_work_distinct_editions',
     survivor_id: survivor.id,
+    media_type: survivor.media_type,
     survivor_title: survivor.title,
     editions,
     edition_count: editions.length,

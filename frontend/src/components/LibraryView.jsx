@@ -7307,7 +7307,7 @@ export default function LibraryView({
               {showSelectionActionRow && (
                 <div className="hidden flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:flex lg:justify-end">
                   <span className="font-medium text-ink">{selectedIds.length} selected</span>
-                  {canPreviewConsolidation && forcedMediaType === 'movie' && selectedIds.length === 2 && (
+                  {canPreviewConsolidation && ['movie', 'comic_book'].includes(forcedMediaType) && selectedIds.length === 2 && (
                     <button
                       type="button"
                       onClick={() => setConsolidation({ mediaId: selectedIds[0], candidateId: selectedIds[1] })}
@@ -7662,7 +7662,7 @@ export default function LibraryView({
           onToast={onToast}
           canConsolidateEditions={canPreviewConsolidation}
           onFindPossibleDuplicates={
-            canPreviewConsolidation && detail.media_type === 'movie'
+            canPreviewConsolidation && ['movie', 'comic_book'].includes(detail.media_type)
               ? (item) => setConsolidation({ mediaId: item.id })
               : onFindPossibleDuplicates
                 ? (item) => {
@@ -7679,6 +7679,14 @@ export default function LibraryView({
           {...consolidation}
           apiCall={apiCall}
           onClose={() => setConsolidation(null)}
+          onOpenMergeReview={
+            onFindPossibleDuplicates &&
+            ((record) => {
+              setConsolidation(null);
+              setDetail(null);
+              onFindPossibleDuplicates(record);
+            })
+          }
           onChanged={() => {
             setDetail(null);
             setSelectedIds([]);

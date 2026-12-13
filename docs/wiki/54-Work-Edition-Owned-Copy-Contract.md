@@ -76,6 +76,7 @@ The Library comparison offers **Not duplicates** and **Defer**. Both actions sav
 | Task | Available workflow |
 | --- | --- |
 | Compare two movies, consolidate their Works or reviewed Editions, and undo the change | Library Consolidation and Edition Consolidation drawers |
+| Compare a BookOrbit-linked comic issue with a same-library comic record and consolidate their Works | Library Consolidation drawer |
 | Dismiss, defer, or restore suggestions for a particular movie | Library Consolidation drawer and Workspace Merge Review, using shared feedback |
 | Search or filter recommendations and suppressed pairs across the active review scope | Workspace Merge Review |
 | Review comic candidates or merge duplicate collection containers | Workspace Merge Review |
@@ -145,6 +146,10 @@ Work Undo restores the original Plex identity and variant links. An observation 
 Plex re-sync refreshes the existing Work and playback variant as physical Edition groups change. The Plex provider identity stays attached to the same Work. Physical Editions, Owned Copies, identifiers, and source observations retain their IDs and source associations. Blu-ray.com replay continues to report the currently visible Edition through both merges and newest-first Undo.
 
 ## BookOrbit re-sync after canonical merge
+
+Library Work consolidation supports same-library comic pairs with one active BookOrbit catalog identity. Compare the title, year, and any supplied issue, series, volume, or provider identifiers. Conflicts and other provider identities block Apply. The Work receipt retains existing reviewed Editions and Owned Copies and moves the BookOrbit catalog identity and its series memberships with the reviewed Work when needed. BookOrbit edition-group evidence stays in source observations. It does not create Edition or Owned Copy rows.
+
+Undo returns a moved BookOrbit identity and its current series memberships to the restored record. A sync freshness timestamp written under the same provider authority can advance without blocking Undo. Changed provider authority, conflicting field changes, comic relationship moves, and other unsupported dependents require separate review.
 
 For books and comics, the same-library canonical merge reassigns the BookOrbit identity to the surviving record. Subsequent sync uses that identity. Provider observation readback follows the current record and preserves the original observed record UUID, metadata source, provider identifiers, and edition-group evidence.
 

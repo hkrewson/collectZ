@@ -52,7 +52,7 @@ function SavedSuggestions({ id, title, suggestions, disabled, onRestore }) {
 
 function RecordSummary({ record, label }) {
   const cover = posterUrl(record.poster_path);
-  const formats = getOwnedFormatLabels('movie', record.owned_formats?.length ? record.owned_formats : [record.format]);
+  const formats = getOwnedFormatLabels(record.media_type || 'movie', record.owned_formats?.length ? record.owned_formats : [record.format]);
   const identifiers = [
     ...(record.identifiers ?? []).map(({ scheme, value }) => `${scheme} ${value}`),
     ...(record.provider_identities ?? []).map(({ kind, value }) => `${kind} ${value}`),
@@ -269,7 +269,7 @@ function EditionHierarchy({ plan, adoptLegacy, onAdoptLegacy, metadataFields, on
   );
 }
 
-export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCall, onClose, onChanged }) {
+export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCall, onClose, onChanged, onOpenMergeReview }) {
   const dialog = useRef(null);
   const [pair, setPair] = useState({ survivor: mediaId, candidate: candidateId });
   const [response, setResponse] = useState(null);
@@ -415,7 +415,10 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
           )}
           {current?.data?.candidates && (
             <>
-              <RecordSummary record={current.data.record} label="Selected movie" />
+              <RecordSummary
+                record={current.data.record}
+                label={current.data.record.media_type === 'comic_book' ? 'Selected comic' : 'Selected movie'}
+              />
               {current.data.history?.length > 0 && (
                 <section aria-labelledby="work-consolidation-history" className="space-y-2 border-t border-edge pt-4">
                   <h3 id="work-consolidation-history" className="font-medium">
@@ -484,6 +487,11 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
               )}
               <h3 className="font-medium">Possible duplicates</h3>
               {current.data.candidates.length === 0 && <p className="text-sm text-dim">No likely duplicates in this library.</p>}
+              {current.data.record.media_type === 'comic_book' && onOpenMergeReview && (
+                <button type="button" className="btn-ghost" onClick={() => onOpenMergeReview(current.data.record)}>
+                  Open Workspace Merge Review
+                </button>
+              )}
               <ul className="divide-y divide-edge border-y border-edge">
                 {current.data.candidates.map((candidate) => (
                   <li key={candidate.id}>

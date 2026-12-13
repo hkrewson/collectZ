@@ -625,7 +625,7 @@ async function restoreDuplicateFieldControls(client, duplicateId, snapshot = {},
     : [];
   const bookOrbitConnections = new Set();
   const identityIds = context.reassignedExternalIdentityIds || [];
-  if (!context.workConsolidation && identityIds.length > 0) {
+  if ((!context.workConsolidation || context.workConsolidation.bookOrbitComic?.moved) && identityIds.length > 0) {
     const { rows } = await client.query(
       `SELECT DISTINCT i.provider_connection_id
          FROM external_media_identities i

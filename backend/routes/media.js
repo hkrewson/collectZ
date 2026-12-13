@@ -18379,13 +18379,13 @@ function isConsolidationMediaId(value) {
   return Number.isInteger(value) && value >= 1 && value <= 2147483647;
 }
 
-async function resolveMovieConsolidationScope(req, mediaId) {
+async function resolveConsolidationScope(req, mediaId, mediaTypes = ['movie', 'comic_book']) {
   const scope = resolveScopeContext(req);
   if (!scope.spaceId) return null;
   return withAuthorizedScopeTransaction(pool, scope, req.user.id, async (db) => {
     const record = await loadScopedMediaItem(mediaId, scope, db);
-    return record?.library_id && record.media_type === 'movie'
-      ? { spaceId: Number(record.space_id), libraryId: Number(record.library_id) }
+    return record?.library_id && mediaTypes.includes(record.media_type)
+      ? { spaceId: Number(record.space_id), libraryId: Number(record.library_id), mediaType: record.media_type }
       : null;
   });
 }
@@ -18394,18 +18394,18 @@ router.get('/:id/consolidation', requireSessionAuth, requireRole('admin', 'suppo
   const id = Number(req.params.id);
   const candidate = req.query.candidate_id === undefined ? null : Number(req.query.candidate_id);
   if (!isConsolidationMediaId(id) || (candidate !== null && (!isConsolidationMediaId(candidate) || candidate === id))) {
-    return res.status(400).json({ error: 'Choose two different movie records to compare.' });
+    return res.status(400).json({ error: 'Choose two different records to compare.' });
   }
-  const anchor = await resolveMovieConsolidationScope(req, id);
-  if (!anchor) return res.status(404).json({ error: 'Movie record not found in the active library.' });
+  const anchor = await resolveConsolidationScope(req, id);
+  if (!anchor) return res.status(404).json({ error: 'Record not found in the active library.' });
   const payload = await withAuthorizedScopeTransaction(pool, anchor, req.user.id, async (db) => {
     if (candidate === null) {
       const current = await loadScopedMediaItem(id, anchor, db);
-      if (current?.media_type !== 'movie') return null;
+      if (current?.media_type !== anchor.mediaType) return null;
       return {
         record: summarizeConsolidationRecord(current),
         candidates: await findLibraryDuplicateCandidates(db, current),
-        ...await listLibrarySuggestionDecisions(db, anchor, id),
+        ...await listLibrarySuggestionDecisions(db, anchor, id, current.media_type),
         ...await listWorkConsolidations(db, anchor, current)
       };
     }
@@ -18430,7 +18430,7 @@ router.get('/:id/consolidation', requireSessionAuth, requireRole('admin', 'suppo
     };
   });
 
-  if (!payload) return res.status(404).json({ error: 'Movie record not found in the active library.' });
+  if (!payload) return res.status(404).json({ error: 'Record not found in the active library.' });
   return res.json(payload);
 }));
 
@@ -18441,10 +18441,10 @@ router.post('/:id/consolidation/suggestion', requireSessionAuth, requireRole('ad
       !['reject', 'defer', 'restore'].includes(decision) ||
       !isConsolidationReason(reason) ||
       (decision === 'restore' && !isConsolidationMediaId(feedbackId))) {
-    return res.status(400).json({ error: 'Choose two different movies and a valid suggestion decision.' });
+    return res.status(400).json({ error: 'Choose two different records and a valid suggestion decision.' });
   }
-  const anchor = await resolveMovieConsolidationScope(req, id);
-  if (!anchor) return res.status(404).json({ error: 'Movie record not found in the active library.' });
+  const anchor = await resolveConsolidationScope(req, id);
+  if (!anchor) return res.status(404).json({ error: 'Record not found in the active library.' });
   const result = await withAuthorizedScopeTransaction(pool, anchor, req.user.id, async (db) => {
     const [canonical, duplicate] = await loadWorkPair(db, anchor, id, comparedId, true);
     if (!canonical || !duplicate) return null;
@@ -18481,10 +18481,10 @@ router.post('/:id/consolidation/suggestion', requireSessionAuth, requireRole('ad
       db
     });
   });
-  if (!result) return res.status(404).json({ error: 'Movie pair or saved suggestion not found in the active library.' });
+  if (!result) return res.status(404).json({ error: 'Record pair or saved suggestion not found in the active library.' });
   if (result.conflict) return res.status(409).json({ error: 'This pair was already marked as not duplicates.' });
   await logActivity(req, `media.merge_recommendation.${decision}`, 'media', id, {
-    canonical_id: id, duplicate_id: comparedId, pair_key: result.pair_key, media_type: 'movie',
+    canonical_id: id, duplicate_id: comparedId, pair_key: result.pair_key, media_type: anchor.mediaType,
     ...(decision === 'restore' && { restored_outcome: result.outcome })
   });
   return res.json({ decision, ...(decision === 'restore' && { remaining_outcome: result.remaining_outcome }) });
@@ -18511,8 +18511,8 @@ async function mutateWorkConsolidation(req, res, action) {
       ))) {
     return res.status(400).json({ error: 'A valid Work consolidation preview or history entry is required.' });
   }
-  const anchor = await resolveMovieConsolidationScope(req, id);
-  if (!anchor) return res.status(404).json({ error: 'Movie record not found in the active library.' });
+  const anchor = await resolveConsolidationScope(req, id);
+  if (!anchor) return res.status(404).json({ error: 'Record not found in the active library.' });
   let result;
   try {
     result = await withAuthorizedScopeTransaction(pool, anchor, req.user.id,
@@ -18556,7 +18556,7 @@ async function handleEditionConsolidation(req, res, action) {
       (action === 'undo' && !uuid(operationId)) || (action !== 'preview' && !isConsolidationReason(reason))) {
     return res.status(400).json({ error: 'Choose two different Editions and confirm the preview, or choose an operation to undo.' });
   }
-  const anchor = await resolveMovieConsolidationScope(req, id);
+  const anchor = await resolveConsolidationScope(req, id, ['movie']);
   if (!anchor) return res.status(404).json({ error: 'Movie record not found in the active library.' });
   const pair = hasPair ? { survivorId, comparedId } : null;
   try {

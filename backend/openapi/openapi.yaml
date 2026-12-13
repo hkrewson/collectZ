@@ -12741,8 +12741,8 @@
     "/api/media/{id}/consolidation": {
       "get": {
         "tags": ["Media"],
-        "summary": "Find movie duplicates or preview a Library consolidation",
-        "description": "Admin or support-admin session. Both records must belong to the selected movie's exact library and the authorized active scope. Discovery provides ranked evidence and omits dismissed pairs. Passing candidate_id previews keeping the path record as the Work and preserving both sets of Editions and Owned Copies. The pair preview includes Apply blockers, a fingerprint, and an optional legacy format proposal with no exact release identity or ownership claim. Candidate readback includes sanitized undoable operation summaries, chronological merge and Undo history, and saved suggestion decisions for the selected movie. This endpoint is read-only.",
+        "summary": "Find movie or BookOrbit comic duplicates and preview Library consolidation",
+        "description": "Admin or support-admin session. Both records must have the same media type and belong to the selected record's exact authorized library. Comic Apply requires one active BookOrbit catalog identity across the pair. Discovery provides ranked evidence and omits dismissed pairs. Passing candidate_id previews keeping the path record as the Work and preserving both sets of Editions and Owned Copies. The pair preview includes Apply blockers, a fingerprint, and an optional movie legacy format proposal with no exact release identity or ownership claim. Candidate readback includes sanitized undoable operation summaries, chronological merge and Undo history, and saved suggestion decisions for the selected record. This endpoint is read-only.",
         "security": [{ "cookieSession": [] }],
         "parameters": [
           { "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647 } },
@@ -12853,15 +12853,15 @@
           "400": { "description": "Invalid record pair" },
           "401": { "description": "Session required" },
           "403": { "description": "Reviewer role required" },
-          "404": { "description": "Movie record is outside the active exact library or does not exist" }
+          "404": { "description": "Record is outside the active exact library or does not exist" }
         }
       }
     },
     "/api/media/{id}/consolidation/suggestion": {
       "post": {
         "tags": ["Media"],
-        "summary": "Reject, defer, or restore a movie duplicate suggestion",
-        "description": "Requires an admin or support-admin session. Both movies and the saved decision must belong to the selected movie's exact authorized library. Reject and defer suppress both orientations of the pair. Restore removes the specified dismissed or deferred feedback entry. These decisions only change suggestion feedback.",
+        "summary": "Reject, defer, or restore a duplicate suggestion",
+        "description": "Requires an admin or support-admin session. Both same-type records and the saved decision must belong to the same authorized library. Reject and defer suppress both orientations of the pair. Restore removes the specified dismissed or deferred feedback entry. These decisions only change suggestion feedback.",
         "security": [{ "cookieSession": [] }],
         "parameters": [
           { "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647 } }
@@ -12878,10 +12878,10 @@
           "200": { "description": "Saved decision", "content": { "application/json": { "schema": {
             "type": "object", "required": ["decision"], "properties": { "decision": { "type": "string", "enum": ["reject", "defer", "restore"] }, "remaining_outcome": { "enum": ["rejected", "deferred", null] } }
           } } } },
-          "400": { "description": "Invalid movie pair or suggestion decision" },
+          "400": { "description": "Invalid record pair or suggestion decision" },
           "401": { "description": "Session required" },
           "403": { "description": "Reviewer role or CSRF validation required" },
-          "404": { "description": "Movie pair or saved suggestion is outside the active exact library or does not exist" },
+          "404": { "description": "Record pair or saved suggestion is outside the active exact library or does not exist" },
           "409": { "description": "The pair was already marked as not duplicates" }
         }
       }
@@ -12890,7 +12890,7 @@
       "post": {
         "tags": ["Media"],
         "summary": "Apply the reviewed distinct-Editions Work plan in one transaction",
-        "description": "Requires an admin or support-admin session with recent reauthentication and exact-library content management authority. Moves reviewed, non-conflicting active same-library relationships at their existing IDs. Returns the same operation receipt on a safe request retry. A compared Work with existing Work consolidation history carries its prior receipts into the new receipt.",
+        "description": "Requires an admin or support-admin session with recent reauthentication and exact-library content management authority. Movie Work Apply supports reviewed relationship moves. Comic Work Apply preserves reviewed Editions and Owned Copies and follows one BookOrbit catalog identity and its series memberships. Returns the same operation receipt on a safe request retry. A compared Work with existing Work consolidation history carries its prior receipts into the new receipt.",
         "security": [{ "cookieSession": [], "csrfHeader": [] }],
         "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647 } }],
         "requestBody": {
