@@ -106,7 +106,7 @@ Apply and Undo for Work consolidation move the capture and compatibility variant
 
 ## Fresh Blu-ray.com scans after Work consolidation
 
-A new receipt resolves its product in the active library at review and again when applied. A different provider product remains a separate Edition, even when the title and year match. The current Edition’s copy count includes copies grouped under an active Edition consolidation. In batch review, **Include** keeps those copies and records the new observation. **Include and add a copy** binds one extra copy to the exact reviewed Edition. If the Edition has zero copies, ordinary Include records the first one.
+A new receipt resolves its product in the active library at review and again when applied. A different provider product remains a separate Edition, even when the title and year match. Pending batch review shows the currently visible Edition and its grouped copy count. **Include** keeps those copies and records the new observation. **Include and add a copy** confirms the currently visible Edition and binds one extra copy to the original provider Edition. If consolidation or Undo changes the visible Edition before Apply, the confirmation needs review again. After Undo, the added copy and its source observation follow the original provider Edition. If the Edition has zero copies, ordinary Include records the first one.
 
 When Work Undo restores a moved Edition, fresh receipts applied to that Edition during consolidation follow the immutable observation back to the restored Work. A fresh scan after Undo resolves that Work independently of the older receipt.
 

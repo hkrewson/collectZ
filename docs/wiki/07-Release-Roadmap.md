@@ -6,6 +6,21 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.10 — Fresh Blu-ray.com Capture Through Edition Consolidation
+
+- Resolve fresh Blu-ray.com scans to the visible Edition and show the current grouped copy count in pending batch review.
+- Verify that Include adds no copy when copies already exist, and explicit confirmation adds one copy to the source Edition.
+- Reject an additional-copy confirmation if consolidation or Undo changes which Edition is visible. Allow the reviewer to choose again from the refreshed batch.
+- Verify both stages of Undo with three 300 Blu-ray records and a separate DVD.
+
+The 300 fixture passed on the canonical stack and in a production-mode Core backend backed by a migration-built scratch database. Plain Include preserved the three Blu-ray copies. Explicit confirmation added one copy, and stale confirmation after Undo was rejected. Fresh scans resolved the current group at each stage, the added copy stayed with its source Edition, and the DVD stayed separate.
+
+Backend unit tests, OpenAPI, RBAC, migration rehearsal through 165, Core and control-plane runtime checks, dependency audits, local preflight, and all 11 observability checks passed. Help > Releases serves 3.36.10. Hosted release and image publication remain pending.
+
+The configured Core browser suite recorded 72 passes and six edition-specific skips. The broader browser run still has a failure in the older quick-capture-to-wishlist test, which expects superseded ownership text. The hosted secure-cookie Compose environment, Gitleaks, and Trivy/SBOM gates remain pending.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.10.md`.
+
 ## 3.36.9 — Multi-Hop Edition Consolidation
 
 - Let a visible group of reviewed Editions move under another reviewed Edition of the same release and Work.

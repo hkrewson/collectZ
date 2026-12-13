@@ -271,7 +271,11 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
                     <div className="mt-3 rounded-md border border-edge bg-raised/40 p-3 text-sm text-ink">
                       <span className="text-xs font-medium uppercase tracking-wide text-ghost">CollectZ outcome</span>
                       <p className="mt-1">
-                        {item.additional_copy_edition_id ? 'Add one physical copy to this Edition.' : item.planned_outcome}
+                        {item.additional_copy_edition_id && item.additional_copy_edition_id !== item.existing_edition_id
+                          ? 'The Edition changed. Choose Include or confirm the additional copy again.'
+                          : item.additional_copy_edition_id
+                            ? 'Add one physical copy to this Edition.'
+                            : item.planned_outcome}
                       </p>
                     </div>
                   ) : null}
@@ -355,7 +359,12 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
                       <button
                         type="button"
                         className="btn-secondary btn-sm"
-                        disabled={working || !canManageContent || item.status === 'converted' || Boolean(item.additional_copy_edition_id)}
+                        disabled={
+                          working ||
+                          !canManageContent ||
+                          item.status === 'converted' ||
+                          item.additional_copy_edition_id === item.existing_edition_id
+                        }
                         onClick={() => onDecision(item, 'include', item.existing_edition_id)}
                       >
                         Include and add a copy

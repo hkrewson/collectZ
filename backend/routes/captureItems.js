@@ -1219,9 +1219,6 @@ async function applyKnownOwnedBluRayCapture(req, res, current, captureMapping, c
   const result = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (db) => {
     const known = await findReviewedBluRayEdition(db, scope, productId);
     if (!known) return confirmedEditionId ? { error: 'Review the current Blu-ray Edition before confirming an additional copy.' } : null;
-    if (confirmedEditionId && confirmedEditionId !== known.edition_id) {
-      return { error: 'The Blu-ray Edition changed. Review it before confirming an additional copy.' };
-    }
     // Work operations take the movie lock before moving capture and Edition links.
     const media = (await db.query(
       'SELECT * FROM media WHERE id=$1 AND space_id=$2 AND library_id=$3 FOR UPDATE',
@@ -1230,6 +1227,9 @@ async function applyKnownOwnedBluRayCapture(req, res, current, captureMapping, c
     const live = await findReviewedBluRayEdition(db, scope, productId);
     if (!media || live?.edition_id !== known.edition_id || live.media_id !== media.id) {
       return { error: 'The Blu-ray Edition moved to another Work. Refresh the review and retry.' };
+    }
+    if (confirmedEditionId && (confirmedEditionId !== live.visible_edition_id || live.owned_copy_count === 0)) {
+      return { error: 'The Blu-ray Edition changed. Review it before confirming an additional copy.' };
     }
     const receipt = (await db.query(
       'SELECT * FROM capture_items WHERE id=$1 AND space_id=$2 AND library_id=$3 FOR UPDATE',
@@ -1260,6 +1260,13 @@ async function applyKnownOwnedBluRayCapture(req, res, current, captureMapping, c
     const valuationRefresh = { queued: false, count: 0, jobId: null, provider: null, reason: 'known_edition' };
     const importedAt = new Date().toISOString();
     const decision = mergeReviewDecision(receipt.review_decision, {
+      ...(req.applyingCaptureBatch && {
+        batch_review: {
+          ...batchReview, selected_media_id: media.id,
+          existing_edition_id: live.visible_edition_id, existing_owned_copy_count: live.owned_copy_count,
+          apply_status: null, apply_error: null
+        }
+      }),
       selected_capture_lookup_match: match, capture_import_result: { ...importResult, imported_at: importedAt },
       capture_metadata_mapping: { ...mapping, provider: 'blu-ray.com', valuation_refresh: valuationRefresh, mapped_at: importedAt },
       capture_import_mode: 'known_bluray_edition', converted_to: 'media'

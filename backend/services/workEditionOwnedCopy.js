@@ -314,13 +314,15 @@ async function upsertReviewedBluRayEdition({
 
   let ownedCopy = null;
   let reusedExistingCopy = false;
+  let visibleEditionId = editionId;
   if (createOwnedCopy) {
     // The Edition upsert holds the provider Edition lock through this copy check.
     const { rows: [existing] } = await db.query(
-      `SELECT ${EDITION_COPY_COUNT} AS count FROM collection_edition_membership visible
+      `SELECT visible.edition_id, ${EDITION_COPY_COUNT} AS count FROM collection_edition_membership visible
         WHERE visible.source_id = $1 AND visible.space_id = $2 AND visible.library_id = $3`,
       [editionId, spaceId, libraryId]
     );
+    visibleEditionId = existing.edition_id;
     reusedExistingCopy = existing.count > 0 && !confirmAdditionalCopy;
   }
   if (createOwnedCopy && !reusedExistingCopy) {
@@ -398,7 +400,10 @@ async function upsertReviewedBluRayEdition({
   return {
     applied: true,
     work: { id: workId, created: existingWork.rowCount === 0 },
-    edition: { id: editionId, created: existingEdition.rowCount === 0, provider: sourceProvider, provider_item_id: sourceItemId },
+    edition: {
+      id: editionId, created: existingEdition.rowCount === 0, provider: sourceProvider, provider_item_id: sourceItemId,
+      ...(visibleEditionId !== editionId && { visible_edition_id: visibleEditionId })
+    },
     owned_copy: ownedCopy,
     ...(reusedExistingCopy ? { reused_existing_copy: true } : {}),
     observation: { id: observationId, created: observationResult.rowCount === 1 },
@@ -413,19 +418,36 @@ const EDITION_COPY_COUNT = `(SELECT count(*)::int
   WHERE member.edition_id = visible.edition_id AND member.space_id = visible.space_id
     AND member.library_id = visible.library_id)`;
 
-async function findReviewedBluRayEdition(db, scope, productId) {
+async function findReviewedBluRayEditions(db, scope, productIds) {
   const { rows } = await db.query(
-    `SELECT e.id AS edition_id, w.media_id, m.title, m.year, ${EDITION_COPY_COUNT} AS owned_copy_count
-       FROM collection_editions e
-       JOIN collection_edition_membership visible ON visible.source_id = e.id
-         AND visible.space_id = e.space_id AND visible.library_id = e.library_id
-       JOIN collection_works w ON w.id = e.work_id AND w.space_id = e.space_id AND w.library_id = e.library_id
-       JOIN media m ON m.id = w.media_id AND m.space_id = w.space_id AND m.library_id = w.library_id
-      WHERE e.space_id = $1 AND e.library_id = $2
-        AND e.source_provider = 'blu-ray.com' AND e.source_item_id = $3 AND m.media_type = 'movie'`,
-    [scope.spaceId, scope.libraryId, productId]
+    `WITH matches AS (
+       SELECT e.source_item_id, e.id AS edition_id, visible.edition_id AS visible_edition_id, w.media_id, m.title, m.year
+         FROM collection_editions e
+         JOIN collection_edition_membership visible ON visible.source_id = e.id
+           AND visible.space_id = e.space_id AND visible.library_id = e.library_id
+         JOIN collection_works w ON w.id = e.work_id AND w.space_id = e.space_id AND w.library_id = e.library_id
+         JOIN media m ON m.id = w.media_id AND m.space_id = w.space_id AND m.library_id = w.library_id
+        WHERE e.space_id = $1 AND e.library_id = $2
+          AND e.source_provider = 'blu-ray.com' AND e.source_item_id = ANY($3::text[]) AND m.media_type = 'movie'
+     ), copy_counts AS (
+       SELECT member.edition_id, count(*)::int AS owned_copy_count
+         FROM collection_edition_membership member
+         JOIN owned_copies copy ON copy.edition_id = member.source_id
+           AND copy.space_id = member.space_id AND copy.library_id = member.library_id
+        WHERE member.space_id = $1 AND member.library_id = $2
+          AND member.edition_id IN (SELECT visible_edition_id FROM matches)
+        GROUP BY member.edition_id
+     )
+     SELECT matches.*, COALESCE(copy_counts.owned_copy_count, 0) AS owned_copy_count
+       FROM matches LEFT JOIN copy_counts ON copy_counts.edition_id = matches.visible_edition_id`,
+    [scope.spaceId, scope.libraryId, productIds]
   );
-  return rows[0] || null;
+  return rows;
+}
+
+async function findReviewedBluRayEdition(db, scope, productId) {
+  const [edition] = await findReviewedBluRayEditions(db, scope, [productId]);
+  return edition || null;
 }
 
 async function readAppliedBluRayCapture(db, scope, captureId, productId) {
@@ -467,6 +489,7 @@ async function upsertReviewedBluRayOwnership(options) {
 module.exports = {
   buildEditionFacts,
   findReviewedBluRayEdition,
+  findReviewedBluRayEditions,
   buildReviewedObjectIdentifiers,
   fingerprint,
   normalizeIdentifierValue,

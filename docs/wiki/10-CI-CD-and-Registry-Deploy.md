@@ -79,7 +79,7 @@ Core `compose-smoke` runs `backend/scripts/plex-work-consolidation-smoke.js` aga
 
 Core `compose-smoke` also runs `backend/scripts/bookorbit-merge-resync-smoke.js`. An isolated workspace uses a loopback BookOrbit OPDS feed and native metadata endpoint. The fixture reads its seeded workspace ID directly because Core hides that ID in the auth scope response. It verifies the session’s active library against the seeded library. The check asserts repeated sync targets, stable identity and provider IDs, immutable observations, and an Undo conflict when a lock changes. Failures report the scoped HTTP status or assertion. The fixture archives its connection and retires its actor because the identity and source observation history is append-only.
 
-Core `compose-smoke` runs `backend/scripts/edition-chain-http-smoke.js` in the backend container. It compares the scoped library state before and after rejected Undo, checks the migration guard directly, and replays a saved Blu-ray.com capture after each hop. The test fails on a wrong visible Edition, changed copy or source IDs, hidden identifier conflict, or unexpected HTTP status.
+Core `compose-smoke` runs `backend/scripts/edition-chain-http-smoke.js` in the backend container. It compares the scoped library state before and after rejected Undo, checks the migration guard directly, and replays a saved Blu-ray.com capture after each hop. Fresh collection batches verify that Include preserves existing copies, explicit confirmation adds one copy, and stale confirmation fails without adding another. The test also checks the visible Edition, copy IDs, and separate DVD after each Undo. Failures report the scoped HTTP status or the failed identity, count, or state assertion.
 
 Security and release gates in CI:
 

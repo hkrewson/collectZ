@@ -18,6 +18,7 @@ async function main() {
   const http = new HttpClient();
   const post = (path, body, expected = 200) => http.request(path, { method: 'POST', csrf: true, expected, body });
   const get = (path) => http.request(path, { expected: 200 });
+  const patch = (path, body, expected = 200) => http.request(path, { method: 'PATCH', csrf: true, expected, body });
   let actorId;
   let spaceId;
   let libraryId;
@@ -42,7 +43,7 @@ async function main() {
         }
       }
     }, 201);
-    const importCapture = () => post(`/api/capture-items/${capture.id}/import-match`, {
+    const importCapture = (captureId = capture.id) => post(`/api/capture-items/${captureId}/import-match`, {
       media_type: 'movie',
       match: { id: '300-fixture', media_id: movie.id, media_type: 'movie', source: 'capture_review', match_type: 'capture_review', title: '300' }
     });
@@ -139,9 +140,104 @@ async function main() {
     for (const table of ['collection_editions', 'owned_copies', 'edition_source_observations', 'capture_items']) {
       assert.ok(isDeepStrictEqual(restored[table], originalState[table]), `Edition chain changed source rows in ${table}`);
     }
+
+    const scan = async (visible, copyCount) => {
+      const { batch } = await post('/api/capture-batches', {
+        client_batch_id: randomUUID(), source_collection_key: '300-edition-chain'
+      }, 201);
+      const path = `/api/capture-batches/${batch.id}`;
+      await post(`${path}/items`, {
+        page: 1, total_pages: 1, expected_item_count: 1,
+        items: [{
+          item_key: productId, product_id: productId, title: '300', release_title: '300 Blu-ray',
+          url: `https://www.blu-ray.com/movies/300-Blu-ray/${productId}/`,
+          status: 'Owned', ownership_basis: 'collection_page', year: 2007, format: 'Blu-ray',
+          page: 1, position: 1, enrichment_status: 'enriched', identifiers: { upc }
+        }]
+      }, 201);
+      await patch(`${path}/progress`, { status: 'ready', current_page: 1, total_pages: 1, expected_item_count: 1 });
+      const read = async () => (await get(path)).items[0];
+      const item = await read();
+      assert.equal(item.classification, 'exact_edition');
+      assert.equal(item.selected_media_id, movie.id);
+      assert.equal(item.existing_edition_id, visible.editionId);
+      assert.equal(item.existing_owned_copy_count, copyCount);
+      return {
+        read,
+        stage: (body = {}, expected = 200) => patch(`${path}/items/${item.id}`, { decision: 'include', ...body }, expected),
+        apply: async (expected = 200) => {
+          const { results: [result] } = await post(`${path}/apply`, {}, expected);
+          assert.equal(result.ok, expected === 200, result.error);
+          if (result.ok) assert.equal(result.media_id, movie.id);
+          return result;
+        },
+        replay: () => importCapture(item.id)
+      };
+    };
+    const assertCopies = async (visible, copyIds) => {
+      const { editions } = await get(`/api/media/${movie.id}/editions`);
+      const ids = (editionId) => editions.find(({ id }) => id === editionId).owned_copies.map(({ id }) => id).sort();
+      assert.deepEqual(ids(visible.editionId), [...copyIds].sort());
+      assert.deepEqual(ids(dvd.editionId), [dvd.copyId]);
+      const snapshot = await state();
+      assert.equal(snapshot.media.length, 1);
+      assert.equal(snapshot.collection_works.length, 1);
+      assert.equal(snapshot.collection_editions.length, 4);
+    };
+    const confirm = (edition) => ({ additional_copy_edition_id: edition.editionId });
+    const assertFreshReplay = async (scanResult, visible, copyId = null) => {
+      const { item, mapping: { ownership } } = await scanResult.replay();
+      assert.equal(ownership.edition.id, first.editionId);
+      assert.equal(ownership.edition.visible_edition_id, visible === first ? undefined : visible.editionId);
+      assert.equal(ownership.owned_copy?.id ?? null, copyId);
+      const saved = item.review_decision.capture_metadata_mapping.ownership.edition;
+      assert.equal(saved.id, first.editionId);
+      return ownership;
+    };
+
+    const freshInner = await apply(await preview(second, first));
+    const freshOuter = await apply(await preview(third, second));
+    const originalCopies = [first.copyId, second.copyId, third.copyId];
+    const regular = await scan(third, 3);
+    await regular.stage();
+    await regular.apply();
+    assert.equal((await assertFreshReplay(regular, third)).reused_existing_copy, true);
+    await assertCopies(third, originalCopies);
+
+    const extra = await scan(third, 3);
+    await extra.stage(confirm(first), 409);
+    await extra.stage(confirm(third));
+    await extra.apply();
+    const { mapping: { ownership: added } } = await extra.replay();
+    assert.ok(added.owned_copy?.id);
+    assert.ok(!originalCopies.includes(added.owned_copy.id));
+    await assertFreshReplay(extra, third, added.owned_copy.id);
+    await assertCopies(third, [...originalCopies, added.owned_copy.id]);
+    const stale = await scan(third, 4);
+    await stale.stage(confirm(third));
+    assert.equal((await undo(freshOuter)).undone, true);
+    assert.match((await stale.apply(207)).error, /Edition changed/);
+    await assertCopies(second, [first.copyId, second.copyId, added.owned_copy.id]);
+    assert.equal((await stale.read()).existing_edition_id, second.editionId);
+    await stale.stage();
+    await stale.apply();
+    assert.equal((await stale.read()).apply_error, null);
+    await assertFreshReplay(stale, second);
+    const intermediate = await scan(second, 3);
+    await intermediate.stage();
+    await intermediate.apply();
+    await assertCopies(second, [first.copyId, second.copyId, added.owned_copy.id]);
+    assert.equal((await undo(freshInner)).undone, true);
+    const afterUndo = await scan(first, 2);
+    await afterUndo.stage();
+    await afterUndo.apply();
+    await assertFreshReplay(afterUndo, first);
+    await assertFreshReplay(extra, first, added.owned_copy.id);
+    await assertCopies(first, [first.copyId, added.owned_copy.id]);
+    assert.equal((await state()).owned_copies.length, 5);
     await http.request(`/api/media/${movie.id}`, { method: 'DELETE', csrf: true, expected: 200 });
     await http.request(`/api/capture-items/${capture.id}`, { method: 'DELETE', csrf: true, expected: 200 });
-    console.log('300 Edition chain preserved three Blu-ray copy IDs and the separate DVD through two merges and reverse-order Undo. Capture replay found the visible Edition at every step.');
+    console.log('300 Edition chain preserved the Blu-ray copies and separate DVD through two merges and reverse-order Undo. Fresh scans and replay found the visible Edition. Only confirmed Include added a copy.');
   } finally {
     if (libraryId) {
       await withAuthorizedScopeTransaction(pool, { spaceId, libraryId }, actorId, (db) =>
