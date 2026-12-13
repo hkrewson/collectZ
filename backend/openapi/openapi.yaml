@@ -12816,6 +12816,20 @@
                       "survivor": { "type": "object" },
                       "comparison": { "type": "object" },
                       "plan": { "type": "object", "required": ["decision", "survivor_id", "editions", "edition_count", "owned_copy_count", "warnings", "legacy_record_ids"], "properties": {
+                        "relationship_review": { "type": "object", "required": ["links", "unavailable_count"], "properties": {
+                          "unavailable_count": { "type": "integer", "minimum": 0 },
+                          "links": { "type": "array", "items": {
+                            "type": "object", "required": ["id", "kind", "label", "direction", "counterpart_title", "outcome"],
+                            "properties": {
+                              "id": { "type": "integer" },
+                              "kind": { "type": "string" },
+                              "label": { "type": ["string", "null"] },
+                              "direction": { "enum": ["incoming", "outgoing"] },
+                              "counterpart_title": { "type": "string" },
+                              "outcome": { "enum": ["self_link", "collision", "requires_move"] }
+                            }
+                          } }
+                        } },
                         "metadata_choices": { "type": "array", "items": {
                           "type": "object", "required": ["key", "survivor", "comparison", "selectable"],
                           "properties": {

@@ -18424,7 +18424,8 @@ router.get('/:id/consolidation', requireSessionAuth, requireRole('admin', 'suppo
         blockers: review.blockers,
         fingerprint: review.fingerprint,
         legacy_adoption: review.legacyAdoption,
-        metadata_choices: review.metadataChoices
+        metadata_choices: review.metadataChoices,
+        relationship_review: review.relationshipReview
       }
     };
   });

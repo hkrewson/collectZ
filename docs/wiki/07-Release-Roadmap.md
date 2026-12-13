@@ -6,13 +6,23 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.19 — Review Linked Relationships Before Movie Work Consolidation
+
+- Show the compared record’s active, exact-library relationship counterparts and directions in the Library preview.
+- Identify a link already present on the survivor and a link that would point back to the survivor. Summarize archived or other-library links without exposing their details.
+- Keep relationship-dependent Apply blocked while the reversible endpoint move is designed. Verify that preview and a rejected Apply preserve all link IDs and both Works.
+
+The 300 backend fixture verified both directions, a collision, a self-link, and preservation of all links after a rejected Apply. Browser coverage verified that sibling-library link labels stay out of the API readback and drawer. Core browser regression had 73 first-pass successes, one valuation case that passed on retry, and six skips. OpenAPI, RBAC, relationship isolation, both runtime contracts, migration-chain authority, and all 11 observability checks passed locally. Help > Releases serves 3.36.19. Hosted secure-cookie Compose, Gitleaks, image scanning, and SBOM generation remain pending.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.19.md`.
+
 ## 3.36.18 — Review Movie Work Metadata During Consolidation
 
 - Compare the original title and overview and explicitly choose either value from the compared Work before Apply. Retain the surviving values by default and route fields with canonical controls through separate review.
 - Bind changes to the reviewed preview, record prior values, and reject Undo if it would overwrite subsequent values or field controls.
 - Verify with the 300 DVD and Blu-ray records that Apply and Undo preserve Edition and copy identities.
 
-The 300 browser and backend fixtures verified that the selected overview applied, both copy IDs survived, and Undo restored the prior value. The backend fixture also rejected a stale preview, a retry with different choices, and Undo after a later edit. Core browser regression had 73 first-pass successes, one provider-cover case that passed on retry, and six skips. RBAC, migration-chain authority through 166, Core and Platform runtime certification, and all 11 observability checks passed. Help > Releases serves 3.36.18. Hosted secure-cookie Compose, Gitleaks, image scanning, and SBOM generation remain pending.
+The 300 browser and backend fixtures verified that the selected overview applied, both copy IDs survived, and Undo restored the prior value. The backend fixture also rejected a stale preview, a retry with different choices, and Undo after a later edit. Core browser regression had 73 first-pass successes, one provider-cover case that passed on retry, and six skips. RBAC, migration-chain authority through 166, Core and Platform runtime certification, and all 11 observability checks passed. Help > Releases serves 3.36.18. Hosted release checks and CodeQL passed. The Docker Hub mirror verified both image digests.
 
 References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.18.md`.
 

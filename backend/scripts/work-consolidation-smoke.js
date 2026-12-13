@@ -172,6 +172,28 @@ async function main() {
       const legacy = await movie('dvd');
       const reviewed = await movie('bluray');
       const reviewedEdition = await seedReviewedEdition(db, scope, actorId, reviewed.id, { label: 'Blu-ray', format: 'bluray', provider: 'blu-ray.com' });
+      const related = await movie('digital');
+      const createLink = async (source, target, kind, archived = false) => (await db.query(
+        `INSERT INTO object_relationships
+           (source_type,source_id,target_type,target_id,relationship_type,library_id,space_id,created_by,archived_at)
+         VALUES ('media',$1,'media',$2,$3,$4,$5,$6,CASE WHEN $7 THEN NOW() END) RETURNING id`,
+        [source, target, kind, scope.libraryId, scope.spaceId, actorId, archived]
+      )).rows[0].id;
+      const links = [];
+      links.push(await createLink(dvd.id, related.id, 'companion_to'));
+      links.push(await createLink(bluRay.id, related.id, 'companion_to'));
+      links.push(await createLink(bluRay.id, dvd.id, 'included_with'));
+      links.push(await createLink(related.id, bluRay.id, 'includes'));
+      links.push(await createLink(bluRay.id, related.id, 'part_of', true));
+      const linked = await review();
+      assert.deepEqual(linked.relationshipReview.links.map(({ id, direction, outcome }) => [id, direction, outcome]), [
+        [links[1], 'outgoing', 'collision'],
+        [links[2], 'outgoing', 'self_link'],
+        [links[3], 'incoming', 'requires_move']
+      ]);
+      assert.equal(linked.relationshipReview.unavailable_count, 1);
+      await assert.rejects(applyWorkConsolidation(db, scope, actorId, dvd.id, bluRay.id, linked.fingerprint), /relationships/);
+      assert.equal((await db.query('SELECT id FROM object_relationships WHERE id = ANY($1::int[])', [links])).rowCount, links.length);
       const previewLegacy = async (left = legacy.id, right = reviewed.id) =>
         reviewWorkConsolidation(db, scope, ...(await loadWorkPair(db, scope, left, right)));
       const legacyPreview = await previewLegacy();

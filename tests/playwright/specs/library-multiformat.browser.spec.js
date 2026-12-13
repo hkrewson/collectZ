@@ -91,6 +91,7 @@ test.describe('library multi-format browser regressions', () => {
     let siblingLibrary;
     let siblingId;
     let homeLibrary;
+    const createdLinks = [];
     const createMovie = async (format) => {
       const response = await postWithCsrf(context, '/api/media', { title, year: 2007, media_type: 'movie', owned_formats: [format] }, 201);
       return (await response.json()).id;
@@ -103,11 +104,44 @@ test.describe('library multi-format browser regressions', () => {
       const anchor = await createMovie('dvd');
       ids.push(anchor);
       ids.push(await createMovie('bluray'));
+      const createLink = async (sourceId, targetId, label) => {
+        const path = `/api/object-relationships/media/${sourceId}`;
+        const result = await postWithCsrf(
+          context,
+          path,
+          {
+            target_type: 'media',
+            target_id: targetId,
+            relationship_type: 'companion_to',
+            label
+          },
+          201
+        );
+        const { relationship } = await result.json();
+        createdLinks.push(relationship.id);
+        return relationship.id;
+      };
+      const visibleLink = await createLink(ids[1], anchor, 'Related movie');
+      await createLink(ids[1], siblingId, 'Sibling-only relationship label');
 
       const endpoint = `/api/media/${anchor}/consolidation`;
       const response = await context.get(endpoint);
       expect(response.status()).toBe(200);
       expect((await response.json()).candidates.map((candidate) => candidate.id)).toEqual([ids[1]]);
+      const comparison = await (await context.get(`${endpoint}?candidate_id=${ids[1]}`)).json();
+      expect(comparison.plan.relationship_review).toEqual({
+        links: [
+          {
+            id: visibleLink,
+            kind: 'companion_to',
+            label: 'Related movie',
+            direction: 'outgoing',
+            counterpart_title: title,
+            outcome: 'self_link'
+          }
+        ],
+        unavailable_count: 1
+      });
       expect((await context.get(`${endpoint}?candidate_id=${siblingId}`)).status()).toBe(404);
       await requestWithCsrf(
         context,
@@ -133,6 +167,10 @@ test.describe('library multi-format browser regressions', () => {
       await drawer.getByRole('button', { name: /Compare/ }).click();
       await expect(drawer.getByRole('heading', { name: 'One Work with distinct Editions' })).toBeVisible();
       await expect(drawer.getByText('Legacy formats need review', { exact: false })).toBeVisible();
+      const relationships = drawer.getByRole('region', { name: 'Relationships to review' });
+      await expect(relationships.getByText('Would link the surviving record to itself')).toBeVisible();
+      await expect(relationships.getByText('Sibling-only relationship label', { exact: false })).toHaveCount(0);
+      await expect(drawer.getByRole('button', { name: 'Apply consolidation' })).toHaveCount(0);
       await drawer.getByRole('button', { name: 'Keep the other record' }).click();
       await expect(drawer.getByRole('heading', { name: 'One Work with distinct Editions' })).toBeVisible();
       await page.keyboard.press('Escape');
@@ -150,6 +188,26 @@ test.describe('library multi-format browser regressions', () => {
       for (const id of ids) expect((await context.get(`/api/media/${id}`)).status()).toBe(200);
     } finally {
       try {
+        if (createdLinks.length) {
+          runBackendNodeScript(
+            `
+            const pool = require('./db/pool');
+            const { withAuthorizedScopeTransaction } = require('./db/scopeBroker');
+            const { archiveRelationship } = require('./services/objectRelationships');
+            (async () => {
+              const [mediaId, ...linkIds] = process.argv.slice(1).map(Number);
+              const { rows: [movie] } = await pool.query('SELECT space_id, library_id, added_by FROM media WHERE id=$1', [mediaId]);
+              const scope = { spaceId: movie.space_id, libraryId: movie.library_id };
+              await withAuthorizedScopeTransaction(pool, scope, movie.added_by, async (db) => {
+                for (const relationshipId of linkIds) {
+                  await archiveRelationship(db, { owner: { owner_type: 'media', owner_id: mediaId }, relationshipId });
+                }
+              });
+            })().catch((error) => { console.error(error.message); process.exitCode = 1; }).finally(() => pool.end());
+            `,
+            [String(ids[1]), ...createdLinks.map(String)]
+          );
+        }
         for (const id of ids)
           await requestWithCsrf(context, 'DELETE', `/api/media/${id}?library_id=${homeLibrary.id}`, undefined, [200, 404]);
         if (siblingId)

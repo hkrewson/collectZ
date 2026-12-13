@@ -90,6 +90,8 @@ Apply keeps the selected movie as the compatibility record and reassigns the rev
 
 Movie identity disagreements, overlapping exclusive Work identifiers or watch states, and attached records with unsupported lifecycle rules require prior review. Apply binds to the current preview and runs in the same exact-library transaction as the repair. Undo binds to the recorded operation and rejects conflicting edits. Both mutations use an authorized, recently reauthenticated session. A legacy format with no reviewed Edition remains a format label.
 
+The Work preview lists the compared movie’s active incoming and outgoing relationships when both endpoints are in the selected library. It identifies a would-be self-link, an active link of the same direction and type already on the survivor, or a link that would have to move. Archived and other-library relationships contribute only to an aggregate count. Any relationship on the compared movie blocks Apply. The endpoint and scope immutability guard remains in force.
+
 ## Multi-hop movie Work consolidation
 
 A compared movie Work with its own Work consolidation history can move into a new surviving Work in the same library. Apply stores its prior receipts in the newer receipt before removing the compared movie. Blu-ray.com capture replay and Plex re-sync follow the current catalog record. Editions, copies, identifiers, and observations keep their IDs.

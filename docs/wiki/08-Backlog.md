@@ -188,7 +188,7 @@ Explicit non-goals for this program:
 Work Apply and Undo for supported distinct movie Editions moved to roadmap 3.36.1. Review of movie original title and overview moved to 3.36.18. Other Work fields, linked relationships, and overlapping watch-state policies stay here.
 
 - Expand field resolution to additional Work fields after defining how to handle their authority and dependent records. Keep conflicting strong identifiers blocked for identity review.
-- Add dependent relationships separately. Verify that each link is in the active library, detect collisions before Apply, and restore the same relationship identities and targets on Undo. Define a separate privacy and preservation policy for overlapping per-account watch history before enabling that case.
+- Relationship preview and conflict detection moved to roadmap 3.36.19. Design a transactional endpoint move that preserves immutable link identity and exact-library authorization, then verify Apply and Undo preserve relationship IDs and provenance. Define a separate privacy and preservation policy for overlapping per-account watch history before enabling that case.
 - Treat duplicate Owned Copy cleanup as its own operation. Require evidence that both records describe one physical copy, keep source observations, and verify Undo and replay. Use the same-release two-copy fixture as the control case that must still preserve both legitimate copies.
 
 Edition Apply and Undo for reviewed movie releases moved to roadmap 3.36.2. Additional media types and more complex consolidation groups remain unscheduled.

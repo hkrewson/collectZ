@@ -109,6 +109,41 @@ function RecordSummary({ record, label }) {
 }
 
 const WORK_METADATA_LABELS = { original_title: 'Original title', overview: 'Overview' };
+const RELATIONSHIP_OUTCOMES = {
+  self_link: 'Would link the surviving record to itself',
+  collision: 'The surviving record already has this link',
+  requires_move: 'Would need to move to the surviving record'
+};
+
+function RelationshipReview({ review }) {
+  if (!review || (!review.links.length && !review.unavailable_count)) return null;
+  return (
+    <section className="space-y-2 border-y border-edge py-3" aria-label="Relationships to review">
+      <h3 className="font-medium text-ink">Relationships to review</h3>
+      {review.links.length > 0 && (
+        <ul className="divide-y divide-edge text-sm">
+          {review.links.map((link) => (
+            <li key={link.id} className="space-y-1 py-2">
+              <p className="break-words text-ink">{link.counterpart_title}</p>
+              <p className="break-words text-dim">
+                {link.direction === 'incoming' ? 'Incoming' : 'Outgoing'} · {link.kind.replaceAll('_', ' ')}
+                {link.label && ` · ${link.label}`}
+              </p>
+              <p className="text-dim">{RELATIONSHIP_OUTCOMES[link.outcome]}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {review.unavailable_count > 0 && (
+        <p className="text-sm text-dim">
+          {review.unavailable_count === 1
+            ? 'One archived or out-of-library relationship requires separate review.'
+            : `${review.unavailable_count} archived or out-of-library relationships require separate review.`}
+        </p>
+      )}
+    </section>
+  );
+}
 
 function EditionHierarchy({ plan, adoptLegacy, onAdoptLegacy, metadataFields, onMetadataChange, disabled }) {
   const choices = plan.metadata_choices || [];
@@ -532,6 +567,7 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
                 }
                 disabled={saving || Boolean(confirmation) || current.data.plan.blockers?.length > 0}
               />
+              <RelationshipReview review={current.data.plan.relationship_review} />
               {current.data.plan.blockers?.length > 0 && (
                 <ul aria-label="Apply blockers" className="space-y-1 border-l-2 border-warn pl-3 text-sm text-warn">
                   {current.data.plan.blockers.map((blocker) => (

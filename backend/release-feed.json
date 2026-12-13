@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.19",
+      "version": "3.36.19",
+      "date": "2026-12-13",
+      "status": null,
+      "summary": "The Library comparison shows why a compared movie's relationships require review before consolidation.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "The review lists active links within the selected library and identifies links that would duplicate an existing relationship or point back to the surviving record.",
+            "Archived and other-library links appear only as an aggregate count."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.18",
       "version": "3.36.18",
       "date": "2026-12-13",
@@ -150,23 +166,6 @@
             "Include records source details and keeps existing copies.",
             "Include and add a copy requires confirmation of the current visible Edition and adds one copy. The copy and its provenance stay with the exact provider release through Undo.",
             "When an Edition changes after confirmation, Apply stops for review. Refresh the batch to see the current Edition and choose again."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.9",
-      "version": "3.36.9",
-      "date": "2026-12-12",
-      "status": null,
-      "summary": "An existing group of copies can be consolidated under another reviewed Edition of the same release. Source Editions and copies keep their IDs as the visible Edition changes.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Review includes the copies and identifier evidence of every Edition in the compared group.",
-            "Undo restores the previous group. Attempts to undo an earlier step return a conflict.",
-            "Blu-ray.com capture replay returns the original source Edition and copy IDs plus the visible Edition ID when they differ."
           ]
         }
       ]

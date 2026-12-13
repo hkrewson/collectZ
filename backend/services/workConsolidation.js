@@ -2,6 +2,7 @@
 
 const { createHash, randomUUID } = require('node:crypto');
 const { normalizeOwnedFormats, getOwnedFormatLabel } = require('./mediaFormats');
+const { resolveRelationshipOwner } = require('./objectRelationships');
 const { mergeDuplicateIntoCanonical, revertDuplicateAttachIntoSeparateRow } = require('../scripts/repair-book-comic-duplicates');
 
 // These projections have mutable links to the movie but independent identity.
@@ -134,6 +135,63 @@ async function removeLegacyEdition(db, scope, edition) {
   await db.query('DELETE FROM collection_editions WHERE id = $1 AND space_id = $2 AND library_id = $3', params);
 }
 
+async function previewWorkRelationships(db, scope, survivorId, comparedId, lock) {
+  const { rows } = await db.query(
+    `SELECT id, source_type, source_id, target_type, target_id, relationship_type,
+            label, library_id, archived_at, xmin::text AS revision
+       FROM object_relationships
+      WHERE space_id = $1 AND (
+        (source_type = 'media' AND source_id = ANY($2::int[]))
+        OR (target_type = 'media' AND target_id = ANY($2::int[]))
+      )
+      ORDER BY id ${lock ? 'FOR UPDATE' : ''}`,
+    [scope.spaceId, [survivorId, comparedId]]
+  );
+  const links = [];
+  let unavailableCount = 0;
+  const owners = new Map();
+  const linkKey = (sourceType, sourceId, targetType, targetId, kind) =>
+    `${sourceType}:${sourceId}:${targetType}:${targetId}:${kind}`;
+  const activeKeys = new Set(rows.filter((row) => !row.archived_at).map((row) =>
+    linkKey(row.source_type, row.source_id, row.target_type, row.target_id, row.relationship_type)));
+  const hasEndpoint = (type, id, movieId) => type === 'media' && id === movieId;
+  for (const row of rows) {
+    const outgoing = hasEndpoint(row.source_type, row.source_id, comparedId);
+    if (!outgoing && !hasEndpoint(row.target_type, row.target_id, comparedId)) continue;
+    const ownerType = outgoing ? row.target_type : row.source_type;
+    const ownerId = outgoing ? row.target_id : row.source_id;
+    if (row.library_id !== scope.libraryId || row.archived_at) {
+      unavailableCount += 1;
+      continue;
+    }
+    const ownerKey = `${ownerType}:${ownerId}`;
+    if (!owners.has(ownerKey)) {
+      const owner = await resolveRelationshipOwner(db, { ownerType, ownerId, scopeContext: scope }).catch((error) => {
+        if (error.status !== 404) throw error;
+        return null;
+      });
+      owners.set(ownerKey, owner);
+    }
+    const owner = owners.get(ownerKey);
+    if (!owner) {
+      unavailableCount += 1;
+      continue;
+    }
+    const selfLink = ownerType === 'media' && [survivorId, comparedId].includes(ownerId);
+    const collision = activeKeys.has(linkKey(row.source_type, outgoing ? survivorId : row.source_id,
+      row.target_type, outgoing ? row.target_id : survivorId, row.relationship_type));
+    links.push({
+      id: row.id,
+      kind: row.relationship_type,
+      label: row.label,
+      direction: outgoing ? 'outgoing' : 'incoming',
+      counterpart_title: owner.title,
+      outcome: selfLink ? 'self_link' : collision ? 'collision' : 'requires_move'
+    });
+  }
+  return { rows, links, unavailable_count: unavailableCount };
+}
+
 async function reviewWorkConsolidation(db, scope, survivor, compared, lock = false) {
   const first = await readWorkGraph(db, scope, survivor.id, lock);
   const second = await readWorkGraph(db, scope, compared.id, lock);
@@ -172,6 +230,7 @@ async function reviewWorkConsolidation(db, scope, survivor, compared, lock = fal
     `SELECT to_jsonb(h) AS receipt FROM media_repair_history h
       WHERE canonical_media_id = $1 ORDER BY id ${lock ? 'FOR UPDATE' : ''}`, [compared.id]
   )).rows.map(({ receipt }) => receipt);
+  const { rows: relationshipRows, ...relationshipReview } = await previewWorkRelationships(db, scope, survivor.id, compared.id, lock);
   const unsupported = (await db.query(
     `SELECT
        EXISTS (SELECT 1 FROM media_repair_history WHERE canonical_media_id = $1 AND reverted_at IS NULL) AS history,
@@ -203,8 +262,8 @@ async function reviewWorkConsolidation(db, scope, survivor, compared, lock = fal
       key, survivor: survivor[key], comparison: compared[key],
       selectable: !controlledPaths.has(`media.${key}`)
     }));
-  return { first, second, comparedHistory, legacyAdoption, metadataChoices, blockers: [...new Set(blockers)],
-    fingerprint: digest({ survivor, compared, first, second, comparedHistory, unsupported, legacyAdoption }) };
+  return { first, second, comparedHistory, legacyAdoption, metadataChoices, relationshipReview, blockers: [...new Set(blockers)],
+    fingerprint: digest({ survivor, compared, first, second, comparedHistory, unsupported, legacyAdoption, relationshipRows, relationshipReview }) };
 }
 
 function publicOperation(history) {
