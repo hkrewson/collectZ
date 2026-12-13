@@ -6,6 +6,19 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.9 — Multi-Hop Edition Consolidation
+
+- Let a visible group of reviewed Editions move under another reviewed Edition of the same release and Work.
+- Protect each receipt with newest-first Undo. Keep source Edition, Owned Copy, identifier, and observation IDs fixed.
+- Resolve Blu-ray.com capture replay to the visible Edition while retaining the original provider Edition and copy reference.
+- Verify two hops and staged Undo with three 300 Blu-ray Editions and a separate DVD, including conflicts found on a hidden source.
+
+The 300 fixture passed on the canonical stack and in a production-mode Core backend using a scratch database. Both merges and both Undo steps preserved the three Blu-ray Edition and Owned Copy IDs and kept the DVD separate. Capture replay resolved to the visible Edition at every step without adding a record or copy. The API and database rejected out-of-order Undo and the library state stayed identical. Migration rehearsal from 164 to 165, init parity, runtime authority, RBAC, and OpenAPI checks passed.
+
+The browser suite recorded 71 passes and six skips. The provider observation history test passed on retry and again in a focused run. CodeQL reported zero active findings. Both dependency audits, the local release gate, and all 11 observability checks passed. Help > Releases serves 3.36.9. The canonical stack uses development cookies, and Gitleaks and Trivy are unavailable locally. Hosted Compose, runtime, RBAC, browser, dependency, secret, and image/SBOM certification remain pending.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.9.md`.
+
 ## 3.36.8 — Multi-Hop Movie Work Consolidation
 
 - Let a surviving movie Work with prior Work consolidation receipts move into another Work in the same library.

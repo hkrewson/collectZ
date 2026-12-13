@@ -125,9 +125,9 @@ export default function EditionConsolidationDrawer({ mediaId, apiCall, onClose, 
             <div className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
                 {[
-                  ['Edition to keep', survivor, setSurvivor, compared],
-                  ['Edition to consolidate', compared, setCompared, survivor]
-                ].map(([label, value, update, exclude]) => (
+                  ['Edition to keep', survivor, setSurvivor, compared, false],
+                  ['Edition to consolidate', compared, setCompared, survivor, true]
+                ].map(([label, value, update, exclude, allowGroup]) => (
                   <label className="grid min-w-0 gap-1.5 text-sm text-dim" key={label}>
                     {label}
                     <select
@@ -142,10 +142,11 @@ export default function EditionConsolidationDrawer({ mediaId, apiCall, onClose, 
                     >
                       <option value="">Select an Edition</option>
                       {editions
-                        .filter(({ id }) => id !== exclude)
+                        .filter(({ id, consolidated }) => id !== exclude && (allowGroup || !consolidated))
                         .map((edition) => (
                           <option key={edition.id} value={edition.id}>
                             {editionLabel(edition)}
+                            {edition.consolidated ? ' · Grouped Editions' : ''}
                           </option>
                         ))}
                     </select>

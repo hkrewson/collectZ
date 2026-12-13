@@ -6499,7 +6499,7 @@
       "post": {
         "tags": ["Capture"],
         "summary": "Import a reviewed capture or link a selected lookup match",
-        "description": "Converts an explicit user-reviewed capture into a canonical media row, or links the capture to an existing scoped media row when a selected lookup match already exists. Barcode captures can identify a stored match by match_id. Title-only captures, including browser-extension manual notes, provide a capture_review match plus an explicit media_type. Both paths reuse the scanner import enrichment and deduplication pipeline; lookup results are never auto-imported. Supported Blu-ray.com captures also apply their server-derived import_mapping: canonical fallbacks and owned formats go to media, IMDb identity goes to media_metadata, physical-release evidence remains projected to an idempotent media_variants row, and a used-from price can populate the low valuation only when it will not overwrite a manual or unrelated valuation source. The reviewed Blu-ray path additionally reuses or creates one Work, upserts the exact provider Edition and appends a normalized Edition Source Observation. A fresh owned scan of a known Edition preserves existing Owned Copies unless additional_copy_edition_id confirms that exact Edition. Repeating an already-applied owned Blu-ray capture returns its current Work, exact Edition, and original copy outcome, including after consolidation or Undo. A replay uses the stored receipt and performs no import or valuation writes.",
+        "description": "Converts an explicit user-reviewed capture into a canonical media row, or links the capture to an existing scoped media row when a selected lookup match already exists. Barcode captures can identify a stored match by match_id. Title-only captures, including browser-extension manual notes, provide a capture_review match plus an explicit media_type. Both paths reuse the scanner import enrichment and deduplication pipeline; lookup results are never auto-imported. Supported Blu-ray.com captures also apply their server-derived import_mapping: canonical fallbacks and owned formats go to media, IMDb identity goes to media_metadata, physical-release evidence remains projected to an idempotent media_variants row, and a used-from price can populate the low valuation only when it will not overwrite a manual or unrelated valuation source. The reviewed Blu-ray path additionally reuses or creates one Work, upserts the exact provider Edition and appends a normalized Edition Source Observation. A fresh owned scan of a known Edition preserves existing Owned Copies unless additional_copy_edition_id confirms that exact Edition. Repeating an already-applied owned Blu-ray capture returns its current Work, exact Edition, and original copy outcome, including after consolidation or Undo. A replay uses the stored receipt and performs no import or valuation writes. Ownership edition readback retains the source Edition id and includes visible_edition_id when it is grouped under a different Edition.",
         "security": [
           { "cookieSession": [], "csrfHeader": [] },
           { "bearerAuth": [] }
@@ -12899,7 +12899,7 @@
     "/api/media/{id}/edition-consolidation/undo": {
       "post": {
         "tags": ["Media"],
-        "summary": "Undo a recorded Edition consolidation",
+        "summary": "Undo the newest active consolidation in an Edition chain",
         "description": "Requires an authorized exact-library reviewer with recent session reauthentication. Returns the same receipt for a safe request retry.",
         "security": [{ "cookieSession": [], "csrfHeader": [] }],
         "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
@@ -12917,7 +12917,7 @@
           "401": { "description": "Session required" },
           "403": { "description": "Scope, role or recent reauthentication required" },
           "404": { "description": "Work, Edition or consolidation receipt not found in the active library" },
-          "409": { "description": "Stale preview or consolidation conflict" }
+          "409": { "description": "Stale preview, conflicting evidence or out-of-order Undo" }
         }
       }
     },

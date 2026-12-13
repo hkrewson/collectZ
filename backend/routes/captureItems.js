@@ -1153,7 +1153,10 @@ async function replayAppliedBluRayCapture(req, res, current, captureMapping) {
   const ownership = {
     applied: true,
     work: { id: replay.work_id, created: false },
-    edition: { id: replay.edition_id, created: false, provider: 'blu-ray.com', provider_item_id: productId },
+    edition: {
+      id: replay.edition_id, created: false, provider: 'blu-ray.com', provider_item_id: productId,
+      ...(replay.visible_edition_id !== replay.edition_id && { visible_edition_id: replay.visible_edition_id })
+    },
     owned_copy: replay.copy_id ? { id: replay.copy_id, created: false, status: replay.ownership_status } : null,
     ...(!replay.copy_id && { reused_existing_copy: true }),
     observation: { id: replay.observation_id, created: false }

@@ -265,7 +265,7 @@ test.describe('library multi-format browser regressions', () => {
     );
   }
 
-  test('300 Edition consolidation preserves two Blu-ray copies and the separate DVD', async ({ page }) => {
+  test('300 Edition consolidation preserves three chained Blu-ray copies and the separate DVD', async ({ page }) => {
     const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
     const context = await createAuthenticatedRequestContext(credentials);
     let library;
@@ -288,6 +288,7 @@ test.describe('library multi-format browser regressions', () => {
       const upc = '085391139041';
       const blu = seedEdition(mediaId, '300 Blu-ray', 'bluray', 'blu-ray.com', upc);
       const second = seedEdition(mediaId, '300 Blu-ray (second copy)', 'bluray', 'file_import', upc);
+      const third = seedEdition(mediaId, '300 Blu-ray (third copy)', 'bluray', 'manual', upc);
       const endpoint = `/api/media/${mediaId}/edition-consolidation`;
       const params = new URLSearchParams({ survivor_id: blu.editionId, compared_id: second.editionId });
       const { review } = await (await context.get(`${endpoint}?${params}`)).json();
@@ -314,7 +315,7 @@ test.describe('library multi-format browser regressions', () => {
 
       await page.context().addCookies((await context.storageState()).cookies);
       await page.goto('/library/movies');
-      await page.locator('article').filter({ hasText: '300' }).press('Enter');
+      await page.locator('article').getByText('300', { exact: true }).last().click();
       const detail = page.getByTestId('media-detail-drawer');
       const trigger = detail.getByRole('button', { name: 'Consolidate Editions' });
       await trigger.click();
@@ -331,14 +332,39 @@ test.describe('library multi-format browser regressions', () => {
       await password.getByLabel('Password').fill(credentials.password);
       await password.getByRole('button', { name: 'Confirm' }).click();
       await expect(drawer.getByText('Editions consolidated.')).toBeVisible();
-      expect(await ownedCopies()).toEqual({ [blu.editionId]: [blu.copyId, second.copyId].sort(), [dvd.editionId]: [dvd.copyId] });
+      const afterFirstHop = {
+        [blu.editionId]: [blu.copyId, second.copyId].sort(),
+        [third.editionId]: [third.copyId],
+        [dvd.editionId]: [dvd.copyId]
+      };
+      expect(await ownedCopies()).toEqual(afterFirstHop);
 
-      await drawer.getByRole('button', { name: 'Undo Edition consolidation' }).click();
+      await drawer.getByLabel('Edition to keep').selectOption(third.editionId);
+      await drawer.getByLabel('Edition to consolidate').selectOption(blu.editionId);
+      await drawer.getByRole('button', { name: 'Preview Editions' }).click();
+      await expect(drawer.getByText('3 Owned Copies · 3 source observations')).toBeVisible();
+      await drawer.getByLabel('These records represent the same release').check();
+      await apply.click();
+      await expect(drawer.getByText('Editions consolidated.')).toBeVisible();
+      expect(await ownedCopies()).toEqual({
+        [third.editionId]: [blu.copyId, second.copyId, third.copyId].sort(),
+        [dvd.editionId]: [dvd.copyId]
+      });
+
+      const undo = drawer.getByRole('button', { name: 'Undo Edition consolidation' });
+      await expect(undo).toHaveCount(1);
+      await undo.click();
+      await drawer.getByRole('button', { name: 'Confirm Undo' }).click();
+      await expect(drawer.getByText('Edition consolidation undone.')).toBeVisible();
+      expect(await ownedCopies()).toEqual(afterFirstHop);
+
+      await undo.click();
       await drawer.getByRole('button', { name: 'Confirm Undo' }).click();
       await expect(drawer.getByText('Edition consolidation undone.')).toBeVisible();
       expect(await ownedCopies()).toEqual({
         [blu.editionId]: [blu.copyId],
         [second.editionId]: [second.copyId],
+        [third.editionId]: [third.copyId],
         [dvd.editionId]: [dvd.copyId]
       });
       await page.keyboard.press('Escape');

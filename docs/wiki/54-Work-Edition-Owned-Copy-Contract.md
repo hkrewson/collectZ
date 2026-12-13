@@ -84,10 +84,12 @@ Undo runs from the newest consolidation back. Undo restores the intermediate Wor
 
 ## Same-release Edition consolidation
 
-- Start in the movie’s Editions section. Compare two reviewed Editions of the same Work, choose which Edition remains visible, and confirm both describe the same release. Incompatible physical formats, conflicting product identifiers, different known markets, and active grouping on either Edition stop Apply.
+- Start in the movie’s Editions section. Compare two reviewed Editions of the same Work, choose which Edition remains visible, and confirm both describe the same release. Incompatible physical formats, conflicting product identifiers, and different known markets stop Apply. Compare a visible Edition or group to a separate Edition you want to keep. Check all source Editions in the group for conflicts.
 - Apply records one exact-library receipt bound to the reviewed Edition and evidence fingerprint. The visible Edition includes the copies and identifiers from both source rows. Copies, their individual conditions and locations, source evidence, and provider keys keep their existing IDs and write-side ownership.
-- Undo uses the recorded receipt to restore the separate Edition entries. Edits and additions made to either source Edition during consolidation stay with that Edition. A Work operation that would move grouped Editions requires Undo first.
+- Undo follows the newest receipt first. It restores the compared Edition or group and makes the earlier Undo available. Edits and additions made to either source Edition during consolidation stay with that Edition. A Work operation that would move grouped Editions requires Undo first.
 - The regression fixture uses two distinct Owned Copies of one 300 Blu-ray release and a separate DVD. Apply must show two copies on the Blu-ray and one on the DVD. Undo must restore the two Blu-ray Edition entries, one original copy each, and the same DVD Edition and copy.
+
+The three-record 300 fixture consolidates three Blu-ray copies and keeps the DVD separate. Readback resolves each source through the active links to the visible Edition. Blu-ray.com replay returns the saved provider Edition and copy IDs, with `visible_edition_id` when the source appears under another Edition. Out-of-order Undo fails before any source record or receipt changes.
 
 ## Reviewed legacy movie adoption
 

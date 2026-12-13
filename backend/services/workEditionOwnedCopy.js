@@ -433,12 +433,14 @@ async function readAppliedBluRayCapture(db, scope, captureId, productId) {
   // Work graph and compatibility variant while historical request payloads retain old IDs.
   const { rows } = await db.query(
     `SELECT to_jsonb(c) AS capture, m.public_id, m.title, m.media_type,
-            w.id AS work_id, e.id AS edition_id, copy.id AS copy_id,
+            w.id AS work_id, e.id AS edition_id, visible.edition_id AS visible_edition_id, copy.id AS copy_id,
             copy.ownership_status, evidence.id AS observation_id, v.id AS variant_id
        FROM capture_items c
        JOIN media m ON m.id = c.linked_media_id AND m.space_id = c.space_id AND m.library_id = c.library_id
        JOIN collection_works w ON w.media_id = m.id AND w.space_id = c.space_id AND w.library_id = c.library_id
        JOIN collection_editions e ON e.work_id = w.id AND e.space_id = c.space_id AND e.library_id = c.library_id
+       JOIN collection_edition_membership visible ON visible.source_id = e.id
+         AND visible.space_id = e.space_id AND visible.library_id = e.library_id AND visible.work_id = e.work_id
        LEFT JOIN owned_copies copy ON copy.edition_id = e.id AND copy.space_id = c.space_id AND copy.library_id = c.library_id
          AND copy.source_kind = 'capture_item' AND copy.source_item_key = 'capture:' || c.id
        JOIN LATERAL (

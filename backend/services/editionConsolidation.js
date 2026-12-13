@@ -64,7 +64,8 @@ function publicEdition(row) {
     format: row.format_label,
     provider: row.source_provider,
     product_id: row.source_item_id,
-    country: row.country
+    country: row.country,
+    consolidated: Boolean(row.consolidated)
   };
 }
 
@@ -83,65 +84,93 @@ function physicalFormats(row) {
   return normalizeOwnedFormats('movie', row.owned_formats, row.format_label).filter((value) => value !== 'digital').sort();
 }
 
-function reviewPair(first, second, evidence, receipts) {
+function reviewPair(left, right, evidence, receipts) {
+  const [first] = left;
+  const [second] = right;
   const blockers = [];
-  if ([first, second].some((edition) => edition.source_provider === 'legacy_media')) {
+  const leftIds = new Set(left.map(({ id }) => id));
+  const active = receipts.filter(({ undone_at }) => !undone_at);
+  if (active.some(({ compared_id }) => compared_id === first.id || compared_id === second.id)) {
+    blockers.push('Choose visible Editions. Undo the current consolidation to review a hidden Edition separately.');
+  }
+  if (left.length > 1) blockers.push('Choose a separate surviving Edition and compare the existing group to it.');
+  if ([...left, ...right].some((edition) => edition.source_provider === 'legacy_media')) {
     blockers.push('A legacy Edition establishes a format. Verify the exact release before consolidating it with another Edition.');
   }
-  const formats = physicalFormats(first);
-  if (!formats.length || formats.join(',') !== physicalFormats(second).join(',')) {
-    blockers.push('Choose Editions with the same reviewed physical format.');
+  for (const a of left) {
+    for (const b of right) {
+      const formats = physicalFormats(a);
+      if (!formats.length || formats.join(',') !== physicalFormats(b).join(',')) {
+        blockers.push('Choose Editions with the same reviewed physical format.');
+      }
+      if (a.country && b.country && a.country.trim().toLowerCase() !== b.country.trim().toLowerCase()) {
+        blockers.push('The Editions have different release markets.');
+      }
+      if (a.source_provider === 'blu-ray.com' && b.source_provider === 'blu-ray.com' && a.source_item_id !== b.source_item_id) {
+        blockers.push('The Editions have different Blu-ray.com product IDs.');
+      }
+    }
   }
-  if (first.country && second.country && first.country.trim().toLowerCase() !== second.country.trim().toLowerCase()) {
-    blockers.push('The Editions have different release markets.');
-  }
-  if (first.source_provider === 'blu-ray.com' && second.source_provider === 'blu-ray.com' && first.source_item_id !== second.source_item_id) {
-    blockers.push('The Editions have different Blu-ray.com product IDs.');
-  }
-  const left = evidence.identifiers.filter((row) => row.edition_id === first.id);
-  const right = evidence.identifiers.filter((row) => row.edition_id === second.id);
+  const leftIdentifiers = evidence.identifiers.filter((row) => leftIds.has(row.edition_id));
+  const rightIdentifiers = evidence.identifiers.filter((row) => !leftIds.has(row.edition_id));
   const productSchemes = new Set(['gs1.upc', 'gs1.ean', 'amazon.asin']);
-  for (const identifier of left) {
-    if (right.some((other) => other.identifier_scheme === identifier.identifier_scheme &&
+  for (const identifier of leftIdentifiers) {
+    if (rightIdentifiers.some((other) => other.identifier_scheme === identifier.identifier_scheme &&
       other.identifier_value_normalized !== identifier.identifier_value_normalized &&
       (productSchemes.has(identifier.identifier_scheme) ||
         (identifier.resolution_strength === 'exclusive' && other.resolution_strength === 'exclusive')))) {
       blockers.push(`The Editions have conflicting ${identifier.identifier_scheme} identifiers.`);
     }
   }
-  if (receipts.some((row) => !row.undone_at && [row.survivor_id, row.compared_id].some((id) => id === first.id || id === second.id))) {
-    blockers.push('Undo the current consolidation before comparing either of these Editions again.');
-  }
   const previousAttempts = receipts.filter((row) => row.undone_at && row.survivor_id === first.id && row.compared_id === second.id).map(({ id }) => id);
+  const relevantReceipts = active.filter(({ survivor_id }) => [...left, ...right].some(({ id }) => id === survivor_id)).map(({ id }) => id);
+  const visibleId = (sourceId) => leftIds.has(sourceId) ? first.id : second.id;
   return {
-    survivor: publicEdition(first),
-    compared: publicEdition(second),
+    survivor: publicEdition({ ...first, consolidated: left.length > 1 }),
+    compared: publicEdition({ ...second, consolidated: right.length > 1 }),
     identifiers: evidence.identifiers.map(({ edition_id, identifier_scheme, identifier_value_normalized, source_provider }) => ({
-      edition_id, scheme: identifier_scheme, value: identifier_value_normalized, provider: source_provider
+      edition_id: visibleId(edition_id), scheme: identifier_scheme, value: identifier_value_normalized, provider: source_provider
     })),
     copies: evidence.copies.map(({ id, edition_id, ownership_status, condition_label, location }) => ({
-      id, edition_id, ownership_status, condition: condition_label, location
+      id, edition_id: visibleId(edition_id), ownership_status, condition: condition_label, location
     })),
     observation_count: evidence.observations.length,
     blockers: [...new Set(blockers)],
-    fingerprint: createHash('sha256').update(JSON.stringify({ first, second, evidence, previousAttempts })).digest('hex')
+    fingerprint: createHash('sha256').update(JSON.stringify({ left, right, evidence, previousAttempts, relevantReceipts })).digest('hex')
   };
+}
+
+function editionGroup(root, rows, nextMember) {
+  const group = [root];
+  let memberId = nextMember.get(root.id);
+  while (memberId) {
+    group.push(rows.get(memberId));
+    memberId = nextMember.get(memberId);
+  }
+  return group;
 }
 
 async function getEditionConsolidation(db, scope, mediaId, pair = null) {
   const workId = await lockMovieWork(db, scope, mediaId);
   const rows = await readRows(db, scope, workId);
   const receipts = await readReceiptRows(db, scope, workId);
+  const active = receipts.filter(({ undone_at }) => !undone_at);
+  const hidden = new Set(active.map(({ compared_id }) => compared_id));
+  const nextMember = new Map(active.map(({ survivor_id, compared_id }) => [survivor_id, compared_id]));
   if (!pair) {
-    const active = receipts.filter(({ undone_at }) => !undone_at);
-    const grouped = new Set(active.flatMap(({ survivor_id, compared_id }) => [survivor_id, compared_id]));
-    return { editions: rows.filter(({ id }) => !grouped.has(id)).map(publicEdition), operations: active.map(publicReceipt) };
+    return {
+      editions: rows.filter(({ id }) => !hidden.has(id)).map((row) => publicEdition({ ...row, consolidated: nextMember.has(row.id) })),
+      operations: active.filter(({ survivor_id }) => !hidden.has(survivor_id)).map(publicReceipt)
+    };
   }
-  const first = rows.find(({ id }) => id === pair.survivorId);
-  const second = rows.find(({ id }) => id === pair.comparedId);
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const first = byId.get(pair.survivorId);
+  const second = byId.get(pair.comparedId);
   if (!first || !second || first === second) fail('Choose two Editions from the same Work.', 404);
-  const evidence = await readEvidence(db, scope, [first.id, second.id]);
-  return { review: reviewPair(first, second, evidence, receipts), receipts };
+  const left = editionGroup(first, byId, nextMember);
+  const right = editionGroup(second, byId, nextMember);
+  const evidence = await readEvidence(db, scope, [...left, ...right].map(({ id }) => id));
+  return { review: reviewPair(left, right, evidence, receipts), receipts };
 }
 
 async function applyEditionConsolidation(db, scope, actorId, mediaId, pair, fingerprint) {
@@ -168,6 +197,9 @@ async function undoEditionConsolidation(db, scope, actorId, mediaId, operationId
   const receipt = receipts.find(({ id }) => id === operationId);
   if (!receipt) fail('Edition consolidation history was not found for this Work.', 404);
   if (receipt.undone_at) return publicReceipt(receipt);
+  if (receipts.some((row) => !row.undone_at && row.compared_id === receipt.survivor_id)) {
+    fail('Undo the newer Edition consolidation first.');
+  }
   const { rows } = await db.query(
     `UPDATE edition_consolidations SET undone_at=CURRENT_TIMESTAMP, undone_by=$1
       WHERE id=$2 AND space_id=$3 AND library_id=$4 RETURNING *`,
