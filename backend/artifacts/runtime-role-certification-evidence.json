@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-13T01:36:44.523Z",
+  "generated_at": "2026-12-13T06:26:04.428Z",
   "certification": "runtime-role",
-  "latest_migration": 165,
-  "legacy_baseline": 164,
+  "latest_migration": 166,
+  "legacy_baseline": 165,
   "runtime_role": "ephemeral (redacted)",
   "provisioning_inventory": {
     "contractVersion": 1,
@@ -95,15 +95,15 @@
     "brokerMappingCount": 1
   },
   "runtime_authority": {
-    "generatedAt": "2026-12-13T01:36:45.708Z",
+    "generatedAt": "2026-12-13T06:26:05.648Z",
     "status": "passed",
     "certificationMode": "migration_built_runtime_authority",
     "authority": {
       "source": "append_only_migration_chain",
       "databaseOrigin": "empty_database",
-      "expectedMigrationVersion": 165,
-      "appliedMigrationVersion": 165,
-      "appliedMigrationCount": 165,
+      "expectedMigrationVersion": 166,
+      "appliedMigrationVersion": 166,
+      "appliedMigrationCount": 166,
       "everyMigrationApplied": true
     },
     "runtime": {
@@ -131,14 +131,14 @@
       {
         "id": "migration_chain_reaches_expected_version",
         "pass": true,
-        "expected": 165,
-        "actual": 165
+        "expected": 166,
+        "actual": 166
       },
       {
         "id": "migration_chain_contains_every_version",
         "pass": true,
-        "expected": 165,
-        "actual": 165
+        "expected": 166,
+        "actual": 166
       },
       {
         "id": "required_bootstrap_rows_present",
@@ -162,7 +162,7 @@
       "label": "legacy baseline migrated with seeded row",
       "pass": true,
       "detail": {
-        "baseline": 164
+        "baseline": 165
       }
     },
     {
@@ -181,7 +181,7 @@
       "label": "runtime role verifies schema current",
       "pass": true,
       "detail": {
-        "version": 165
+        "version": 166
       }
     },
     {
@@ -200,7 +200,7 @@
       "pass": true,
       "detail": {
         "certificationMode": "migration_built_runtime_authority",
-        "migrationVersion": 165
+        "migrationVersion": 166
       }
     },
     {

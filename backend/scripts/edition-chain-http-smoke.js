@@ -76,6 +76,7 @@ async function main() {
       fingerprint: review.fingerprint, confirmed_same_release: true
     });
     const undo = (receipt, expected = 200) => post(`${endpoint}/undo`, { operation_id: receipt.id }, expected);
+    const history = async () => (await get(endpoint)).history;
     const state = () => scoped(async (db) => {
       const result = {};
       for (const table of ['media', 'collection_works', 'collection_editions', 'owned_copies',
@@ -155,6 +156,7 @@ async function main() {
     const originalState = await assertStage(first, [[first], [second], [third], [dvd]]);
     const firstPlan = await preview(second, first);
     assert.deepEqual(firstPlan.blockers, []);
+    assert.deepEqual(Object.keys(await get(`${endpoint}?survivor_id=${second.editionId}&compared_id=${first.editionId}`)), ['review']);
     const inner = await apply(firstPlan);
     await assertPlexResync('first-edition-merge');
     await assertStage(second, [[second, first], [third], [dvd]], inner);
@@ -176,6 +178,10 @@ async function main() {
     const outer = await apply(secondPlan);
     await assertPlexResync('second-edition-merge');
     const before = await assertStage(third, [[third, second, first], [dvd]], outer);
+    assert.deepEqual((await history()).map(({ undo_available }) => undo_available), [false, true]);
+    await assert.rejects(scoped((db) => db.query(
+      "UPDATE edition_consolidations SET applied_summary='{}'::jsonb WHERE id=$1", [inner.id]
+    )), /history summaries are immutable/);
     assert.match((await undo(inner, 409)).error, /newer Edition consolidation/);
     await assert.rejects(scoped((db) => db.query(
       'UPDATE edition_consolidations SET undone_at=CURRENT_TIMESTAMP WHERE id=$1', [inner.id]
@@ -185,12 +191,24 @@ async function main() {
     assert.equal((await undo(outer)).undone, true);
     await assertPlexResync('undo-second-edition-merge');
     await assertStage(second, [[second, first], [third], [dvd]], inner);
+    assert.deepEqual((await history()).map(({ undo_available }) => undo_available), [true, false, false]);
     assert.equal((await undo(inner)).undone, true);
     await assertPlexResync('undo-first-edition-merge');
     const restored = await assertStage(first, [[first], [second], [third], [dvd]]);
     for (const table of ['collection_editions', 'owned_copies', 'edition_source_observations', 'capture_items']) {
       assert.ok(isDeepStrictEqual(restored[table], originalState[table]), `Edition chain changed source rows in ${table}`);
     }
+    const events = await history();
+    assert.deepEqual(events.map(({ action, operation_id, editions, copy_count, undo_available }) => [
+      action, operation_id, editions.map(({ id }) => id), copy_count, undo_available
+    ]), [
+      ['merge', inner.id, [second.editionId, first.editionId], 2, false],
+      ['merge', outer.id, [third.editionId, second.editionId, first.editionId], 3, false],
+      ['undo', outer.id, [third.editionId, second.editionId, first.editionId], 3, false],
+      ['undo', inner.id, [second.editionId, first.editionId], 2, false]
+    ]);
+    assert.deepEqual(events.map(({ occurred_at }) => occurred_at), events.map(({ occurred_at }) => occurred_at).sort());
+    assert.deepEqual(Object.keys(events[0]).sort(), ['action', 'copy_count', 'editions', 'occurred_at', 'operation_id', 'undo_available']);
 
     const scan = async (visible, copyCount) => {
       const { batch } = await post('/api/capture-batches', {
@@ -267,6 +285,8 @@ async function main() {
     const stale = await scan(third, 4);
     await stale.stage(confirm(third));
     assert.equal((await undo(freshOuter)).undone, true);
+    assert.deepEqual((await history()).filter(({ operation_id }) => operation_id === freshOuter.id)
+      .map(({ copy_count }) => copy_count), [3, 4]);
     assert.match((await stale.apply(207)).error, /Edition changed/);
     await assertCopies(second, [first.copyId, second.copyId, added.owned_copy.id]);
     assert.equal((await stale.read()).existing_edition_id, second.editionId);
@@ -286,6 +306,15 @@ async function main() {
     await assertFreshReplay(extra, first, added.owned_copy.id);
     await assertCopies(first, [first.copyId, added.owned_copy.id]);
     assert.equal((await state()).owned_copies.length, 5);
+    const { rows: [legacy] } = await scoped((db) => db.query(
+      `INSERT INTO edition_consolidations (space_id,library_id,survivor_id,compared_id,fingerprint,undone_at)
+        VALUES ($1,$2,$3,$4,$5,clock_timestamp()) RETURNING id`,
+      [spaceId, libraryId, first.editionId, second.editionId, randomBytes(32).toString('hex')]
+    ));
+    assert.deepEqual((await history()).filter(({ operation_id }) => operation_id === legacy.id)
+      .map(({ action, copy_count, editions }) => [action, copy_count, editions.map(({ id }) => id)]), [
+      ['merge', null, [first.editionId, second.editionId]], ['undo', null, [first.editionId, second.editionId]]
+    ]);
     console.log('Plex refreshed the same identity and playback variant at both Edition merges and both Undo steps. One Work, four Editions, and four physical copies remained throughout, including the separate DVD.');
     console.log('300 Edition chain preserved the Blu-ray copies and separate DVD through two merges and reverse-order Undo. Fresh scans and replay found the visible Edition. Only confirmed Include added a copy.');
   } finally {

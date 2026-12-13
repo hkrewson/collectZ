@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-13T01:36:53.933Z",
-  "migrationVersion": 165,
+  "generatedAt": "2026-12-13T06:26:13.740Z",
+  "migrationVersion": 166,
   "passed": true,
   "checks": [
     {

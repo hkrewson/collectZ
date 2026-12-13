@@ -70,7 +70,7 @@ export default function EditionConsolidationDrawer({ mediaId, apiCall, onClose, 
         `${endpoint}/${action}`,
         action === 'apply'
           ? { survivor_id: survivor, compared_id: compared, fingerprint: review.fingerprint, confirmed_same_release: true }
-          : { operation_id: undo.id },
+          : { operation_id: undo },
         { requireRecentReauthentication: true, reauthenticationReason: 'Confirm your password to change this Edition consolidation.' }
       );
       setNotice(action === 'apply' ? 'Editions consolidated.' : 'Edition consolidation undone.');
@@ -203,30 +203,59 @@ export default function EditionConsolidationDrawer({ mediaId, apiCall, onClose, 
               )}
             </section>
           )}
-          {response?.operations?.length > 0 && (
-            <section className="space-y-2 border-t border-edge pt-4">
-              <h3 className="font-medium">Consolidation history</h3>
-              {response.operations.map((operation) => (
-                <div key={operation.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                  <span>{operation.compared_name || 'Edition'}</span>
-                  <button type="button" className="btn-secondary" disabled={busy} onClick={() => setUndo(operation)}>
-                    Undo Edition consolidation
-                  </button>
-                </div>
-              ))}
-              {undo && (
-                <div className="space-y-2 border-l-2 border-brand pl-3 text-sm">
-                  <p>Restore {undo.compared_name || 'the compared Edition'} and its copies as a separate Edition?</p>
-                  <div className="flex gap-2">
-                    <button type="button" className="btn-secondary" disabled={busy} onClick={() => setUndo(null)}>
-                      Cancel
-                    </button>
-                    <button type="button" className="btn-primary" disabled={busy} onClick={() => mutate('undo')}>
-                      Confirm Undo
-                    </button>
-                  </div>
-                </div>
-              )}
+          {response?.history?.length > 0 && (
+            <section aria-labelledby="edition-consolidation-history" className="space-y-2 border-t border-edge pt-4">
+              <h3 id="edition-consolidation-history" className="font-medium">
+                Consolidation history
+              </h3>
+              <ol className="divide-y divide-edge">
+                {response.history.map((event) => {
+                  const [kept, ...grouped] = event.editions;
+                  const isMerge = event.action === 'merge';
+                  const groupedLabels = grouped.map(editionLabel).join(' + ');
+                  return (
+                    <li key={`${event.operation_id}:${event.action}`} className="space-y-2 py-3 text-sm">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <p className="font-medium">{isMerge ? 'Editions merged' : 'Merge undone'}</p>
+                        <time dateTime={event.occurred_at} className="text-dim">
+                          {new Date(event.occurred_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                        </time>
+                      </div>
+                      <div className="space-y-1 break-words">
+                        <p>
+                          {isMerge ? 'Kept' : 'Separated from'} {editionLabel(kept)}
+                        </p>
+                        <p>
+                          {isMerge ? 'Grouped' : 'Restored'} {groupedLabels}
+                        </p>
+                        <p className="text-dim">
+                          {event.copy_count === null
+                            ? 'Copy count unavailable'
+                            : `${event.copy_count} ${event.copy_count === 1 ? 'copy' : 'copies'} affected`}
+                        </p>
+                      </div>
+                      {event.undo_available &&
+                        (undo === event.operation_id ? (
+                          <div className="space-y-2 border-l-2 border-brand pl-3">
+                            <p>Restore the previous grouping for {groupedLabels}?</p>
+                            <div className="flex gap-2">
+                              <button type="button" className="btn-secondary" disabled={busy} onClick={() => setUndo(null)}>
+                                Cancel
+                              </button>
+                              <button type="button" className="btn-primary" disabled={busy} onClick={() => mutate('undo')}>
+                                Confirm Undo
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button type="button" className="btn-secondary" disabled={busy} onClick={() => setUndo(event.operation_id)}>
+                            Undo Edition consolidation
+                          </button>
+                        ))}
+                    </li>
+                  );
+                })}
+              </ol>
             </section>
           )}
         </div>

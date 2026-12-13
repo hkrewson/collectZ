@@ -18512,8 +18512,8 @@ async function handleEditionConsolidation(req, res, action) {
   try {
     const result = await withAuthorizedScopeTransaction(pool, anchor, req.user.id, async (db) => {
       if (action === 'preview') {
-        const { receipts, ...response } = await getEditionConsolidation(db, anchor, id, pair);
-        return response;
+        const response = await getEditionConsolidation(db, anchor, id, pair);
+        return pair ? { review: response.review } : response;
       }
       if (action === 'apply') return applyEditionConsolidation(db, anchor, req.user.id, id, pair, fingerprint);
       return undoEditionConsolidation(db, anchor, req.user.id, id, operationId);

@@ -315,11 +315,20 @@ test.describe('library multi-format browser regressions', () => {
 
       await page.context().addCookies((await context.storageState()).cookies);
       await page.goto('/library/movies');
-      await page.locator('article').getByText('300', { exact: true }).last().click();
+      await page
+        .getByRole('combobox')
+        .filter({ has: page.getByRole('option', { name: library.name, exact: true }) })
+        .selectOption({ label: library.name });
+      const movieCard = page.locator('article').getByText('300', { exact: true }).last();
+      await expect(movieCard).toBeVisible();
+      await movieCard.click();
       const detail = page.getByTestId('media-detail-drawer');
       const trigger = detail.getByRole('button', { name: 'Consolidate Editions' });
       await trigger.click();
       const drawer = page.getByRole('dialog', { name: 'Edition Consolidation' });
+      const history = drawer.getByRole('region', { name: 'Consolidation history' });
+      const events = history.getByRole('listitem');
+      const undoButton = { name: 'Undo Edition consolidation' };
       await drawer.getByLabel('Edition to keep').selectOption(blu.editionId);
       await drawer.getByLabel('Edition to consolidate').selectOption(second.editionId);
       await drawer.getByRole('button', { name: 'Preview Editions' }).click();
@@ -338,6 +347,10 @@ test.describe('library multi-format browser regressions', () => {
         [dvd.editionId]: [dvd.copyId]
       };
       expect(await ownedCopies()).toEqual(afterFirstHop);
+      await expect(events).toHaveCount(1);
+      await expect(events.nth(0)).toContainText('Grouped 300 Blu-ray (second copy)');
+      await expect(events.nth(0)).toContainText('2 copies affected');
+      await expect(events.nth(0).getByRole('button', undoButton)).toBeVisible();
 
       await drawer.getByLabel('Edition to keep').selectOption(third.editionId);
       await drawer.getByLabel('Edition to consolidate').selectOption(blu.editionId);
@@ -351,12 +364,23 @@ test.describe('library multi-format browser regressions', () => {
         [dvd.editionId]: [dvd.copyId]
       });
 
-      const undo = drawer.getByRole('button', { name: 'Undo Edition consolidation' });
+      await expect(events).toHaveCount(2);
+      await expect(events.nth(1)).toContainText('Kept 300 Blu-ray (third copy)');
+      await expect(events.nth(1)).toContainText('300 Blu-ray (second copy)');
+      await expect(events.nth(1)).toContainText('3 copies affected');
+      await expect(events.nth(0).getByRole('button', undoButton)).toHaveCount(0);
+      await expect(events.nth(1).getByRole('button', undoButton)).toBeVisible();
+      const undo = drawer.getByRole('button', undoButton);
       await expect(undo).toHaveCount(1);
       await undo.click();
       await drawer.getByRole('button', { name: 'Confirm Undo' }).click();
       await expect(drawer.getByText('Edition consolidation undone.')).toBeVisible();
       expect(await ownedCopies()).toEqual(afterFirstHop);
+      await expect(events).toHaveCount(3);
+      await expect(events.nth(2)).toContainText('Merge undone');
+      await expect(events.nth(2)).toContainText('Separated from 300 Blu-ray (third copy)');
+      await expect(events.nth(2)).toContainText('3 copies affected');
+      await expect(events.nth(0).getByRole('button', undoButton)).toBeVisible();
 
       await undo.click();
       await drawer.getByRole('button', { name: 'Confirm Undo' }).click();
@@ -367,8 +391,18 @@ test.describe('library multi-format browser regressions', () => {
         [third.editionId]: [third.copyId],
         [dvd.editionId]: [dvd.copyId]
       });
+      await expect(events).toHaveCount(4);
+      await expect(events.nth(3)).toContainText('Restored 300 Blu-ray (second copy)');
+      await expect(events.nth(3)).toContainText('2 copies affected');
+      await expect(history.getByText('Editions merged', { exact: true })).toHaveCount(2);
+      await expect(history.getByText('Merge undone', { exact: true })).toHaveCount(2);
+      await expect(history.getByText('300 DVD', { exact: false })).toHaveCount(0);
+      await expect(undo).toHaveCount(0);
       await page.keyboard.press('Escape');
       await expect(trigger).toBeFocused();
+      await trigger.click();
+      await expect(events).toHaveCount(4);
+      await page.keyboard.press('Escape');
     } finally {
       try {
         if (mediaId) await requestWithCsrf(context, 'DELETE', `/api/media/${mediaId}?library_id=${library.id}`, undefined, [200, 404]);

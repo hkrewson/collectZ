@@ -91,6 +91,8 @@ Undo runs from the newest consolidation back. Undo restores the intermediate Wor
 
 The three-record 300 fixture consolidates three Blu-ray copies and keeps the DVD separate. Readback resolves each source through the active links to the visible Edition. Blu-ray.com replay returns the saved provider Edition and copy IDs, with `visible_edition_id` when the source appears under another Edition. Out-of-order Undo fails before any source record or receipt changes.
 
+The Library Edition Consolidation drawer lists merge and Undo events oldest first. Each new event stores the Edition labels, participating sources, and number of copies in the group at the time it occurred. If copies are added between merge and Undo, the two events can have different counts. Receipts created before these summaries show their two recorded endpoints and an unavailable historical count. The drawer shows Undo beside the merge that is currently undoable in each active chain. Reads stay in the existing exact-library reviewer scope.
+
 ## Reviewed legacy movie adoption
 
 - When one comparison record has reviewed Editions and the other has only a legacy media row, offer a format-only Edition if the legacy row names one supported physical format and reviewed records establish distinct physical formats. The reviewer explicitly opts in as part of Work Apply.

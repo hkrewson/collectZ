@@ -12850,7 +12850,7 @@
     "/api/media/{id}/edition-consolidation": {
       "get": {
         "tags": ["Media"],
-        "summary": "List reviewed Edition choices and receipts or preview two Editions",
+        "summary": "List Edition choices, Undo actions, and chronological history or preview two Editions",
         "security": [{ "cookieSession": [] }],
         "parameters": [
           { "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1 } },
@@ -12858,7 +12858,42 @@
           { "in": "query", "name": "compared_id", "schema": { "type": "string", "format": "uuid" } }
         ],
         "responses": {
-          "200": { "description": "Edition choices and active operations, or a same-release preview with evidence, blockers and fingerprint" },
+          "200": {
+            "description": "Edition choices, currently undoable operations, and oldest-first merge and Undo history, or a same-release preview.",
+            "content": { "application/json": { "schema": {
+              "oneOf": [
+                {
+                  "type": "object", "required": ["editions", "operations", "history"],
+                  "properties": {
+                    "editions": { "type": "array", "items": { "type": "object" } },
+                    "operations": { "type": "array", "items": { "type": "object" } },
+                    "history": { "type": "array", "items": {
+                      "type": "object",
+                      "required": ["operation_id", "action", "occurred_at", "editions", "copy_count", "undo_available"],
+                      "properties": {
+                        "operation_id": { "type": "string", "format": "uuid" },
+                        "action": { "type": "string", "enum": ["merge", "undo"] },
+                        "occurred_at": { "type": "string", "format": "date-time" },
+                        "editions": { "type": "array", "minItems": 2, "description": "The survivor followed by the other grouped Editions. Older receipts supply the two recorded endpoints.", "items": {
+                          "type": "object", "required": ["id", "name"],
+                          "properties": {
+                            "id": { "type": "string", "format": "uuid" },
+                            "name": { "type": "string" },
+                            "format": { "type": ["string", "null"] },
+                            "provider": { "type": ["string", "null"] },
+                            "product_id": { "type": ["string", "null"] }
+                          }
+                        } },
+                        "copy_count": { "type": ["integer", "null"], "minimum": 0, "description": "Copies in the group when the event occurred. Null when the event predates count recording." },
+                        "undo_available": { "type": "boolean", "description": "True for the active merge that can be undone next in its Edition chain." }
+                      }
+                    } }
+                  }
+                },
+                { "type": "object", "required": ["review"], "properties": { "review": { "type": "object" } } }
+              ]
+            } } }
+          },
           "400": { "description": "Invalid Edition pair" },
           "401": { "description": "Session required" },
           "403": { "description": "Reviewer role required" },

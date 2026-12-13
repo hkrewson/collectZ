@@ -29,7 +29,8 @@ async function readRows(db, scope, workId) {
 
 async function readReceiptRows(db, scope, workId) {
   return (await db.query(
-    `SELECT c.*, compared.edition_name AS compared_name
+    `SELECT c.*, compared.edition_name AS compared_name,
+        EXTRACT(EPOCH FROM c.applied_at) AS applied_order, EXTRACT(EPOCH FROM c.undone_at) AS undone_order
       FROM edition_consolidations c
       JOIN collection_editions compared ON compared.id=c.compared_id
        AND compared.space_id=c.space_id AND compared.library_id=c.library_id
@@ -78,6 +79,35 @@ function publicReceipt(row) {
     applied_at: row.applied_at,
     undone: Boolean(row.undone_at)
   };
+}
+
+function historyEdition(edition) {
+  const { id, name, format, provider, product_id } = publicEdition(edition);
+  return { id, name, format, provider, product_id };
+}
+
+function historySummary(editions, copyCount) {
+  return { editions: editions.map(historyEdition), copy_count: copyCount };
+}
+
+function publicHistory(receipts, rows, undoable) {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return receipts
+    .flatMap((receipt) => [
+      { receipt, action: 'merge', at: receipt.applied_at, order: receipt.applied_order, summary: receipt.applied_summary },
+      ...(receipt.undone_at
+        ? [{ receipt, action: 'undo', at: receipt.undone_at, order: receipt.undone_order, summary: receipt.undone_summary }]
+        : [])
+    ])
+    .sort((a, b) => Number(a.order) - Number(b.order) || Number(a.action === 'undo') - Number(b.action === 'undo'))
+    .map(({ receipt, action, at, summary }) => ({
+      operation_id: receipt.id,
+      action,
+      occurred_at: at,
+      editions: summary?.editions ?? [receipt.survivor_id, receipt.compared_id].map((id) => historyEdition(byId.get(id) || { id })),
+      copy_count: summary?.copy_count ?? null,
+      undo_available: action === 'merge' && undoable.has(receipt.id)
+    }));
 }
 
 function physicalFormats(row) {
@@ -158,9 +188,11 @@ async function getEditionConsolidation(db, scope, mediaId, pair = null) {
   const hidden = new Set(active.map(({ compared_id }) => compared_id));
   const nextMember = new Map(active.map(({ survivor_id, compared_id }) => [survivor_id, compared_id]));
   if (!pair) {
+    const operations = active.filter(({ survivor_id }) => !hidden.has(survivor_id)).map(publicReceipt);
     return {
       editions: rows.filter(({ id }) => !hidden.has(id)).map((row) => publicEdition({ ...row, consolidated: nextMember.has(row.id) })),
-      operations: active.filter(({ survivor_id }) => !hidden.has(survivor_id)).map(publicReceipt)
+      operations,
+      history: publicHistory(receipts, rows, new Set(operations.map(({ id }) => id)))
     };
   }
   const byId = new Map(rows.map((row) => [row.id, row]));
@@ -170,11 +202,11 @@ async function getEditionConsolidation(db, scope, mediaId, pair = null) {
   const left = editionGroup(first, byId, nextMember);
   const right = editionGroup(second, byId, nextMember);
   const evidence = await readEvidence(db, scope, [...left, ...right].map(({ id }) => id));
-  return { review: reviewPair(left, right, evidence, receipts), receipts };
+  return { review: reviewPair(left, right, evidence, receipts), receipts, members: [...left, ...right] };
 }
 
 async function applyEditionConsolidation(db, scope, actorId, mediaId, pair, fingerprint) {
-  const { review, receipts } = await getEditionConsolidation(db, scope, mediaId, pair);
+  const { review, receipts, members } = await getEditionConsolidation(db, scope, mediaId, pair);
   const prior = receipts.find((row) => row.fingerprint === fingerprint &&
     row.survivor_id === pair.survivorId && row.compared_id === pair.comparedId);
   if (prior) {
@@ -184,9 +216,10 @@ async function applyEditionConsolidation(db, scope, actorId, mediaId, pair, fing
   if (review.fingerprint !== fingerprint) fail('Edition evidence changed after preview. Review it again before applying.');
   if (review.blockers.length) fail(review.blockers[0]);
   const result = await db.query(
-    `INSERT INTO edition_consolidations (space_id,library_id,survivor_id,compared_id,fingerprint,applied_by)
-      VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-    [scope.spaceId, scope.libraryId, pair.survivorId, pair.comparedId, fingerprint, actorId]
+    `INSERT INTO edition_consolidations (space_id,library_id,survivor_id,compared_id,fingerprint,applied_by,applied_at,applied_summary)
+      VALUES ($1,$2,$3,$4,$5,$6,clock_timestamp(),$7) RETURNING *`,
+    [scope.spaceId, scope.libraryId, pair.survivorId, pair.comparedId, fingerprint, actorId,
+      JSON.stringify(historySummary(members, review.copies.length))]
   );
   return publicReceipt({ ...result.rows[0], compared_name: review.compared.name });
 }
@@ -200,10 +233,18 @@ async function undoEditionConsolidation(db, scope, actorId, mediaId, operationId
   if (receipts.some((row) => !row.undone_at && row.compared_id === receipt.survivor_id)) {
     fail('Undo the newer Edition consolidation first.');
   }
+  const rowsById = new Map((await readRows(db, scope, workId)).map((row) => [row.id, row]));
+  const links = new Map(receipts.filter(({ undone_at }) => !undone_at).map(({ survivor_id, compared_id }) => [survivor_id, compared_id]));
+  const members = editionGroup(rowsById.get(receipt.survivor_id), rowsById, links);
+  const copies = await db.query(
+    `SELECT id FROM owned_copies
+       WHERE space_id=$1 AND library_id=$2 AND edition_id=ANY($3::uuid[]) ORDER BY id FOR UPDATE`,
+    [scope.spaceId, scope.libraryId, members.map(({ id }) => id)]
+  );
   const { rows } = await db.query(
-    `UPDATE edition_consolidations SET undone_at=CURRENT_TIMESTAMP, undone_by=$1
+    `UPDATE edition_consolidations SET undone_at=clock_timestamp(), undone_by=$1, undone_summary=$5
       WHERE id=$2 AND space_id=$3 AND library_id=$4 RETURNING *`,
-    [actorId, operationId, scope.spaceId, scope.libraryId]
+    [actorId, operationId, scope.spaceId, scope.libraryId, JSON.stringify(historySummary(members, copies.rowCount))]
   );
   return publicReceipt({ ...rows[0], compared_name: receipt.compared_name });
 }

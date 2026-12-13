@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.13",
+      "version": "3.36.13",
+      "date": "2026-12-13",
+      "status": null,
+      "summary": "The Edition Consolidation drawer shows the merge and Undo timeline oldest first. Each new event records the Editions involved and the number of physical copies in the group at that point.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "The drawer keeps both merges and Undo events visible after a group is restored.",
+            "Each currently undoable merge shows its Undo action beside the event.",
+            "Existing receipts still show their date and the recorded Edition endpoints. Copy counts that were never recorded display as unavailable."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.12",
       "version": "3.36.12",
       "date": "2026-12-12",
@@ -151,23 +168,6 @@
             "Check the capture, Work, exact provider product, Owned Copy, and source observation in the active library before returning the existing import result.",
             "Preserve the original Edition, copy, observation, and compatibility variant through consolidation, replay, and Undo.",
             "Return a review conflict if an applied capture’s links no longer agree. Replay leaves catalog metadata, copy state, and valuation jobs untouched."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.3",
-      "version": "3.36.3",
-      "date": "2026-12-06",
-      "status": null,
-      "summary": "Bring a historical movie format into the Editions view alongside an already reviewed release.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Preview and opt into a legacy Edition when the historical record establishes a single distinct physical format.",
-            "Keep the exact release and copy ownership unverified. The adoption creates no Owned Copy and keeps the existing reviewed Edition and its evidence.",
-            "Undo restores the original layout. Later edits or links on the adopted Edition require review before Undo."
           ]
         }
       ]

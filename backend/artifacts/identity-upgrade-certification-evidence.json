@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-13T01:36:37.969Z",
+  "generatedAt": "2026-12-13T06:25:57.465Z",
   "status": "passed",
   "manifestSchemaVersion": 1,
   "baselineVersion": 127,
-  "latestVersion": 165,
+  "latestVersion": 166,
   "certifiedMigrationVersions": [
     128,
     129,
@@ -42,7 +42,8 @@
     162,
     163,
     164,
-    165
+    165,
+    166
   ],
   "selectorMatches": [
     {
@@ -244,13 +245,13 @@
       {
         "id": 1,
         "user_id": 1,
-        "expires_at": "2026-12-20T01:36:38.778Z",
+        "expires_at": "2026-12-20T06:25:58.540Z",
         "storedCredentialPresent": true
       },
       {
         "id": 2,
         "user_id": 1,
-        "expires_at": "2026-12-20T01:36:38.779Z",
+        "expires_at": "2026-12-20T06:25:58.540Z",
         "storedCredentialPresent": true
       }
     ],
@@ -306,7 +307,7 @@
             "libraries:read"
           ],
           "revoked_at": null,
-          "expires_at": "2026-12-20T01:36:38.783Z",
+          "expires_at": "2026-12-20T06:25:58.544Z",
           "storedCredentialPresent": true
         }
       ],
@@ -322,7 +323,7 @@
             "/api/libraries"
           ],
           "revoked_at": null,
-          "expires_at": "2026-12-20T01:36:38.783Z",
+          "expires_at": "2026-12-20T06:25:58.545Z",
           "storedCredentialPresent": true
         }
       ]
