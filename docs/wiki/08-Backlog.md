@@ -207,7 +207,7 @@ Legacy movie adoption moved to roadmap 3.36.3. Adoption for other media families
 9. **Audit, provenance, and operator visibility**
    - Edition merge and Undo dates, affected Editions and copy counts, and next available Undo in the Library drawer moved to 3.36.13. Work merge and Undo history moved to 3.36.14. Actor or decision-reason detail remains open.
    - Keep internal snapshots and actor identifiers out of ordinary API readback while exposing enough sanitized evidence to understand the result.
-   - Record rejected and deferred suggestions separately from applied consolidation events.
+   - Rejection, deferral, and deferred restoration in the Library moved to 3.36.15. These decisions use the Workspace Merge Review feedback records.
    - Add metrics and bounded structured logs for preview, apply, conflict, revert, and provider reappearance without logging collection content or credentials unnecessarily.
 
 10. **Testing, rollout, and retirement of the separate surface**

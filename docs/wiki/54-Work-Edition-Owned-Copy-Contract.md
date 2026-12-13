@@ -69,6 +69,8 @@ The movie Library can preview one Work with distinct Editions. Both records must
 
 Work-level exclusive identifier disagreements remain explicit conflicts. Provider and Edition Source Observations retain their provenance, and the preview shows their counts alongside legacy dependencies. This read-only endpoint performs no redirects or data mutation. Future Apply must independently validate authorization, compare revisions, and preserve the complete dependent set and revert history.
 
+The Library comparison offers **Not duplicates** and **Defer**. Both actions save feedback against the unordered pair in its exact library and suppress the suggestion from either movie. The Library drawer lists deferred suggestions separately and lets the reviewer restore the matching deferred entry. Workspace Merge Review can also restore a rejected pair. These actions do not move or merge Works, Editions, Owned Copies, or provider identities.
+
 
 ## Work Apply and Undo
 

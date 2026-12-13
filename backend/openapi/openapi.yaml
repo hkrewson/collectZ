@@ -12742,7 +12742,7 @@
       "get": {
         "tags": ["Media"],
         "summary": "Find movie duplicates or preview a Library consolidation",
-        "description": "Admin or support-admin session. Both records must belong to the selected movie's exact library and the authorized active scope. Discovery provides ranked evidence and omits dismissed pairs. Passing candidate_id previews keeping the path record as the Work and preserving both sets of Editions and Owned Copies. The pair preview includes Apply blockers, a fingerprint, and an optional legacy format proposal with no exact release identity or ownership claim. Candidate readback includes sanitized undoable operation summaries and a chronological history of merges and Undo steps. This endpoint is read-only.",
+        "description": "Admin or support-admin session. Both records must belong to the selected movie's exact library and the authorized active scope. Discovery provides ranked evidence and omits dismissed pairs. Passing candidate_id previews keeping the path record as the Work and preserving both sets of Editions and Owned Copies. The pair preview includes Apply blockers, a fingerprint, and an optional legacy format proposal with no exact release identity or ownership claim. Candidate readback includes sanitized undoable operation summaries, chronological merge and Undo history, and deferred suggestions for the selected movie. This endpoint is read-only.",
         "security": [{ "cookieSession": [] }],
         "parameters": [
           { "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647 } },
@@ -12757,6 +12757,13 @@
                   "oneOf": [
                     { "type": "object", "required": ["record", "candidates"], "properties": {
                       "record": { "type": "object" },
+                      "deferred_suggestions": { "type": "array", "items": {
+                        "type": "object", "required": ["feedback_id", "compared_id", "title"],
+                        "properties": {
+                          "feedback_id": { "type": "integer" }, "compared_id": { "type": "integer" },
+                          "title": { "type": "string" }, "year": { "type": ["integer", "null"] }, "format": { "type": ["string", "null"] }
+                        }
+                      } },
                       "operations": { "type": "array", "description": "Active receipts on the selected Work.", "items": { "type": "object" } },
                       "history": { "type": "array", "items": {
                         "type": "object",
@@ -12809,6 +12816,34 @@
           "401": { "description": "Session required" },
           "403": { "description": "Reviewer role required" },
           "404": { "description": "Movie record is outside the active exact library or does not exist" }
+        }
+      }
+    },
+    "/api/media/{id}/consolidation/suggestion": {
+      "post": {
+        "tags": ["Media"],
+        "summary": "Reject, defer, or restore a movie duplicate suggestion",
+        "description": "Requires an admin or support-admin session. Both movies and the deferred decision must belong to the selected movie's exact authorized library. Reject and defer suppress both orientations of the pair. Restore removes the specified deferred feedback entry. These decisions only change suggestion feedback.",
+        "security": [{ "cookieSession": [] }],
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647 } }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "required": ["compared_id", "decision"], "properties": {
+            "compared_id": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+            "decision": { "type": "string", "enum": ["reject", "defer", "restore"] },
+            "feedback_id": { "type": "integer", "minimum": 1, "maximum": 2147483647, "description": "Required for restore." }
+          }
+        } } } },
+        "responses": {
+          "200": { "description": "Saved decision", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["decision"], "properties": { "decision": { "type": "string", "enum": ["reject", "defer", "restore"] } }
+          } } } },
+          "400": { "description": "Invalid movie pair or suggestion decision" },
+          "401": { "description": "Session required" },
+          "403": { "description": "Reviewer role or CSRF validation required" },
+          "404": { "description": "Movie pair or deferred suggestion is outside the active exact library or does not exist" },
+          "409": { "description": "The pair was already marked as not duplicates" }
         }
       }
     },

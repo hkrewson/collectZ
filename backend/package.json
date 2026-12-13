@@ -1,6 +1,6 @@
 {
   "name": "collectz-backend",
-  "version": "3.36.14",
+  "version": "3.36.15",
   "description": "collectZ Backend API",
   "main": "server.js",
   "engines": {

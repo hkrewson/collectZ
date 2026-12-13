@@ -109,6 +109,16 @@ test.describe('library multi-format browser regressions', () => {
       expect(response.status()).toBe(200);
       expect((await response.json()).candidates.map((candidate) => candidate.id)).toEqual([ids[1]]);
       expect((await context.get(`${endpoint}?candidate_id=${siblingId}`)).status()).toBe(404);
+      await requestWithCsrf(
+        context,
+        'POST',
+        `${endpoint}/suggestion`,
+        {
+          decision: 'reject',
+          compared_id: siblingId
+        },
+        404
+      );
       expect((await context.get(`${endpoint}?candidate_id=2147483648`)).status()).toBe(400);
       expect((await request.get(endpoint)).status()).toBe(401);
 
@@ -147,6 +157,119 @@ test.describe('library multi-format browser regressions', () => {
         for (const library of [homeLibrary, siblingLibrary].filter(Boolean)) {
           await postWithCsrf(context, `/api/libraries/${library.id}/archive`, { confirm_name: library.name }, 200);
         }
+      } finally {
+        await context.dispose();
+      }
+    }
+  });
+
+  test('same-title movie suggestions can be deferred, restored, and dismissed without changing inventory', async ({ page }) => {
+    const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
+    const context = await createAuthenticatedRequestContext(credentials);
+    const library = await createLibraryInActiveScope(context, `Playwright suggestion decisions ${Date.now()}`);
+    const movies = [];
+    const getJson = async (path) => {
+      const response = await context.get(path);
+      expect(response.status()).toBe(200);
+      return response.json();
+    };
+    try {
+      for (const [format, name] of [
+        ['dvd', '300 DVD'],
+        ['bluray', '300 Blu-ray']
+      ]) {
+        const movie = await postWithCsrf(
+          context,
+          '/api/media',
+          {
+            title: '300',
+            year: 2007,
+            media_type: 'movie',
+            owned_formats: [format]
+          },
+          201
+        );
+        const { id } = await movie.json();
+        movies.push({ id, ...seedEdition(id, name, format, 'manual') });
+      }
+      const [dvd, blu] = movies;
+      const endpoint = (id) => `/api/media/${id}/consolidation`;
+      const readInventory = async () => {
+        const pair = await getJson(`${endpoint(dvd.id)}?candidate_id=${blu.id}`);
+        return Promise.all(
+          movies.map(async ({ id }, index) => ({
+            work: (index === 0 ? pair.survivor : pair.comparison).work_id,
+            editions: (await getJson(`/api/media/${id}/editions`)).editions.map(({ id, owned_copies }) => ({
+              id,
+              copies: owned_copies.map((copy) => copy.id)
+            }))
+          }))
+        );
+      };
+      const initial = movies.map((movie) => ({
+        work: movie.workId,
+        editions: [{ id: movie.editionId, copies: [movie.copyId] }]
+      }));
+      expect(await readInventory()).toEqual(initial);
+      await page.context().addCookies((await context.storageState()).cookies);
+      const openReview = async (format) => {
+        await page.goto('/library/movies');
+        await page
+          .getByRole('combobox')
+          .filter({ has: page.getByRole('option', { name: library.name, exact: true }) })
+          .selectOption({ label: library.name });
+        await page.locator('article').getByText(format, { exact: true }).click({ timeout: 10000 });
+        await page.getByRole('button', { name: 'Find possible duplicates' }).click();
+      };
+      const drawer = page.getByRole('dialog', { name: 'Library Consolidation' });
+      const compare = drawer.getByRole('button', { name: /Compare/ });
+      const restore = drawer.getByRole('button', { name: 'Restore suggestion' });
+
+      await openReview('DVD');
+      await compare.click();
+      await drawer.getByRole('button', { name: 'Defer', exact: true }).click();
+      await expect(restore).toBeVisible();
+      await expect(compare).toHaveCount(0);
+      expect(await readInventory()).toEqual(initial);
+      const {
+        deferred_suggestions: [deferred]
+      } = await getJson(endpoint(blu.id));
+      expect(deferred.compared_id).toBe(dvd.id);
+      await requestWithCsrf(
+        context,
+        'POST',
+        `${endpoint(blu.id)}/suggestion`,
+        {
+          decision: 'restore',
+          compared_id: dvd.id,
+          feedback_id: deferred.feedback_id + 1
+        },
+        404
+      );
+
+      await openReview('Blu-ray');
+      await expect(restore).toBeVisible();
+      await restore.click();
+      await expect(compare).toBeVisible();
+      await expect(restore).toHaveCount(0);
+      expect(await readInventory()).toEqual(initial);
+      expect((await getJson(endpoint(dvd.id))).candidates.map(({ id }) => id)).toEqual([blu.id]);
+
+      await compare.click();
+      await drawer.getByRole('button', { name: 'Not duplicates', exact: true }).click();
+      await expect(drawer.getByText('Marked as not duplicates.', { exact: true })).toBeVisible();
+      await expect(compare).toHaveCount(0);
+      await openReview('DVD');
+      await expect(drawer.getByText('No likely duplicates in this library.')).toBeVisible();
+      await expect(restore).toHaveCount(0);
+      expect((await getJson(endpoint(blu.id))).candidates).toEqual([]);
+      expect(await readInventory()).toEqual(initial);
+    } finally {
+      try {
+        for (const movie of movies) {
+          await requestWithCsrf(context, 'DELETE', `/api/media/${movie.id}?library_id=${library.id}`, undefined, [200, 404]);
+        }
+        await postWithCsrf(context, `/api/libraries/${library.id}/archive`, { confirm_name: library.name }, 200);
       } finally {
         await context.dispose();
       }

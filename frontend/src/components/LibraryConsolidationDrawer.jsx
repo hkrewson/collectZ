@@ -2,6 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { posterUrl } from './app/AppPrimitives';
 import { getOwnedFormatLabels } from './app/mediaFormats';
 
+const suggestionNotices = {
+  reject: 'Marked as not duplicates.',
+  defer: 'Suggestion deferred.',
+  restore: 'Suggestion restored.'
+};
+
 function RecordSummary({ record, label }) {
   const cover = posterUrl(record.poster_path);
   const formats = getOwnedFormatLabels('movie', record.owned_formats?.length ? record.owned_formats : [record.format]);
@@ -214,6 +220,27 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
     }
   }
 
+  async function decideSuggestion(decision, comparedId, feedbackId) {
+    setSaving(true);
+    setActionError('');
+    setNotice('');
+    try {
+      await apiCall('post', `/media/${pair.survivor}/consolidation/suggestion`, {
+        compared_id: comparedId,
+        decision,
+        ...(feedbackId && { feedback_id: feedbackId })
+      });
+      setNotice(suggestionNotices[decision]);
+      setPair({ survivor: pair.survivor, candidate: null });
+      setAdoptedPreview(null);
+    } catch (error) {
+      setActionError(error.response?.data?.error || error.message || 'Could not update the suggestion.');
+    } finally {
+      setRevision((value) => value + 1);
+      setSaving(false);
+    }
+  }
+
   return (
     <dialog
       ref={dialog}
@@ -346,6 +373,31 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
                   </li>
                 ))}
               </ul>
+              {current.data.deferred_suggestions?.length > 0 && (
+                <section aria-labelledby="deferred-suggestions-title" className="space-y-2">
+                  <h3 id="deferred-suggestions-title" className="font-medium">
+                    Deferred suggestions
+                  </h3>
+                  <ul className="divide-y divide-edge border-y border-edge">
+                    {current.data.deferred_suggestions.map((suggestion) => (
+                      <li key={suggestion.feedback_id} className="flex flex-wrap items-center justify-between gap-3 px-2 py-3">
+                        <div>
+                          <p>{suggestion.title}</p>
+                          <p className="text-sm text-dim">{[suggestion.year, suggestion.format].filter(Boolean).join(' · ')}</p>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          disabled={saving || Boolean(confirmation)}
+                          onClick={() => decideSuggestion('restore', suggestion.compared_id, suggestion.feedback_id)}
+                        >
+                          Restore suggestion
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </>
           )}
           {current?.data?.plan && (
@@ -393,26 +445,44 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
                   ))}
                 </ul>
               )}
-              {current.data.plan.fingerprint && !current.data.plan.blockers?.length && (
+              <div className="flex flex-wrap gap-2">
+                {current.data.plan.fingerprint && !current.data.plan.blockers?.length && (
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    disabled={saving || Boolean(confirmation)}
+                    onClick={() =>
+                      setConfirmation({
+                        action: 'apply',
+                        comparedId: pair.candidate,
+                        proof: current.data.plan.fingerprint,
+                        title: current.data.plan.survivor_title,
+                        adoptLegacy: adoptedPreview === current.data.plan.fingerprint,
+                        editions: current.data.plan.edition_count + Number(adoptedPreview === current.data.plan.fingerprint),
+                        copies: current.data.plan.owned_copy_count
+                      })
+                    }
+                  >
+                    Apply consolidation
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="btn-primary"
+                  className="btn-secondary"
                   disabled={saving || Boolean(confirmation)}
-                  onClick={() =>
-                    setConfirmation({
-                      action: 'apply',
-                      comparedId: pair.candidate,
-                      proof: current.data.plan.fingerprint,
-                      title: current.data.plan.survivor_title,
-                      adoptLegacy: adoptedPreview === current.data.plan.fingerprint,
-                      editions: current.data.plan.edition_count + Number(adoptedPreview === current.data.plan.fingerprint),
-                      copies: current.data.plan.owned_copy_count
-                    })
-                  }
+                  onClick={() => decideSuggestion('reject', pair.candidate)}
                 >
-                  Apply consolidation
+                  Not duplicates
                 </button>
-              )}
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={saving || Boolean(confirmation)}
+                  onClick={() => decideSuggestion('defer', pair.candidate)}
+                >
+                  Defer
+                </button>
+              </div>
             </>
           )}
         </div>

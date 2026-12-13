@@ -73,6 +73,26 @@ async function findLibraryDuplicateCandidates(db, record) {
   }));
 }
 
+async function listDeferredLibrarySuggestions(db, scope, mediaId) {
+  const { rows } = await db.query(
+    `SELECT f.id AS feedback_id, m.id AS compared_id, m.title, m.year, m.format
+       FROM media_merge_recommendation_feedback f
+       JOIN media m ON m.id = CASE WHEN f.pair_low_media_id = $3 THEN f.pair_high_media_id ELSE f.pair_low_media_id END
+        AND m.space_id = f.space_id AND m.library_id = f.library_id AND m.media_type = 'movie'
+      WHERE f.space_id = $1 AND f.library_id = $2 AND f.outcome = 'deferred'
+        AND $3 IN (f.pair_low_media_id, f.pair_high_media_id)
+        AND NOT EXISTS (
+          SELECT 1 FROM media_merge_recommendation_feedback rejected
+           WHERE rejected.space_id = f.space_id AND rejected.library_id = f.library_id
+             AND rejected.pair_low_media_id = f.pair_low_media_id AND rejected.pair_high_media_id = f.pair_high_media_id
+             AND rejected.outcome = 'rejected'
+        )
+      ORDER BY f.created_at DESC, f.id DESC`,
+    [scope.spaceId, scope.libraryId, mediaId]
+  );
+  return rows;
+}
+
 async function readConsolidationSide(db, record, dependentCounts, actorId) {
   const { id: mediaId, space_id: spaceId, library_id: libraryId } = record;
   const params = [mediaId, spaceId, libraryId];
@@ -171,4 +191,4 @@ function buildDistinctEditionsPlan(survivor, other) {
   };
 }
 
-module.exports = { summarizeRecord, findLibraryDuplicateCandidates, readConsolidationSide, buildDistinctEditionsPlan };
+module.exports = { summarizeRecord, findLibraryDuplicateCandidates, listDeferredLibrarySuggestions, readConsolidationSide, buildDistinctEditionsPlan };

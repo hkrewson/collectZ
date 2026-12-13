@@ -170,6 +170,7 @@ const { listReviewedEditions } = require('../services/editionReadback');
 const {
   summarizeRecord: summarizeConsolidationRecord,
   findLibraryDuplicateCandidates,
+  listDeferredLibrarySuggestions,
   readConsolidationSide,
   buildDistinctEditionsPlan
 } = require('../services/libraryConsolidation');
@@ -2266,49 +2267,20 @@ async function recordManualMergeRecommendationFeedback({
     scopeContext?.libraryId || null,
     userId || null
   ];
-  const existing = await db.query(
-    `SELECT id
-       FROM media_merge_recommendation_feedback
-      WHERE pair_low_media_id = $1
-        AND pair_high_media_id = $2
-        AND outcome = $5
-        AND COALESCE(space_id, 0) = COALESCE($3, 0)
-        AND COALESCE(library_id, 0) = COALESCE($4, 0)
-      LIMIT 1`,
-    [pairKey.pairLowId, pairKey.pairHighId, scopeContext?.spaceId || null, scopeContext?.libraryId || null, normalizedOutcome]
+  const result = await db.query(
+    `INSERT INTO media_merge_recommendation_feedback (
+       pair_low_media_id, pair_high_media_id, canonical_media_id, duplicate_media_id,
+       media_type, outcome, reason, context, space_id, library_id, created_by
+     )
+     VALUES ($1, $2, $3, $4, $5, $11, $6, $7::jsonb, $8, $9, $10)
+     ON CONFLICT (COALESCE(space_id, 0), COALESCE(library_id, 0), pair_low_media_id, pair_high_media_id, outcome)
+     DO UPDATE SET canonical_media_id = EXCLUDED.canonical_media_id,
+       duplicate_media_id = EXCLUDED.duplicate_media_id, media_type = EXCLUDED.media_type,
+       reason = EXCLUDED.reason, context = EXCLUDED.context, created_by = EXCLUDED.created_by,
+       created_at = CURRENT_TIMESTAMP
+     RETURNING id, created_at`,
+    [...values, normalizedOutcome]
   );
-  const result = existing.rows?.[0]?.id
-    ? await db.query(
-      `UPDATE media_merge_recommendation_feedback
-          SET canonical_media_id = $3,
-              duplicate_media_id = $4,
-              media_type = $5,
-              reason = $6,
-              context = $7::jsonb,
-              created_by = $10,
-              created_at = CURRENT_TIMESTAMP
-        WHERE id = $11
-        RETURNING id, created_at`,
-      [...values, Number(existing.rows[0].id)]
-    )
-    : await db.query(
-      `INSERT INTO media_merge_recommendation_feedback (
-         pair_low_media_id,
-         pair_high_media_id,
-         canonical_media_id,
-         duplicate_media_id,
-         media_type,
-         outcome,
-         reason,
-         context,
-         space_id,
-         library_id,
-       created_by
-       )
-       VALUES ($1, $2, $3, $4, $5, $11, $6, $7::jsonb, $8, $9, $10)
-       RETURNING id, created_at`,
-      [...values, normalizedOutcome]
-    );
   return {
     id: Number(result.rows?.[0]?.id || 0) || null,
     pair_key: pairKey.key,
@@ -2416,7 +2388,7 @@ async function loadScopedMergeRecommendationFeedbackHistory({
   };
 }
 
-async function restoreScopedMergeRecommendationFeedback({ feedbackId, scopeContext = null, db = pool } = {}) {
+async function restoreScopedMergeRecommendationFeedback({ feedbackId, scopeContext = null, deferredPair = null, db = pool } = {}) {
   const id = Number(feedbackId || 0);
   if (!id) return null;
   const params = [id];
@@ -2424,16 +2396,19 @@ async function restoreScopedMergeRecommendationFeedback({ feedbackId, scopeConte
     spaceColumn: 'space_id',
     libraryColumn: 'library_id'
   });
-  const existing = await db.query(
-    `SELECT id, outcome, reason, context, media_type, canonical_media_id, duplicate_media_id
-       FROM media_merge_recommendation_feedback
-      WHERE id = $1${scopedClause}
-      LIMIT 1`,
+  let pairClause = '';
+  if (deferredPair) {
+    const { pairLowId, pairHighId } = buildRecommendationPairKey(...deferredPair);
+    params.push(pairLowId, pairHighId);
+    pairClause = ` AND outcome = 'deferred' AND pair_low_media_id = $${params.length - 1} AND pair_high_media_id = $${params.length}`;
+  }
+  const { rows: [row] } = await db.query(
+    `DELETE FROM media_merge_recommendation_feedback
+      WHERE id = $1${scopedClause}${pairClause}
+      RETURNING id, outcome, reason, context, media_type, canonical_media_id, duplicate_media_id`,
     params
   );
-  const row = existing.rows?.[0] || null;
   if (!row) return null;
-  await db.query('DELETE FROM media_merge_recommendation_feedback WHERE id = $1', [id]);
   return {
     feedback_id: Number(row.id || 0) || null,
     outcome: String(row.outcome || '').trim() || null,
@@ -18430,6 +18405,7 @@ router.get('/:id/consolidation', requireSessionAuth, requireRole('admin', 'suppo
       return {
         record: summarizeConsolidationRecord(current),
         candidates: await findLibraryDuplicateCandidates(db, current),
+        deferred_suggestions: await listDeferredLibrarySuggestions(db, anchor, id),
         ...await listWorkConsolidations(db, anchor, current)
       };
     }
@@ -18449,6 +18425,51 @@ router.get('/:id/consolidation', requireSessionAuth, requireRole('admin', 'suppo
 
   if (!payload) return res.status(404).json({ error: 'Movie record not found in the active library.' });
   return res.json(payload);
+}));
+
+router.post('/:id/consolidation/suggestion', requireSessionAuth, requireRole('admin', 'support_admin'), asyncHandler(async (req, res) => {
+  const id = Number(req.params.id);
+  const { compared_id: comparedId, decision, feedback_id: feedbackId } = req.body || {};
+  if (!isConsolidationMediaId(id) || !isConsolidationMediaId(comparedId) || id === comparedId ||
+      !['reject', 'defer', 'restore'].includes(decision) ||
+      (decision === 'restore' && !isConsolidationMediaId(feedbackId))) {
+    return res.status(400).json({ error: 'Choose two different movies and a valid suggestion decision.' });
+  }
+  const anchor = await resolveMovieConsolidationScope(req, id);
+  if (!anchor) return res.status(404).json({ error: 'Movie record not found in the active library.' });
+  const result = await withAuthorizedScopeTransaction(pool, anchor, req.user.id, async (db) => {
+    const [canonical, duplicate] = await loadWorkPair(db, anchor, id, comparedId, true);
+    if (!canonical || !duplicate) return null;
+    if (decision === 'restore') {
+      return restoreScopedMergeRecommendationFeedback({
+        feedbackId, deferredPair: [id, comparedId], scopeContext: anchor, db
+      });
+    }
+    if (decision === 'defer') {
+      const { pairLowId, pairHighId } = buildRecommendationPairKey(id, comparedId);
+      const { rowCount } = await db.query(
+        `SELECT id FROM media_merge_recommendation_feedback
+          WHERE space_id=$1 AND library_id=$2 AND pair_low_media_id=$3 AND pair_high_media_id=$4 AND outcome='rejected'`,
+        [anchor.spaceId, anchor.libraryId, pairLowId, pairHighId]
+      );
+      if (rowCount) return { conflict: true };
+    }
+    return recordManualMergeRecommendationFeedback({
+      canonicalMediaId: id,
+      duplicateMediaId: comparedId,
+      outcome: decision === 'reject' ? 'rejected' : 'deferred',
+      scopeContext: anchor,
+      userId: req.user.id,
+      preview: { canonical, duplicate },
+      db
+    });
+  });
+  if (!result) return res.status(404).json({ error: 'Movie pair or deferred suggestion not found in the active library.' });
+  if (result.conflict) return res.status(409).json({ error: 'This pair was already marked as not duplicates.' });
+  await logActivity(req, `media.merge_recommendation.${decision}`, 'media', id, {
+    canonical_id: id, duplicate_id: comparedId, pair_key: result.pair_key, media_type: 'movie'
+  });
+  return res.json({ decision });
 }));
 
 async function mutateWorkConsolidation(req, res, action) {

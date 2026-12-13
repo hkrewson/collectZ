@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.15",
+      "version": "3.36.15",
+      "date": "2026-12-13",
+      "status": null,
+      "summary": "Library reviewers can mark a movie pair as Not duplicates, defer review, and restore deferred suggestions.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Not duplicates keeps the pair out of suggestions from either record after refresh.",
+            "Deferred suggestions can be restored from either movie's Library Consolidation drawer.",
+            "Decisions use the same exact-library feedback records as Workspace Merge Review and leave the Works, Editions, and Owned Copies intact."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.14",
       "version": "3.36.14",
       "date": "2026-12-13",
@@ -151,23 +168,6 @@
             "Plex adds Digital alongside the movie's existing owned formats.",
             "Movie sync updates the playback variant in the same transaction as its provider identity.",
             "Work Undo tolerates normal provider observation updates and preserves those timestamps. Changes to authority or locks still block Undo."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.5",
-      "version": "3.36.5",
-      "date": "2026-12-06",
-      "status": null,
-      "summary": "Capture Inbox matches an owned Blu-ray.com product to its existing Edition. Use **Include and add a copy** when you own another physical copy.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Regular **Include** records fresh Edition source evidence and preserves existing copies. A known Edition with zero copies gets its first Owned Copy.",
-            "A different Blu-ray.com product reviewed against the same movie gets its own Edition.",
-            "Undo moves captures received during consolidation back to the Work that owns their restored Edition. New scans use that Work as well."
           ]
         }
       ]
