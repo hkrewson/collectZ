@@ -85,7 +85,6 @@ async function main() {
     const pageBody = {
       page: 1,
       total_pages: 1,
-      expected_item_count: 4,
       items: [
         {
           item_key: `owned-${context.suffix}`,
@@ -169,6 +168,17 @@ async function main() {
         }
       ]
     };
+    for (const position of [5, 6]) {
+      const key = `owned-${position}-${context.suffix}`;
+      const title = `Batch Owned ${position} ${context.suffix}`;
+      pageBody.items.push({
+        item_key: key, product_id: key, title, status: 'Owned', ownership_basis: 'collection_page',
+        url: `https://www.blu-ray.com/movies/Batch-Owned/${Date.now() + position}/`,
+        format: 'Blu-ray', year: 2025, page: 1, position, enrichment_status: 'enriched',
+        page_metadata: { release_title: title, media_format: 'Blu-ray', release_details: { year: '2025' } }
+      });
+    }
+    pageBody.expected_item_count = pageBody.items.length;
     await request(`/api/capture-batches/${batchId}/items`, context.token, { method: 'POST', statuses: [201], body: pageBody });
     await request(`/api/capture-batches/${batchId}/items`, context.token, { method: 'POST', statuses: [201], body: pageBody });
     const collectingDetail = await request(`/api/capture-batches/${batchId}`, context.token);
@@ -184,13 +194,13 @@ async function main() {
     assert.strictEqual(stillCollecting.items.filter((item) => item.status === 'converted').length, 0, 'rejected early apply must not import rows');
     await request(`/api/capture-batches/${batchId}/progress`, context.token, {
       method: 'PATCH',
-      body: { status: 'ready', current_page: 1, total_pages: 1, expected_item_count: 4 }
+      body: { status: 'ready', current_page: 1, total_pages: 1, expected_item_count: pageBody.items.length }
     });
 
     const detail = await request(`/api/capture-batches/${batchId}`, context.token);
-    assert.strictEqual(detail.items.length, 4, 'duplicate page delivery must not duplicate review rows');
+    assert.strictEqual(detail.items.length, 6, 'duplicate page delivery must not duplicate review rows');
     assert.strictEqual(detail.batch.review_status, 'ready_with_issues');
-    assert.strictEqual(detail.batch.enriched_item_count, 3);
+    assert.strictEqual(detail.batch.enriched_item_count, 5);
     assert.strictEqual(detail.batch.enrichment_failed_item_count, 1);
     assert.strictEqual(detail.items.find((item) => item.id === ownedItem.id).decision, 'include');
     assert.strictEqual(ownedItem.source_context.enrichment_status, 'enriched');
@@ -214,11 +224,11 @@ async function main() {
     await request(`/api/capture-batches/${batchId}/items`, context.token, {
       method: 'POST',
       statuses: [201],
-      body: { page: 1, total_pages: 1, expected_item_count: 4, items: [retryItem] }
+      body: { page: 1, total_pages: 1, expected_item_count: pageBody.items.length, items: [retryItem] }
     });
     const retriedDetail = await request(`/api/capture-batches/${batchId}`, context.token);
     assert.strictEqual(retriedDetail.batch.review_status, 'ready');
-    assert.strictEqual(retriedDetail.batch.enriched_item_count, 4);
+    assert.strictEqual(retriedDetail.batch.enriched_item_count, 6);
     assert.strictEqual(retriedDetail.batch.enrichment_failed_item_count, 0);
     const unknownItem = retriedDetail.items.find((item) => item.source_status === null);
     assert.strictEqual(unknownItem.decision, 'pending');
@@ -229,13 +239,20 @@ async function main() {
     const ordinary = await request('/api/capture-items?status=all', context.token);
     assert.strictEqual(ordinary.items.length, 0, 'batch children must stay out of the ordinary Capture Inbox list');
 
+    for (const position of [5, 6]) {
+      const item = retriedDetail.items.find(({ item_key }) => item_key === `owned-${position}-${context.suffix}`);
+      await request(`/api/capture-batches/${batchId}/items/${item.id}`, context.token, {
+        method: 'PATCH',
+        body: { decision: 'include' }
+      });
+    }
     const applied = await request(`/api/capture-batches/${batchId}/apply`, context.token, { method: 'POST' });
     assert.strictEqual(applied.ok, true);
-    assert.strictEqual(applied.results.length, 1);
-    assert.strictEqual(applied.results[0].ok, true);
+    assert.strictEqual(applied.results.length, 3);
+    assert(applied.results.every(({ ok }) => ok));
     const partialDetail = await request(`/api/capture-batches/${batchId}`, context.token);
     assert.strictEqual(partialDetail.batch.status, 'ready', 'partial apply must keep the batch active');
-    assert.strictEqual(partialDetail.batch.applied_item_count, 1);
+    assert.strictEqual(partialDetail.batch.applied_item_count, 3);
     assert.strictEqual(partialDetail.items.find((item) => item.id === ownedItem.id).status, 'converted');
     assert.strictEqual(partialDetail.items.find((item) => item.id === remainingOwnedItem.id).decision, 'pending');
     const activeBatches = await request('/api/capture-batches?status=active', context.token);
@@ -249,7 +266,7 @@ async function main() {
     assert.strictEqual(finalApply.ok, true);
     const finalDetail = await request(`/api/capture-batches/${batchId}`, context.token);
     assert.strictEqual(finalDetail.batch.status, 'completed');
-    assert.strictEqual(finalDetail.batch.applied_item_count, 2);
+    assert.strictEqual(finalDetail.batch.applied_item_count, 4);
     assert.strictEqual(finalDetail.items.find((item) => item.source_status === 'Owned').status, 'converted');
 
     const ownership = await withAuthorizedScopeTransaction(
@@ -264,7 +281,7 @@ async function main() {
               (SELECT COUNT(*)::int FROM edition_source_observations) AS observations`
         )
     );
-    assert.deepStrictEqual(ownership.rows[0], { works: 2, editions: 2, copies: 2, observations: 2 });
+    assert.deepStrictEqual(ownership.rows[0], { works: 4, editions: 4, copies: 4, observations: 4 });
     console.log(
       JSON.stringify(
         {

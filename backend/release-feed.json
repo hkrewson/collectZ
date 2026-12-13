@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.23",
+      "version": "3.36.23",
+      "date": "2026-12-13",
+      "status": null,
+      "summary": "The Editions tab opens with a searchable list of captures, their library matches, and their planned outcomes.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Filter by match and review status, or find titles, editions, and provider identifiers by search.",
+            "Open a row for its evidence and review decisions. Compare ambiguous Works from the list and return with the same filters and selection.",
+            "After applying an included set, continue reviewing the remaining captures or select Applied to see the completed rows."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.22",
       "version": "3.36.22",
       "date": "2026-12-13",
@@ -148,23 +165,6 @@
             "Follow earlier receipts once a Work is restored and use Undo from the timeline.",
             "Recognize events across two merges and both Undo steps even after reopening the final Work's drawer.",
             "Show the recorded Edition count and indicate unavailable copy counts on older receipts."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.13",
-      "version": "3.36.13",
-      "date": "2026-12-13",
-      "status": null,
-      "summary": "The Edition Consolidation drawer shows the merge and Undo timeline oldest first. Each new event records the Editions involved and the number of physical copies in the group at that point.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "The drawer keeps both merges and Undo events visible after a group is restored.",
-            "Each currently undoable merge shows its Undo action beside the event.",
-            "Existing receipts still show their date and the recorded Edition endpoints. Copy counts that were never recorded display as unavailable."
           ]
         }
       ]

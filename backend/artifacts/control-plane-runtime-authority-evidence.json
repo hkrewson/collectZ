@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-13T21:36:07.455Z",
+  "generatedAt": "2026-12-13T22:27:07.395Z",
   "status": "passed",
   "certificationMode": "migration_built_control_plane_runtime_authority",
   "authority": {
-    "generatedAt": "2026-12-13T21:36:08.400Z",
+    "generatedAt": "2026-12-13T22:27:08.447Z",
     "status": "passed",
     "certificationMode": "migration_built_runtime_authority",
     "authority": {

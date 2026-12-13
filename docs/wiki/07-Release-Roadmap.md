@@ -6,6 +6,18 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.23 — Browse and Filter Blu-ray Batch Review
+
+- Show captured editions in a searchable, paginated list with match and review-status filters. Surface the matched title, Edition and planned outcome before opening a row.
+- Retain filters and row selection after Library comparison. Keep the existing row detail tabs and explicit Include, Skip, and additional-copy decisions.
+- Apply three reviewed editions in a mixed batch. Verify the other editions stay in review and the applied rows remain available under Applied.
+
+The browser verified identifier search, match and status filters, comparison return, the three-row Apply, and explicit additional-copy confirmation. The API smoke applied three included rows, kept the pending capture in the active batch, and applied it separately. Core browser regression had 76 first-pass successes, one provider-cover case that passed on retry, and six skips. Backend unit, OpenAPI, workspace ownership, RBAC, the migration-chain authority check through 167, and Core and Platform runtime checks passed. Help > Releases serves 3.36.23.
+
+The local release gate, dependency audits, CodeQL, and all 11 observability checks passed. Hosted certification remains pending, including secure-cookie Compose, Gitleaks, Trivy, and SBOM generation.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.23.md`.
+
 ## 3.36.22 — Blu-ray Import Review and Library Comparison
 
 - Resolve pending Blu-ray.com movie captures against the active library and show exact Edition, existing Work, ambiguous Work, or no-match status.
@@ -14,7 +26,7 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 
 The 300 fixture refreshed pending Work candidates after merge and Undo, rejected an obsolete selection at Apply, and preserved Edition and Owned Copy behavior through replay and rescans. The browser covered the comparison shortcut and refreshed the batch without saving a decision. The full browser regression had 75 first-pass successes, one provider observation test that passed on retry, and six skips. Backend unit, OpenAPI, scope ownership, RBAC, migration 167, and Core and Platform runtime checks passed on the canonical development stack. Help > Releases serves 3.36.22.
 
-The local release gate, dependency audits, CodeQL, and all 11 observability checks passed. Hosted certification remains pending, including secure-cookie Compose in the CI configuration and Gitleaks, Trivy, and SBOM gates.
+The local release gate, dependency audits, CodeQL, and all 11 observability checks passed. Hosted release checks, CodeQL, and the Docker Hub image mirror also passed for 3.36.22.
 
 References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.22.md`.
 

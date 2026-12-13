@@ -633,7 +633,7 @@ These are product-level capability gaps discovered from the current shape of the
 **Review Queue**
 - Present durable review work with sub-navigation for `Needs review`, `Processing`, `Completed`, and `Batches`, plus filters for source, media type, status, decision reason, workspace, and library where authorized.
 - Bring browser capture, Blu-ray.com collection batches, scanner/OCR intake, file-import staging, and future provider conflicts into one navigable queue only when their provider-specific decisions remain explicit.
-- Keep compact list/batch readback in the queue and use the standard drawer for detailed comparison, mapping, provenance, and apply decisions.
+- Keep compact readback for other sources in the queue and use the standard drawer for detailed comparison, mapping, provenance, and apply decisions. The searchable Blu-ray batch list moved to 3.36.23.
 - Preserve independent row outcomes, failed-only retry, incremental batch apply, explicit Include/Skip decisions, and the existing rule that unapplied rows do not disappear when another row succeeds.
 - Link to provider-specific workflows for Plex reconciliation conflicts and Dashboard Review findings. Blu-ray.com movie batches link to Library Consolidation as of 3.36.22.
 

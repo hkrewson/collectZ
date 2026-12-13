@@ -133,21 +133,198 @@ function dateLabel(value) {
   return date.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
+const BATCH_LIST_PAGE_SIZE = 25;
+const BATCH_MATCH_FILTERS = [
+  ['all', 'All matches'],
+  ['exact_edition', 'Exact Edition'],
+  ['existing_work', 'Existing Work'],
+  ['needs_choice', 'Multiple Work matches'],
+  ['new_work', 'No match'],
+  ['unresolved', 'Other review issues']
+];
+
+function batchPlannedOutcome(item) {
+  if (item.apply_error) return item.apply_error;
+  if (item.match_changed) return 'The library match changed. Review it and choose Include again.';
+  if (item.additional_copy_edition_id) {
+    return item.additional_copy_edition_id === item.existing_edition_id
+      ? 'Add one physical copy to this Edition.'
+      : 'The Edition changed. Choose Include or confirm the additional copy again.';
+  }
+  if (item.classification === 'needs_choice' && !item.selected_media_id) return 'Choose which Work should receive this Edition.';
+  if (['needs_review', 'missing_identity'].includes(item.classification)) return item.reason;
+  const target =
+    item.classification === 'new_work'
+      ? 'Create a Work and Edition.'
+      : ['existing_work', 'needs_choice'].includes(item.classification)
+        ? 'Add a new Edition to the Work.'
+        : '';
+  return [target, item.planned_outcome].filter(Boolean).join(' ');
+}
+
+function batchEditionListEntry(item) {
+  const evidence = batchEditionEvidence(item);
+  const candidates = item.candidates || [];
+  const match = candidates.find(({ media_id }) => media_id === item.selected_media_id) || (candidates.length === 1 ? candidates[0] : null);
+  const matchedTitle = match && (match.year ? `${match.title} (${match.year})` : match.title);
+  const editionName = item.existing_edition_label || evidence.edition || evidence.mediaFormat;
+  const matchDetail = [matchedTitle || (candidates.length > 1 ? `${candidates.length} candidate Works` : null), editionName]
+    .filter(Boolean)
+    .join(' · ');
+  const searchText = [
+    item.title,
+    evidence.releaseTitle,
+    editionName,
+    evidence.mediaFormat,
+    evidence.blurayProductId,
+    evidence.upc,
+    evidence.ean,
+    evidence.asin,
+    ...candidates.map(({ title }) => title)
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  const reviewStatus = item.status === 'converted' ? 'applied' : item.decision;
+  return { item, matchDetail, searchText, reviewStatus };
+}
+
+function BatchEditionList({
+  entries,
+  selectedId,
+  search,
+  matchFilter,
+  statusFilter,
+  page,
+  onFilters,
+  onPage,
+  onReview,
+  onCompare,
+  working
+}) {
+  const pageCount = Math.max(1, Math.ceil(entries.length / BATCH_LIST_PAGE_SIZE));
+  const activePage = Math.min(page, pageCount);
+  const visible = entries.slice((activePage - 1) * BATCH_LIST_PAGE_SIZE, activePage * BATCH_LIST_PAGE_SIZE);
+  return (
+    <section aria-label="Collected editions">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+        <label className="grid gap-1 text-sm text-dim">
+          Search editions
+          <input type="search" className="input" value={search} onChange={(event) => onFilters('search', event.target.value)} />
+        </label>
+        <label className="grid gap-1 text-sm text-dim">
+          Library match
+          <select className="input" value={matchFilter} onChange={(event) => onFilters('matchFilter', event.target.value)}>
+            {BATCH_MATCH_FILTERS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm text-dim">
+          Review status
+          <select className="input" value={statusFilter} onChange={(event) => onFilters('statusFilter', event.target.value)}>
+            <option value="unapplied">Unapplied</option>
+            <option value="all">All statuses</option>
+            <option value="pending">Pending</option>
+            <option value="include">Included</option>
+            <option value="applied">Applied</option>
+            <option value="skip">Skipped</option>
+          </select>
+        </label>
+      </div>
+      <p className="my-3 text-sm text-dim" role="status">
+        {entries.length} {entries.length === 1 ? 'edition' : 'editions'}
+      </p>
+      {visible.length ? (
+        <ul className="divide-y divide-edge border-y border-edge" aria-label="Edition results">
+          {visible.map(({ item, matchDetail, reviewStatus }) => {
+            const selected = selectedId === item.id;
+            const candidates = item.candidates || [];
+            const first = candidates.find(({ media_id }) => media_id === item.selected_media_id) || candidates[0];
+            const second = candidates.find(({ media_id }) => media_id !== first?.media_id);
+            return (
+              <li key={item.id} className={cx('grid gap-2 px-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto]', selected && 'bg-raised/50')}>
+                <div className="min-w-0 space-y-1">
+                  <button
+                    type="button"
+                    className="break-words text-left font-medium text-ink underline-offset-4 hover:underline"
+                    aria-current={selected ? 'true' : undefined}
+                    onClick={() => onReview(item.id)}
+                  >
+                    {item.title || 'Untitled edition'}
+                  </button>
+                  <p className="text-sm text-dim">
+                    {BATCH_MATCH_LABELS[item.classification] || 'Needs review'}
+                    {matchDetail && ` · ${matchDetail}`}
+                  </p>
+                  <p className={cx('text-sm', item.match_changed || item.apply_error ? 'text-warn' : 'text-dim')}>
+                    {reviewStatus === 'applied' ? 'Applied' : reviewStatus === 'skip' ? 'Skipped' : batchPlannedOutcome(item)}
+                    {reviewStatus === 'include' && !item.match_changed && <span className="ml-2 text-ink">Included</span>}
+                  </p>
+                </div>
+                {item.classification === 'needs_choice' && reviewStatus !== 'applied' && onCompare && first && second && (
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm self-start justify-self-start"
+                    disabled={working}
+                    onClick={() => onCompare(item.id, { mediaId: first.media_id, candidateId: second.media_id })}
+                  >
+                    Compare in Library
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="text-sm text-dim">No editions in this view.</p>
+      )}
+      {pageCount > 1 && (
+        <CollectionPaginationFooter
+          page={activePage}
+          totalPages={pageCount}
+          hasMore={activePage < pageCount}
+          showPageSize={false}
+          onPrevious={() => onPage(activePage - 1)}
+          onNext={() => onPage(activePage + 1)}
+        />
+      )}
+    </section>
+  );
+}
+
 function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onApply, onReload, onCompare, canManageContent = true }) {
   const [tab, setTab] = useState('Editions');
-  const [showFull, setShowFull] = useState(false);
-  const [cursor, setCursor] = useState(0);
+  const [selectionId, setSelectionId] = useState(null);
+  const [showDetail, setShowDetail] = useState(false);
+  const [filters, setFilters] = useState({ search: '', matchFilter: 'all', statusFilter: 'unapplied' });
+  const [page, setPage] = useState(1);
   const [target, setTarget] = useState(null);
   const [comparison, setComparison] = useState(null);
   const allItems = Array.isArray(detail?.items) ? detail.items : [];
-  const conflictItems = allItems.filter(
+  const conflictCount = allItems.filter(
     (item) =>
-      item.match_changed ||
-      ['pending', 'needs_choice', 'missing_identity', 'needs_review'].includes(item.decision) ||
-      ['needs_choice', 'missing_identity', 'needs_review', 'needs_status_mapping'].includes(item.classification)
-  );
-  const visibleItems = showFull ? allItems : conflictItems;
-  const item = visibleItems.length ? visibleItems[Math.min(cursor, visibleItems.length - 1)] : null;
+      item.status !== 'converted' &&
+      (item.match_changed || ['needs_choice', 'missing_identity', 'needs_review', 'needs_status_mapping'].includes(item.classification))
+  ).length;
+  const item = allItems.find(({ id }) => id === selectionId);
+  const searchTerms = filters.search.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const visibleEntries = allItems.map(batchEditionListEntry).filter(({ item: entry, searchText, reviewStatus }) => {
+    const matchFilter = filters.matchFilter;
+    const matches =
+      matchFilter === 'all' ||
+      matchFilter === entry.classification ||
+      (matchFilter === 'unresolved' && !BATCH_MATCH_FILTERS.some(([classification]) => classification === entry.classification));
+    const status = filters.statusFilter;
+    return (
+      matches &&
+      (status === 'all' || status === reviewStatus || (status === 'unapplied' && reviewStatus !== 'applied')) &&
+      searchTerms.every((term) => searchText.includes(term))
+    );
+  });
+  const cursor = visibleEntries.findIndex((entry) => entry.item.id === selectionId);
   const candidates = item?.candidates || [];
   const selectedMovie =
     target && target.itemId === item?.id && (!target.mediaId || candidates.some(({ media_id }) => media_id === target.mediaId))
@@ -164,7 +341,7 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
   const batch = detail?.batch;
   const summary = captureBatchSummary(batch);
   const traversalReady = ['ready', 'completed_with_errors'].includes(batch?.status);
-  const hasIncludedItems = allItems.some((entry) => entry.decision === 'include' && entry.status !== 'converted');
+  const includedCount = allItems.filter((entry) => entry.decision === 'include' && entry.status !== 'converted').length;
   return (
     <DetailDrawerShell onClose={onClose} panelClassName="max-w-2xl" testId="capture-batch-review-drawer">
       <div className="flex h-full flex-col">
@@ -174,7 +351,7 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
               <h2 className="text-lg font-semibold text-ink">Blu-ray edition review</h2>
               <p className="mt-1 text-sm text-ghost">
                 {batch
-                  ? `${summary.countLabel} · ${allItems.filter((entry) => entry.decision === 'include').length} included · ${batch.applied_item_count} applied · ${summary.statusLabel}`
+                  ? `${summary.countLabel} · ${includedCount} included · ${batch.applied_item_count} applied · ${summary.statusLabel}`
                   : 'Loading batch…'}
               </p>
             </div>
@@ -189,6 +366,7 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
                 type="button"
                 role="tab"
                 aria-selected={tab === name}
+                disabled={!item && ['Technical', 'Source', 'Provenance'].includes(name)}
                 className={cx('border-b-2 pb-2 text-xs', tab === name ? 'border-accent text-ink' : 'border-transparent text-ghost')}
                 onClick={() => setTab(name)}
               >
@@ -215,7 +393,7 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
               </div>
               <div>
                 <div className="text-xs text-ghost">Review conflicts</div>
-                <div className="mt-1 text-ink">{conflictItems.length}</div>
+                <div className="mt-1 text-ink">{conflictCount}</div>
               </div>
               <div>
                 <div className="text-xs text-ghost">Enriched editions</div>
@@ -234,41 +412,34 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
           ) : null}
           {!loading && tab === 'Editions' ? (
             <div>
-              <div className="mb-4 flex items-center justify-between gap-3">
-                <label className="flex items-center gap-2 text-xs text-ghost">
-                  <input
-                    type="checkbox"
-                    checked={showFull}
-                    onChange={(event) => {
-                      setShowFull(event.target.checked);
-                      setCursor(0);
-                    }}
-                  />{' '}
-                  Show full collected set
-                </label>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    className="btn-ghost btn-sm"
-                    disabled={!visibleItems.length || cursor === 0}
-                    aria-label="Previous edition"
-                    onClick={() => setCursor((value) => Math.max(0, value - 1))}
-                  >
-                    ←
+              {showDetail && item ? (
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <button type="button" className="btn-ghost btn-sm" onClick={() => setShowDetail(false)}>
+                    Back to editions
                   </button>
-                  <span className="text-xs text-ghost">{visibleItems.length ? `${cursor + 1} / ${visibleItems.length}` : '0 / 0'}</span>
-                  <button
-                    type="button"
-                    className="btn-ghost btn-sm"
-                    disabled={!visibleItems.length || cursor >= visibleItems.length - 1}
-                    aria-label="Next edition"
-                    onClick={() => setCursor((value) => Math.min(visibleItems.length - 1, value + 1))}
-                  >
-                    →
-                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      className="btn-ghost btn-sm"
+                      disabled={cursor <= 0}
+                      onClick={() => setSelectionId(visibleEntries[cursor - 1].item.id)}
+                      aria-label="Previous edition"
+                    >
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ghost btn-sm"
+                      disabled={cursor < 0 || cursor >= visibleEntries.length - 1}
+                      onClick={() => setSelectionId(visibleEntries[cursor + 1].item.id)}
+                      aria-label="Next edition"
+                    >
+                      →
+                    </button>
+                  </div>
                 </div>
-              </div>
-              {item ? (
+              ) : null}
+              {showDetail && item ? (
                 <article className="rounded-lg border border-edge p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -441,9 +612,36 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
                   </div>
                 </article>
               ) : (
-                <div className="rounded-lg border border-ok/40 p-4 text-sm text-ok">
-                  No conflicts remain. Show the full set to review every edition.
-                </div>
+                <>
+                  {item && item.status !== 'converted' && cursor < 0 && (
+                    <button type="button" className="btn-ghost btn-sm mb-3 max-w-full text-left" onClick={() => setShowDetail(true)}>
+                      Review selected edition · {item.title || 'Untitled edition'}
+                    </button>
+                  )}
+                  <BatchEditionList
+                    {...filters}
+                    entries={visibleEntries}
+                    selectedId={selectionId}
+                    page={page}
+                    working={working}
+                    onFilters={(name, value) => {
+                      setFilters((current) => ({ ...current, [name]: value }));
+                      setPage(1);
+                    }}
+                    onPage={setPage}
+                    onReview={(id) => {
+                      setSelectionId(id);
+                      setShowDetail(true);
+                    }}
+                    onCompare={
+                      onCompare &&
+                      ((id, pair) => {
+                        setSelectionId(id);
+                        onCompare(pair);
+                      })
+                    }
+                  />
+                </>
               )}
             </div>
           ) : null}
@@ -530,14 +728,23 @@ function BatchReviewDrawer({ detail, loading, working, onClose, onDecision, onAp
           <div className="text-right">
             {!traversalReady ? (
               <p className="mb-1 text-[11px] text-ghost">Wait for collection traversal to finish before applying.</p>
-            ) : !hasIncludedItems ? (
+            ) : !includedCount ? (
               <p className="mb-1 text-[11px] text-ghost">Review an edition and choose Include first.</p>
             ) : null}
             <button
               type="button"
               className="btn-primary btn-sm"
-              disabled={working || !traversalReady || !hasIncludedItems || !canManageContent}
-              onClick={onApply}
+              disabled={working || !traversalReady || !includedCount || !canManageContent}
+              onClick={async () => {
+                if (await onApply()) {
+                  setTab('Editions');
+                  setShowDetail(false);
+                  if (filters.statusFilter === 'include') {
+                    setFilters((current) => ({ ...current, statusFilter: 'unapplied' }));
+                    setPage(1);
+                  }
+                }
+              }}
             >
               {working ? 'Applying…' : 'Apply included items'}
             </button>
@@ -1229,8 +1436,10 @@ export default function CaptureInboxView({
         failures ? 'warning' : 'success'
       );
       await Promise.all([openCaptureBatch(batchDetail.batch.id), loadCaptureBatches(), loadCaptures(1)]);
+      return true;
     } catch (err) {
       onToast?.(err?.message || 'Could not apply the batch review.', 'error');
+      return false;
     } finally {
       setBatchReviewWorking(false);
     }

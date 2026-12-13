@@ -137,6 +137,8 @@ When Work Undo restores a moved Edition, fresh receipts applied to that Edition 
 
 Pending reviews show the current exact Edition or Work matches. Exact Edition evidence comes from the Blu-ray.com product ID. Work candidates come from the title and available year within the active movie library. When multiple Works match, authorized users can open Library Consolidation to compare the candidates. Closing that comparison refreshes the batch. If a reviewed Work is no longer eligible or the match changes between Work and Edition, Apply keeps the row in review until Include is confirmed again.
 
+The Editions tab opens with the searchable batch list. Match and status filters affect which captures are displayed. Apply includes all staged rows in the batch, including those outside the current filter. Applied captures remain visible under Applied or All statuses. Selecting a row opens its detail and evidence tabs. Returning from Library comparison keeps the filters and selection while refreshing match evidence.
+
 ## Plex movie re-sync after Work consolidation
 
 A Plex movie re-sync follows the workspace provider identity to the current Work. It refreshes the associated playback variant and adds the digital format alongside existing physical formats. Reviewed Editions and Owned Copies retain their IDs.
