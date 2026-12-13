@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.14",
+      "version": "3.36.14",
+      "date": "2026-12-13",
+      "status": null,
+      "summary": "The Library Consolidation drawer shows the chronological Work merge and Undo history. Each new event records the two Work records, affected Editions, and the number of Owned Copies attached to those Editions at the time.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Follow earlier receipts once a Work is restored and use Undo from the timeline.",
+            "Recognize events across two merges and both Undo steps even after reopening the final Work's drawer.",
+            "Show the recorded Edition count and indicate unavailable copy counts on older receipts."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.13",
       "version": "3.36.13",
       "date": "2026-12-13",
@@ -151,23 +168,6 @@
             "Regular **Include** records fresh Edition source evidence and preserves existing copies. A known Edition with zero copies gets its first Owned Copy.",
             "A different Blu-ray.com product reviewed against the same movie gets its own Edition.",
             "Undo moves captures received during consolidation back to the Work that owns their restored Edition. New scans use that Work as well."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.4",
-      "version": "3.36.4",
-      "date": "2026-12-06",
-      "status": null,
-      "summary": "Reapplying an owned Blu-ray.com capture follows its current Work and Edition and returns the original Owned Copy.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Check the capture, Work, exact provider product, Owned Copy, and source observation in the active library before returning the existing import result.",
-            "Preserve the original Edition, copy, observation, and compatibility variant through consolidation, replay, and Undo.",
-            "Return a review conflict if an applied capture’s links no longer agree. Replay leaves catalog metadata, copy state, and valuation jobs untouched."
           ]
         }
       ]

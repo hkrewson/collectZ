@@ -188,13 +188,13 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
 
   async function confirmChange() {
     if (!confirmation || saving) return;
-    const { action, comparedId, proof } = confirmation;
+    const { action, comparedId, proof, survivorId = pair.survivor } = confirmation;
     setSaving(true);
     setActionError('');
     try {
       await apiCall(
         'post',
-        `/media/${pair.survivor}/consolidation/${action}`,
+        `/media/${survivorId}/consolidation/${action}`,
         action === 'apply'
           ? { compared_id: comparedId, fingerprint: proof, adopt_legacy_edition: confirmation.adoptLegacy }
           : { compared_id: comparedId, operation_id: proof },
@@ -257,33 +257,69 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
           {current?.data?.candidates && (
             <>
               <RecordSummary record={current.data.record} label="Selected movie" />
-              {current.data.operations?.length > 0 && (
-                <section className="space-y-2">
-                  <h3 className="font-medium">Consolidation history</h3>
-                  {current.data.operations.map((operation) => (
-                    <div key={operation.id} className="flex items-center justify-between gap-3 border-y border-edge py-2">
-                      <span className="text-sm text-dim">
-                        {operation.compared_title} ·{' '}
-                        {operation.adopted_edition_id ? 'Legacy Edition adopted' : `${operation.edition_count} Editions moved`}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn-ghost"
-                        disabled={saving || Boolean(confirmation)}
-                        onClick={() =>
-                          setConfirmation({
-                            action: 'undo',
-                            comparedId: operation.compared_id,
-                            proof: operation.id,
-                            title: operation.compared_title,
-                            adoptLegacy: Boolean(operation.adopted_edition_id)
-                          })
-                        }
-                      >
-                        Undo consolidation
-                      </button>
-                    </div>
-                  ))}
+              {current.data.history?.length > 0 && (
+                <section aria-labelledby="work-consolidation-history" className="space-y-2 border-t border-edge pt-4">
+                  <h3 id="work-consolidation-history" className="font-medium">
+                    Consolidation history
+                  </h3>
+                  <ol className="divide-y divide-edge">
+                    {current.data.history.map((event) => {
+                      const merged = event.action === 'merge';
+                      return (
+                        <li key={`${event.operation_id}:${event.action}`} className="space-y-2 py-3 text-sm">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                            <p className="font-medium">{merged ? 'Works merged' : 'Merge undone'}</p>
+                            <time dateTime={event.occurred_at} className="text-dim">
+                              {new Date(event.occurred_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                            </time>
+                          </div>
+                          <p className="break-words">
+                            {merged ? 'Kept' : 'Separated from'} {event.survivor_title} · #{event.survivor_id}
+                          </p>
+                          <p className="break-words">
+                            {merged ? 'Merged' : 'Restored'} {event.compared_title} · #{event.compared_id}
+                          </p>
+                          <p className="text-dim">
+                            {event.edition_count} {event.edition_count === 1 ? 'Edition' : 'Editions'} affected ·{' '}
+                            {event.copy_count === null
+                              ? 'Copy count unavailable'
+                              : `${event.copy_count} Owned ${event.copy_count === 1 ? 'Copy' : 'Copies'} affected`}
+                          </p>
+                          {event.editions?.length > 0 && (
+                            <ul className="list-disc space-y-1 pl-4 text-dim">
+                              {event.editions.map((edition) => (
+                                <li key={edition.id}>{edition.name}</li>
+                              ))}
+                            </ul>
+                          )}
+                          {event.legacy_edition && (
+                            <p className="text-dim">
+                              {merged ? 'Provisional Edition added' : 'Provisional Edition removed'} · {event.legacy_edition}
+                            </p>
+                          )}
+                          {event.undo_available && (
+                            <button
+                              type="button"
+                              className="btn-secondary"
+                              disabled={saving || Boolean(confirmation)}
+                              onClick={() =>
+                                setConfirmation({
+                                  action: 'undo',
+                                  survivorId: event.survivor_id,
+                                  comparedId: event.compared_id,
+                                  proof: event.operation_id,
+                                  title: event.compared_title,
+                                  adoptLegacy: Boolean(event.legacy_edition)
+                                })
+                              }
+                            >
+                              Undo consolidation
+                            </button>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ol>
                 </section>
               )}
               <h3 className="font-medium">Possible duplicates</h3>

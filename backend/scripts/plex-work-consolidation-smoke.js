@@ -182,6 +182,17 @@ async function main() {
     await assertSources(dvd.id, dvdEdition.workId, 'Plex re-sync at the intermediate Work');
     await assertMedia(dvd.id, [dvdEdition, bluRayEdition]);
     const secondHop = await merge(uhd.id, dvd.id);
+    const fullTimeline = async () => (await get(consolidationPath(uhd.id))).history;
+    const timeline = async () => (await fullTimeline()).filter(({ operation_id }) => [firstHop.id, secondHop.id].includes(operation_id));
+    assert.deepEqual((await fullTimeline()).filter(({ operation_id }) => operation_id === applied.id).map(({ action }) => action), ['merge', 'undo']);
+    const mergedEvents = await timeline();
+    assert.deepEqual(mergedEvents.map(({ operation_id, action, survivor_id, copy_count, undo_available }) =>
+      [operation_id, action, survivor_id, copy_count, undo_available]), [
+      [firstHop.id, 'merge', dvd.id, 1, false],
+      [secondHop.id, 'merge', uhd.id, 2, true]
+    ]);
+    assert.deepEqual(mergedEvents[0].editions.map(({ id }) => id), [bluRayEdition.editionId]);
+    assert.deepEqual(mergedEvents[1].editions.map(({ id }) => id).sort(), [dvdEdition.editionId, bluRayEdition.editionId].sort());
     await assertSources(uhd.id, uhdEdition.workId, 'Plex re-sync at the final Work');
     await assertMedia(uhd.id, [uhdEdition, dvdEdition, bluRayEdition]);
     const beforeRejectedUndo = await snapshot();
@@ -194,6 +205,9 @@ async function main() {
     assert.ok(isDeepStrictEqual(await snapshot(), beforeRejectedUndo), 'Out-of-order Undo changed scoped library state');
 
     assert.equal((await undo(uhd.id, dvd.id, secondHop)).undone, true);
+    assert.deepEqual((await timeline()).map(({ action, undo_available }) => [action, undo_available]), [
+      ['merge', true], ['merge', false], ['undo', false]
+    ]);
     const { operations } = await get(consolidationPath(dvd.id));
     assert.deepEqual(operations, [firstHop]);
     await assertSources(dvd.id, dvdEdition.workId, 'Plex re-sync after Undo of the second hop');
@@ -201,6 +215,13 @@ async function main() {
     await assertMedia(uhd.id, [uhdEdition]);
 
     assert.equal((await undo(dvd.id, bluRayId, firstHop)).undone, true);
+    assert.deepEqual((await timeline()).map(({ operation_id, action, survivor_id, copy_count, undo_available }) =>
+      [operation_id, action, survivor_id, copy_count, undo_available]), [
+      [firstHop.id, 'merge', dvd.id, 1, false],
+      [secondHop.id, 'merge', uhd.id, 2, false],
+      [secondHop.id, 'undo', uhd.id, 2, false],
+      [firstHop.id, 'undo', dvd.id, 1, false]
+    ]);
     await assertSources(bluRayId, bluRayEdition.workId, 'Plex re-sync after Undo of the first hop');
     await assertMedia(bluRayId, [bluRayEdition]);
     await assertMedia(dvd.id, [dvdEdition]);

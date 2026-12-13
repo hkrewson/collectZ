@@ -213,7 +213,7 @@ function publicOperation(history) {
 
 async function operationHistory(db, mediaId, comparedId = null, lock = false) {
   const result = await db.query(
-    `SELECT duplicate_media_id, snapshot, context, applied_at, reverted_at
+    `SELECT id, canonical_media_id, duplicate_media_id, snapshot, context, applied_at, reverted_at
        FROM media_repair_history WHERE canonical_media_id = $1 AND repair_type = 'duplicate_attach'
         AND context ? 'workConsolidation'
         AND ($2::int IS NULL OR duplicate_media_id = $2)
@@ -221,6 +221,46 @@ async function operationHistory(db, mediaId, comparedId = null, lock = false) {
     [mediaId, comparedId]
   );
   return result.rows;
+}
+
+async function summarizeMovedEditions(db, scope, workId, editionIds, adoptedEdition) {
+  const [{ rows: editions }, { rows: copies }] = await Promise.all([
+    db.query(`SELECT id, edition_name, release_title, format_label FROM collection_editions
+      WHERE space_id=$1 AND library_id=$2 AND work_id=$3 AND id=ANY($4::uuid[]) ORDER BY id FOR UPDATE`,
+    [scope.spaceId, scope.libraryId, workId, editionIds]),
+    db.query(`SELECT c.id FROM owned_copies c JOIN collection_editions e ON e.id=c.edition_id
+      WHERE c.space_id=$1 AND c.library_id=$2 AND e.work_id=$3 AND e.id=ANY($4::uuid[]) ORDER BY c.id FOR UPDATE OF c`,
+    [scope.spaceId, scope.libraryId, workId, editionIds])
+  ]);
+  return {
+    editions: editions.map((edition) => ({ id: edition.id, name: edition.edition_name || edition.release_title || edition.format_label || 'Edition' })),
+    copy_count: copies.length,
+    legacy_edition: adoptedEdition ? editions.find(({ id }) => id === adoptedEdition.id)?.format_label || 'Legacy Edition' : null
+  };
+}
+
+function workEvents(receipt, survivorTitle, undoAvailable) {
+  const operation = receipt.context.workConsolidation;
+  function event(action, occurredAt, summary) {
+    return {
+      operation_id: operation.id,
+      action,
+      occurred_at: new Date(occurredAt).toISOString(),
+      survivor_id: receipt.canonical_media_id,
+      survivor_title: operation.survivorTitle || survivorTitle || 'Movie record',
+      compared_id: receipt.duplicate_media_id,
+      compared_title: receipt.snapshot.media.title,
+      editions: summary?.editions ?? null,
+      edition_count: summary?.editions.length ?? publicOperation(receipt).edition_count,
+      copy_count: summary?.copy_count ?? null,
+      legacy_edition: summary?.legacy_edition ?? (operation.adoptedEdition ? 'Legacy Edition' : null),
+      undo_available: action === 'merge' && undoAvailable && !receipt.reverted_at
+    };
+  }
+  return [
+    event('merge', receipt.applied_at, operation.applySummary),
+    ...(receipt.reverted_at ? [event('undo', receipt.reverted_at, operation.undoSummary)] : [])
+  ];
 }
 
 async function moveLinks(db, scope, table, column, ids, from, to, cast) {
@@ -274,7 +314,13 @@ async function applyWorkConsolidation(db, scope, actorId, survivorId, comparedId
     id: randomUUID(), fingerprint, originalWork: review.second.work, targetWorkId: targetWork.id,
     createdTargetWork: !review.first.work, workLinks, mediaLinks,
     // The compared media row owns these receipts through a cascading foreign key.
-    suspendedHistory: review.comparedHistory
+    suspendedHistory: review.comparedHistory,
+    survivorTitle: survivor.title,
+    applySummary: await summarizeMovedEditions(db, scope, targetWork.id,
+      [...workLinks.collection_editions, ...(adoptedEdition ? [adoptedEdition.id] : [])], adoptedEdition),
+    priorEvents: prior?.reverted_at ? [
+      ...(prior.context.workConsolidation.priorEvents || []), ...workEvents(prior, survivor.title, false)
+    ] : []
   };
   await mergeDuplicateIntoCanonical(db, survivor, compared, {
     action: 'library_work_consolidation',
@@ -328,8 +374,12 @@ async function undoWorkConsolidation(db, scope, actorId, survivorId, comparedId,
   if (await hasActiveEditionConsolidation(db, operation.workLinks.collection_editions)) {
     fail('Undo the active Edition consolidation before restoring the moved Editions.');
   }
+  const undoSummary = await summarizeMovedEditions(db, scope, operation.targetWorkId,
+    [...operation.workLinks.collection_editions, ...(operation.adoptedEdition ? [operation.adoptedEdition.id] : [])], operation.adoptedEdition);
   if (operation.adoptedEdition) await removeLegacyEdition(db, scope, operation.adoptedEdition);
   await revertDuplicateAttachIntoSeparateRow(db, survivor, comparedId, actorId, operation);
+  await db.query(`UPDATE media_repair_history SET context=jsonb_set(context, '{workConsolidation,undoSummary}', $2::jsonb)
+    WHERE id=$1`, [history.id, JSON.stringify(undoSummary)]);
 
   const suspendedHistory = operation.suspendedHistory || [];
   if (suspendedHistory.length) {
@@ -383,8 +433,53 @@ async function undoWorkConsolidation(db, scope, actorId, survivorId, comparedId,
   return { ...publicOperation(history), undone: true };
 }
 
-async function listWorkConsolidations(db, mediaId) {
-  return (await operationHistory(db, mediaId)).filter((row) => !row.reverted_at).map(publicOperation);
+async function listWorkConsolidations(db, scope, media) {
+  const receipts = await operationHistory(db, media.id);
+  const entries = new Map();
+  const nestedIds = new Set();
+  const pending = receipts.map((receipt) => ({ receipt, title: media.title, direct: true }));
+  for (const { receipt, title, direct } of pending) {
+    const operation = receipt.context.workConsolidation;
+    if (entries.has(operation.id)) continue;
+    entries.set(operation.id, { receipt, title, direct });
+    for (const nested of operation.suspendedHistory || []) {
+      nestedIds.add(nested.id);
+      pending.push({ receipt: nested, title: receipt.snapshot.media.title, direct: false });
+    }
+  }
+  // An Undo restores the old receipt under its original Work. Read its current
+  // status only if the receipt and the restored movie still match this library.
+  const restored = nestedIds.size ? (await db.query(`
+    SELECT h.id, h.canonical_media_id, h.duplicate_media_id, h.snapshot, h.context, h.applied_at, h.reverted_at
+    FROM media_repair_history h JOIN media m ON m.id=h.canonical_media_id
+    WHERE m.space_id=$1 AND m.library_id=$2 AND m.media_type='movie'
+      AND h.id=ANY($3::int[]) AND h.context ? 'workConsolidation'`,
+  [scope.spaceId, scope.libraryId, [...nestedIds]])).rows : [];
+  const restoredByOperation = new Map(restored.map((receipt) => [receipt.context.workConsolidation.id, receipt]));
+  const replacedEvents = new Map();
+  for (const receipt of restored) {
+    for (const event of receipt.context.workConsolidation.priorEvents || []) {
+      if (entries.has(event.operation_id)) {
+        const earlier = replacedEvents.get(event.operation_id) || [];
+        earlier.push(event);
+        replacedEvents.set(event.operation_id, earlier);
+      }
+    }
+  }
+  const history = new Map();
+  for (const [id, { receipt, title, direct }] of entries) {
+    const live = restoredByOperation.get(id);
+    for (const event of [
+      ...(receipt.context.workConsolidation.priorEvents || []),
+      ...(replacedEvents.get(id) || workEvents(live || receipt, title, direct || Boolean(live)))
+    ]) {
+      history.set(`${event.operation_id}:${event.action}`, event);
+    }
+  }
+  return {
+    operations: receipts.filter((row) => !row.reverted_at).map(publicOperation),
+    history: [...history.values()].sort((a, b) => a.occurred_at.localeCompare(b.occurred_at))
+  };
 }
 
 module.exports = { loadWorkPair, reviewWorkConsolidation, applyWorkConsolidation, undoWorkConsolidation, listWorkConsolidations };

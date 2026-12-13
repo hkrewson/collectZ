@@ -12742,7 +12742,7 @@
       "get": {
         "tags": ["Media"],
         "summary": "Find movie duplicates or preview a Library consolidation",
-        "description": "Admin or support-admin session. Both records must belong to the selected movie's exact library and the authorized active scope. Discovery provides ranked evidence and omits dismissed pairs. Passing candidate_id previews keeping the path record as the Work and preserving both sets of Editions and Owned Copies. The pair preview includes Apply blockers, a fingerprint, and an optional legacy format proposal with no exact release identity or ownership claim. Candidate readback includes sanitized undoable operation summaries. This endpoint is read-only.",
+        "description": "Admin or support-admin session. Both records must belong to the selected movie's exact library and the authorized active scope. Discovery provides ranked evidence and omits dismissed pairs. Passing candidate_id previews keeping the path record as the Work and preserving both sets of Editions and Owned Copies. The pair preview includes Apply blockers, a fingerprint, and an optional legacy format proposal with no exact release identity or ownership claim. Candidate readback includes sanitized undoable operation summaries and a chronological history of merges and Undo steps. This endpoint is read-only.",
         "security": [{ "cookieSession": [] }],
         "parameters": [
           { "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647 } },
@@ -12757,6 +12757,29 @@
                   "oneOf": [
                     { "type": "object", "required": ["record", "candidates"], "properties": {
                       "record": { "type": "object" },
+                      "operations": { "type": "array", "description": "Active receipts on the selected Work.", "items": { "type": "object" } },
+                      "history": { "type": "array", "items": {
+                        "type": "object",
+                        "required": ["operation_id", "action", "occurred_at", "survivor_id", "survivor_title", "compared_id", "compared_title", "editions", "edition_count", "copy_count", "legacy_edition", "undo_available"],
+                        "properties": {
+                          "operation_id": { "type": "string", "format": "uuid" },
+                          "action": { "type": "string", "enum": ["merge", "undo"] },
+                          "occurred_at": { "type": "string", "format": "date-time" },
+                          "survivor_id": { "type": "integer" },
+                          "survivor_title": { "type": "string" },
+                          "compared_id": { "type": "integer" },
+                          "compared_title": { "type": "string" },
+                          "editions": { "type": ["array", "null"], "items": {
+                            "type": "object", "required": ["id", "name"], "properties": {
+                              "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" }
+                            }
+                          } },
+                          "edition_count": { "type": "integer", "minimum": 0 },
+                          "copy_count": { "type": ["integer", "null"], "minimum": 0 },
+                          "legacy_edition": { "type": ["string", "null"] },
+                          "undo_available": { "type": "boolean", "description": "Use the event survivor ID to target the recorded Work. Undo still validates the current library state." }
+                        }
+                      } },
                       "candidates": { "type": "array", "maxItems": 20, "items": {
                         "type": "object", "required": ["id", "title", "evidence", "confidence"],
                         "properties": {

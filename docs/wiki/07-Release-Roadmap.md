@@ -6,6 +6,19 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.14 — Work Consolidation History in the Library
+
+- Show Work merges and Undo in timestamp order in the Library Consolidation drawer.
+- Identify the surviving and compared movie records, affected Editions, and Owned Copy count.
+- Keep the timeline on the final Work and re-enable Undo for the earlier merge after its Work is restored.
+- Use three 300 movie records to verify both merges, both Undo steps, and preserved Edition and Owned Copy IDs.
+
+The final 300 Work showed both merges and both Undo steps after reopening the drawer. The moved groups had 1, 2, 2, and 1 Owned Copies. After the newer Undo, the drawer offered the earlier Undo on the restored Work. After both Undo steps, all three original Edition and Owned Copy IDs remained and neither merge offered Undo. The API also retained earlier events after the same pair was merged again.
+
+The Core browser gate passed with 72 first-pass successes, one Calibre staging test that passed on retry, and six skips. The Work timeline case passed on its first run in that suite. Unit tests, OpenAPI, RBAC, the Work and Edition API smokes, and the Core and Platform runtime checks passed in the canonical containers. Migration authority stayed at 166. All 11 observability checks passed, Help > Releases serves 3.36.14, and local CodeQL found zero active results. Hosted secure-cookie Compose, Gitleaks, and image/SBOM checks remain pending for this release.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.14.md`.
+
 ## 3.36.13 — Edition Consolidation History in the Library
 
 - Show merge and Undo events in timestamp order in the Edition Consolidation drawer.
@@ -14,7 +27,7 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 
 The 300 drawer displayed all four events after reopening, with 2, 3, 3, and 2 copies affected. After the second merge, only that merge could be undone. After that Undo, the first merge became available again. After both Undo steps, the DVD remained separate and there were no active merges to undo. The API also verified that an Undo records its own copy count when a copy has been added since the merge.
 
-Help > Releases serves 3.36.13. Backend unit tests, OpenAPI, RBAC, Core and control-plane runtime checks, migration rehearsal through 166, dependency audits, local preflight, and all 11 observability checks passed. CodeQL found no active results. The hosted secure-cookie Compose workflow, Gitleaks, and image/SBOM checks remain pending.
+Help > Releases serves 3.36.13. Backend unit tests, OpenAPI, RBAC, Core and control-plane runtime checks, migration rehearsal through 166, dependency audits, local preflight, and all 11 observability checks passed. Hosted release gates and the Docker Hub mirror passed. The hosted CodeQL rerun passed after the repository returned to public visibility.
 
 The Core browser gate passed with 70 first-pass successes, two cases that passed on retry (mobile event schedule and book Edition details), and six skips. The 300 drawer case passed on its first run in that suite.
 

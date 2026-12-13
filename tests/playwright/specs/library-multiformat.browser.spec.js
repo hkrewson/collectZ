@@ -265,6 +265,105 @@ test.describe('library multi-format browser regressions', () => {
     );
   }
 
+  test('300 Work history follows two merges and both Undo steps in the Library drawer', async ({ page }) => {
+    const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
+    const context = await createAuthenticatedRequestContext(credentials);
+    const library = await createLibraryInActiveScope(context, `Playwright 300 Work history ${Date.now()}`);
+    const movies = [];
+    const openDrawer = async () => {
+      await page
+        .locator('article')
+        .getByText(/4K UHD/)
+        .click({ timeout: 10000 });
+      await page.getByRole('button', { name: 'Find possible duplicates' }).click();
+    };
+    try {
+      for (const [format, name] of [
+        ['dvd', '300 DVD'],
+        ['bluray', '300 Blu-ray'],
+        ['uhd', '300 4K UHD']
+      ]) {
+        const response = await postWithCsrf(
+          context,
+          '/api/media',
+          {
+            title: '300',
+            year: 2007,
+            media_type: 'movie',
+            owned_formats: [format]
+          },
+          201
+        );
+        const { id } = await response.json();
+        movies.push({ id, ...seedEdition(id, name, format, 'manual') });
+      }
+      const [dvd, blu, uhd] = movies;
+      await updateSupportSessionStateForRequestContext(context, { reauthenticated_at: new Date().toISOString() });
+      for (const [survivor, compared] of [
+        [dvd, blu],
+        [uhd, dvd]
+      ]) {
+        const endpoint = `/api/media/${survivor.id}/consolidation`;
+        const { plan } = await (await context.get(`${endpoint}?candidate_id=${compared.id}`)).json();
+        expect(plan.blockers).toEqual([]);
+        await postWithCsrf(
+          context,
+          `${endpoint}/apply`,
+          {
+            compared_id: compared.id,
+            fingerprint: plan.fingerprint
+          },
+          200
+        );
+      }
+      await page.context().addCookies((await context.storageState()).cookies);
+      await page.goto('/library/movies');
+      await page
+        .getByRole('combobox')
+        .filter({ has: page.getByRole('option', { name: library.name, exact: true }) })
+        .selectOption({ label: library.name });
+      await openDrawer();
+      const drawer = page.getByRole('dialog', { name: 'Library Consolidation' });
+      const history = drawer.getByRole('region', { name: 'Consolidation history' });
+      const events = history.locator('ol > li');
+      const undo = { name: 'Undo consolidation' };
+      await expect(events).toHaveCount(2);
+      await expect(events.nth(0)).toContainText(`Kept 300 · #${dvd.id}`);
+      await expect(events.nth(1)).toContainText(`Kept 300 · #${uhd.id}`);
+      await expect(events.nth(1)).toContainText('300 DVD');
+      await expect(events.nth(1)).toContainText('300 Blu-ray');
+      await expect(events.nth(1)).toContainText('2 Owned Copies affected');
+      await expect(events.nth(0).getByRole('button', undo)).toHaveCount(0);
+      await events.nth(1).getByRole('button', undo).click();
+      await drawer.getByRole('button', { name: 'Confirm Undo' }).click();
+      await expect(events).toHaveCount(3);
+      await expect(events.nth(2)).toContainText(`Restored 300 · #${dvd.id}`);
+      await events.nth(0).getByRole('button', undo).click();
+      await drawer.getByRole('button', { name: 'Confirm Undo' }).click();
+      await expect(events).toHaveCount(4);
+      await expect(events.nth(3)).toContainText(`Restored 300 · #${blu.id}`);
+      await expect(events.nth(3)).toContainText('1 Owned Copy affected');
+      await expect(history.getByRole('button', undo)).toHaveCount(0);
+      await drawer.getByRole('button', { name: 'Close', exact: true }).click();
+      await openDrawer();
+      await expect(events).toHaveCount(4);
+      for (const movie of movies) {
+        const { editions } = await (await context.get(`/api/media/${movie.id}/editions`)).json();
+        expect(editions.map(({ id }) => id)).toEqual([movie.editionId]);
+        expect(editions[0].owned_copies.map(({ id }) => id)).toEqual([movie.copyId]);
+      }
+    } finally {
+      try {
+        for (const movie of movies) {
+          await requestWithCsrf(context, 'DELETE', `/api/media/${movie.id}?library_id=${library.id}`, undefined, [200, 404]);
+        }
+        await postWithCsrf(context, `/api/libraries/${library.id}/archive`, { confirm_name: library.name }, 200);
+      } finally {
+        await context.dispose();
+      }
+    }
+  });
+
   test('300 Edition consolidation preserves three chained Blu-ray copies and the separate DVD', async ({ page }) => {
     const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
     const context = await createAuthenticatedRequestContext(credentials);

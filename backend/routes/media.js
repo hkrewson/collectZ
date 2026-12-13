@@ -18430,7 +18430,7 @@ router.get('/:id/consolidation', requireSessionAuth, requireRole('admin', 'suppo
       return {
         record: summarizeConsolidationRecord(current),
         candidates: await findLibraryDuplicateCandidates(db, current),
-        operations: await listWorkConsolidations(db, id)
+        ...await listWorkConsolidations(db, anchor, current)
       };
     }
     const [survivorRow, comparisonRow] = await loadWorkPair(db, anchor, id, candidate, true);
