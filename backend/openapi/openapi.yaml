@@ -12816,6 +12816,15 @@
                       "survivor": { "type": "object" },
                       "comparison": { "type": "object" },
                       "plan": { "type": "object", "required": ["decision", "survivor_id", "editions", "edition_count", "owned_copy_count", "warnings", "legacy_record_ids"], "properties": {
+                        "metadata_choices": { "type": "array", "items": {
+                          "type": "object", "required": ["key", "survivor", "comparison", "selectable"],
+                          "properties": {
+                            "key": { "enum": ["original_title", "overview"] },
+                            "survivor": { "type": ["string", "null"] },
+                            "comparison": { "type": "string" },
+                            "selectable": { "type": "boolean", "description": "Whether neither record has a canonical field control for this field." }
+                          }
+                        } },
                         "legacy_adoption": { "type": ["object", "null"], "properties": {
                           "media_id": { "type": "integer" }, "title": { "type": "string" },
                           "format": { "type": "string" }, "format_label": { "type": "string" }
@@ -12878,6 +12887,9 @@
             "properties": { "reason": { "type": ["string", "null"], "maxLength": 1000 },
               "compared_id": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
               "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "use_compared_fields": { "type": "array", "uniqueItems": true, "default": [],
+                "items": { "enum": ["original_title", "overview"] },
+                "description": "Copy only these selectable preview fields from the compared Work. Omitted fields retain the surviving Work's values." },
               "adopt_legacy_edition": { "type": "boolean", "default": false,
                 "description": "Create the reviewed format-only legacy Edition without creating an Owned Copy." }
             }

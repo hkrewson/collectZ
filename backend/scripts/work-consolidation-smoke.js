@@ -111,6 +111,8 @@ async function main() {
         [scope.spaceId, scope.libraryId, bluRay.id, actorId]
       )).rows[0];
       const review = async () => reviewWorkConsolidation(db, scope, ...(await loadWorkPair(db, scope, dvd.id, bluRay.id)));
+      await db.query('UPDATE media SET overview = $2, original_title = $3 WHERE id = $1', [bluRay.id, 'Blu-ray overview', 'Compared original title']);
+      await db.query('UPDATE media SET original_title = $2 WHERE id = $1', [dvd.id, 'Surviving original title']);
       await db.query('UPDATE media SET tmdb_id = id WHERE id = ANY($1::int[])', [[dvd.id, bluRay.id]]);
       const conflicting = await review();
       assert(conflicting.blockers.some((message) => message.includes('different TMDB')));
@@ -118,12 +120,20 @@ async function main() {
       await db.query('UPDATE media SET tmdb_id = NULL WHERE id = ANY($1::int[])', [[dvd.id, bluRay.id]]);
       const before = await review();
       assert.deepEqual(before.blockers, []);
-      await db.query('UPDATE media SET notes = $1 WHERE id = $2', ['Edited after preview', bluRay.id]);
+      assert.deepEqual(before.metadataChoices, [
+        { key: 'original_title', survivor: 'Surviving original title', comparison: 'Compared original title', selectable: true },
+        { key: 'overview', survivor: null, comparison: 'Blu-ray overview', selectable: true }
+      ]);
+      await db.query('UPDATE media SET overview = $1, notes = $2 WHERE id = $3', ['Revised Blu-ray overview', 'Edited after preview', bluRay.id]);
       await assert.rejects(applyWorkConsolidation(db, scope, actorId, dvd.id, bluRay.id, before.fingerprint), /changed after preview/);
 
       const current = await review();
-      const applied = await applyWorkConsolidation(db, scope, actorId, dvd.id, bluRay.id, current.fingerprint);
-      assert.deepEqual(await applyWorkConsolidation(db, scope, actorId, dvd.id, bluRay.id, current.fingerprint), applied);
+      const apply = (fields) => applyWorkConsolidation(db, scope, actorId, dvd.id, bluRay.id, current.fingerprint, false, null, fields);
+      const applied = await apply(['overview']);
+      assert.deepEqual(await apply(['overview']), applied);
+      await assert.rejects(apply([]), /different Work metadata choices/);
+      const workMetadata = async () => (await db.query('SELECT overview, original_title FROM media WHERE id = $1', [dvd.id])).rows[0];
+      assert.deepEqual(await workMetadata(), { overview: 'Revised Blu-ray overview', original_title: 'Surviving original title' });
       assert.equal((await db.query('SELECT id FROM media WHERE id = $1', [bluRay.id])).rowCount, 0);
       await verifyEdition(db, dvdEdition, dvdEdition.workId);
       await verifyEdition(db, bluRayEdition, dvdEdition.workId);
@@ -134,12 +144,20 @@ async function main() {
       await db.query('UPDATE media_variants SET raw_json = $2 WHERE id = $1', [variant.id, { fixture: true, laterRefresh: true }]);
       const laterEdition = await seedReviewedEdition(db, scope, actorId, dvd.id, { label: 'Later 4K', format: 'uhd', provider: 'manual' });
       await db.query("UPDATE media SET owned_formats = array_append(owned_formats, 'uhd') WHERE id = $1", [dvd.id]);
+      await db.query('UPDATE media SET overview = $2 WHERE id = $1', [dvd.id, 'Edited after Apply']);
+      await assert.rejects(undoWorkConsolidation(db, scope, actorId, dvd.id, bluRay.id, applied.id), /overwrite those edits/);
+      assert.equal((await workMetadata()).overview, 'Edited after Apply');
+      await verifyEdition(db, bluRayEdition, dvdEdition.workId);
+      await db.query('UPDATE media SET overview = $2 WHERE id = $1', [dvd.id, 'Revised Blu-ray overview']);
       const undone = await undoWorkConsolidation(db, scope, actorId, dvd.id, bluRay.id, applied.id);
       assert(undone.undone);
+      assert.deepEqual(await workMetadata(), { overview: null, original_title: 'Surviving original title' });
       assert.deepEqual(await undoWorkConsolidation(db, scope, actorId, dvd.id, bluRay.id, applied.id), undone);
-      const restored = (await db.query('SELECT public_id, notes FROM media WHERE id = $1', [bluRay.id])).rows[0];
+      const restored = (await db.query('SELECT public_id, notes, overview, original_title FROM media WHERE id = $1', [bluRay.id])).rows[0];
       assert.equal(restored.public_id, bluRay.public_id);
       assert.equal(restored.notes, 'Edited after preview');
+      assert.equal(restored.overview, 'Revised Blu-ray overview');
+      assert.equal(restored.original_title, 'Compared original title');
       await verifyEdition(db, dvdEdition, dvdEdition.workId);
       await verifyEdition(db, bluRayEdition, bluRayEdition.workId);
       await verifyEdition(db, laterEdition, dvdEdition.workId);

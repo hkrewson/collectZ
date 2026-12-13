@@ -163,7 +163,7 @@ const {
   buildMergedOwnedFormatsPayload
 } = require('../services/mediaFormats');
 const { formatSyncJob } = require('../services/syncJobs');
-const { loadWorkPair, reviewWorkConsolidation, applyWorkConsolidation, undoWorkConsolidation, listWorkConsolidations } =
+const { WORK_METADATA_FIELDS, loadWorkPair, reviewWorkConsolidation, applyWorkConsolidation, undoWorkConsolidation, listWorkConsolidations } =
   require('../services/workConsolidation');
 const { getEditionConsolidation, applyEditionConsolidation, undoEditionConsolidation } = require('../services/editionConsolidation');
 const { listReviewedEditions } = require('../services/editionReadback');
@@ -18419,7 +18419,13 @@ router.get('/:id/consolidation', requireSessionAuth, requireRole('admin', 'suppo
     return {
       survivor: { ...survivor, editions: undefined },
       comparison: { ...comparison, editions: undefined },
-      plan: { ...buildDistinctEditionsPlan(survivor, comparison), blockers: review.blockers, fingerprint: review.fingerprint, legacy_adoption: review.legacyAdoption }
+      plan: {
+        ...buildDistinctEditionsPlan(survivor, comparison),
+        blockers: review.blockers,
+        fingerprint: review.fingerprint,
+        legacy_adoption: review.legacyAdoption,
+        metadata_choices: review.metadataChoices
+      }
     };
   });
 
@@ -18491,12 +18497,17 @@ async function mutateWorkConsolidation(req, res, action) {
   const id = Number(req.params.id);
   const comparedId = req.body?.compared_id;
   const adoptLegacy = req.body?.adopt_legacy_edition;
+  const { use_compared_fields: useComparedFields = [] } = req.body || {};
   const reason = req.body?.reason;
   const proof = action === 'apply' ? req.body?.fingerprint : req.body?.operation_id;
   const proofPattern = action === 'apply' ? /^[0-9a-f]{64}$/ : /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
   if (!isConsolidationMediaId(id) || !isConsolidationMediaId(comparedId) || id === comparedId ||
       typeof proof !== 'string' || !proofPattern.test(proof) || !isConsolidationReason(reason) ||
-      (action === 'apply' && adoptLegacy !== undefined && typeof adoptLegacy !== 'boolean')) {
+      (action === 'apply' && (
+        (adoptLegacy !== undefined && typeof adoptLegacy !== 'boolean') ||
+        !Array.isArray(useComparedFields) || new Set(useComparedFields).size !== useComparedFields.length ||
+        useComparedFields.some((key) => !WORK_METADATA_FIELDS.includes(key))
+      ))) {
     return res.status(400).json({ error: 'A valid Work consolidation preview or history entry is required.' });
   }
   const anchor = await resolveMovieConsolidationScope(req, id);
@@ -18505,7 +18516,7 @@ async function mutateWorkConsolidation(req, res, action) {
   try {
     result = await withAuthorizedScopeTransaction(pool, anchor, req.user.id,
       (db) => action === 'apply'
-        ? applyWorkConsolidation(db, anchor, req.user.id, id, comparedId, proof, adoptLegacy === true, reason?.trim() || null)
+        ? applyWorkConsolidation(db, anchor, req.user.id, id, comparedId, proof, adoptLegacy === true, reason?.trim() || null, useComparedFields)
         : undoWorkConsolidation(db, anchor, req.user.id, id, comparedId, proof, reason?.trim() || null));
   } catch (error) {
     if (error.status === 409 || error.status === 404) {

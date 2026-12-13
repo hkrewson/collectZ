@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-13T06:25:54.133Z",
+  "generatedAt": "2026-12-13T17:57:52.627Z",
   "status": "passed",
   "certificationMode": "migration_chain_authority_after_init_sql_retirement",
   "authority": {
     "source": "append_only_migration_chain",
-    "database": "collectz_migration_authority_mxlgmrcr",
+    "database": "collectz_migration_authority_mxm5cnh9",
     "expectedMigrationVersion": 166,
     "appliedMigrationVersion": 166,
     "fingerprintCounts": {

@@ -6,13 +6,23 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.36.18 — Review Movie Work Metadata During Consolidation
+
+- Compare the original title and overview and explicitly choose either value from the compared Work before Apply. Retain the surviving values by default and route fields with canonical controls through separate review.
+- Bind changes to the reviewed preview, record prior values, and reject Undo if it would overwrite subsequent values or field controls.
+- Verify with the 300 DVD and Blu-ray records that Apply and Undo preserve Edition and copy identities.
+
+The 300 browser and backend fixtures verified that the selected overview applied, both copy IDs survived, and Undo restored the prior value. The backend fixture also rejected a stale preview, a retry with different choices, and Undo after a later edit. Core browser regression had 73 first-pass successes, one provider-cover case that passed on retry, and six skips. RBAC, migration-chain authority through 166, Core and Platform runtime certification, and all 11 observability checks passed. Help > Releases serves 3.36.18. Hosted secure-cookie Compose, Gitleaks, image scanning, and SBOM generation remain pending.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.18.md`.
+
 ## 3.36.17 — Reviewer and Reason for Consolidation Apply and Undo
 
 - Capture an optional reason for Work and Edition Apply and Undo.
 - Show the current reviewer display name and the saved reason in the authorized Library history.
 - Verify the 300 fixtures keep their Work, Edition, and Owned Copy behavior and project no internal actor IDs.
 
-The 300 browser and API fixtures verified separate Apply and Undo reasons on Work and Edition history. The Edition API kept the first reason on retry. Core browser regression recorded 72 first-pass successes, two cases that passed on retry (art purchase context and provider-cover readback), and six skips. Unit, OpenAPI, workspace ownership, RBAC, Work and Edition API, and Core and Platform runtime checks passed in the canonical containers. Local release preflight and all 11 observability checks passed. Help > Releases serves 3.36.17 and local CodeQL reported zero active results. Hosted secure-cookie Compose, Gitleaks, and image/SBOM checks remain pending for this release.
+The 300 browser and API fixtures verified separate Apply and Undo reasons on Work and Edition history. The Edition API kept the first reason on retry. Local runtime and release checks passed. The hosted release workflow passed its Compose, RBAC, browser, runtime, migration, dependency, secret, image/SBOM, and release-preflight gates, then published the paired Docker Hub images with verified digests. Hosted CodeQL passed.
 
 References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.36.17.md`.
 

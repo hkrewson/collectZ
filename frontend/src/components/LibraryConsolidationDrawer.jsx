@@ -108,7 +108,11 @@ function RecordSummary({ record, label }) {
   );
 }
 
-function EditionHierarchy({ plan, adoptLegacy, onAdoptLegacy, disabled }) {
+const WORK_METADATA_LABELS = { original_title: 'Original title', overview: 'Overview' };
+
+function EditionHierarchy({ plan, adoptLegacy, onAdoptLegacy, metadataFields, onMetadataChange, disabled }) {
+  const choices = plan.metadata_choices || [];
+  const otherFields = plan.fields_to_review.filter(({ key }) => !choices.some((choice) => choice.key === key));
   return (
     <section className="space-y-3">
       <h3 className="font-medium text-ink">One Work with distinct Editions</h3>
@@ -122,11 +126,44 @@ function EditionHierarchy({ plan, adoptLegacy, onAdoptLegacy, disabled }) {
       <p className="text-sm text-dim">
         {plan.survivor_title} · {plan.edition_count + Number(adoptLegacy)} Editions · {plan.owned_copy_count} Owned Copies
       </p>
-      {plan.fields_to_review.length > 0 && (
+      {choices.length > 0 && (
+        <fieldset className="space-y-3 border-y border-edge py-3">
+          <legend className="pr-2 text-sm font-medium text-ink">Work metadata</legend>
+          {choices.map(({ key, survivor, comparison, selectable }) => (
+            <div key={key} className="space-y-2 text-sm">
+              <h4 className="font-medium text-ink">{WORK_METADATA_LABELS[key]}</h4>
+              <dl className="grid gap-2 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <dt className="text-dim">Surviving record</dt>
+                  <dd className="max-h-24 overflow-auto whitespace-pre-wrap break-words text-ink">{survivor || 'Empty'}</dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-dim">Compared record</dt>
+                  <dd className="max-h-24 overflow-auto whitespace-pre-wrap break-words text-ink">{comparison}</dd>
+                </div>
+              </dl>
+              {selectable ? (
+                <label className="flex items-center gap-2 text-ink">
+                  <input
+                    type="checkbox"
+                    checked={metadataFields.includes(key)}
+                    disabled={disabled}
+                    onChange={(event) => onMetadataChange(key, event.target.checked)}
+                  />
+                  Use compared {WORK_METADATA_LABELS[key].toLowerCase()}
+                </label>
+              ) : (
+                <p className="text-dim">Field controls require a separate review.</p>
+              )}
+            </div>
+          ))}
+        </fieldset>
+      )}
+      {otherFields.length > 0 && (
         <details className="text-sm text-dim">
           <summary className="cursor-pointer font-medium text-ink">Work fields to review</summary>
           <ul className="mt-2 space-y-1">
-            {plan.fields_to_review.map(({ key, survivor, comparison, action }) => (
+            {otherFields.map(({ key, survivor, comparison, action }) => (
               <li key={key}>
                 {key.replaceAll('_', ' ')} ·{' '}
                 {action === 'fill'
@@ -205,12 +242,15 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
   const [confirmation, setConfirmation] = useState(null);
   const [saving, setSaving] = useState(false);
   const [adoptedPreview, setAdoptedPreview] = useState(null);
+  const [metadataReview, setMetadataReview] = useState(null);
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
   const [decisionNote, setDecisionNote] = useState(null);
   const endpoint = `/media/${pair.survivor}/consolidation${pair.candidate ? `?candidate_id=${pair.candidate}` : ''}`;
   const current = response?.endpoint === endpoint && response.revision === revision ? response : null;
   const reason = decisionNote?.endpoint === endpoint ? decisionNote.text : '';
+  const fingerprint = current?.data?.plan?.fingerprint;
+  const metadataFields = fingerprint && metadataReview?.fingerprint === fingerprint ? metadataReview.fields : [];
 
   useEffect(() => {
     const element = dialog.current;
@@ -246,7 +286,13 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
         'post',
         `/media/${survivorId}/consolidation/${action}`,
         action === 'apply'
-          ? { compared_id: comparedId, fingerprint: proof, adopt_legacy_edition: confirmation.adoptLegacy, reason: eventReason.trim() }
+          ? {
+              compared_id: comparedId,
+              fingerprint: proof,
+              adopt_legacy_edition: confirmation.adoptLegacy,
+              use_compared_fields: confirmation.metadataFields,
+              reason: eventReason.trim()
+            }
           : { compared_id: comparedId, operation_id: proof, reason: eventReason.trim() },
         { requireRecentReauthentication: true, reauthenticationReason: 'Confirm your password to change this Work consolidation.' }
       );
@@ -477,6 +523,13 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
                 plan={current.data.plan}
                 adoptLegacy={adoptedPreview === current.data.plan.fingerprint}
                 onAdoptLegacy={(checked) => setAdoptedPreview(checked ? current.data.plan.fingerprint : null)}
+                metadataFields={metadataFields}
+                onMetadataChange={(key, checked) =>
+                  setMetadataReview({
+                    fingerprint,
+                    fields: checked ? [...metadataFields, key] : metadataFields.filter((field) => field !== key)
+                  })
+                }
                 disabled={saving || Boolean(confirmation) || current.data.plan.blockers?.length > 0}
               />
               {current.data.plan.blockers?.length > 0 && (
@@ -502,6 +555,7 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
                         proof: current.data.plan.fingerprint,
                         title: current.data.plan.survivor_title,
                         adoptLegacy: adoptedPreview === current.data.plan.fingerprint,
+                        metadataFields,
                         editions: current.data.plan.edition_count + Number(adoptedPreview === current.data.plan.fingerprint),
                         copies: current.data.plan.owned_copy_count
                       })
@@ -537,6 +591,11 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
                 ? `Keep ${confirmation.title} with ${confirmation.editions} Editions and ${confirmation.copies} Owned ${confirmation.copies === 1 ? 'Copy' : 'Copies'}?`
                 : `Restore ${confirmation.title} and return its moved Editions and links?`}
             </p>
+            {confirmation.metadataFields?.length > 0 && (
+              <p className="text-sm text-dim">
+                Use the compared record’s {confirmation.metadataFields.map((key) => WORK_METADATA_LABELS[key].toLowerCase()).join(' and ')}.
+              </p>
+            )}
             {confirmation.action === 'undo' && confirmation.adoptLegacy && (
               <p className="text-sm text-dim">
                 Undo also removes the provisional legacy Edition if it still has no edits or linked records.

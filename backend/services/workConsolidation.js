@@ -10,6 +10,7 @@ const MEDIA_LINKS = {
   wanted_items: 'linked_media_id'
 };
 const WORK_LINKS = ['collection_editions', 'collection_object_identifiers', 'collection_work_user_states'];
+const WORK_METADATA_FIELDS = ['original_title', 'overview'];
 
 function fail(message, status = 409) {
   throw Object.assign(new Error(message), { status });
@@ -194,7 +195,15 @@ async function reviewWorkConsolidation(db, scope, survivor, compared, lock = fal
     if (present) blockers.push(`The pair has ${kind} that require separate review before consolidation.`);
   }
   const legacyAdoption = proposeLegacyEdition(survivor, compared, first, second);
-  return { first, second, comparedHistory, legacyAdoption, blockers: [...new Set(blockers)],
+  const controlledPaths = new Set([first, second].flatMap(({ compatibility }) =>
+    compatibility.canonical_media_field_controls.map(({ row }) => row.field_path)));
+  const metadataChoices = WORK_METADATA_FIELDS
+    .filter((key) => compared[key]?.trim() && survivor[key] !== compared[key])
+    .map((key) => ({
+      key, survivor: survivor[key], comparison: compared[key],
+      selectable: !controlledPaths.has(`media.${key}`)
+    }));
+  return { first, second, comparedHistory, legacyAdoption, metadataChoices, blockers: [...new Set(blockers)],
     fingerprint: digest({ survivor, compared, first, second, comparedHistory, unsupported, legacyAdoption }) };
 }
 
@@ -275,13 +284,29 @@ async function moveLinks(db, scope, table, column, ids, from, to, cast) {
   if (result.rowCount !== ids.length) fail('A linked record changed. Reload Library Consolidation before retrying.');
 }
 
-async function applyWorkConsolidation(db, scope, actorId, survivorId, comparedId, fingerprint, adoptLegacy = false, reason = null) {
+async function writeReviewedMetadata(db, scope, mediaId, changes, valueKey) {
+  if (!changes.length) return;
+  const values = Object.fromEntries(changes.map((change) => [change.key, change[valueKey]]));
+  await db.query(
+    `UPDATE media SET
+       original_title = CASE WHEN $4::jsonb ? 'original_title' THEN $4::jsonb->>'original_title' ELSE original_title END,
+       overview = CASE WHEN $4::jsonb ? 'overview' THEN $4::jsonb->>'overview' ELSE overview END,
+       updated_at = NOW()
+     WHERE id = $1 AND space_id = $2 AND library_id = $3`,
+    [mediaId, scope.spaceId, scope.libraryId, values]
+  );
+}
+
+async function applyWorkConsolidation(db, scope, actorId, survivorId, comparedId, fingerprint, adoptLegacy = false, reason = null, useComparedFields = []) {
+  const selected = WORK_METADATA_FIELDS.filter((key) => useComparedFields.includes(key));
   const [survivor, compared] = await loadWorkPair(db, scope, survivorId, comparedId, true);
   if (!survivor) fail('Movie record not found in the active library.', 404);
   const [prior] = await operationHistory(db, survivorId, comparedId, true);
   if (prior?.context.workConsolidation.fingerprint === fingerprint) {
     if (prior.reverted_at) fail('This preview was already applied and undone. Open a fresh preview.');
     if (adoptLegacy !== Boolean(prior.context.workConsolidation.adoptedEdition)) fail('This preview was already applied with a different legacy Edition choice.');
+    const appliedKeys = (prior.context.workConsolidation.metadataChanges || []).map(({ key }) => key);
+    if (digest(appliedKeys) !== digest(selected)) fail('This preview was already applied with different Work metadata choices.');
     return publicOperation(prior);
   }
   if (!compared) fail('Movie record not found in the active library.', 404);
@@ -290,6 +315,8 @@ async function applyWorkConsolidation(db, scope, actorId, survivorId, comparedId
   if (review.fingerprint !== fingerprint) fail('The records changed after preview. Review them again before applying.');
   if (review.blockers.length) fail(review.blockers[0]);
   if (adoptLegacy && !review.legacyAdoption) fail('The legacy movie does not establish a distinct physical format.');
+  const metadataChanges = review.metadataChoices.filter(({ key, selectable }) => selectable && selected.includes(key));
+  if (metadataChanges.length !== selected.length) fail('A selected Work field is unavailable for this preview.');
   let targetWork = review.first.work;
   if (!targetWork) {
     targetWork = (await db.query(
@@ -312,7 +339,7 @@ async function applyWorkConsolidation(db, scope, actorId, survivorId, comparedId
     ? await createLegacyEdition(db, scope, actorId, targetWork.id, legacy, legacy.media_id === survivorId ? survivor.public_id : compared.public_id)
     : null;
   const operation = {
-    adoptedEdition,
+    adoptedEdition, metadataChanges,
     id: randomUUID(), fingerprint, originalWork: review.second.work, targetWorkId: targetWork.id,
     createdTargetWork: !review.first.work, workLinks, mediaLinks,
     // The compared media row owns these receipts through a cascading foreign key.
@@ -332,6 +359,7 @@ async function applyWorkConsolidation(db, scope, actorId, survivorId, comparedId
     action: 'library_work_consolidation',
     summary: 'Same Work with distinct Editions'
   }, actorId, operation);
+  await writeReviewedMetadata(db, scope, survivorId, metadataChanges, 'comparison');
   return publicOperation((await operationHistory(db, survivorId, comparedId))[0]);
 }
 
@@ -357,6 +385,17 @@ async function undoWorkConsolidation(db, scope, actorId, survivorId, comparedId,
     fail('Work consolidation history was not found.', 404);
   }
   if (history.reverted_at) return publicOperation(history);
+  const metadataChanges = operation.metadataChanges || [];
+  if (metadataChanges.some(({ key, comparison }) => survivor[key] !== comparison)) {
+    fail('Reviewed Work metadata changed after consolidation. Undo would overwrite those edits.');
+  }
+  if (metadataChanges.length) {
+    const controls = await db.query(
+      'SELECT 1 FROM canonical_media_field_controls WHERE media_id = $1 AND field_path = ANY($2::text[]) FOR UPDATE',
+      [survivorId, metadataChanges.map(({ key }) => `media.${key}`)]
+    );
+    if (controls.rowCount) fail('Reviewed Work metadata gained field controls after consolidation.');
+  }
   if (digest(survivor.type_details || {}) !== digest(operation.appliedFields.typeDetails) ||
       operation.appliedFields.ownedFormats.some((format) => !(survivor.owned_formats || []).includes(format))) {
     fail('Work metadata changed after consolidation. Undo would overwrite those edits.');
@@ -384,6 +423,7 @@ async function undoWorkConsolidation(db, scope, actorId, survivorId, comparedId,
     [...operation.workLinks.collection_editions, ...(operation.adoptedEdition ? [operation.adoptedEdition.id] : [])], operation.adoptedEdition);
   if (operation.adoptedEdition) await removeLegacyEdition(db, scope, operation.adoptedEdition);
   await revertDuplicateAttachIntoSeparateRow(db, survivor, comparedId, actorId, operation);
+  await writeReviewedMetadata(db, scope, survivorId, metadataChanges, 'survivor');
   await db.query(`UPDATE media_repair_history SET context=jsonb_set(context, '{workConsolidation,undoSummary}', $2::jsonb)
     WHERE id=$1`, [history.id, JSON.stringify({ ...undoSummary, actor_id: actorId, reason })]);
 
@@ -496,4 +536,4 @@ async function listWorkConsolidations(db, scope, media) {
   };
 }
 
-module.exports = { loadWorkPair, reviewWorkConsolidation, applyWorkConsolidation, undoWorkConsolidation, listWorkConsolidations };
+module.exports = { WORK_METADATA_FIELDS, loadWorkPair, reviewWorkConsolidation, applyWorkConsolidation, undoWorkConsolidation, listWorkConsolidations };

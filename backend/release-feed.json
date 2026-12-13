@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.36.18",
+      "version": "3.36.18",
+      "date": "2026-12-13",
+      "status": null,
+      "summary": "The Work comparison shows both records’ original title and overview where they differ. Reviewers can choose whether to use a value from the compared record before confirming Apply.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Work consolidation keeps the surviving values by default and supports explicit choices for original title and overview.",
+            "Fields with canonical controls require separate review. Undo restores each selected field and protects subsequent changes."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.17",
       "version": "3.36.17",
       "date": "2026-12-13",
@@ -151,23 +167,6 @@
             "Review includes the copies and identifier evidence of every Edition in the compared group.",
             "Undo restores the previous group. Attempts to undo an earlier step return a conflict.",
             "Blu-ray.com capture replay returns the original source Edition and copy IDs plus the visible Edition ID when they differ."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.8",
-      "version": "3.36.8",
-      "date": "2026-12-12",
-      "status": null,
-      "summary": "A movie already consolidated in the Library can be combined with a third record. Blu-ray.com capture replay and Plex re-sync follow the current Work as you consolidate and undo.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Work consolidation preserves the intermediate movie’s earlier Undo receipts.",
-            "Undo restores the intermediate Work along with its previous receipts. An out-of-order Undo returns a conflict before changing the library.",
-            "The three-record 300 regression verifies stable Edition and Owned Copy IDs, capture provenance, and Plex playback identity across both hops and both Undo steps."
           ]
         }
       ]

@@ -318,7 +318,7 @@ test.describe('library multi-format browser regressions', () => {
         const context = await createAuthenticatedRequestContext(credentials);
         const ids = [];
         let library;
-        const createMovie = async (format) => {
+        const createMovie = async (format, metadata = {}) => {
           const response = await postWithCsrf(
             context,
             '/api/media',
@@ -326,7 +326,8 @@ test.describe('library multi-format browser regressions', () => {
               title: '300',
               year: 2007,
               media_type: 'movie',
-              owned_formats: [format]
+              owned_formats: [format],
+              ...metadata
             },
             201
           );
@@ -343,7 +344,7 @@ test.describe('library multi-format browser regressions', () => {
         try {
           library = await createLibraryInActiveScope(context, `Playwright 300 consolidation ${Date.now()}`);
           const dvd = await createMovie('dvd');
-          const blu = await createMovie('bluray');
+          const blu = await createMovie('bluray', legacy ? {} : { overview: 'The reviewed Blu-ray synopsis for 300.' });
           const dvdCopies = legacy ? [] : [seedEdition(dvd, 'DVD', 'dvd', 'manual').copyId];
           const bluEdition = seedEdition(blu, 'Blu-ray', 'bluray', 'blu-ray.com');
           const preview = await (await context.get(`/api/media/${dvd}/consolidation?candidate_id=${blu}`)).json();
@@ -372,6 +373,9 @@ test.describe('library multi-format browser regressions', () => {
           if (legacy) {
             await expect(drawer.getByText(/Exact release and copy ownership are unknown/)).toBeVisible();
             await drawer.getByLabel('Create a legacy DVD Edition').check();
+          } else {
+            await expect(drawer.getByText('The reviewed Blu-ray synopsis for 300.')).toBeVisible();
+            await drawer.getByLabel('Use compared overview').check();
           }
           await drawer.getByRole('button', { name: 'Apply consolidation' }).click();
           await expect(drawer.getByText(legacy ? /2 Editions and 1 Owned Copy/ : /2 Editions and 2 Owned Copies/)).toBeVisible();
@@ -390,6 +394,9 @@ test.describe('library multi-format browser regressions', () => {
           expect(saved).toMatchObject({ reviewer_name: expect.any(String), reason: 'Verified both records describe 300.' });
           expect(saved).not.toHaveProperty('actor_id');
           expect((await context.get(`/api/media/${blu}`)).status()).toBe(404);
+          if (!legacy) {
+            expect((await (await context.get(`/api/media/${dvd}`)).json()).overview).toBe('The reviewed Blu-ray synopsis for 300.');
+          }
           expect((await copiesFor(dvd)).sort()).toEqual([...dvdCopies, bluEdition.copyId].sort());
           if (legacy) {
             const { editions } = await (await context.get(`/api/media/${dvd}/editions`)).json();
@@ -410,6 +417,10 @@ test.describe('library multi-format browser regressions', () => {
           await expect(history.getByText('Restore separate catalog records for this fixture.')).toBeVisible();
           expect((await copiesFor(dvd)).sort()).toEqual([...dvdCopies, later.copyId].sort());
           expect(await copiesFor(blu)).toEqual([bluEdition.copyId]);
+          if (!legacy) {
+            expect((await (await context.get(`/api/media/${dvd}`)).json()).overview).toBeNull();
+            expect((await (await context.get(`/api/media/${blu}`)).json()).overview).toBe('The reviewed Blu-ray synopsis for 300.');
+          }
           if (legacy) {
             const { editions } = await (await context.get(`/api/media/${dvd}/editions`)).json();
             expect(editions.map(({ id }) => id)).toEqual([later.editionId]);
