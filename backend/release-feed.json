@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.38.1",
+      "version": "3.38.1",
+      "date": "2026-12-13",
+      "status": null,
+      "summary": "Search across accessible libraries and open a match in the library that owns it.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Search opens with This library selected. Choose All accessible libraries to include sibling libraries in the current workspace.",
+            "Cross-library results include the library name. Opening a result checks access again and opens the existing Library drawer.",
+            "The search API checks live memberships and excludes archived libraries and workspaces."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.38.0",
       "version": "3.38.0",
       "date": "2026-12-13",
@@ -148,23 +165,6 @@
             "Filter by match and review status, or find titles, editions, and provider identifiers by search.",
             "Open a row for its evidence and review decisions. Compare ambiguous Works from the list and return with the same filters and selection.",
             "After applying an included set, continue reviewing the remaining captures or select Applied to see the completed rows."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.22",
-      "version": "3.36.22",
-      "date": "2026-12-13",
-      "status": null,
-      "summary": "In Import > Review Queue, see whether a Blu-ray.com capture matches an exact Edition, an existing Work, or several possible Works. Open the Library comparison directly from an ambiguous row.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Pending rows show matches from the active movie library, including the Edition label and existing copy count when available.",
-            "Returning from Library comparison refreshes the match. Including the capture remains a separate decision.",
-            "Apply rechecks the reviewed target and returns stale choices to review. Exact product matches continue to follow their Edition through consolidation and Undo."
           ]
         }
       ]

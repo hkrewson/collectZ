@@ -203,7 +203,7 @@ const {
   loadBookOrbitIdentityRematchPreview,
   loadProviderObservationApplyPreview
 } = require('../services/providerSourceObservations');
-const { resolveScopeContext, appendScopeSql } = require('../db/scopeContext');
+const { resolveScopeContext, appendScopeSql, extractScopeHints } = require('../db/scopeContext');
 const { isFeatureEnabledForSpace } = require('../services/featureFlags');
 const { createMetronImportIdentityModule } = require('../services/metronImportIdentity');
 const { createCwaImportIdentityModule } = require('../services/cwaImportIdentity');
@@ -10717,6 +10717,78 @@ router.get('/:id/kavita-reader-page', requireSessionAuth, asyncHandler(async (re
 
 // ── List / search ─────────────────────────────────────────────────────────────
 
+function appendMediaSearchSql(params, normalizedSearch) {
+  params.push(normalizedSearch);
+  const tsqIdx = params.length;
+  params.push(`%${normalizedSearch}%`);
+  const likeIdx = params.length;
+  return ` AND (
+    to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(original_title,'') || ' ' || coalesce(notes,'')) @@ plainto_tsquery('simple', $${tsqIdx})
+    OR title ILIKE $${likeIdx}
+    OR original_title ILIKE $${likeIdx}
+    OR EXISTS (
+      SELECT 1
+      FROM media_directors md
+      JOIN directors d ON d.id = md.director_id
+      WHERE md.media_id = media.id
+        AND d.name ILIKE $${likeIdx}
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM media_genres mg
+      JOIN genres g ON g.id = mg.genre_id
+      WHERE mg.media_id = media.id
+        AND g.name ILIKE $${likeIdx}
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM media_actors ma
+      JOIN actors a ON a.id = ma.actor_id
+      WHERE ma.media_id = media.id
+        AND a.name ILIKE $${likeIdx}
+    )
+    OR notes ILIKE $${likeIdx}
+    OR COALESCE(upc, '') ILIKE $${likeIdx}
+    OR (
+      regexp_replace($${likeIdx}, '\\D+', '', 'g') <> ''
+      AND regexp_replace(COALESCE(upc, ''), '\\D+', '', 'g') ILIKE ('%' || regexp_replace($${likeIdx}, '\\D+', '', 'g') || '%')
+    )
+    OR tmdb_id::text = $${tsqIdx}
+    OR COALESCE(type_details->>'series', '') ILIKE $${likeIdx}
+    OR COALESCE(type_details->>'writer', '') ILIKE $${likeIdx}
+    OR COALESCE(type_details->>'artist', '') ILIKE $${likeIdx}
+    OR COALESCE(type_details->>'isbn', '') ILIKE $${likeIdx}
+    OR (
+      regexp_replace($${likeIdx}, '\\D+', '', 'g') <> ''
+      AND regexp_replace(COALESCE(type_details->>'isbn', ''), '\\D+', '', 'g') ILIKE ('%' || regexp_replace($${likeIdx}, '\\D+', '', 'g') || '%')
+    )
+    OR COALESCE(type_details->>'provider_item_id', '') ILIKE $${likeIdx}
+    OR COALESCE(type_details->>'provider_issue_id', '') ILIKE $${likeIdx}
+    OR COALESCE(type_details->>'calibre_entry_id', '') ILIKE $${likeIdx}
+    OR COALESCE(type_details->>'kavita_series_id', '') ILIKE $${likeIdx}
+    OR COALESCE(type_details->>'kavita_chapter_id', '') ILIKE $${likeIdx}
+    OR COALESCE(type_details->>'kavita_series_provider_item_id', '') ILIKE $${likeIdx}
+    OR COALESCE(type_details->>'kavita_chapter_provider_item_id', '') ILIKE $${likeIdx}
+    OR EXISTS (
+      SELECT 1
+      FROM media_metadata mm
+      WHERE mm.media_id = media.id
+        AND mm."key" IN (
+          'upc', 'ean', 'ean_upc', 'isbn', 'barcode',
+          'tmdb_id', 'provider_item_id', 'provider_issue_id', 'calibre_entry_id',
+          'plex_item_key', 'plex_rating_key', 'identity_alias'
+        )
+        AND (
+          mm."value" ILIKE $${likeIdx}
+          OR (
+            regexp_replace($${likeIdx}, '\\D+', '', 'g') <> ''
+            AND regexp_replace(mm."value", '\\D+', '', 'g') ILIKE ('%' || regexp_replace($${likeIdx}, '\\D+', '', 'g') || '%')
+          )
+        )
+    )
+  )`;
+}
+
 router.get('/', asyncHandler(async (req, res) => {
   const scopeContext = resolveScopeContext(req);
   const {
@@ -10820,77 +10892,7 @@ router.get('/', asyncHandler(async (req, res) => {
     where += ` AND ${buildSparseMetadataReviewSql('media')}`;
   }
 
-  if (normalizedSearch) {
-    params.push(normalizedSearch);
-    const tsqIdx = params.length;
-    params.push(`%${normalizedSearch}%`);
-    const likeIdx = params.length;
-    where += ` AND (
-      to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(original_title,'') || ' ' || coalesce(notes,'')) @@ plainto_tsquery('simple', $${tsqIdx})
-      OR title ILIKE $${likeIdx}
-      OR original_title ILIKE $${likeIdx}
-      OR EXISTS (
-        SELECT 1
-        FROM media_directors md
-        JOIN directors d ON d.id = md.director_id
-        WHERE md.media_id = media.id
-          AND d.name ILIKE $${likeIdx}
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM media_genres mg
-        JOIN genres g ON g.id = mg.genre_id
-        WHERE mg.media_id = media.id
-          AND g.name ILIKE $${likeIdx}
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM media_actors ma
-        JOIN actors a ON a.id = ma.actor_id
-        WHERE ma.media_id = media.id
-          AND a.name ILIKE $${likeIdx}
-      )
-      OR notes ILIKE $${likeIdx}
-      OR COALESCE(upc, '') ILIKE $${likeIdx}
-      OR (
-        regexp_replace($${likeIdx}, '\\D+', '', 'g') <> ''
-        AND regexp_replace(COALESCE(upc, ''), '\\D+', '', 'g') ILIKE ('%' || regexp_replace($${likeIdx}, '\\D+', '', 'g') || '%')
-      )
-      OR tmdb_id::text = $${tsqIdx}
-      OR COALESCE(type_details->>'series', '') ILIKE $${likeIdx}
-      OR COALESCE(type_details->>'writer', '') ILIKE $${likeIdx}
-      OR COALESCE(type_details->>'artist', '') ILIKE $${likeIdx}
-      OR COALESCE(type_details->>'isbn', '') ILIKE $${likeIdx}
-      OR (
-        regexp_replace($${likeIdx}, '\\D+', '', 'g') <> ''
-        AND regexp_replace(COALESCE(type_details->>'isbn', ''), '\\D+', '', 'g') ILIKE ('%' || regexp_replace($${likeIdx}, '\\D+', '', 'g') || '%')
-      )
-      OR COALESCE(type_details->>'provider_item_id', '') ILIKE $${likeIdx}
-      OR COALESCE(type_details->>'provider_issue_id', '') ILIKE $${likeIdx}
-      OR COALESCE(type_details->>'calibre_entry_id', '') ILIKE $${likeIdx}
-      OR COALESCE(type_details->>'kavita_series_id', '') ILIKE $${likeIdx}
-      OR COALESCE(type_details->>'kavita_chapter_id', '') ILIKE $${likeIdx}
-      OR COALESCE(type_details->>'kavita_series_provider_item_id', '') ILIKE $${likeIdx}
-      OR COALESCE(type_details->>'kavita_chapter_provider_item_id', '') ILIKE $${likeIdx}
-      OR EXISTS (
-        SELECT 1
-        FROM media_metadata mm
-        WHERE mm.media_id = media.id
-          AND mm."key" IN (
-            'upc', 'ean', 'ean_upc', 'isbn', 'barcode',
-            'tmdb_id', 'provider_item_id', 'provider_issue_id', 'calibre_entry_id',
-            'plex_item_key', 'plex_rating_key', 'identity_alias'
-          )
-          AND (
-            mm."value" ILIKE $${likeIdx}
-            OR (
-              regexp_replace($${likeIdx}, '\\D+', '', 'g') <> ''
-              AND regexp_replace(mm."value", '\\D+', '', 'g') ILIKE ('%' || regexp_replace($${likeIdx}, '\\D+', '', 'g') || '%')
-            )
-          )
-      )
-    )`;
-  }
+  if (normalizedSearch) where += appendMediaSearchSql(params, normalizedSearch);
 
   if (director) {
     params.push(`%${director}%`);
@@ -18589,5 +18591,47 @@ router.post('/:id/edition-consolidation/apply', requireSessionAuth, requireRole(
   asyncHandler((req, res) => handleEditionConsolidation(req, res, 'apply')));
 router.post('/:id/edition-consolidation/undo', requireSessionAuth, requireRole('admin', 'support_admin'), requireRecentReauthentication,
   asyncHandler((req, res) => handleEditionConsolidation(req, res, 'undo')));
+
+router.get('/search/libraries', requireSessionAuth, asyncHandler(async (req, res) => {
+  if (extractScopeHints(req).hasHints) return res.status(403).json({ error: 'Scope access denied' });
+  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+  if (search.length < 2 || search.length > 160) {
+    return res.status(400).json({ error: 'Search must be between 2 and 160 characters.' });
+  }
+
+  const { spaceId, libraryId } = resolveScopeContext(req);
+  res.set('Cache-Control', 'no-store');
+  if (!spaceId || !libraryId) return res.json({ active_library_id: null, items: [], pagination: { hasMore: false } });
+  const limit = 12;
+  const supportWorkspace = Number(req.user.supportSpaceId) === Number(spaceId);
+  const staff = ['admin', 'support_admin'].includes(req.user.role);
+  const params = [spaceId, req.user.id, staff && supportWorkspace, staff && !supportWorkspace ? libraryId : null, limit + 1];
+  const searchSql = appendMediaSearchSql(params, search);
+  const { rows } = await pool.query(
+    `SELECT media.id, media.title, media.media_type, media.year, libraries.id AS library_id, libraries.name AS library_name
+     FROM media
+     JOIN libraries ON libraries.id = media.library_id AND libraries.space_id = media.space_id
+     JOIN spaces ON spaces.id = libraries.space_id
+     WHERE libraries.space_id = $1
+       AND libraries.archived_at IS NULL
+       AND spaces.archived_at IS NULL
+       AND ($4::integer IS NULL OR libraries.id = $4)
+       AND ($3::boolean OR EXISTS (
+         SELECT 1
+         FROM library_memberships lm
+         JOIN space_memberships sm ON sm.user_id = lm.user_id AND sm.space_id = libraries.space_id
+         WHERE lm.library_id = libraries.id AND lm.user_id = $2 AND sm.suspended_at IS NULL
+       ))
+       ${searchSql}
+     ORDER BY lower(media.title), lower(libraries.name), media.id
+     LIMIT $5`,
+    params
+  );
+  res.json({
+    active_library_id: libraryId,
+    items: rows.slice(0, limit),
+    pagination: { hasMore: rows.length > limit }
+  });
+}));
 
 module.exports = router;

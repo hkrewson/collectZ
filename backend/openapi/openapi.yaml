@@ -9821,6 +9821,62 @@
         }
       }
     },
+    "/api/media/search/libraries": {
+      "get": {
+        "tags": ["Media"],
+        "summary": "Search accessible media in the active workspace",
+        "description": "Returns up to 12 summaries from libraries accessible to the browser session. Leaves the active library unchanged.",
+        "security": [{ "cookieSession": [] }],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": true,
+            "schema": { "type": "string", "minLength": 2, "maxLength": 160 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching media and destination libraries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["active_library_id", "items", "pagination"],
+                  "properties": {
+                    "active_library_id": { "type": ["integer", "null"] },
+                    "items": {
+                      "type": "array",
+                      "maxItems": 12,
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "title", "media_type", "year", "library_id", "library_name"],
+                        "properties": {
+                          "id": { "type": "integer" },
+                          "title": { "type": "string" },
+                          "media_type": { "type": "string" },
+                          "year": { "type": ["integer", "null"] },
+                          "library_id": { "type": "integer" },
+                          "library_name": { "type": "string" }
+                        }
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "required": ["hasMore"],
+                      "properties": { "hasMore": { "type": "boolean" } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Invalid search query." },
+          "401": { "description": "Browser session authentication required." },
+          "403": { "description": "Scope access denied." }
+        }
+      }
+    },
     "/api/media": {
       "get": {
         "tags": ["Media"],

@@ -6,15 +6,25 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.38.1 — Search Accessible Libraries
+
+- Keep This library as the default. Add All accessible libraries for the current workspace, and label each result with its source library.
+- Search only authorized libraries and preserve the current library until a result is opened. Use the existing library switch and record drawer to recheck permissions at open time.
+- Verify that a sibling result opens in the correct library, a restricted library never appears, and a result becomes inaccessible if membership is revoked after search.
+
+The focused browser and API checks passed against `collectz-private`. Core browser regression had 83 first-pass successes, six skips, and one Blu-ray Import Review test that passed on retry. RBAC, the workspace ownership contract, Core and Platform runtime, migration authority through schema 167, dependency audits, and all 11 observability checks passed. The 3.38.1 release is served in Help > Releases. CodeQL reported zero active findings. Secure-cookie Compose smoke, the gitleaks gate, and image scanning and SBOM generation remain pending in hosted CI.
+
+References include `docs/wiki/08-Backlog.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.38.1.md`.
+
 ## 3.38.0 — Search Across Library Media
 
 - Open Library Search from the sidebar, mobile header, or Command/Ctrl+K. Search the active library for existing movies, TV, books, audio, games, and comics using the existing title and identifier lookup.
 - Show media type and available release year, and open the selected record in its existing Library drawer. Keep results bounded and ignore stale responses when the query or active scope changes.
 - Verify mixed media results, ISBN and UPC lookup, desktop and mobile navigation, and exclusion of records from a sibling library.
 
-This slice uses the existing scoped media search as the baseline for the Universal Search program. Additional object domains, cross-library selection, and a measured search projection remain in the backlog.
+This slice uses the existing scoped media search as the baseline for the Universal Search program. Search across accessible libraries moved to 3.38.1. Additional object domains and a measured search projection remain in the backlog.
 
-The focused browser test passed against the canonical development stack. Core browser regression had 82 first-pass successes, six skips, and one valuation test that passed on retry. Core and Platform runtime checks, RBAC, OpenAPI, migration authority through schema 167, Help > Releases readback, and all 11 observability checks passed. Both dependency audits passed and CodeQL reported zero active findings. Hosted certification remains pending, including secure-cookie Compose smoke, gitleaks, and image scanning and SBOM generation.
+The focused browser test passed against the canonical development stack. Core browser regression had 82 first-pass successes, six skips, and one valuation test that passed on retry. Core and Platform runtime checks, RBAC, OpenAPI, migration authority through schema 167, Help > Releases readback, and all 11 observability checks passed. Both dependency audits passed and CodeQL reported zero active findings. Hosted release certification and Docker Hub mirroring passed in run [49218909835](https://github.com/hkrewson/collectZ/actions/runs/49218909835). Hosted CodeQL passed in run [49218909853](https://github.com/hkrewson/collectZ/actions/runs/49218909853).
 
 References include `docs/wiki/08-Backlog.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.38.0.md`.
 

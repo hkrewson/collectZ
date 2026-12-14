@@ -285,10 +285,22 @@ export default function DashboardShell({
           libraryId={activeLibraryId}
           libraryName={activeLibrary?.name}
           onClose={() => setSearchScope(null)}
-          onSelect={(item) => {
+          onSelect={async (item) => {
             setSearchScope(null);
+            let destinationScope = scopeKey;
+            if (Number(item.library_id) !== Number(activeLibraryId)) {
+              const destination = await handleLibrarySelect(item.library_id);
+              if (!destination || Number(destination.libraryId) !== Number(item.library_id)) return;
+              destinationScope = `${destination.spaceId || 'none'}:${destination.libraryId}`;
+            }
             setLibraryReviewFilter?.(null);
-            setNavigationFocus({ entityType: 'media', entityId: item.id, title: item.title, scopeKey, createdAt: Date.now() });
+            setNavigationFocus({
+              entityType: 'media',
+              entityId: item.id,
+              title: item.title,
+              scopeKey: destinationScope,
+              createdAt: Date.now()
+            });
             setActiveTab('library');
           }}
         />

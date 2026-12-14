@@ -7,9 +7,10 @@ export default function LibrarySearchDialog({ apiCall, libraryId, libraryName, o
   const dialogRef = useRef(null);
   const inputRef = useRef(null);
   const [input, setInput] = useState('');
+  const [allLibraries, setAllLibraries] = useState(false);
   const [result, setResult] = useState(null);
   const query = input.trim();
-  const current = result?.query === query ? result : null;
+  const current = result?.query === query && result.allLibraries === allLibraries ? result : null;
   const items = current?.items || [];
   const canSearch = query.length >= 2;
 
@@ -35,20 +36,27 @@ export default function LibrarySearchDialog({ apiCall, libraryId, libraryName, o
     let currentRequest = true;
     const timer = window.setTimeout(async () => {
       try {
-        const payload = await apiCall('get', '/media', undefined, { params: { search: query, limit: RESULT_LIMIT } });
+        const endpoint = allLibraries ? '/media/search/libraries' : '/media';
+        const params = allLibraries ? { search: query } : { search: query, limit: RESULT_LIMIT };
+        const payload = await apiCall('get', endpoint, undefined, { params });
         if (currentRequest) {
-          const scopedItems = (payload?.items || []).filter((item) => Number(item.library_id) === Number(libraryId));
-          setResult({ query, items: scopedItems, hasMore: Boolean(scopedItems.length && payload?.pagination?.hasMore) });
+          if (allLibraries && Number(payload?.active_library_id) !== Number(libraryId)) {
+            setResult({ query, allLibraries, items: [], error: true });
+            return;
+          }
+          const matches = payload?.items || [];
+          const scopedItems = allLibraries ? matches : matches.filter((item) => Number(item.library_id) === Number(libraryId));
+          setResult({ query, allLibraries, items: scopedItems, hasMore: Boolean(scopedItems.length && payload?.pagination?.hasMore) });
         }
       } catch {
-        if (currentRequest) setResult({ query, items: [], error: true });
+        if (currentRequest) setResult({ query, allLibraries, items: [], error: true });
       }
     }, 250);
     return () => {
       currentRequest = false;
       window.clearTimeout(timer);
     };
-  }, [apiCall, canSearch, libraryId, query]);
+  }, [allLibraries, apiCall, canSearch, libraryId, query]);
 
   return (
     <dialog
@@ -94,6 +102,17 @@ export default function LibrarySearchDialog({ apiCall, libraryId, libraryName, o
             }
           }}
         />
+        <label className="mt-3 flex items-center justify-between gap-3 text-sm text-dim">
+          <span>Search scope</span>
+          <select
+            className="select w-auto min-w-0"
+            value={allLibraries ? 'all' : 'current'}
+            onChange={(event) => setAllLibraries(event.target.value === 'all')}
+          >
+            <option value="current">This library</option>
+            <option value="all">All accessible libraries</option>
+          </select>
+        </label>
         {canSearch ? (
           <div role="status" className={items.length ? 'sr-only' : 'mt-3 text-sm text-dim'}>
             {!current
@@ -101,7 +120,7 @@ export default function LibrarySearchDialog({ apiCall, libraryId, libraryName, o
               : current.error
                 ? 'Search failed. Try another search.'
                 : items.length === 0
-                  ? 'No matches in this library.'
+                  ? `No matches in ${allLibraries ? 'accessible libraries' : 'this library'}.`
                   : `${items.length} ${items.length === 1 ? 'match' : 'matches'} shown.`}
           </div>
         ) : null}
@@ -119,6 +138,7 @@ export default function LibrarySearchDialog({ apiCall, libraryId, libraryName, o
                     <span className="block text-xs text-dim">
                       {item.media_type === 'tv_episode' ? 'TV Episode' : mediaTypeLabel(item.media_type)}
                       {item.year ? ` · ${item.year}` : ''}
+                      {allLibraries && item.library_name ? ` · ${item.library_name}` : ''}
                     </span>
                   </span>
                   <span aria-hidden="true" className="shrink-0 text-dim">

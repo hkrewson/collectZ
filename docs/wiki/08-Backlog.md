@@ -818,7 +818,7 @@ These are product-level capability gaps discovered from the current shape of the
 ### Backlog Item: Universal Search
 **Type:** Deferred milestone
 **Tags:** `product`, `search`, `navigation`, `identifiers`
-**Status:** The active-library media search dialog moved to 3.38.0. Search across additional domains and libraries and a measured search projection remain unscheduled.
+**Status:** The media search dialog moved to 3.38.0 and search across accessible libraries in the active workspace moved to 3.38.1. Search across additional domains and a measured search projection remain unscheduled.
 
 **Goal:** Search across media, books, comics, games, art, collectibles, events, people, vendors, identifiers, and provider IDs.
 

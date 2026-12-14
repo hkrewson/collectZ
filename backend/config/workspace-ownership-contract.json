@@ -6101,6 +6101,20 @@
       "locality": "core_local"
     },
     {
+      "id": "media.js:router:GET:'/search/libraries':133",
+      "module": "media.js",
+      "router": "router",
+      "method": "GET",
+      "routeExpression": "'/search/libraries'",
+      "ownership": "workspace",
+      "permission": "workspace.content.read",
+      "scopeSource": "active_workspace_accessible_libraries",
+      "authentication": "required",
+      "csrf": "not_applicable",
+      "reauthentication": "session_credential_required",
+      "locality": "core_local"
+    },
+    {
       "id": "mobileAuth.js:router:POST:'/auth/login':1",
       "module": "mobileAuth.js",
       "router": "router",
@@ -7246,6 +7260,12 @@
       "id": "media_search",
       "path": "routes/media.js",
       "scopeSource": "authenticated_scope_context",
+      "status": "certified"
+    },
+    {
+      "id": "cross_library_media_search",
+      "path": "routes/media.js",
+      "scopeSource": "active_workspace_accessible_libraries",
       "status": "certified"
     },
     {

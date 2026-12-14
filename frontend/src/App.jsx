@@ -269,8 +269,10 @@ function CollectZApp() {
           await loadAuthScope({ silent: true });
         }
         showToast('Active library updated');
+        return { libraryId: nextActiveLibraryId, spaceId: nextActiveSpaceId };
       } catch (error) {
         showToast(error.response?.data?.error || 'Failed to switch libraries', 'error');
+        return null;
       }
     },
     [activeLibraryId, activeSpaceId, apiCall, clearImportJobs, loadAuthScope, setMediaItems, setUser, showToast]
