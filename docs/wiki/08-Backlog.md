@@ -328,7 +328,46 @@ Legacy movie adoption moved to roadmap 3.36.3. Adoption for other media families
 
 ## UI/UX Refinement Backlog
 
-These are unscheduled interface cleanup tasks discovered during the `3.10.x` mobile header and search work. Keep them versionless until selected and moved into the roadmap as numbered UI/UX milestones.
+This section tracks interface refinements. Keep new work versionless until it moves into the roadmap.
+
+### Backlog Item: Group Integrations by Purpose
+**Type:** UI/UX refinement
+**Tags:** `ui`, `ux`, `settings`, `integrations`, `navigation`
+**Status:** Unscheduled.
+
+**Goal:** Give each integration a predictable home in Settings > Integrations based on the job it does.
+
+**Current state:** BookOrbit, Books, CWA OPDS, Kavita, Comics, PriceCharting, eBay Browse, Plex, and TMDB appear as individual tabs. The flat list puts related providers apart and makes the top-level navigation harder to scan.
+
+**Scope**
+- Use Audio, Books, Browser Ext, Games, Movies & TV, and a valuation category as the proposed top-level groups. Consider Pricing, Values, Estimated Value, or Evaluation for the valuation label.
+- Make Books a single top-level item. Within it, give BookOrbit, Google Books API, OPDS (including CWA OPDS), Kavita, and Comics discoverable provider sections using the app's standard tabs or sub-navigation.
+- Group PriceCharting and eBay Browse under the same estimated-value category. Keep provider-specific setup, credentials, and test results easy to find.
+- Group Plex and TMDB under Movies & TV. Rename Image OCR to OCR. Decide where OCR and Barcode belong in the category structure. Review any installation-only sections in their existing context.
+
+**Acceptance criteria**
+- Settings uses the existing tab, form, and status patterns on desktop and mobile. Each provider has one clear destination.
+- Existing provider settings, credentials, actions, edition-specific visibility, permissions, and test feedback remain functional. Test feedback appears with the provider that produced it.
+- Existing links from Import, Help, and settings bookmarks resolve to the corresponding provider under its new category.
+
+### Backlog Item: Simplify Search Naming and Scope
+**Type:** UI/UX refinement with a product decision
+**Tags:** `ui`, `ux`, `search`, `navigation`, `libraries`
+**Status:** Unscheduled.
+
+**Goal:** Make Search feel like a single app action and remove scope controls that have no practical use in the normal library experience.
+
+**Current state:** The launcher and dialog say Search library. The dialog shows the active library name and offers This library and All accessible libraries even when switching libraries is unavailable in the normal UI.
+
+**Scope**
+- Rename Search library to Search in the sidebar, mobile launcher, dialog title, and accessible names. Keep the existing keyboard shortcut.
+- Design the usual search flow around the current collection. Evaluate removing the scope selector and repeated library label from that flow, and keep any context needed to distinguish otherwise identical results in configurations that still expose multiple libraries.
+- Decide separately whether any supported workflow still needs multi-library access. Review existing data, permissions, edition-specific surfaces, and API callers before proposing retirement of the underlying capability.
+
+**Acceptance criteria**
+- Search uses consistent naming and opens matching records directly on desktop and mobile.
+- The standard flow avoids redundant scope controls and library labels. Tests cover the chosen behavior wherever users can still access more than one library.
+- Search and result navigation continue to enforce server-side access. Any retirement proposal documents how existing records, saved links, and affected workflows would be handled.
 
 ### Backlog Item: Header and Search Surface Refinement
 **Type:** UI/UX refinement
