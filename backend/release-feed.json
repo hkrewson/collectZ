@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.37.3",
+      "version": "3.37.3",
+      "date": "2026-12-13",
+      "status": null,
+      "summary": "The shared smoke-test client reuses the current CSRF cookie for mutations. It requests a new token when the session has no token.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Edition readback, Blu-ray.com replay, Plex, and BookOrbit fixtures reuse the CSRF cookie issued by the server.",
+            "The 3.37.2 print comic Apply, Undo, and BookOrbit re-sync coverage stays in the hosted sequence."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.37.2",
       "version": "3.37.2",
       "date": "2026-12-13",
@@ -147,23 +163,6 @@
           "bullets": [
             "Work consolidation keeps the surviving values by default and supports explicit choices for original title and overview.",
             "Fields with canonical controls require separate review. Undo restores each selected field and protects subsequent changes."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.17",
-      "version": "3.36.17",
-      "date": "2026-12-13",
-      "status": null,
-      "summary": "The Work and Edition history rows show the reviewer display name and saved reason where recorded.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Apply and Undo each accept a separate optional reason in their existing confirmation flows.",
-            "The history resolves reviewer display names from the saved reviewer identity and keeps internal actor IDs out of the response.",
-            "Repeated requests retain the original event and reason."
           ]
         }
       ]

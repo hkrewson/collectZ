@@ -6,6 +6,19 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.37.3 — Consolidation Compose Smoke Recovery
+
+- Reproduce the 3.37.2 hosted Compose smoke rate-limit failure on the production Core API contract.
+- Make the shared consolidation smoke client use the current session's CSRF cookie and bootstrap only when it has no token. Keep the same mutation and replay coverage under the default rate limits.
+
+The 3.37.2 sequence reproduced HTTP 429 on the 600-request global budget after 227 CSRF bootstrap requests across the four consolidation scripts. The revised scripts completed the full sequence with 393 requests, six of them CSRF bootstrap requests. The production-mode Core check also verified secure cookies and security headers. Platform runtime and Help > Releases readback passed against the canonical development stack. Hosted certification remains pending.
+
+Backend unit, OpenAPI, RBAC, and migration rehearsal through version 167 passed. The browser suite had 78 first-pass successes, six skips, and two cases that passed on retry, covering Delicious CSV staging and valuation display. CodeQL reported zero active findings. Gitleaks and Trivy are unavailable locally, so the hosted workflows still need to confirm the secret scan, image scan, SBOM, and publication checks.
+
+All 11 observability checks passed on a clean run after reclaiming unused Docker build cache. The workflow removed its auxiliary stacks and volumes and restored the healthy canonical stack.
+
+References include `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.37.3.md`.
+
 ## 3.37.2 — Same-Release Print Comic Edition Consolidation
 
 - Extend Edition comparison, Apply, and Undo to reviewed print comic Editions within one Work. Require a matching complete UPC-A or EAN-13 with its five-digit supplement and explicit same-release confirmation.
@@ -14,7 +27,7 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 
 The Groo fixture kept the two Direct Market copies and separate Newsstand Edition through Apply, Undo, and two BookOrbit re-syncs in each state. Both the base-only UPC and the different full barcode blocked Apply. An equivalent EAN-13 preview passed, and the stale preview was rejected. Catalog identity, series membership, and immutable source observations were preserved without duplicate records.
 
-The browser regression passed with 80 tests and six skips. Backend unit, OpenAPI, dependency audits, RBAC, migration authority through 167, Core and Platform runtime, and Help > Releases readback passed locally. The local release gate and all 11 observability checks passed. CodeQL reported zero active findings. Secure-cookie Compose, Gitleaks, Trivy, SBOM generation, and Docker Hub digest verification remain hosted gates.
+The browser regression passed with 80 tests and six skips. Backend unit, OpenAPI, dependency audits, RBAC, migration authority through 167, Core and Platform runtime, and Help > Releases readback passed locally. The local release gate and all 11 observability checks passed. CodeQL reported zero active findings. Hosted workflow 49202910696 stopped in Compose smoke with HTTP 429 during the BookOrbit fixture. Later publish gates did not run. Hosted CodeQL passed.
 
 References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.37.2.md`.
 

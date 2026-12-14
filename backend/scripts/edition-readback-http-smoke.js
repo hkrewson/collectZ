@@ -6,6 +6,7 @@ const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const pool = require('../db/pool');
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
+const { CSRF_COOKIE_NAME } = require('../middleware/auth');
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:3001';
 
@@ -22,12 +23,15 @@ class HttpClient {
   async request(pathname, { method = 'GET', body, expected, csrf = false, headers: requestHeaders = {} } = {}) {
     const headers = { Accept: 'application/json', ...requestHeaders };
     if (body !== undefined) headers['content-type'] = 'application/json';
-    if (this.cookies.size) headers.cookie = Array.from(this.cookies.entries()).map(([key, value]) => `${key}=${value}`).join('; ');
     if (csrf) {
-      const token = await this.request('/api/auth/csrf-token', { expected: 200 });
-      headers['x-csrf-token'] = token.csrfToken;
-      headers.cookie = Array.from(this.cookies.entries()).map(([key, value]) => `${key}=${value}`).join('; ');
+      if (!this.cookies.get(CSRF_COOKIE_NAME)) {
+        await this.request('/api/auth/csrf-token', { expected: 200 });
+      }
+      const token = this.cookies.get(CSRF_COOKIE_NAME);
+      if (!token) throw new Error('CSRF bootstrap did not return a cookie');
+      headers['x-csrf-token'] = token;
     }
+    if (this.cookies.size) headers.cookie = Array.from(this.cookies.entries()).map(([key, value]) => `${key}=${value}`).join('; ');
     const response = await fetch(`${BASE_URL}${pathname}`, {
       method,
       headers,
