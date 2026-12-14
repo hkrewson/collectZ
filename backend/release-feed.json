@@ -12,7 +12,9 @@
           "bullets": [
             "Books contains BookOrbit, Google Books, OPDS, Kavita, and Comics.",
             "Estimated Value contains PriceCharting and eBay Browse. Movies & TV contains Plex and TMDB.",
-            "Capture contains Barcode and OCR. Provider actions and test results stay with their provider."
+            "Capture contains Barcode and OCR. Provider actions and test results stay with their provider.",
+            "BookOrbit uses your current library when setting up automatic sync. Existing sync destinations carry forward when you edit a connection.",
+            "Save buttons use the provider's display name."
           ]
         }
       ]

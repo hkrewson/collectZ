@@ -556,6 +556,7 @@ export default function AdminIntegrationsView({
   cx,
   section: externalSection,
   onSectionChange,
+  activeLibraryId,
   endpointBase = '/admin/settings/integrations',
   featureFlagsEndpoint = '/admin/feature-flags',
   title = 'Integrations',
@@ -574,6 +575,7 @@ export default function AdminIntegrationsView({
   }, [includeRuntimeSections, includeValuationSections, visibleSections]);
   const integrationSections = useMemo(() => integrationGroups.flatMap((group) => group.providers), [integrationGroups]);
   const [section, setSection] = useState(externalSection || integrationSections[0]?.id || 'logs');
+  const providerLabel = integrationSections.find((provider) => provider.id === section)?.label;
   const [plexPanel, setPlexPanel] = useState('setup');
   const [form, setForm] = useState({
     barcodePreset: 'upcitemdb',
@@ -1347,7 +1349,7 @@ export default function AdminIntegrationsView({
           )
         }));
       }
-      onToast(`${sec.toUpperCase()} settings saved`);
+      onToast(`${providerLabel} settings saved`);
       if (
         allowImports &&
         typeof onQueueJob === 'function' &&
@@ -3276,7 +3278,13 @@ export default function AdminIntegrationsView({
             )}
 
             {section === 'bookorbit' && (
-              <BookOrbitConnectionsPanel apiCall={apiCall} endpointBase={endpointBase} onToast={onToast} Spinner={Spinner} />
+              <BookOrbitConnectionsPanel
+                apiCall={apiCall}
+                endpointBase={endpointBase}
+                activeLibraryId={activeLibraryId}
+                onToast={onToast}
+                Spinner={Spinner}
+              />
             )}
 
             {section === 'kavita' && (
@@ -3347,7 +3355,7 @@ export default function AdminIntegrationsView({
                   disabled={saving || (section === 'logs' && Boolean(logExportControl?.readOnly))}
                   className="btn-primary btn-sm"
                 >
-                  {saving ? <Spinner size={14} /> : `Save ${section === 'vision' ? 'OCR' : section.toUpperCase()}`}
+                  {saving ? <Spinner size={14} /> : `Save ${providerLabel}`}
                 </button>
                 {section === 'plex' && (
                   <button onClick={testPlexProviders} disabled={testLoading === 'plex-providers'} className="btn-secondary btn-sm">

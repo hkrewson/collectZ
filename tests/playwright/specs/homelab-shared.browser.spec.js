@@ -105,12 +105,12 @@ test.describe('homelab shared workflow regressions', () => {
       const saveIntegrationPromise = page.waitForResponse(
         (response) => /\/api\/spaces\/\d+\/integrations(?:\?|$)/.test(response.url()) && response.request().method() === 'PUT'
       );
-      await page.getByRole('button', { name: 'Save BARCODE' }).click();
+      await page.getByRole('button', { name: 'Save Barcode' }).click();
       const saveIntegrationResponse = await saveIntegrationPromise;
       expect(saveIntegrationResponse.ok()).toBeTruthy();
       const savedIntegration = await saveIntegrationResponse.json();
       expect(savedIntegration.barcodeApiUrl).toBe(barcodeUrl);
-      await expect(page.getByText('BARCODE settings saved')).toBeVisible();
+      await expect(page.getByText('Barcode settings saved')).toBeVisible();
 
       const reloadIntegrationPromise = page.waitForResponse(
         (response) => /\/api\/spaces\/\d+\/integrations(?:\?|$)/.test(response.url()) && response.request().method() === 'GET'

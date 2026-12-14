@@ -30,6 +30,7 @@ export default function SpaceManagerView({
   onToast,
   activeSpace,
   activeSpaceId,
+  activeLibraryId,
   activeMembershipRole,
   onScopeRefresh,
   onSettingsChange,
@@ -745,6 +746,7 @@ export default function SpaceManagerView({
             cx={cx}
             section={integrationSection}
             onSectionChange={setIntegrationSection}
+            activeLibraryId={activeLibraryId}
             endpointBase={`/spaces/${activeSpaceId}/integrations`}
             title=""
             includeRuntimeSections={false}

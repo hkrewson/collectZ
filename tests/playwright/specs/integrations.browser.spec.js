@@ -140,6 +140,11 @@ test.describe('integrations browser regressions', () => {
     await openIntegrationsSection(page, 'OPDS');
     await expect(page.getByLabel('OPDS Feed URL')).toBeVisible();
 
+    for (const provider of ['Audio', 'Games', 'Plex', 'PriceCharting', 'eBay Browse', 'Barcode']) {
+      await openIntegrationsSection(page, provider);
+      await expect(page.getByRole('button', { name: `Save ${provider}`, exact: true })).toBeVisible();
+    }
+
     await page.setViewportSize({ width: 390, height: 844 });
     const category = page.getByRole('combobox', { name: 'Integration', exact: true });
     await category.selectOption('estimated-value');
@@ -151,6 +156,66 @@ test.describe('integrations browser regressions', () => {
     await category.selectOption('capture');
     await page.getByRole('tablist', { name: 'Capture providers' }).getByRole('tab', { name: 'OCR', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Save OCR', exact: true })).toBeVisible();
+  });
+
+  test('BookOrbit scheduling uses the active library without a destination picker', async ({ page }) => {
+    const adminCredentials = await ensureSavedAdminCredentials();
+    const providerPassword = randomBytes(24).toString('base64url');
+    const connection = { id: 'bookorbit-schedule-fixture', displayName: 'Schedule fixture', status: 'active', credentialsConfigured: true };
+    let connectionCreates = 0;
+    let scheduleAttempts = 0;
+    let target = null;
+
+    await signInThroughUi(page, adminCredentials);
+    await page.goto('/workspace/settings');
+    const sessionScope = await (await page.request.get('/api/auth/scope')).json();
+    const activeLibraryId = Number(sessionScope.active_library_id);
+    expect(activeLibraryId).toBeGreaterThan(0);
+    await page.route('**/api/spaces/*/integrations/bookorbit-connections**', async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (path.endsWith('/sync-target')) {
+        const settings = request.postDataJSON();
+        expect(settings.libraryId).toBe(activeLibraryId);
+        scheduleAttempts += 1;
+        if (scheduleAttempts === 1) {
+          return route.fulfill({ status: 503, json: { error: 'Schedule service temporarily unavailable.' } });
+        }
+        target = settings;
+        return route.fulfill({ json: { target } });
+      }
+      if (path.endsWith('/sync-targets')) return route.fulfill({ json: { targets: target ? [target] : [] } });
+      if (request.method() === 'POST') {
+        connectionCreates += 1;
+        return route.fulfill({ status: 201, json: { connection } });
+      }
+      if (request.method() === 'PATCH') return route.fulfill({ json: { connection } });
+      return route.fulfill({ json: { connections: connectionCreates ? [connection] : [] } });
+    });
+
+    await page.getByRole('button', { name: 'Integrations', exact: true }).click();
+    await openIntegrationsSection(page, 'BookOrbit');
+    await expect(page.getByLabel('Destination library')).toHaveCount(0);
+    await page.getByLabel('Name', { exact: true }).fill(connection.displayName);
+    await page.getByLabel('Server URL', { exact: true }).fill('https://bookorbit.example.test');
+    await page.getByLabel('OPDS account username').fill('schedule-fixture');
+    await page.getByLabel('OPDS account password').fill(providerPassword);
+    const automatic = page.getByRole('checkbox', { name: 'Keep this BookOrbit server synchronized automatically' });
+    await automatic.check();
+    await page.getByLabel('Sync interval').selectOption('60');
+    await page.getByRole('button', { name: 'Create connection' }).click();
+    await expect(page.getByText('Schedule service temporarily unavailable.', { exact: true }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('BookOrbit connection updated.', { exact: true })).toBeVisible();
+    expect(connectionCreates).toBe(1);
+    expect(target).toEqual({ libraryId: activeLibraryId, enabled: true, intervalMinutes: 60 });
+
+    await page.getByRole('button', { name: /Schedule fixture/ }).click();
+    await expect(automatic).toBeChecked();
+    await automatic.uncheck();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('BookOrbit connection updated.', { exact: true })).toBeVisible();
+    expect(target).toEqual({ libraryId: activeLibraryId, enabled: false, intervalMinutes: 60 });
   });
 
   test('platform admin runtime integrations expose observability sections and log settings persist after reload', async ({ page }) => {
@@ -169,8 +234,8 @@ test.describe('integrations browser regressions', () => {
 
       await activeSectionRoot(page).locator('input[name="log_export_host"]').fill(logHost);
       await activeSectionRoot(page).locator('input[name="log_export_port"]').fill(logPort);
-      await saveSection(page, 'LOGS');
-      await expect(page.getByText('LOGS settings saved')).toBeVisible();
+      await saveSection(page, 'External Logs');
+      await expect(page.getByText('External Logs settings saved')).toBeVisible();
 
       await page.reload();
       await expectPlatformRuntime(page);
@@ -567,7 +632,7 @@ test.describe('integrations browser regressions', () => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
     });
 
-    await page.getByRole('button', { name: 'Save EBAY' }).click();
+    await page.getByRole('button', { name: 'Save eBay Browse' }).click();
     const dialog = page.getByRole('dialog', { name: 'Confirm your password' });
     await expect(dialog).toBeVisible();
     const passwordInput = dialog.getByLabel('Password');
@@ -576,7 +641,7 @@ test.describe('integrations browser regressions', () => {
     await dialog.getByRole('button', { name: 'Confirm' }).click();
 
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByText('EBAY settings saved')).toBeVisible();
+    await expect(page.getByText('eBay Browse settings saved')).toBeVisible();
     expect(reauthenticationMatched).toBe(true);
     expect(integrationWrites).toBe(2);
   });

@@ -535,6 +535,7 @@ export default function DashboardContent({
           cx={cx}
           section={activeIntegrationSection}
           onSectionChange={setActiveIntegrationSection}
+          activeLibraryId={activeLibraryId}
           endpointBase={coreRuntime ? `/spaces/${integrationSpaceId}/integrations` : '/admin/settings/integrations'}
           title="Integrations"
           includeRuntimeSections={!coreRuntime}

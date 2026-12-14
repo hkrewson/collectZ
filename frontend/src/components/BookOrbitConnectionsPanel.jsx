@@ -9,7 +9,6 @@ const EMPTY_FORM = Object.freeze({
   maxPages: '100',
   automaticSync: false,
   syncIntervalMinutes: '360',
-  libraryId: '',
   username: '',
   password: '',
   apiKey: ''
@@ -31,17 +30,16 @@ function formFromConnection(connection) {
   };
 }
 
-export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, onToast, Spinner }) {
+export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, activeLibraryId, onToast, Spinner }) {
   const [connections, setConnections] = useState([]);
-  const [libraries, setLibraries] = useState([]);
   const [editingId, setEditingId] = useState('');
   const [form, setForm] = useState(() => ({ ...EMPTY_FORM }));
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState('');
   const [message, setMessage] = useState('');
   const [syncTarget, setSyncTarget] = useState(null);
+  const [syncTargetLoaded, setSyncTargetLoaded] = useState(true);
   const connectionEndpoint = `${endpointBase}/bookorbit-connections`;
-  const workspaceId = Number(endpointBase.match(/\/spaces\/(\d+)/)?.[1] || 0);
 
   const selected = useMemo(() => connections.find((connection) => connection.id === editingId) || null, [connections, editingId]);
 
@@ -49,13 +47,9 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, onToa
     async ({ preserveSelection = true } = {}) => {
       setLoading(true);
       try {
-        const [payload, libraryPayload] = await Promise.all([
-          apiCall('get', `${connectionEndpoint}?includeArchived=true`),
-          apiCall('get', '/libraries')
-        ]);
+        const payload = await apiCall('get', `${connectionEndpoint}?includeArchived=true`);
         const next = Array.isArray(payload?.connections) ? payload.connections : [];
         setConnections(next);
-        setLibraries(Array.isArray(libraryPayload?.libraries) ? libraryPayload.libraries : []);
         if (!preserveSelection || (editingId && !next.some((connection) => connection.id === editingId))) {
           setEditingId('');
           setForm({ ...EMPTY_FORM });
@@ -76,9 +70,11 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, onToa
   }, [loadConnections]);
 
   const chooseConnection = async (connection) => {
+    setWorking('load-target');
     setEditingId(connection.id);
     setForm(formFromConnection(connection));
     setSyncTarget(null);
+    setSyncTargetLoaded(false);
     setMessage('');
     try {
       const payload = await apiCall('get', `${connectionEndpoint}/${connection.id}/sync-targets`);
@@ -88,12 +84,14 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, onToa
         setForm((current) => ({
           ...current,
           automaticSync: Boolean(target.enabled),
-          syncIntervalMinutes: String(target.intervalMinutes || 360),
-          libraryId: String(target.libraryId || '')
+          syncIntervalMinutes: String(target.intervalMinutes || 360)
         }));
       }
+      setSyncTargetLoaded(true);
     } catch (error) {
       setMessage(error?.response?.data?.error || 'Automatic sync settings could not be loaded.');
+    } finally {
+      setWorking('');
     }
   };
 
@@ -101,12 +99,14 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, onToa
     setEditingId('');
     setForm({ ...EMPTY_FORM });
     setSyncTarget(null);
+    setSyncTargetLoaded(true);
     setMessage('');
   };
 
   const updateField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
 
   const saveConnection = async () => {
+    if (!syncTargetLoaded) return;
     const hasUsername = Boolean(form.username.trim());
     const hasPassword = Boolean(form.password);
     const hasApiKey = Boolean(form.apiKey.trim());
@@ -118,8 +118,9 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, onToa
       setMessage('A username and password are required for a new BookOrbit connection.');
       return;
     }
-    if (form.automaticSync && !form.libraryId) {
-      setMessage('Choose the library that should receive automatic BookOrbit updates.');
+    const targetLibraryId = syncTarget?.libraryId || activeLibraryId;
+    if (form.automaticSync && !targetLibraryId) {
+      setMessage('Your library could not be resolved for automatic BookOrbit updates.');
       return;
     }
 
@@ -169,13 +170,17 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, onToa
           SENSITIVE_OPERATION
         );
         saved = response?.connection;
+        if (saved?.id) {
+          setEditingId(saved.id);
+          setForm((current) => ({ ...current, username: '', password: '', apiKey: '' }));
+        }
       }
-      if (saved?.id && form.libraryId) {
+      if (saved?.id && (form.automaticSync || syncTarget)) {
         const targetResponse = await apiCall(
           'put',
           `${connectionEndpoint}/${saved.id}/sync-target`,
           {
-            libraryId: Number(form.libraryId),
+            libraryId: Number(targetLibraryId),
             enabled: Boolean(form.automaticSync),
             intervalMinutes: Number(form.syncIntervalMinutes)
           },
@@ -191,7 +196,6 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, onToa
           ...formFromConnection(saved),
           automaticSync: form.automaticSync,
           syncIntervalMinutes: form.syncIntervalMinutes,
-          libraryId: form.libraryId,
           username: '',
           password: '',
           apiKey: ''
@@ -236,7 +240,13 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, onToa
       const response = await apiCall('put', `${connectionEndpoint}/${editingId}/status`, { status }, SENSITIVE_OPERATION);
       const updated = response?.connection;
       await loadConnections({ preserveSelection: true });
-      if (updated) setForm(formFromConnection(updated));
+      if (updated) {
+        setForm({
+          ...formFromConnection(updated),
+          automaticSync: Boolean(syncTarget?.enabled),
+          syncIntervalMinutes: String(syncTarget?.intervalMinutes || 360)
+        });
+      }
       setMessage(`BookOrbit connection ${status}.`);
       onToast(`BookOrbit connection ${status}`);
     } catch (error) {
@@ -261,7 +271,7 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, onToa
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-3">
             <p className="label">Configured servers</p>
-            <button type="button" className="btn-secondary btn-sm" onClick={beginNew}>
+            <button type="button" className="btn-secondary btn-sm" onClick={beginNew} disabled={Boolean(working)}>
               New connection
             </button>
           </div>
@@ -279,6 +289,7 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, onToa
                   type="button"
                   key={connection.id}
                   onClick={() => chooseConnection(connection)}
+                  disabled={Boolean(working)}
                   className={`w-full rounded-lg border p-3 text-left transition ${editingId === connection.id ? 'border-gold/50 bg-gold/5' : 'border-edge/70 bg-raised/40 hover:border-muted'}`}
                 >
                   <span className="flex items-center justify-between gap-3">
@@ -417,7 +428,7 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, onToa
               enrichment enabled. OPDS remains the fallback if the native API is unavailable.
             </p>
           </div>
-          <div className="space-y-3 rounded-lg border border-edge/70 bg-raised/40 p-3">
+          <fieldset disabled={!syncTargetLoaded} className="space-y-3 rounded-lg border border-edge/70 bg-raised/40 p-3">
             <label className="flex items-center gap-2 text-sm text-ink" htmlFor="bookorbit-automatic-sync">
               <input
                 id="bookorbit-automatic-sync"
@@ -427,47 +438,25 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, onToa
               />
               Keep this BookOrbit server synchronized automatically
             </label>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="field">
-                <label className="label" htmlFor="bookorbit-sync-library">
-                  Destination library
-                </label>
-                <select
-                  id="bookorbit-sync-library"
-                  className="input"
-                  value={form.libraryId}
-                  onChange={(event) => updateField('libraryId', event.target.value)}
-                >
-                  <option value="">Choose a library</option>
-                  {libraries
-                    .filter((library) => !workspaceId || Number(library.space_id) === workspaceId)
-                    .map((library) => (
-                      <option key={library.id} value={library.id}>
-                        {library.name}
-                      </option>
-                    ))}
-                </select>
-              </div>
-              <div className="field">
-                <label className="label" htmlFor="bookorbit-sync-interval">
-                  Sync interval
-                </label>
-                <select
-                  id="bookorbit-sync-interval"
-                  className="input"
-                  value={form.syncIntervalMinutes}
-                  onChange={(event) => updateField('syncIntervalMinutes', event.target.value)}
-                >
-                  <option value="60">Every hour</option>
-                  <option value="360">Every 6 hours</option>
-                  <option value="720">Every 12 hours</option>
-                  <option value="1440">Every day</option>
-                  <option value="10080">Every week</option>
-                </select>
-              </div>
+            <div className="field max-w-xs">
+              <label className="label" htmlFor="bookorbit-sync-interval">
+                Sync interval
+              </label>
+              <select
+                id="bookorbit-sync-interval"
+                className="input"
+                value={form.syncIntervalMinutes}
+                onChange={(event) => updateField('syncIntervalMinutes', event.target.value)}
+              >
+                <option value="60">Every hour</option>
+                <option value="360">Every 6 hours</option>
+                <option value="720">Every 12 hours</option>
+                <option value="1440">Every day</option>
+                <option value="10080">Every week</option>
+              </select>
             </div>
             <p className="text-xs text-ghost">Changes are pulled into CollectZ. BookOrbit files and metadata are never modified.</p>
-          </div>
+          </fieldset>
           {editingId ? (
             <DurableJobStatusPanel
               apiCall={apiCall}
@@ -482,7 +471,7 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, onToa
             />
           ) : null}
           <div className="flex flex-wrap gap-2 border-t border-edge/70 pt-4">
-            <button type="button" className="btn-primary btn-sm" onClick={saveConnection} disabled={Boolean(working)}>
+            <button type="button" className="btn-primary btn-sm" onClick={saveConnection} disabled={Boolean(working) || !syncTargetLoaded}>
               {working === 'save' ? <Spinner size={14} /> : null}
               {editingId ? 'Save changes' : 'Create connection'}
             </button>
