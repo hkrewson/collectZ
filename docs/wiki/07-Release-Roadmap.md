@@ -6,6 +6,20 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.37.1 — Same-Release Book Edition Consolidation
+
+- Add reversible Edition grouping for reviewed print books within one Work. Require the same physical format and one shared valid ISBN across the group.
+- Verify that two hardcover Edition records display both legitimate Owned Copies after Apply, while the EPUB stays separate. Undo restores both original Edition views.
+- Re-sync the BookOrbit catalog twice before and twice after Undo. Verify unchanged copy, Edition, identifier, and observation IDs and no duplicate records.
+
+The fixture grouped two hardcover records with equivalent ISBN-10 and ISBN-13 values, kept both Owned Copies visible, and kept the EPUB separate. Conflicting ISBNs, cross-format comparisons, and stale previews were rejected. Two BookOrbit re-syncs while grouped and two after Undo kept the original Edition, copy, identifier, and source observation IDs and created no duplicate records. Both Books and movie Edition browser checks passed. Help > Releases serves 3.37.1.
+
+The full browser regression had 78 first-pass passes, one existing valuation case that passed on retry, and six skips. Backend unit, OpenAPI, RBAC, migration-chain authority through 167, and Core and Platform runtime checks passed.
+
+The local release gate, dependency audits, CodeQL, and all 11 observability checks passed. Hosted certification remains pending, including secure-cookie Compose, Gitleaks, Trivy, and SBOM generation.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.37.1.md`.
+
 ## 3.37.0 — BookOrbit-Linked Book Work Consolidation
 
 **Status:** Implemented locally. The Library workflow starts with books in the same library and one active BookOrbit catalog identity across the pair.
@@ -19,7 +33,7 @@ The hardcover and EPUB fixture preserved both Edition IDs, both Owned Copy IDs, 
 
 The core browser regression had 77 first-pass successes, one Blu-ray batch comparison test that passed on retry, and six skips. Both BookOrbit Library discovery cases passed on the first attempt.
 
-The local release gate, dependency audits, CodeQL, and all 11 observability checks passed. Hosted certification remains pending, including secure-cookie Compose, Gitleaks, Trivy, and SBOM generation.
+The local release gate, dependency audits, CodeQL, and all 11 observability checks passed. Hosted CI, CodeQL, and the Docker Hub mirror passed for `v3.37.0`.
 
 References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.37.0.md`.
 

@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.37.1",
+      "version": "3.37.1",
+      "date": "2026-12-13",
+      "status": null,
+      "summary": "Group two records of the same book release and retain each legitimate Owned Copy. Undo restores the original Edition views.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "The Books detail drawer shows reviewed Editions, copy counts, and the Edition Consolidation action.",
+            "Book Edition Apply requires the same reviewed print format and a matching valid ISBN on every Edition. Equivalent ISBN-10 and ISBN-13 values match.",
+            "BookOrbit re-sync keeps the catalog identity attached to the Work while Edition groups change."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.37.0",
       "version": "3.37.0",
       "date": "2026-12-13",
@@ -148,23 +165,6 @@
             "Reject and defer accept an optional reason. Existing Workspace Merge Review decisions are visible in the same library.",
             "Restoring a suggestion removes the selected decision. If another decision remains on the pair, the drawer shows that outcome.",
             "Restoration preserves the original Works, Editions, and Owned Copies."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.15",
-      "version": "3.36.15",
-      "date": "2026-12-13",
-      "status": null,
-      "summary": "Library reviewers can mark a movie pair as Not duplicates, defer review, and restore deferred suggestions.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Not duplicates keeps the pair out of suggestions from either record after refresh.",
-            "Deferred suggestions can be restored from either movie's Library Consolidation drawer.",
-            "Decisions use the same exact-library feedback records as Workspace Merge Review and leave the Works, Editions, and Owned Copies intact."
           ]
         }
       ]

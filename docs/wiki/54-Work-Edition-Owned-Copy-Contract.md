@@ -77,6 +77,7 @@ The Library comparison offers **Not duplicates** and **Defer**. Both actions sav
 | --- | --- |
 | Compare two movies, consolidate their Works or reviewed Editions, and undo the change | Library Consolidation and Edition Consolidation drawers |
 | Compare a BookOrbit-linked comic issue with a same-library comic record and consolidate their Works | Library Consolidation drawer |
+| Group duplicate records for a reviewed print Book Edition within one Work and undo the grouping | Edition Consolidation drawer in the Books detail view |
 | Dismiss, defer, or restore suggestions for a particular movie | Library Consolidation drawer and Workspace Merge Review, using shared feedback |
 | Search or filter recommendations and suppressed pairs across the active review scope | Workspace Merge Review |
 | Review comic candidates or merge duplicate collection containers | Workspace Merge Review |
@@ -113,6 +114,8 @@ Work and Edition Apply and Undo accept an optional reason. Each event stores its
 - The regression fixture uses two distinct Owned Copies of one 300 Blu-ray release and a separate DVD. Apply must show two copies on the Blu-ray and one on the DVD. Undo must restore the two Blu-ray Edition entries, one original copy each, and the same DVD Edition and copy.
 
 The three-record 300 fixture consolidates three Blu-ray copies and keeps the DVD separate. Readback resolves each source through the active links to the visible Edition. Blu-ray.com replay returns the saved provider Edition and copy IDs, with `visible_edition_id` when the source appears under another Edition. Out-of-order Undo fails before any source record or receipt changes.
+
+The Books Editions section also supports same-release grouping. Every source in the group must have the same reviewed print format and a shared valid ISBN. Equivalent ISBN-10 and ISBN-13 values are compared using their canonical ISBN-13. Conflicting ISBNs, different known markets, and different formats block Apply. The visible hardcover shows both original copies while an EPUB remains separate. BookOrbit re-sync continues to follow the Work’s catalog identity, and Edition provenance remains attached to the source Edition through Apply and Undo.
 
 The Library Edition Consolidation drawer lists merge and Undo events oldest first. Each new event stores the Edition labels, participating sources, and number of copies in the group at the time it occurred. If copies are added between merge and Undo, the two events can have different counts. Receipts created before these summaries show their two recorded endpoints and an unavailable historical count. The drawer shows Undo beside the merge that is currently undoable in each active chain. Reads stay in the existing exact-library reviewer scope.
 

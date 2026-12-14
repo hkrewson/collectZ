@@ -1022,7 +1022,13 @@ function ReviewedEditionReadback({ editions = [] }) {
                 .join(' · ')}
             </p>
             <p className="text-sm text-ghost">
-              {[selected.studio, selected.content_rating, selected.owned_copy_count ? `${selected.owned_copy_count} owned copy` : null]
+              {[
+                selected.studio,
+                selected.content_rating,
+                selected.owned_copy_count
+                  ? `${selected.owned_copy_count} owned ${selected.owned_copy_count === 1 ? 'copy' : 'copies'}`
+                  : null
+              ]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
@@ -1220,6 +1226,16 @@ function MediaDetail({
     if (item.media_type === 'movie' || item.media_type === 'tv_series') return 'View on TMDB';
     return 'Open source';
   })();
+  const reviewedEditionPanel = reviewedEditions.length > 0 && (
+    <div className="space-y-4">
+      {canConsolidateEditions && (reviewedEditions.length > 1 || reviewedEditions.some((edition) => edition.consolidated)) && (
+        <button type="button" className="btn-secondary" onClick={() => setEditionConsolidationOpen(true)}>
+          Consolidate Editions
+        </button>
+      )}
+      <ReviewedEditionReadback editions={reviewedEditions} />
+    </div>
+  );
   const titleClassName = 'text-2xl font-semibold tracking-tight text-ink leading-tight';
   const bookDetailRows = isBook
     ? [
@@ -2192,7 +2208,7 @@ function MediaDetail({
   }, [apiCall, item?.id, item?.media_type]);
 
   useEffect(() => {
-    if (!item?.id || item.media_type !== 'movie') return;
+    if (!item?.id || !['movie', 'book'].includes(item.media_type)) return;
     let active = true;
     apiCall('get', `/media/${item.id}/editions`)
       .then((payload) => {
@@ -3445,7 +3461,10 @@ function MediaDetail({
                 <div>
                   <p className="label mb-2">Editions</p>
                   {variantLoading && <p className="text-sm text-ghost">Loading variants…</p>}
-                  {!variantLoading && variants.length === 0 && <p className="text-sm text-ghost">No edition data yet</p>}
+                  {reviewedEditionPanel}
+                  {!variantLoading && variants.length === 0 && reviewedEditions.length === 0 && (
+                    <p className="text-sm text-ghost">No edition data yet</p>
+                  )}
                   {!variantLoading && variants.length > 0 && (
                     <div className="space-y-2">
                       {variants
@@ -3635,15 +3654,7 @@ function MediaDetail({
                           })()}
                       </div>
                     ) : item.media_type === 'movie' && reviewedEditions.length > 0 ? (
-                      <div className="space-y-4">
-                        {canConsolidateEditions &&
-                          (reviewedEditions.length > 1 || reviewedEditions.some((edition) => edition.consolidated)) && (
-                            <button type="button" className="btn-secondary" onClick={() => setEditionConsolidationOpen(true)}>
-                              Consolidate Editions
-                            </button>
-                          )}
-                        <ReviewedEditionReadback editions={reviewedEditions} />
-                      </div>
+                      reviewedEditionPanel
                     ) : (
                       <div className="space-y-2">
                         {variants

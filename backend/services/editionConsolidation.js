@@ -2,19 +2,24 @@
 
 const { createHash } = require('node:crypto');
 const { normalizeOwnedFormats } = require('./mediaFormats');
+const { normalizeIsbn } = require('./importIdentifiers');
+
+const EDITION_CONSOLIDATION_TYPES = ['movie', 'book'];
+const ISBN_SCHEMES = new Set(['isbn', 'isbn.10', 'isbn.13']);
 
 function fail(message, status = 409) {
   throw Object.assign(new Error(message), { status });
 }
 
-async function lockMovieWork(db, scope, mediaId) {
+async function lockEditionWork(db, scope, mediaId) {
   const result = await db.query(
-    `SELECT w.id FROM collection_works w JOIN media m ON m.id = w.media_id
-      WHERE w.space_id=$1 AND w.library_id=$2 AND w.media_id=$3 AND m.media_type='movie'
-      FOR UPDATE OF m, w`, [scope.spaceId, scope.libraryId, mediaId]
+    `SELECT w.id, m.media_type FROM collection_works w JOIN media m ON m.id = w.media_id
+      AND m.space_id = w.space_id AND m.library_id = w.library_id
+      WHERE w.space_id=$1 AND w.library_id=$2 AND w.media_id=$3 AND m.media_type=ANY($4::text[])
+      FOR UPDATE OF m, w`, [scope.spaceId, scope.libraryId, mediaId, EDITION_CONSOLIDATION_TYPES]
   );
-  if (!result.rowCount) fail('Movie Work not found in the active library.', 404);
-  return result.rows[0].id;
+  if (!result.rowCount) fail('Work not found in the active library.', 404);
+  return result.rows[0];
 }
 
 async function readRows(db, scope, workId) {
@@ -114,11 +119,27 @@ function publicHistory(receipts, rows, undoable) {
     }));
 }
 
-function physicalFormats(row) {
-  return normalizeOwnedFormats('movie', row.owned_formats, row.format_label).filter((value) => value !== 'digital').sort();
+function reviewedFormats(mediaType, row) {
+  const formats = normalizeOwnedFormats(mediaType, row.owned_formats, row.format_label).sort();
+  return mediaType === 'book' ? formats : formats.filter((value) => value !== 'digital');
 }
 
-function reviewPair(left, right, evidence, receipts) {
+function checkBookRelease(rows, identifiers, blockers) {
+  const isbns = new Map(rows.map(({ id }) => [id, new Set()]));
+  for (const identifier of identifiers) {
+    if (!ISBN_SCHEMES.has(identifier.identifier_scheme)) continue;
+    const isbn = normalizeIsbn(identifier.identifier_value_normalized);
+    if (isbn) isbns.get(identifier.edition_id).add(isbn);
+  }
+  const shared = new Set([...isbns.values()].flatMap((values) => [...values]));
+  if (shared.size > 1) {
+    blockers.push('The Editions have conflicting ISBNs.');
+  } else if (!shared.size || rows.some(({ id, reviewed_at }) => !reviewed_at || !isbns.get(id).size)) {
+    blockers.push('Confirm the same valid ISBN on every reviewed Edition.');
+  }
+}
+
+function reviewPair(mediaType, left, right, evidence, receipts) {
   const [first] = left;
   const [second] = right;
   const blockers = [];
@@ -131,10 +152,12 @@ function reviewPair(left, right, evidence, receipts) {
   if ([...left, ...right].some((edition) => edition.source_provider === 'legacy_media')) {
     blockers.push('A legacy Edition establishes a format. Verify the exact release before consolidating it with another Edition.');
   }
+  if (mediaType === 'book') checkBookRelease([...left, ...right], evidence.identifiers, blockers);
   for (const a of left) {
     for (const b of right) {
-      const formats = physicalFormats(a);
-      if (!formats.length || formats.join(',') !== physicalFormats(b).join(',')) {
+      const formats = reviewedFormats(mediaType, a);
+      if (!formats.length || formats.join(',') !== reviewedFormats(mediaType, b).join(',') ||
+          (mediaType === 'book' && (formats.length !== 1 || formats.includes('digital')))) {
         blockers.push('Choose Editions with the same reviewed physical format.');
       }
       if (a.country && b.country && a.country.trim().toLowerCase() !== b.country.trim().toLowerCase()) {
@@ -149,6 +172,7 @@ function reviewPair(left, right, evidence, receipts) {
   const rightIdentifiers = evidence.identifiers.filter((row) => !leftIds.has(row.edition_id));
   const productSchemes = new Set(['gs1.upc', 'gs1.ean', 'amazon.asin']);
   for (const identifier of leftIdentifiers) {
+    if (mediaType === 'book' && ISBN_SCHEMES.has(identifier.identifier_scheme)) continue;
     if (rightIdentifiers.some((other) => other.identifier_scheme === identifier.identifier_scheme &&
       other.identifier_value_normalized !== identifier.identifier_value_normalized &&
       (productSchemes.has(identifier.identifier_scheme) ||
@@ -185,7 +209,7 @@ function editionGroup(root, rows, nextMember) {
 }
 
 async function getEditionConsolidation(db, scope, mediaId, pair = null) {
-  const workId = await lockMovieWork(db, scope, mediaId);
+  const { id: workId, media_type: mediaType } = await lockEditionWork(db, scope, mediaId);
   const rows = await readRows(db, scope, workId);
   const receipts = await readReceiptRows(db, scope, workId);
   const active = receipts.filter(({ undone_at }) => !undone_at);
@@ -206,7 +230,7 @@ async function getEditionConsolidation(db, scope, mediaId, pair = null) {
   const left = editionGroup(first, byId, nextMember);
   const right = editionGroup(second, byId, nextMember);
   const evidence = await readEvidence(db, scope, [...left, ...right].map(({ id }) => id));
-  return { review: reviewPair(left, right, evidence, receipts), receipts, members: [...left, ...right] };
+  return { review: reviewPair(mediaType, left, right, evidence, receipts), receipts, members: [...left, ...right] };
 }
 
 async function applyEditionConsolidation(db, scope, actorId, mediaId, pair, fingerprint, reason = null) {
@@ -229,7 +253,7 @@ async function applyEditionConsolidation(db, scope, actorId, mediaId, pair, fing
 }
 
 async function undoEditionConsolidation(db, scope, actorId, mediaId, operationId, reason = null) {
-  const workId = await lockMovieWork(db, scope, mediaId);
+  const { id: workId } = await lockEditionWork(db, scope, mediaId);
   const receipts = await readReceiptRows(db, scope, workId);
   const receipt = receipts.find(({ id }) => id === operationId);
   if (!receipt) fail('Edition consolidation history was not found for this Work.', 404);
@@ -253,4 +277,4 @@ async function undoEditionConsolidation(db, scope, actorId, mediaId, operationId
   return publicReceipt({ ...rows[0], compared_name: receipt.compared_name });
 }
 
-module.exports = { getEditionConsolidation, applyEditionConsolidation, undoEditionConsolidation };
+module.exports = { EDITION_CONSOLIDATION_TYPES, getEditionConsolidation, applyEditionConsolidation, undoEditionConsolidation };

@@ -165,7 +165,7 @@ const {
 const { formatSyncJob } = require('../services/syncJobs');
 const { WORK_CONSOLIDATION_TYPES, WORK_METADATA_FIELDS, loadWorkPair, reviewWorkConsolidation, applyWorkConsolidation, undoWorkConsolidation, listWorkConsolidations } =
   require('../services/workConsolidation');
-const { getEditionConsolidation, applyEditionConsolidation, undoEditionConsolidation } = require('../services/editionConsolidation');
+const { EDITION_CONSOLIDATION_TYPES, getEditionConsolidation, applyEditionConsolidation, undoEditionConsolidation } = require('../services/editionConsolidation');
 const { listReviewedEditions } = require('../services/editionReadback');
 const {
   summarizeRecord: summarizeConsolidationRecord,
@@ -18556,8 +18556,8 @@ async function handleEditionConsolidation(req, res, action) {
       (action === 'undo' && !uuid(operationId)) || (action !== 'preview' && !isConsolidationReason(reason))) {
     return res.status(400).json({ error: 'Choose two different Editions and confirm the preview, or choose an operation to undo.' });
   }
-  const anchor = await resolveConsolidationScope(req, id, ['movie']);
-  if (!anchor) return res.status(404).json({ error: 'Movie record not found in the active library.' });
+  const anchor = await resolveConsolidationScope(req, id, EDITION_CONSOLIDATION_TYPES);
+  if (!anchor) return res.status(404).json({ error: 'Record not found in the active library.' });
   const pair = hasPair ? { survivorId, comparedId } : null;
   try {
     const result = await withAuthorizedScopeTransaction(pool, anchor, req.user.id, async (db) => {
