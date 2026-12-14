@@ -636,6 +636,9 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onPreviewEnrichm
                               onChange={() => onChange((current) => ({ ...current, selectedCandidateKey: copy.candidateKey }))}
                             />
                             Owned Copy {index + 1}: {copy.name || copy.condition || copy.candidateKey}
+                            {copy.sourceEditionId ? (
+                              <span>· Original Edition: {copy.sourceEditionName || copy.sourceEditionFormat || 'Unnamed Edition'}</span>
+                            ) : null}
                           </label>
                         ))}
                       </div>

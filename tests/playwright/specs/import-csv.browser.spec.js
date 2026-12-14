@@ -14,6 +14,51 @@ const {
 const { deleteMediaByExactTitle, findExactMediaByTitle } = require('../helpers/media');
 const { signInThroughUi } = require('../helpers/session');
 
+async function stageBook(requestContext, { title, format, isbn, edition = '', region = '', asin = '' }) {
+  const csrf = await requestContext.get('/api/auth/csrf-token');
+  const response = await requestContext.post('/api/media/import-staging', {
+    headers: { 'x-csrf-token': (await csrf.json()).csrfToken },
+    multipart: {
+      preset: 'collectz',
+      file: {
+        name: `${title} ${edition || region || format}.csv`,
+        mimeType: 'text/csv',
+        buffer: Buffer.from(
+          `title,media_type,format,isbn,edition,region,asin\n"${title}",book,${format},${isbn},${edition},${region},${asin}`
+        )
+      }
+    }
+  });
+  expect(response.status()).toBe(201);
+  const { batch } = await response.json();
+  const row = batch.rows[0];
+  const endpoint = `/api/media/import-staging/${batch.id}`;
+  const rowEndpoint = `${endpoint}/rows/${row.id}`;
+  const review = (selectedCandidateKey, expected = 200) =>
+    patchWithCsrf(
+      requestContext,
+      rowEndpoint,
+      {
+        expectedRowRevision: row.rowRevision,
+        expectedMappingRevision: batch.mappingRevision,
+        selectedCandidateKey
+      },
+      expected
+    );
+  const apply = (reviewed, idempotencyKey, expected = 200) =>
+    postWithCsrf(
+      requestContext,
+      `${endpoint}/apply`,
+      {
+        idempotencyKey,
+        expectedMappingRevision: batch.mappingRevision,
+        rows: [{ id: row.id, expectedRowRevision: reviewed.rowRevision }]
+      },
+      expected
+    );
+  return { batch, rowEndpoint, review, apply };
+}
+
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe('csv import browser regressions', () => {
@@ -407,43 +452,7 @@ test.describe('csv import browser regressions', () => {
     const title = `Staged ebook formats ${Date.now()}`;
     const isbn = '9780140328721';
 
-    const stage = async (format) => {
-      const csrf = await requestContext.get('/api/auth/csrf-token');
-      const response = await requestContext.post('/api/media/import-staging', {
-        headers: { 'x-csrf-token': (await csrf.json()).csrfToken },
-        multipart: {
-          preset: 'collectz',
-          file: {
-            name: `${title} ${format}.csv`,
-            mimeType: 'text/csv',
-            buffer: Buffer.from(`title,media_type,format,isbn\n"${title}",book,${format},${isbn}`)
-          }
-        }
-      });
-      expect(response.status()).toBe(201);
-      const { batch } = await response.json();
-      const row = batch.rows[0];
-      const endpoint = `/api/media/import-staging/${batch.id}`;
-      const rowEndpoint = `${endpoint}/rows/${row.id}`;
-      const review = (selectedCandidateKey, expected = 200) =>
-        patchWithCsrf(
-          requestContext,
-          rowEndpoint,
-          {
-            expectedRowRevision: row.rowRevision,
-            expectedMappingRevision: batch.mappingRevision,
-            selectedCandidateKey
-          },
-          expected
-        );
-      const apply = (reviewed, idempotencyKey) =>
-        postWithCsrf(requestContext, `${endpoint}/apply`, {
-          idempotencyKey,
-          expectedMappingRevision: batch.mappingRevision,
-          rows: [{ id: row.id, expectedRowRevision: reviewed.rowRevision }]
-        });
-      return { batch, rowEndpoint, review, apply };
-    };
+    const stage = (format) => stageBook(requestContext, { title, format, isbn });
 
     try {
       const epub = await stage('EPUB');
@@ -505,6 +514,92 @@ test.describe('csv import browser regressions', () => {
       const [matchedWork] = replayRow.match.candidates;
       expect(matchedWork.editions.find(({ id }) => id === originalEdition.id).exactIdentifier).toBe(true);
       expect(matchedWork.editions.find(({ id }) => id === pdfEdition.id).formatConflict).toBe(true);
+    } finally {
+      await deleteMediaByExactTitle(requestContext, title).catch(() => {});
+      await requestContext.dispose();
+    }
+  });
+
+  test('staged copy links retain their original Edition through consolidation and Undo', async ({ page }) => {
+    const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
+    const requestContext = await createAuthenticatedRequestContext(credentials);
+    const title = `Staged copy origins ${Date.now()}`;
+    const input = { title, format: 'EPUB', isbn: '9780140328721' };
+    try {
+      const first = await stageBook(requestContext, { ...input, edition: 'First source' });
+      const created = await (await first.review('create:new')).json();
+      const { run } = await (await first.apply(created.row, crypto.randomUUID())).json();
+      const mediaId = run.outcomes[0].mediaId;
+      const readEditions = async () => (await (await requestContext.get(`/api/media/${mediaId}/editions`)).json()).editions;
+      const [firstEdition] = await readEditions();
+      const second = await stageBook(requestContext, { ...input, edition: 'Second source' });
+      const secondMatch = (await (await requestContext.get(second.rowEndpoint)).json()).row.match;
+      const work = secondMatch.candidates.find((entry) => entry.mediaId === mediaId);
+      const secondReview = await (await second.review(work.candidateKey)).json();
+      await second.apply(secondReview.row, crypto.randomUUID());
+      const secondEdition = (await readEditions()).find(({ id }) => id !== firstEdition.id);
+      const firstCopy = firstEdition.owned_copies[0].id;
+      const secondCopy = secondEdition.owned_copies[0].id;
+
+      const evidence = await stageBook(requestContext, { ...input, region: 'US', asin: 'B00STG3376' });
+      const copyCandidateKey = `copy:${secondCopy}`;
+      const reviewedBeforeGroup = (await (await evidence.review(copyCandidateKey)).json()).row;
+      const endpoint = `/api/media/${mediaId}/edition-consolidation`;
+      const pair = { survivor_id: firstEdition.id, compared_id: secondEdition.id };
+      const preview = await (await requestContext.get(`${endpoint}?${new URLSearchParams(pair)}`)).json();
+      expect(preview.review.blockers).toEqual([]);
+      await postWithCsrf(requestContext, '/api/auth/reauthenticate', { password: credentials.password });
+      const receipt = await (
+        await postWithCsrf(requestContext, `${endpoint}/apply`, {
+          ...pair,
+          fingerprint: preview.review.fingerprint,
+          confirmed_same_release: true
+        })
+      ).json();
+      const rejected = await (await evidence.apply(reviewedBeforeGroup, crypto.randomUUID(), 207)).json();
+      expect(rejected.run.outcomes[0].errorCode).toBe('STALE_TARGET');
+
+      const grouped = await readEditions();
+      expect(grouped).toHaveLength(1);
+      expect(grouped[0].owned_copies.map(({ id }) => id).sort()).toEqual([firstCopy, secondCopy].sort());
+      const current = (await (await requestContext.get(evidence.rowEndpoint)).json()).row;
+      const [visibleEdition] = current.match.candidates.find((entry) => entry.mediaId === mediaId).editions;
+      expect(visibleEdition.id).toBe(firstEdition.id);
+      expect(visibleEdition.ownedCopies.find(({ id }) => id === secondCopy)).toMatchObject({
+        sourceEditionId: secondEdition.id,
+        sourceEditionName: 'Second source'
+      });
+
+      await page.context().addCookies((await requestContext.storageState()).cookies);
+      await page.goto('/library/import/files');
+      await page.getByRole('button', { name: evidence.batch.filename, exact: false }).click();
+      await page.getByRole('button', { name: title, exact: true }).click();
+      const drawer = page.getByTestId('staged-row-review-drawer');
+      await expect(drawer.getByRole('radio', { name: /Original Edition: Second source/ })).toBeChecked();
+      const saved = page.waitForResponse(
+        (response) => response.url().endsWith(evidence.rowEndpoint) && response.request().method() === 'PATCH'
+      );
+      await drawer.getByRole('button', { name: 'Save row review' }).click();
+      const response = await saved;
+      expect(response.status()).toBe(200);
+      const reviewed = (await response.json()).row;
+      const key = crypto.randomUUID();
+      const applied = await (await evidence.apply(reviewed, key)).json();
+      expect(applied.run.outcomes[0]).toMatchObject({ plannedAction: 'link_copy', mediaId });
+      await postWithCsrf(requestContext, `${endpoint}/undo`, { operation_id: receipt.id });
+      expect((await (await evidence.apply(reviewed, key)).json()).replayed).toBe(true);
+
+      const restored = await readEditions();
+      expect(restored).toHaveLength(2);
+      const originalSurvivor = restored.find(({ id }) => id === firstEdition.id);
+      const originalSource = restored.find(({ id }) => id === secondEdition.id);
+      expect(originalSurvivor.technical_facts.region).toBeUndefined();
+      expect(originalSource.technical_facts.region).toBe('US');
+      const importedIdentifier = expect.objectContaining({ scheme: 'amazon.asin', normalized_value: 'b00stg3376' });
+      expect(originalSurvivor.identifiers).not.toContainEqual(importedIdentifier);
+      expect(originalSource.identifiers).toContainEqual(importedIdentifier);
+      expect(originalSurvivor.owned_copies.map(({ id }) => id)).toEqual([firstCopy]);
+      expect(originalSource.owned_copies.map(({ id }) => id)).toEqual([secondCopy]);
     } finally {
       await deleteMediaByExactTitle(requestContext, title).catch(() => {});
       await requestContext.dispose();

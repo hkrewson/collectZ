@@ -6,6 +6,18 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.37.6 — Preserve Copy Origins in Staged File Import
+
+- Show a grouped Owned Copy's original Edition in File Import review.
+- Revalidate the visible group, original Edition, and copy membership during Apply. Attach Edition metadata and identifiers to the selected copy's original Edition.
+- Verify that consolidation invalidates a prior review. Refresh the review, link the existing copy, undo consolidation, and replay Apply. Both original copies and their Edition links must survive.
+
+The live staged EPUB fixture rejected the review saved before consolidation. After refresh, Apply linked the selected copy and wrote its region and ASIN to its original Edition. Undo restored both Edition views with their original copy IDs and kept the imported evidence on the selected source. Replaying Apply returned the same result. Backend unit, staged-import RLS, RBAC, migration authority through version 167, and Core and Platform runtime checks passed locally.
+
+Browser regression had 81 first-pass successes, six skips, and one valuation case that passed on retry. All 11 observability checks and Help > Releases readback passed. CodeQL reported zero active findings. Hosted certification remains pending.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.37.6.md`.
+
 ## 3.37.5 — Format-Aware Staged Ebook Matching
 
 - Keep ISBN matches available at the Work level when an incoming or existing EPUB or PDF has a different or unspecified format on the other side of the comparison.
@@ -14,7 +26,7 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 
 The live staged import test rejected both direct EPUB target selections for the PDF row. Work-level Apply created a PDF Edition and one Owned Copy under the existing Work. Replaying the same Apply preserved both Edition and copy IDs. A later EPUB row identified the matching EPUB Edition and kept the PDF unavailable as a target. Backend unit, staged-import RLS, RBAC, migration authority through version 167, and Core and Platform runtime checks passed locally.
 
-Browser regression had 80 first-pass successes, six skips, and one valuation case that passed on retry. All 11 observability checks and Help > Releases readback passed. CodeQL reported zero active findings. Hosted certification remains pending.
+Browser regression had 80 first-pass successes, six skips, and one valuation case that passed on retry. All 11 observability checks and Help > Releases readback passed. Hosted release workflow 49212138392 and CodeQL workflow 49212138296 passed, including Docker Hub digest verification.
 
 References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.37.5.md`.
 

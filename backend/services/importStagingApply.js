@@ -62,7 +62,8 @@ function findSelectedCandidate(snapshot, candidateKey) {
           mediaId: Number(candidate.mediaId) || null,
           workId: candidate.workId || null,
           editionId: edition.id,
-          copyId: copy.id
+          copyId: copy.id,
+          sourceEditionId: copy.sourceEditionId || edition.id
         };
       }
     }
@@ -154,12 +155,13 @@ function needsNativeEdition(normalized, selected) {
 async function ensureStagedNativeTargets(client, { scope, actorUserId, batchId, rowId, mediaId, normalized, selected }) {
   let workId = selected?.workId || null;
   if (workId) {
-    const current = await client.query('SELECT id FROM collection_works WHERE id=$1 AND media_id=$2 AND space_id=$3 AND library_id=$4', [
-      workId,
-      mediaId,
-      scope.spaceId,
-      scope.libraryId
-    ]);
+    const current = await client.query(
+      `SELECT w.id FROM media m JOIN collection_works w
+         ON w.media_id=m.id AND w.space_id=m.space_id AND w.library_id=m.library_id
+        WHERE w.id=$1 AND m.id=$2 AND m.space_id=$3 AND m.library_id=$4
+        FOR UPDATE OF m, w`,
+      [workId, mediaId, scope.spaceId, scope.libraryId]
+    );
     if (!current.rowCount) throw Object.assign(new Error('The selected Work no longer owns the matched record.'), { code: 'STALE_TARGET' });
   } else {
     const inserted = await client.query(
@@ -176,16 +178,25 @@ async function ensureStagedNativeTargets(client, { scope, actorUserId, batchId, 
   let editionId = selected?.editionId || null;
   let copyId = selected?.copyId || null;
   if (editionId) {
+    const visibleEditionId = editionId;
+    if (copyId) editionId = selected.sourceEditionId;
     const current = await client.query(
       `SELECT e.format_label FROM collection_editions e
-         JOIN collection_edition_membership member ON member.source_id=e.id AND member.edition_id=e.id
+         JOIN collection_edition_membership member ON member.source_id=e.id AND member.edition_id=$5
         WHERE e.id=$1 AND e.work_id=$2 AND e.space_id=$3 AND e.library_id=$4
         FOR UPDATE OF e`,
-      [editionId, workId, scope.spaceId, scope.libraryId]
+      [editionId, workId, scope.spaceId, scope.libraryId, visibleEditionId]
     );
     if (!current.rowCount) throw Object.assign(new Error('The selected Edition no longer belongs to this Work.'), { code: 'STALE_TARGET' });
     if (hasBookEditionFormatConflict(normalized.media_type, normalized.format, current.rows[0].format_label)) {
       throw Object.assign(new Error('The proposed format no longer matches the selected Edition.'), { code: 'STALE_TARGET' });
+    }
+    if (copyId) {
+      const copy = await client.query(
+        `SELECT id FROM owned_copies WHERE id=$1 AND edition_id=$2 AND space_id=$3 AND library_id=$4 FOR SHARE`,
+        [copyId, editionId, scope.spaceId, scope.libraryId]
+      );
+      if (!copy.rowCount) throw Object.assign(new Error('The selected copy no longer belongs to the reviewed Edition.'), { code: 'STALE_TARGET' });
     }
     await client.query(
       `UPDATE collection_editions

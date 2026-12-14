@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.37.6",
+      "version": "3.37.6",
+      "date": "2026-12-13",
+      "status": null,
+      "summary": "File Import links reviewed evidence to the existing copy's original Edition. Undo returns the copy and its evidence to the original Edition view.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Grouped Owned Copy choices identify their original Edition in File Import review.",
+            "Apply checks current Work, Edition, and copy membership inside the transaction.",
+            "A changed grouping requires a refreshed review before Apply. A completed Apply can be replayed after Undo without creating another copy."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.37.5",
       "version": "3.37.5",
       "date": "2026-12-13",
@@ -148,23 +165,6 @@
             "Comic Apply requires one active BookOrbit catalog identity across a same-library pair with matching issue evidence.",
             "The BookOrbit identity and its series memberships follow the surviving Work on Apply and return to the original record on Undo when moved. Provider IDs and observations retain their provenance.",
             "Conflicting issue metadata, multiple active provider identities, and unsupported dependent links require separate review."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.20",
-      "version": "3.36.20",
-      "date": "2026-12-13",
-      "status": null,
-      "summary": "Library Consolidation can move reviewed relationships to the surviving movie. Undo restores the original endpoints and keeps the same relationship records.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "The Apply confirmation includes how many relationships will move.",
-            "Duplicate links, self-links, and archived or other-library links still block Apply.",
-            "Undo checks that each moved link is still active with the reviewed endpoints and preserves later label and note edits."
           ]
         }
       ]

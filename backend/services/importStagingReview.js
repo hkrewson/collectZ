@@ -85,10 +85,14 @@ async function buildStagedMatchSnapshot(client, scope, normalizedData) {
              WHERE oi.target_kind = 'edition' AND member.edition_id = e.id), '[]'::jsonb) AS identifiers,
            COALESCE((SELECT jsonb_agg(jsonb_build_object(
              'id', c.id, 'status', c.ownership_status, 'condition', c.condition_label,
-             'location', c.location, 'updatedAt', c.updated_at
+             'location', c.location, 'updatedAt', c.updated_at,
+             'sourceEditionId', c.edition_id, 'sourceEditionName', source.edition_name,
+             'sourceEditionFormat', source.format_label
            ) ORDER BY c.created_at, c.id)
              FROM owned_copies c
              JOIN collection_edition_membership member ON member.source_id = c.edition_id
+             JOIN collection_editions source ON source.id=c.edition_id AND source.work_id=e.work_id
+               AND source.space_id=e.space_id AND source.library_id=e.library_id
              WHERE member.edition_id = e.id), '[]'::jsonb) AS copies
       FROM collection_editions e
       JOIN collection_edition_membership visible ON visible.source_id = e.id AND visible.edition_id = e.id
@@ -116,7 +120,11 @@ async function buildStagedMatchSnapshot(client, scope, normalizedData) {
       provider: edition.source_provider,
       providerItemId: edition.source_item_id,
       identifiers: values,
-      ownedCopies: (edition.copies || []).map((copy) => ({ ...copy, candidateKey: `copy:${copy.id}` })),
+      ownedCopies: (edition.copies || []).map(({ sourceEditionId, sourceEditionName, sourceEditionFormat, ...copy }) => ({
+        ...copy,
+        candidateKey: `copy:${copy.id}`,
+        ...(sourceEditionId && sourceEditionId !== edition.id ? { sourceEditionId, sourceEditionName, sourceEditionFormat } : {})
+      })),
       exactIdentifier: exactIdentifier && !formatConflict,
       ...(formatConflict ? { formatConflict: true } : {}),
       targetVersion: String(edition.updated_at || '')
