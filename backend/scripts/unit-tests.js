@@ -3825,7 +3825,7 @@ results.push(run('repo includes 2.9.4 Playwright browser regression foundation h
   assert.ok(!rootPackageJson.scripts['test:browser:platform'].includes('space-manager.browser.spec.js'));
   assert.ok(!rootPackageJson.scripts['test:browser:platform'].includes('help-admin-support.browser.spec.js'));
   assert.ok(!rootPackageJson.scripts['test:browser:platform'].includes('approved-support-session.browser.spec.js'));
-  assert.ok(integrationsBrowserSpecSource.includes("saveSection(page, 'LOGS')"));
+  assert.ok(integrationsBrowserSpecSource.includes("saveSection(page, 'External Logs')"));
   assert.ok(integrationsBrowserSpecSource.includes("getByRole('tablist', { name: 'Integration sections' })"));
   assert.ok(integrationsBrowserSpecSource.includes('Metrics Export'));
   assert.ok(importBrowserSpecSource.includes("page.goto('/library/import')"));
