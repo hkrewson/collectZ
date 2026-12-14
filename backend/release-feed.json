@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.37.2",
+      "version": "3.37.2",
+      "date": "2026-12-13",
+      "status": null,
+      "summary": "Group two reviewed records for the same print comic release under one visible Edition. Each legitimate copy retains its own record.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "The Comics detail drawer shows reviewed Editions and offers Consolidate Editions.",
+            "Apply requires a reviewed paper format, the same full release barcode with its five-digit supplement, and explicit confirmation.",
+            "The BookOrbit regression covers a distinct cover Edition and repeated re-sync before and after Undo."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.37.1",
       "version": "3.37.1",
       "date": "2026-12-13",
@@ -147,24 +164,6 @@
             "Apply and Undo each accept a separate optional reason in their existing confirmation flows.",
             "The history resolves reviewer display names from the saved reviewer identity and keeps internal actor IDs out of the response.",
             "Repeated requests retain the original event and reason."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.16",
-      "version": "3.36.16",
-      "date": "2026-12-13",
-      "status": null,
-      "summary": "Reviewers can see a saved suggestion decision, its reviewer, date, and optional reason, and restore dismissed or deferred pairs from either movie.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "The drawer lists dismissed suggestions alongside deferred suggestions.",
-            "Reject and defer accept an optional reason. Existing Workspace Merge Review decisions are visible in the same library.",
-            "Restoring a suggestion removes the selected decision. If another decision remains on the pair, the drawer shows that outcome.",
-            "Restoration preserves the original Works, Editions, and Owned Copies."
           ]
         }
       ]

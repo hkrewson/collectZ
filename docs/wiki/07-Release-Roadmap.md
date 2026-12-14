@@ -6,6 +6,18 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.37.2 — Same-Release Print Comic Edition Consolidation
+
+- Extend Edition comparison, Apply, and Undo to reviewed print comic Editions within one Work. Require a matching complete UPC-A or EAN-13 with its five-digit supplement and explicit same-release confirmation.
+- Keep different cover or printing barcodes separate. Block base-only barcodes, incompatible formats, and different known markets.
+- Verify two copies of one Groo issue release and a distinct cover Edition through Apply, Undo, and repeated BookOrbit re-sync. Preserve the original Edition, Owned Copy, identifier, and source observation IDs.
+
+The Groo fixture kept the two Direct Market copies and separate Newsstand Edition through Apply, Undo, and two BookOrbit re-syncs in each state. Both the base-only UPC and the different full barcode blocked Apply. An equivalent EAN-13 preview passed, and the stale preview was rejected. Catalog identity, series membership, and immutable source observations were preserved without duplicate records.
+
+The browser regression passed with 80 tests and six skips. Backend unit, OpenAPI, dependency audits, RBAC, migration authority through 167, Core and Platform runtime, and Help > Releases readback passed locally. The local release gate and all 11 observability checks passed. CodeQL reported zero active findings. Secure-cookie Compose, Gitleaks, Trivy, SBOM generation, and Docker Hub digest verification remain hosted gates.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.37.2.md`.
+
 ## 3.37.1 — Same-Release Book Edition Consolidation
 
 - Add reversible Edition grouping for reviewed print books within one Work. Require the same physical format and one shared valid ISBN across the group.
@@ -16,7 +28,7 @@ The fixture grouped two hardcover records with equivalent ISBN-10 and ISBN-13 va
 
 The full browser regression had 78 first-pass passes, one existing valuation case that passed on retry, and six skips. Backend unit, OpenAPI, RBAC, migration-chain authority through 167, and Core and Platform runtime checks passed.
 
-The local release gate, dependency audits, CodeQL, and all 11 observability checks passed. Hosted certification remains pending, including secure-cookie Compose, Gitleaks, Trivy, and SBOM generation.
+The local release gate, dependency audits, and all 11 observability checks passed. Hosted release workflow 49198774175 and CodeQL workflow 49198774077 passed.
 
 References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.37.1.md`.
 

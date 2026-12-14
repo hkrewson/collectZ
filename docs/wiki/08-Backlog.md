@@ -191,9 +191,9 @@ Work Apply and Undo for supported distinct movie Editions moved to roadmap 3.36.
 - Relationship preview and conflict detection moved to roadmap 3.36.19. Transactional endpoint moves and Undo moved to 3.36.20. Define a separate privacy and preservation policy for overlapping per-account watch history before enabling that case.
 - Treat duplicate Owned Copy cleanup as its own operation. Require evidence that both records describe one physical copy, keep source observations, and verify Undo and replay. Use the same-release two-copy fixture as the control case that must still preserve both legitimate copies.
 
-Edition Apply and Undo for reviewed movie releases moved to roadmap 3.36.2. Additional media types and more complex consolidation groups remain unscheduled.
+Edition Apply and Undo for reviewed movie releases moved to roadmap 3.36.2. More complex groups and expansion beyond movies, print books, and print comics remain unscheduled.
 
-- BookOrbit-linked comic Work review moved to 3.36.21. BookOrbit-linked Book Work review moved to 3.37.0, and same-release print Book Edition consolidation moved to 3.37.1. Comic and digital book Edition consolidation and additional providers remain unscheduled. Prove that the Work, physical Edition, copy, and provider identifiers survive merge, re-sync, and Undo before broadening another source or media type.
+- BookOrbit-linked comic Work review moved to 3.36.21. BookOrbit-linked Book Work review moved to 3.37.0, and same-release print Book Edition consolidation moved to 3.37.1. Digital book Edition consolidation and additional providers remain unscheduled. Prove that the Work, physical Edition, copy, and provider identifiers survive merge, re-sync, and Undo before broadening another source or media type.
 
 Legacy movie adoption moved to roadmap 3.36.3. Adoption for other media families remains unscheduled.
 

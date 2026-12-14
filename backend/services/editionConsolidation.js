@@ -4,7 +4,8 @@ const { createHash } = require('node:crypto');
 const { normalizeOwnedFormats } = require('./mediaFormats');
 const { normalizeIsbn } = require('./importIdentifiers');
 
-const EDITION_CONSOLIDATION_TYPES = ['movie', 'book'];
+const EDITION_CONSOLIDATION_TYPES = ['movie', 'book', 'comic_book'];
+const BARCODE_SCHEMES = new Set(['gs1.upc', 'gs1.ean']);
 const ISBN_SCHEMES = new Set(['isbn', 'isbn.10', 'isbn.13']);
 
 function fail(message, status = 409) {
@@ -121,7 +122,38 @@ function publicHistory(receipts, rows, undoable) {
 
 function reviewedFormats(mediaType, row) {
   const formats = normalizeOwnedFormats(mediaType, row.owned_formats, row.format_label).sort();
-  return mediaType === 'book' ? formats : formats.filter((value) => value !== 'digital');
+  return mediaType === 'movie' ? formats.filter((value) => value !== 'digital') : formats;
+}
+
+function parseComicBarcode(value) {
+  const digits = String(value ?? '').replace(/[\s-]/g, '');
+  if (!/^(?:\d{12,13}|\d{17,18})$/.test(digits)) return null;
+  const hasSupplement = digits.length > 13;
+  const base = (hasSupplement ? digits.slice(0, -5) : digits).padStart(13, '0');
+  const sum = [...base].reverse().reduce((total, digit, index) => total + Number(digit) * (index % 2 ? 3 : 1), 0);
+  if (sum % 10) return null;
+  return { base, release: hasSupplement ? base + digits.slice(-5) : null };
+}
+
+function checkComicRelease(rows, identifiers, blockers) {
+  const bases = new Set();
+  const releases = new Set();
+  const editionsWithRelease = new Set();
+  for (const identifier of identifiers) {
+    if (!BARCODE_SCHEMES.has(identifier.identifier_scheme)) continue;
+    const barcode = parseComicBarcode(identifier.identifier_value_normalized);
+    if (!barcode) continue;
+    bases.add(barcode.base);
+    if (barcode.release) {
+      releases.add(barcode.release);
+      editionsWithRelease.add(identifier.edition_id);
+    }
+  }
+  if (bases.size > 1 || releases.size > 1) {
+    blockers.push('The comic Editions have conflicting release barcodes.');
+  } else if (rows.some(({ id, reviewed_at }) => !reviewed_at || !editionsWithRelease.has(id))) {
+    blockers.push('Confirm the same full comic barcode, including its five-digit supplement, on every reviewed Edition.');
+  }
 }
 
 function checkBookRelease(rows, identifiers, blockers) {
@@ -153,11 +185,12 @@ function reviewPair(mediaType, left, right, evidence, receipts) {
     blockers.push('A legacy Edition establishes a format. Verify the exact release before consolidating it with another Edition.');
   }
   if (mediaType === 'book') checkBookRelease([...left, ...right], evidence.identifiers, blockers);
+  if (mediaType === 'comic_book') checkComicRelease([...left, ...right], evidence.identifiers, blockers);
   for (const a of left) {
     for (const b of right) {
       const formats = reviewedFormats(mediaType, a);
       if (!formats.length || formats.join(',') !== reviewedFormats(mediaType, b).join(',') ||
-          (mediaType === 'book' && (formats.length !== 1 || formats.includes('digital')))) {
+          (mediaType !== 'movie' && (formats.length !== 1 || formats.includes('digital')))) {
         blockers.push('Choose Editions with the same reviewed physical format.');
       }
       if (a.country && b.country && a.country.trim().toLowerCase() !== b.country.trim().toLowerCase()) {
@@ -170,9 +203,10 @@ function reviewPair(mediaType, left, right, evidence, receipts) {
   }
   const leftIdentifiers = evidence.identifiers.filter((row) => leftIds.has(row.edition_id));
   const rightIdentifiers = evidence.identifiers.filter((row) => !leftIds.has(row.edition_id));
-  const productSchemes = new Set(['gs1.upc', 'gs1.ean', 'amazon.asin']);
+  const productSchemes = new Set([...BARCODE_SCHEMES, 'amazon.asin']);
   for (const identifier of leftIdentifiers) {
     if (mediaType === 'book' && ISBN_SCHEMES.has(identifier.identifier_scheme)) continue;
+    if (mediaType === 'comic_book' && BARCODE_SCHEMES.has(identifier.identifier_scheme)) continue;
     if (rightIdentifiers.some((other) => other.identifier_scheme === identifier.identifier_scheme &&
       other.identifier_value_normalized !== identifier.identifier_value_normalized &&
       (productSchemes.has(identifier.identifier_scheme) ||

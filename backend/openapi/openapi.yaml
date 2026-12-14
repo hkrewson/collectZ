@@ -12962,7 +12962,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Movie or book Edition choices, currently undoable operations, and oldest-first merge and Undo history, or a same-release preview.",
+            "description": "Movie, book, or comic Edition choices, currently undoable operations, and oldest-first merge and Undo history, or a same-release preview.",
             "content": { "application/json": { "schema": {
               "oneOf": [
                 {
@@ -13010,7 +13010,7 @@
       "post": {
         "tags": ["Media"],
         "summary": "Apply a confirmed same-release Edition preview",
-        "description": "Requires an authorized exact-library reviewer with recent session reauthentication. Books require the same reviewed print format and valid ISBN throughout the group. Returns the same receipt for a safe request retry.",
+        "description": "Requires an authorized exact-library reviewer with recent session reauthentication. Books require the same reviewed print format and valid ISBN throughout the group. Print comics require a matching full release barcode, including the five-digit supplement, on every reviewed Edition. Returns the same receipt for a safe request retry.",
         "security": [{ "cookieSession": [], "csrfHeader": [] }],
         "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
         "requestBody": {
@@ -13040,7 +13040,7 @@
       "post": {
         "tags": ["Media"],
         "summary": "Undo the newest active consolidation in an Edition chain",
-        "description": "Requires an authorized exact-library reviewer with recent session reauthentication. Books require the same reviewed print format and valid ISBN throughout the group. Returns the same receipt for a safe request retry.",
+        "description": "Requires an authorized exact-library reviewer with recent session reauthentication. Restores the separate Edition views and their original copies.",
         "security": [{ "cookieSession": [], "csrfHeader": [] }],
         "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
         "requestBody": {

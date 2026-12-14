@@ -18,6 +18,9 @@ async function main({ libraryConsolidation = false, mediaType = 'comic_book' } =
   const author = 'BookOrbit Fixture Author';
   const epubIsbn = '9780140328721';
   const printIsbn = '9780575077010';
+  const comicBarcode = '012345678905';
+  const directBarcode = comicBarcode + '00311';
+  const newsstandBarcode = comicBarcode + '00321';
   const providerField = book ? 'bookorbit_open_library_id' : 'bookorbit_comicvine_id';
   const suffix = randomUUID();
   const email = `bookorbit-merge-${suffix}@example.invalid`;
@@ -218,12 +221,12 @@ async function main({ libraryConsolidation = false, mediaType = 'comic_book' } =
     const scope = { spaceId, libraryId };
     const editions = libraryConsolidation ? await withScope(async (db) => [
       await seedReviewedEdition(db, scope, actorId, survivor.id, {
-        workKind: mediaType, label: book ? 'Hardcover' : 'Newsstand', format: book ? 'hardcover' : 'physical',
-        provider: 'manual', isbn: book ? printIsbn : null
+        workKind: mediaType, label: book ? 'Hardcover' : 'Direct Market', format: book ? 'hardcover' : 'paper',
+        provider: 'manual', isbn: book ? printIsbn : null, upc: book ? null : directBarcode
       }),
       await seedReviewedEdition(db, scope, actorId, imported.id, {
-        workKind: mediaType, label: book ? 'EPUB' : 'Direct Market', format: book ? 'digital' : 'physical',
-        provider: 'manual', isbn: book ? epubIsbn : null
+        workKind: mediaType, label: book ? 'EPUB' : 'Newsstand', format: book ? 'digital' : 'paper',
+        provider: 'manual', isbn: book ? epubIsbn : null, upc: book ? null : newsstandBarcode
       })
     ]) : [];
     const checkEditions = async (id, expected) => {
@@ -343,43 +346,46 @@ async function main({ libraryConsolidation = false, mediaType = 'comic_book' } =
     const blocked = await undo(409);
     if (!libraryConsolidation) assert.equal(blocked.code, 'CANONICAL_FIELD_CONTROL_CONFLICT');
     await assertCurrent(survivor.id, [survivor.id]);
-    if (book) {
-      const [hardcover, epub] = editions;
+    if (libraryConsolidation) {
+      const [printEdition, otherEdition] = editions;
       const duplicate = await withScope((db) => seedReviewedEdition(db, scope, actorId, survivor.id, {
-        workKind: 'book', label: 'Hardcover duplicate', format: 'hardcover', provider: 'file_import', isbn: epubIsbn
+        workKind: mediaType, label: book ? 'Hardcover duplicate' : 'Direct Market duplicate',
+        format: book ? 'hardcover' : 'paper', provider: 'file_import',
+        isbn: book ? epubIsbn : null, upc: book ? null : comicBarcode
       }));
       const editionEndpoint = `/api/media/${survivor.id}/edition-consolidation`;
-      const pair = (edition) => ({ survivor_id: hardcover.editionId, compared_id: edition.editionId });
+      const pair = (edition) => ({ survivor_id: printEdition.editionId, compared_id: edition.editionId });
       const preview = async (edition) => (await get(`${editionEndpoint}?${new URLSearchParams(pair(edition))}`)).review;
       const commit = (edition, review, expected = 200) => post(`${editionEndpoint}/apply`, {
         ...pair(edition), fingerprint: review.fingerprint, confirmed_same_release: true
       }, expected);
-      const distinctRelease = await preview(epub);
-      assert(distinctRelease.blockers.some((message) => message.includes('physical format')));
-      await commit(epub, distinctRelease, 409);
-      const conflictingIsbn = await preview(duplicate);
-      assert(conflictingIsbn.blockers.some((message) => message.includes('conflicting ISBNs')));
-      await commit(duplicate, conflictingIsbn, 409);
+      const distinctRelease = await preview(otherEdition);
+      assert(distinctRelease.blockers.some((message) => message.includes(book ? 'physical format' : 'conflicting release barcodes')));
+      await commit(otherEdition, distinctRelease, 409);
+      const blockedDuplicate = await preview(duplicate);
+      assert(blockedDuplicate.blockers.some((message) => message.includes(book ? 'conflicting ISBNs' : 'five-digit supplement')));
+      await commit(duplicate, blockedDuplicate, 409);
       await withScope((db) => db.query(
-        `UPDATE collection_object_identifiers SET identifier_scheme='isbn.10', identifier_value_raw=$2,
-          identifier_value_normalized=$2 WHERE id=$1`, [duplicate.identifierId, '0575077018']
+        `UPDATE collection_object_identifiers SET identifier_scheme=$2, identifier_value_raw=$3,
+          identifier_value_normalized=$3 WHERE id=$1`,
+        [duplicate.identifierId, book ? 'isbn.10' : 'gs1.ean', book ? '0575077018' : '0' + directBarcode]
       ));
-      await commit(duplicate, conflictingIsbn, 409);
+      await commit(duplicate, blockedDuplicate, 409);
       const reviewed = await preview(duplicate);
       assert.deepEqual(reviewed.blockers, []);
-      assert.deepEqual(reviewed.copies.map(({ id }) => id).sort(), [hardcover.copyId, duplicate.copyId].sort());
+      assert.deepEqual(reviewed.copies.map(({ id }) => id).sort(), [printEdition.copyId, duplicate.copyId].sort());
       const receipt = await commit(duplicate, reviewed);
       assert.deepEqual(await commit(duplicate, reviewed), receipt);
       const readGrouped = async () => {
         const { editions: rows } = await get(`/api/media/${survivor.id}/editions`);
         return rows.map(({ id, owned_copies }) => [id, owned_copies.map((copy) => copy.id).sort()]).sort();
       };
-      const grouped = [[hardcover.editionId, [hardcover.copyId, duplicate.copyId].sort()], [epub.editionId, [epub.copyId]]].sort();
-      const restoredGroups = [hardcover, duplicate, epub].map(({ editionId, copyId }) => [editionId, [copyId]]).sort();
+      const grouped = [[printEdition.editionId, [printEdition.copyId, duplicate.copyId].sort()], [otherEdition.editionId, [otherEdition.copyId]]].sort();
+      const restoredGroups = [printEdition, duplicate, otherEdition].map(({ editionId, copyId }) => [editionId, [copyId]]).sort();
       assert.deepEqual(await readGrouped(), grouped);
       const assertInventory = async () => {
         await withScope(async (db) => {
-          for (const edition of [hardcover, duplicate, epub]) await verifyEdition(db, edition, hardcover.workId);
+          for (const edition of [printEdition, duplicate, otherEdition]) await verifyEdition(db, edition, printEdition.workId);
         });
         const { media, identity: active, memberships } = await readState();
         assert.deepEqual(media.map(({ id }) => id), [survivor.id]);
@@ -400,7 +406,9 @@ async function main({ libraryConsolidation = false, mediaType = 'comic_book' } =
         assert.deepEqual(await readGrouped(), restoredGroups);
         await assertInventory();
       }
-      console.log('Book Edition Apply, Undo and repeated BookOrbit re-sync preserved both hardcover copies, the separate EPUB, identifiers, and source observations.');
+      console.log(book
+        ? 'Book Edition Apply, Undo and repeated BookOrbit re-sync preserved both hardcover copies, the separate EPUB, identifiers, and source observations.'
+        : 'Comic Edition Apply, Undo and repeated BookOrbit re-sync preserved both Direct Market copies, the separate Newsstand Edition, identifiers, and source observations.');
     }
     console.log(libraryConsolidation
        ? `BookOrbit ${book ? 'book' : 'comic'} Library Apply, Undo and re-sync preserved both Edition and Owned Copy IDs, catalog and provider IDs, series membership, and provenance.`

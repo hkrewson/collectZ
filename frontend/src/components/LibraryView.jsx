@@ -2208,7 +2208,7 @@ function MediaDetail({
   }, [apiCall, item?.id, item?.media_type]);
 
   useEffect(() => {
-    if (!item?.id || !['movie', 'book'].includes(item.media_type)) return;
+    if (!item?.id || !['movie', 'book', 'comic_book'].includes(item.media_type)) return;
     let active = true;
     apiCall('get', `/media/${item.id}/editions`)
       .then((payload) => {
@@ -3515,6 +3515,7 @@ function MediaDetail({
               <>
                 <div>
                   <p className="label mb-2">{item.media_type === 'tv_series' ? 'Seasons' : 'Editions'}</p>
+                  {isComic && reviewedEditionPanel}
                   {variantLoading && <p className="text-sm text-ghost">Loading variants…</p>}
                   {!variantLoading && variants.length === 0 && reviewedEditions.length === 0 && (
                     <p className="text-sm text-ghost">{item.media_type === 'tv_series' ? 'No season data yet' : 'No edition data yet'}</p>

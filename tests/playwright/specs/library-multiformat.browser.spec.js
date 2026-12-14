@@ -715,6 +715,43 @@ test.describe('library multi-format browser regressions', () => {
     }
   });
 
+  test('Comics Library previews matching print Editions and blocks a distinct cover', async ({ page }) => {
+    const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
+    const context = await createAuthenticatedRequestContext(credentials);
+    const title = `Reviewed comic Editions ${Date.now()}`;
+    const library = await createLibraryInActiveScope(context, title);
+    let mediaId;
+    try {
+      const created = await postWithCsrf(context, '/api/media', { title, media_type: 'comic_book' }, 201);
+      mediaId = (await created.json()).id;
+      const first = seedEdition(mediaId, 'Direct Market', 'paper', 'manual', '01234567890500311');
+      const second = seedEdition(mediaId, 'Direct Market duplicate', 'paper', 'file_import', '001234567890500311');
+      const variant = seedEdition(mediaId, 'Alternate cover', 'paper', 'manual', '01234567890500321');
+      await page.context().addCookies((await context.storageState()).cookies);
+      await page.goto('/library/comics');
+      await getLibrarySearchInput(page).fill(title);
+      await page.locator('article').filter({ hasText: title }).first().click();
+      const detail = page.getByTestId('media-detail-drawer');
+      await detail.getByRole('button', { name: 'Consolidate Editions' }).click();
+      const drawer = page.getByRole('dialog', { name: 'Edition Consolidation' });
+      await drawer.getByLabel('Edition to keep').selectOption(first.editionId);
+      await drawer.getByLabel('Edition to consolidate').selectOption(variant.editionId);
+      await drawer.getByRole('button', { name: 'Preview Editions' }).click();
+      await expect(drawer.getByText('The comic Editions have conflicting release barcodes.')).toBeVisible();
+      await drawer.getByLabel('Edition to consolidate').selectOption(second.editionId);
+      await drawer.getByRole('button', { name: 'Preview Editions' }).click();
+      await expect(drawer.getByText('2 Owned Copies · 2 source observations')).toBeVisible();
+      const apply = drawer.getByRole('button', { name: 'Apply Edition consolidation' });
+      await expect(apply).toBeDisabled();
+      await drawer.getByLabel('These records represent the same release').check();
+      await expect(apply).toBeEnabled();
+    } finally {
+      if (mediaId) await requestWithCsrf(context, 'DELETE', `/api/media/${mediaId}?library_id=${library.id}`, undefined, [200, 404]);
+      await postWithCsrf(context, `/api/libraries/${library.id}/archive`, { confirm_name: library.name }, 200);
+      await context.dispose();
+    }
+  });
+
   test('300 Edition consolidation preserves three chained Blu-ray copies and the separate DVD', async ({ page }) => {
     const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
     const context = await createAuthenticatedRequestContext(credentials);
