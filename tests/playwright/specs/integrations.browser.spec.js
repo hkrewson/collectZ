@@ -167,8 +167,13 @@ test.describe('integrations browser regressions', () => {
     let target = null;
 
     await signInThroughUi(page, adminCredentials);
+    const scopeResponse = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === '/api/auth/scope' && response.request().method() === 'GET'
+    );
     await page.goto('/workspace/settings');
-    const sessionScope = await (await page.request.get('/api/auth/scope')).json();
+    const authenticatedScope = await scopeResponse;
+    expect(authenticatedScope.ok()).toBeTruthy();
+    const sessionScope = await authenticatedScope.json();
     const activeLibraryId = Number(sessionScope.active_library_id);
     expect(activeLibraryId).toBeGreaterThan(0);
     await page.route('**/api/spaces/*/integrations/bookorbit-connections**', async (route) => {
