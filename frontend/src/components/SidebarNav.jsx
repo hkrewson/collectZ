@@ -102,6 +102,7 @@ export default function SidebarNav({
   activeTab,
   onSelect,
   onLogout,
+  onLibrarySearch,
   collapsed,
   pinnedExpanded,
   onToggle,
@@ -207,7 +208,7 @@ export default function SidebarNav({
       <aside
         onClick={handleCollapsedRailClick}
         onKeyDown={(event) => {
-          if ((event.key === 'Enter' || event.key === ' ') && collapsed) {
+          if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ') && collapsed) {
             event.preventDefault();
             handleCollapsedRailClick(event);
           }
@@ -276,6 +277,11 @@ export default function SidebarNav({
           )}
         </div>
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto no-scrollbar">
+          {onLibrarySearch ? (
+            <div className="hidden lg:block">
+              <NavLink id="library-search" icon={<Icons.Search />} label="Search library" {...navLinkProps} onSelect={onLibrarySearch} />
+            </div>
+          ) : null}
           {showWorkspaceNavigation && canUseLibraryShell && isTabAllowed('dashboard') && (
             <NavLink id="dashboard" icon={<Icons.Gauge />} label="Dashboard" {...navLinkProps} />
           )}

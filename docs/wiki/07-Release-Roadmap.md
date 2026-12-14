@@ -6,6 +6,18 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.38.0 — Search Across Library Media
+
+- Open Library Search from the sidebar, mobile header, or Command/Ctrl+K. Search the active library for existing movies, TV, books, audio, games, and comics using the existing title and identifier lookup.
+- Show media type and available release year, and open the selected record in its existing Library drawer. Keep results bounded and ignore stale responses when the query or active scope changes.
+- Verify mixed media results, ISBN and UPC lookup, desktop and mobile navigation, and exclusion of records from a sibling library.
+
+This slice uses the existing scoped media search as the baseline for the Universal Search program. Additional object domains, cross-library selection, and a measured search projection remain in the backlog.
+
+The focused browser test passed against the canonical development stack. Core browser regression had 82 first-pass successes, six skips, and one valuation test that passed on retry. Core and Platform runtime checks, RBAC, OpenAPI, migration authority through schema 167, Help > Releases readback, and all 11 observability checks passed. Both dependency audits passed and CodeQL reported zero active findings. Hosted certification remains pending, including secure-cookie Compose smoke, gitleaks, and image scanning and SBOM generation.
+
+References include `docs/wiki/08-Backlog.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.38.0.md`.
+
 ## 3.37.6 — Preserve Copy Origins in Staged File Import
 
 - Show a grouped Owned Copy's original Edition in File Import review.
@@ -14,7 +26,7 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 
 The live staged EPUB fixture rejected the review saved before consolidation. After refresh, Apply linked the selected copy and wrote its region and ASIN to its original Edition. Undo restored both Edition views with their original copy IDs and kept the imported evidence on the selected source. Replaying Apply returned the same result. Backend unit, staged-import RLS, RBAC, migration authority through version 167, and Core and Platform runtime checks passed locally.
 
-Browser regression had 81 first-pass successes, six skips, and one valuation case that passed on retry. All 11 observability checks and Help > Releases readback passed. CodeQL reported zero active findings. Hosted certification remains pending.
+Browser regression had 81 first-pass successes, six skips, and one valuation case that passed on retry. All 11 observability checks and Help > Releases readback passed. CodeQL reported zero active findings. Hosted release certification and Docker Hub mirroring passed in run [49214946335](https://github.com/hkrewson/collectZ/actions/runs/49214946335). Hosted CodeQL passed in run [49214946071](https://github.com/hkrewson/collectZ/actions/runs/49214946071).
 
 References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.37.6.md`.
 

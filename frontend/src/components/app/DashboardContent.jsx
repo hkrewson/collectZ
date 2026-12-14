@@ -195,11 +195,12 @@ export default function DashboardContent({
   onSpaceSelect,
   onScopeRefresh,
   scopeKey,
+  navigationFocus: timelineFocus,
+  onNavigationFocus,
   productEdition = 'platform',
   platformBridgeEnabled = false
 }) {
   const [mergeReviewSeed, setMergeReviewSeed] = React.useState(null);
-  const [timelineFocus, setTimelineFocus] = React.useState(null);
   const [pendingLibrarySavedViewId, setPendingLibrarySavedViewId] = React.useState('');
   const [plexWritebackSettings, setPlexWritebackSettings] = React.useState({ ratingEnabled: false, watchStateEnabled: false });
   const isAdminTab = String(activeTab || '').startsWith('admin-');
@@ -257,12 +258,7 @@ export default function DashboardContent({
 
   const handleTimelineNavigate = (target = {}) => {
     if (target.integrationSection) setActiveIntegrationSection?.(target.integrationSection);
-    if (target.focus) {
-      setTimelineFocus({
-        ...target.focus,
-        createdAt: Date.now()
-      });
-    }
+    if (target.focus) onNavigationFocus(target.focus);
     if (target.tab) setActiveTab(target.tab);
   };
 

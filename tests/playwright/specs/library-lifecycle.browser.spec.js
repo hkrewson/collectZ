@@ -5,7 +5,8 @@ const {
   addDirectSpaceMembership,
   createAuthenticatedRequestContext,
   createFreshUserCredentials,
-  postWithCsrf
+  postWithCsrf,
+  requestWithCsrf
 } = require('../helpers/auth');
 const { createLibraryInActiveScope } = require('../helpers/support');
 
@@ -44,6 +45,76 @@ async function expectImportLibraryContext(page, { libraryName }) {
 }
 
 test.describe('library lifecycle browser regressions', () => {
+  test('library search finds media across types and opens a scoped record from desktop and mobile', async ({ page }) => {
+    const credentials = await createFreshUserCredentials({ noCache: true });
+    const requestContext = await createAuthenticatedRequestContext(credentials);
+    const prefix = `Library Search ${Date.now()}`;
+    const movie = `${prefix} Movie`;
+    const book = `${prefix} Book`;
+    const outside = `${prefix} Sibling`;
+    const isbn = '9780140328721';
+    const upc = '043396439580';
+    const fixtures = [];
+    const select = (library) => postWithCsrf(requestContext, '/api/libraries/select', { library_id: library.id });
+    const seed = async (library, data) => {
+      const response = await postWithCsrf(requestContext, '/api/media', data, 201);
+      const item = await response.json();
+      fixtures.push({ library, id: item.id });
+    };
+
+    let active;
+    let sibling;
+    try {
+      active = await createLibraryInActiveScope(requestContext, `${prefix} Active`);
+      sibling = await createLibraryInActiveScope(requestContext, `${prefix} Other`);
+      await select(sibling);
+      await seed(sibling, { title: outside, media_type: 'movie' });
+      await select(active);
+      await seed(active, { title: movie, media_type: 'movie', year: 2008, upc });
+      await seed(active, { title: book, media_type: 'book', type_details: { isbn } });
+
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.context().addCookies((await requestContext.storageState()).cookies);
+      await page.goto('/help');
+      const launcher = page.getByRole('button', { name: 'Search library', exact: true });
+      await launcher.click();
+      const dialog = page.getByRole('dialog', { name: 'Search library' });
+      const search = dialog.getByRole('searchbox');
+      await expect(search).toBeFocused();
+      await expect(dialog.getByText(active.name, { exact: true })).toBeVisible();
+      await search.fill(prefix);
+      await expect(dialog.getByRole('button', { name: new RegExp(movie) })).toContainText('Movie · 2008');
+      await expect(dialog.getByRole('button', { name: new RegExp(book) })).toContainText('Book');
+      await expect(dialog.getByText(outside, { exact: true })).toHaveCount(0);
+      await search.press('Escape');
+      await expect(dialog).toHaveCount(0);
+
+      await page.keyboard.press('Control+k');
+      await search.fill('978-0-14-032872-1');
+      await expect(dialog.getByRole('button', { name: new RegExp(book) })).toBeVisible();
+      await search.press('Enter');
+      await expect(page).toHaveURL(/\/library$/);
+      await expect(page.getByTestId('media-detail-drawer').getByRole('heading', { name: book, exact: true })).toBeVisible();
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/help');
+      await page.getByTestId('mobile-app-header').getByRole('button', { name: 'Search library', exact: true }).click();
+      await search.fill(upc);
+      await expect(dialog.getByRole('button', { name: new RegExp(movie) })).toBeVisible();
+      await dialog.getByRole('button', { name: new RegExp(movie) }).click();
+      await expect(page.getByTestId('media-detail-drawer').getByRole('heading', { name: movie, exact: true })).toBeVisible();
+    } finally {
+      for (const library of [active, sibling].filter(Boolean)) {
+        await select(library);
+        for (const item of fixtures.filter((entry) => entry.library.id === library.id)) {
+          await requestWithCsrf(requestContext, 'DELETE', `/api/media/${item.id}`, undefined, [200, 404]);
+        }
+        await postWithCsrf(requestContext, `/api/libraries/${library.id}/archive`, { confirm_name: library.name });
+      }
+      await requestContext.dispose();
+    }
+  });
+
   test('archiving the active library falls back the browser shell onto a surviving accessible library', async ({ page }) => {
     const credentials = await createFreshUserCredentials({ noCache: true });
     const requestContext = await createAuthenticatedRequestContext(credentials);

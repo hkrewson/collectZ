@@ -818,7 +818,7 @@ These are product-level capability gaps discovered from the current shape of the
 ### Backlog Item: Universal Search
 **Type:** Deferred milestone
 **Tags:** `product`, `search`, `navigation`, `identifiers`
-**Status:** Active backlog; current search remains section-specific plus scanner/provider lookup flows.
+**Status:** The active-library media search dialog moved to 3.38.0. Search across additional domains and libraries and a measured search projection remain unscheduled.
 
 **Goal:** Search across media, books, comics, games, art, collectibles, events, people, vendors, identifiers, and provider IDs.
 
@@ -829,7 +829,7 @@ These are product-level capability gaps discovered from the current shape of the
 **Current state**
 - Library search, provider lookup, scanner barcode/ISBN lookup, event search, and admin/search-like workflows exist separately.
 - The first selected slice, `3.19.2 — Library Identifier Search`, promotes identifier-aware matching inside the existing Library search box before adding a global command/search surface.
-- There is no app-wide command/search surface that returns typed destinations across collection objects and operational records.
+- Search across collection objects beyond catalog media and operational records is still open.
 - Existing catalog queries combine PostgreSQL full-text expressions, `ILIKE`, JSON extraction, and offset pagination. This remains adequate at current scale but should not be copied into every domain or treated as the final global-search read model.
 
 **Scope**
@@ -846,7 +846,7 @@ These are product-level capability gaps discovered from the current shape of the
 - Add a backend global-search endpoint that fans out to existing scoped object queries.
 - Compare fan-out against a unified PostgreSQL search projection using realistic mixed-domain fixtures; adopt the projection only when it improves interface consistency or measured query behavior.
 - Add identifier-first matching for ISBN/UPC/provider IDs before title search.
-- Add a compact command/search UI that can navigate directly to records.
+- Extend the search dialog to include direct destinations for the additional object domains.
 - Later: include review queue findings, activity entries, people/places, and provider sync records.
 
 **Acceptance Criteria**

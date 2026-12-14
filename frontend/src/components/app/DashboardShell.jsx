@@ -2,6 +2,7 @@ import React from 'react';
 import SidebarNav from '../SidebarNav';
 import CollectzMark from '../CollectzMark';
 import DashboardContent from './DashboardContent';
+import LibrarySearchDialog from './LibrarySearchDialog';
 import { DEFAULT_INTEGRATION_SECTION } from './dashboardRouting';
 import { ImportStatusDock, Toast, Icons, Spinner, cx } from './AppPrimitives';
 import { getSafeDashboardTab, isLocalProductEdition, isSupportHelpEnabled, SUPPORT_STAFF_ROLE } from './productEdition';
@@ -126,6 +127,10 @@ export default function DashboardShell({
   toast,
   setToast
 }) {
+  const [searchScope, setSearchScope] = React.useState(null);
+  const [navigationFocus, setNavigationFocus] = React.useState(null);
+  if (searchScope !== null && searchScope !== scopeKey) setSearchScope(null);
+  if (navigationFocus && navigationFocus.scopeKey !== scopeKey) setNavigationFocus(null);
   const desktopNavExpanded = !collapsed;
   const supportHelpEnabled = isSupportHelpEnabled(productEdition);
   const supportStaffInEdition = supportHelpEnabled && ['admin', SUPPORT_STAFF_ROLE].includes(String(user?.role || ''));
@@ -134,12 +139,26 @@ export default function DashboardShell({
     className: 'h-6 w-6 text-gold',
     title: ''
   });
+  const canSearchLibrary = Boolean(activeLibraryId) && user?.role !== SUPPORT_STAFF_ROLE;
+  const searchOpen = canSearchLibrary && searchScope === scopeKey;
+
+  React.useEffect(() => {
+    if (!canSearchLibrary) return undefined;
+    const handleSearchShortcut = (event) => {
+      if (event.isComposing || event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
+      event.preventDefault();
+      setSearchScope(scopeKey);
+    };
+    window.addEventListener('keydown', handleSearchShortcut);
+    return () => window.removeEventListener('keydown', handleSearchShortcut);
+  }, [canSearchLibrary, scopeKey]);
 
   return (
     <div className="flex h-dvh overflow-hidden bg-void">
       <SidebarNav
         user={user}
         activeTab={activeTab}
+        onLibrarySearch={canSearchLibrary ? () => setSearchScope(scopeKey) : null}
         onSelect={async (nextTab) => {
           if (nextTab === 'space-manage' && !supportStaffInEdition && !canManageActiveSpace) {
             const fallbackManageableSpace = spaces.find((space) => ['owner', 'admin'].includes(String(space?.membership_role || '')));
@@ -148,6 +167,7 @@ export default function DashboardShell({
             }
           }
           setLibraryReviewFilter?.(null);
+          setNavigationFocus(null);
           setActiveTab(
             getSafeDashboardTab(productEdition, nextTab, {
               userRole: user?.role,
@@ -194,6 +214,16 @@ export default function DashboardShell({
             {mobileHeaderIcon}
           </button>
           <div id="mobile-shell-toolbar-slot" className="min-w-0 flex-1" />
+          {canSearchLibrary ? (
+            <button
+              type="button"
+              className="btn-icon h-10 w-10 shrink-0"
+              aria-label="Search library"
+              onClick={() => setSearchScope(scopeKey)}
+            >
+              <Icons.Search />
+            </button>
+          ) : null}
           <p className="sr-only" data-testid="mobile-app-title">
             {mobileHeaderTitle}
           </p>
@@ -240,6 +270,8 @@ export default function DashboardShell({
             onSpaceSelect={handleSpaceSelect}
             onScopeRefresh={loadAuthScope}
             scopeKey={scopeKey}
+            navigationFocus={navigationFocus?.scopeKey === scopeKey ? navigationFocus : null}
+            onNavigationFocus={(target) => setNavigationFocus({ ...target, scopeKey, createdAt: Date.now() })}
             productEdition={productEdition}
             platformBridgeEnabled={platformBridgeEnabled}
           />
@@ -247,6 +279,20 @@ export default function DashboardShell({
       </div>
 
       {toast && <Toast message={toast.message} type={toast.type} onDismiss={() => setToast(null)} />}
+      {searchOpen ? (
+        <LibrarySearchDialog
+          apiCall={apiCall}
+          libraryId={activeLibraryId}
+          libraryName={activeLibrary?.name}
+          onClose={() => setSearchScope(null)}
+          onSelect={(item) => {
+            setSearchScope(null);
+            setLibraryReviewFilter?.(null);
+            setNavigationFocus({ entityType: 'media', entityId: item.id, title: item.title, scopeKey, createdAt: Date.now() });
+            setActiveTab('library');
+          }}
+        />
+      ) : null}
       <ImportStatusDock jobs={importJobs} onDismiss={dismissImportJob} />
     </div>
   );
