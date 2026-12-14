@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icons, mediaTypeLabel } from './AppPrimitives';
 
-const RESULT_LIMIT = 12;
+const COLLECTION_LABELS = { art: 'Art', collectible: 'Collectible', event: 'Event' };
 
 export default function LibrarySearchDialog({ apiCall, libraryId, libraryName, onClose, onSelect }) {
   const dialogRef = useRef(null);
@@ -36,11 +36,10 @@ export default function LibrarySearchDialog({ apiCall, libraryId, libraryName, o
     let currentRequest = true;
     const timer = window.setTimeout(async () => {
       try {
-        const endpoint = allLibraries ? '/media/search/libraries' : '/media';
-        const params = allLibraries ? { search: query } : { search: query, limit: RESULT_LIMIT };
-        const payload = await apiCall('get', endpoint, undefined, { params });
+        const params = { search: query, scope: allLibraries ? 'accessible' : 'current', include: 'collection' };
+        const payload = await apiCall('get', '/media/search/libraries', undefined, { params });
         if (currentRequest) {
-          if (allLibraries && Number(payload?.active_library_id) !== Number(libraryId)) {
+          if (Number(payload?.active_library_id) !== Number(libraryId)) {
             setResult({ query, allLibraries, items: [], error: true });
             return;
           }
@@ -127,7 +126,7 @@ export default function LibrarySearchDialog({ apiCall, libraryId, libraryName, o
         {items.length ? (
           <ul aria-label="Library search results" className="mt-2 max-h-[min(50vh,28rem)] divide-y divide-edge overflow-y-auto">
             {items.map((item) => (
-              <li key={item.id}>
+              <li key={`${item.entity_type}:${item.id}`}>
                 <button
                   type="button"
                   className="flex w-full items-center justify-between gap-3 px-2 py-2.5 text-left hover:bg-raised focus-visible:bg-raised"
@@ -136,7 +135,8 @@ export default function LibrarySearchDialog({ apiCall, libraryId, libraryName, o
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{item.title}</span>
                     <span className="block text-xs text-dim">
-                      {item.media_type === 'tv_episode' ? 'TV Episode' : mediaTypeLabel(item.media_type)}
+                      {COLLECTION_LABELS[item.entity_type] ||
+                        (item.media_type === 'tv_episode' ? 'TV Episode' : mediaTypeLabel(item.media_type))}
                       {item.year ? ` · ${item.year}` : ''}
                       {allLibraries && item.library_name ? ` · ${item.library_name}` : ''}
                     </span>

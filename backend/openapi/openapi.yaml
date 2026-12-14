@@ -9824,8 +9824,8 @@
     "/api/media/search/libraries": {
       "get": {
         "tags": ["Media"],
-        "summary": "Search accessible media in the active workspace",
-        "description": "Returns up to 12 summaries from libraries accessible to the browser session. Leaves the active library unchanged.",
+        "summary": "Search accessible library records in the active workspace",
+        "description": "Returns up to 12 typed summaries. The collection option includes Art, Collectibles, and Events when their workspace features are enabled. Leaves the active library unchanged.",
         "security": [{ "cookieSession": [] }],
         "parameters": [
           {
@@ -9833,11 +9833,21 @@
             "name": "search",
             "required": true,
             "schema": { "type": "string", "minLength": 2, "maxLength": 160 }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "schema": { "type": "string", "enum": ["current", "accessible"], "default": "accessible" }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": { "type": "string", "enum": ["media", "collection"], "default": "media" }
           }
         ],
         "responses": {
           "200": {
-            "description": "Matching media and destination libraries.",
+            "description": "Matching records and destination libraries.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9850,11 +9860,12 @@
                       "maxItems": 12,
                       "items": {
                         "type": "object",
-                        "required": ["id", "title", "media_type", "year", "library_id", "library_name"],
+                        "required": ["id", "title", "entity_type", "media_type", "year", "library_id", "library_name"],
                         "properties": {
                           "id": { "type": "integer" },
                           "title": { "type": "string" },
-                          "media_type": { "type": "string" },
+                          "entity_type": { "type": "string", "enum": ["media", "art", "collectible", "event"] },
+                          "media_type": { "type": ["string", "null"] },
                           "year": { "type": ["integer", "null"] },
                           "library_id": { "type": "integer" },
                           "library_name": { "type": "string" }

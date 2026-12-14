@@ -18598,6 +18598,10 @@ router.get('/search/libraries', requireSessionAuth, asyncHandler(async (req, res
   if (search.length < 2 || search.length > 160) {
     return res.status(400).json({ error: 'Search must be between 2 and 160 characters.' });
   }
+  const { scope = 'accessible', include = 'media' } = req.query;
+  if (!['current', 'accessible'].includes(scope) || !['media', 'collection'].includes(include)) {
+    return res.status(400).json({ error: 'Invalid library search scope or collection type.' });
+  }
 
   const { spaceId, libraryId } = resolveScopeContext(req);
   res.set('Cache-Control', 'no-store');
@@ -18605,25 +18609,61 @@ router.get('/search/libraries', requireSessionAuth, asyncHandler(async (req, res
   const limit = 12;
   const supportWorkspace = Number(req.user.supportSpaceId) === Number(spaceId);
   const staff = ['admin', 'support_admin'].includes(req.user.role);
-  const params = [spaceId, req.user.id, staff && supportWorkspace, staff && !supportWorkspace ? libraryId : null, limit + 1];
+  const onlyCurrentLibrary = scope === 'current' || (staff && !supportWorkspace);
+  const [collectiblesEnabled, eventsEnabled] = include === 'collection'
+    ? await Promise.all([
+      isFeatureEnabledForSpace(spaceId, 'collectibles_enabled', false),
+      isFeatureEnabledForSpace(spaceId, 'events_enabled', false)
+    ])
+    : [false, false];
+  const params = [
+    spaceId, req.user.id, staff && supportWorkspace, onlyCurrentLibrary ? libraryId : null, limit + 1,
+    collectiblesEnabled, eventsEnabled, `%${search}%`
+  ];
   const searchSql = appendMediaSearchSql(params, search);
   const { rows } = await pool.query(
-    `SELECT media.id, media.title, media.media_type, media.year, libraries.id AS library_id, libraries.name AS library_name
-     FROM media
-     JOIN libraries ON libraries.id = media.library_id AND libraries.space_id = media.space_id
-     JOIN spaces ON spaces.id = libraries.space_id
-     WHERE libraries.space_id = $1
-       AND libraries.archived_at IS NULL
-       AND spaces.archived_at IS NULL
-       AND ($4::integer IS NULL OR libraries.id = $4)
-       AND ($3::boolean OR EXISTS (
-         SELECT 1
-         FROM library_memberships lm
-         JOIN space_memberships sm ON sm.user_id = lm.user_id AND sm.space_id = libraries.space_id
-         WHERE lm.library_id = libraries.id AND lm.user_id = $2 AND sm.suspended_at IS NULL
-       ))
-       ${searchSql}
-     ORDER BY lower(media.title), lower(libraries.name), media.id
+    `WITH accessible_libraries AS (
+       SELECT l.id, l.space_id, l.name
+       FROM libraries l
+       JOIN spaces s ON s.id = l.space_id
+       WHERE l.space_id = $1
+         AND l.archived_at IS NULL
+         AND s.archived_at IS NULL
+         AND ($4::integer IS NULL OR l.id = $4)
+         AND ($3::boolean OR EXISTS (
+           SELECT 1
+           FROM library_memberships lm
+           JOIN space_memberships sm ON sm.user_id = lm.user_id AND sm.space_id = l.space_id
+           WHERE lm.library_id = l.id AND lm.user_id = $2 AND sm.suspended_at IS NULL
+         ))
+     ), matches AS (
+       SELECT media.id, media.title, media.media_type, media.year, l.id AS library_id, l.name AS library_name,
+              'media' AS entity_type
+       FROM media
+       JOIN accessible_libraries l ON l.id = media.library_id AND l.space_id = media.space_id
+       WHERE TRUE ${searchSql}
+       UNION ALL
+       SELECT COALESCE(a.source_collectible_id, a.id), a.title, NULL, NULL, l.id, l.name, 'art'
+       FROM art_items a
+       JOIN accessible_libraries l ON l.id = a.library_id AND l.space_id = a.space_id
+       WHERE $6::boolean AND a.archived_at IS NULL
+         AND (a.title ILIKE $8 OR a.artist ILIKE $8 OR a.series ILIKE $8 OR a.vendor ILIKE $8)
+       UNION ALL
+       SELECT c.id, c.title, NULL, NULL, l.id, l.name, 'collectible'
+       FROM collectibles c
+       JOIN accessible_libraries l ON l.id = c.library_id AND l.space_id = c.space_id
+       WHERE $6::boolean AND c.archived_at IS NULL
+         AND COALESCE(c.subtype, c.item_type, 'collectible') <> 'art'
+         AND (c.title ILIKE $8 OR c.series ILIKE $8 OR c.franchise ILIKE $8 OR c.vendor ILIKE $8)
+       UNION ALL
+       SELECT e.id, e.title, NULL, EXTRACT(YEAR FROM e.date_start)::integer, l.id, l.name, 'event'
+       FROM events e
+       JOIN accessible_libraries l ON l.id = e.library_id AND l.space_id = e.space_id
+       WHERE $7::boolean AND e.archived_at IS NULL
+         AND (e.title ILIKE $8 OR e.location ILIKE $8 OR e.host ILIKE $8)
+     )
+     SELECT * FROM matches
+     ORDER BY lower(title), lower(library_name), entity_type, id
      LIMIT $5`,
     params
   );

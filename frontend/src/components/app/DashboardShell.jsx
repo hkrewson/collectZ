@@ -7,6 +7,13 @@ import { DEFAULT_INTEGRATION_SECTION } from './dashboardRouting';
 import { ImportStatusDock, Toast, Icons, Spinner, cx } from './AppPrimitives';
 import { getSafeDashboardTab, isLocalProductEdition, isSupportHelpEnabled, SUPPORT_STAFF_ROLE } from './productEdition';
 
+const SEARCH_DESTINATIONS = {
+  media: 'library',
+  art: 'library-art',
+  collectible: 'library-collectibles',
+  event: 'library-events'
+};
+
 const MOBILE_HEADER_TITLES = {
   dashboard: 'Dashboard',
   help: 'Help',
@@ -287,6 +294,8 @@ export default function DashboardShell({
           onClose={() => setSearchScope(null)}
           onSelect={async (item) => {
             setSearchScope(null);
+            const tab = SEARCH_DESTINATIONS[item.entity_type];
+            if (!tab) return;
             let destinationScope = scopeKey;
             if (Number(item.library_id) !== Number(activeLibraryId)) {
               const destination = await handleLibrarySelect(item.library_id);
@@ -295,13 +304,13 @@ export default function DashboardShell({
             }
             setLibraryReviewFilter?.(null);
             setNavigationFocus({
-              entityType: 'media',
+              entityType: item.entity_type,
               entityId: item.id,
               title: item.title,
               scopeKey: destinationScope,
               createdAt: Date.now()
             });
-            setActiveTab('library');
+            setActiveTab(tab);
           }}
         />
       ) : null}

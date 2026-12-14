@@ -818,7 +818,7 @@ These are product-level capability gaps discovered from the current shape of the
 ### Backlog Item: Universal Search
 **Type:** Deferred milestone
 **Tags:** `product`, `search`, `navigation`, `identifiers`
-**Status:** The media search dialog moved to 3.38.0 and search across accessible libraries in the active workspace moved to 3.38.1. Search across additional domains and a measured search projection remain unscheduled.
+**Status:** The media search dialog moved to 3.38.0, accessible libraries in the active workspace to 3.38.1, and Art, Collectibles, and Events to 3.39.0. People, vendors as records, operational records, and a measured search projection remain unscheduled.
 
 **Goal:** Search across media, books, comics, games, art, collectibles, events, people, vendors, identifiers, and provider IDs.
 
@@ -829,7 +829,7 @@ These are product-level capability gaps discovered from the current shape of the
 **Current state**
 - Library search, provider lookup, scanner barcode/ISBN lookup, event search, and admin/search-like workflows exist separately.
 - The first selected slice, `3.19.2 — Library Identifier Search`, promotes identifier-aware matching inside the existing Library search box before adding a global command/search surface.
-- Search across collection objects beyond catalog media and operational records is still open.
+- The shared search dialog covers media, artwork, collectibles, and events. Additional object types and operational records are still open.
 - Existing catalog queries combine PostgreSQL full-text expressions, `ILIKE`, JSON extraction, and offset pagination. This remains adequate at current scale but should not be copied into every domain or treated as the final global-search read model.
 
 **Scope**

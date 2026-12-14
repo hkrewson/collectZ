@@ -3,12 +3,14 @@
 const { test, expect } = require('@playwright/test');
 const {
   addDirectSpaceMembership,
+  ensureSavedAdminCredentials,
   createAuthenticatedRequestContext,
   createFreshUserCredentials,
   postWithCsrf,
   requestWithCsrf
 } = require('../helpers/auth');
 const { createLibraryInActiveScope } = require('../helpers/support');
+const { getFeatureFlags, updateFeatureFlag } = require('../helpers/integrations');
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -211,6 +213,123 @@ test.describe('library lifecycle browser regressions', () => {
       }
       await recipientContext.dispose();
       await ownerContext.dispose();
+    }
+  });
+
+  test('library search opens art, collectibles, and events in their owning library', async ({ page }) => {
+    const admin = await createAuthenticatedRequestContext(await ensureSavedAdminCredentials());
+    const credentials = await createFreshUserCredentials({ noCache: true });
+    const owner = await createAuthenticatedRequestContext(credentials);
+    const recipient = await createAuthenticatedRequestContext(await createFreshUserCredentials({ noCache: true }));
+    const prefix = `Search Objects ${Date.now()}`;
+    const definitions = [
+      { type: 'art', path: 'art', label: 'Art', payload: { medium: 'print', artist: 'Search Fixture Artist' } },
+      { type: 'collectible', path: 'collectibles', label: 'Collectible', payload: { category: 'Toys' } },
+      {
+        type: 'event',
+        path: 'events',
+        label: 'Event',
+        payload: { url: 'https://example.test/search', location: 'Search Hall', date_start: '2099-07-23' }
+      }
+    ];
+    const fixtures = [];
+    const originalFlags = (await getFeatureFlags(admin)).flags;
+    const flagKeys = ['collectibles_enabled', 'events_enabled'];
+    const previouslyEnabled = (key) => Boolean(originalFlags.find((flag) => flag.key === key)?.enabled);
+    const select = (context, library) => postWithCsrf(context, '/api/libraries/select', { library_id: library.id }, 200);
+    const getSearch = async (scope) => {
+      const response = await owner.get('/api/media/search/libraries', { params: { search: prefix, scope, include: 'collection' } });
+      expect(response.status()).toBe(200);
+      return (await response.json()).items;
+    };
+
+    let home;
+    let sibling;
+    let movieId;
+    let ownerUser;
+    let transferred = false;
+    try {
+      for (const key of flagKeys) {
+        if (!previouslyEnabled(key)) await updateFeatureFlag(admin, key, true);
+      }
+      ownerUser = await (await owner.get('/api/auth/me')).json();
+      const recipientUser = await (await recipient.get('/api/auth/me')).json();
+      await addDirectSpaceMembership({
+        spaceId: credentials.activeSpaceId || ownerUser.active_space_id,
+        userId: recipientUser.id,
+        createdBy: ownerUser.id
+      });
+      home = await createLibraryInActiveScope(owner, `${prefix} Home`);
+      sibling = await createLibraryInActiveScope(owner, `${prefix} Sibling`);
+      await select(owner, home);
+      const movie = await postWithCsrf(owner, '/api/media', { title: `${prefix} Movie`, media_type: 'movie' }, 201);
+      movieId = Number((await movie.json()).id);
+      await select(owner, sibling);
+      for (const definition of definitions) {
+        const title = `${prefix} ${definition.label}`;
+        const response = await postWithCsrf(owner, `/api/${definition.path}`, { title, ...definition.payload }, 201);
+        fixtures.push({ ...definition, title, id: Number((await response.json()).id) });
+      }
+
+      const archived = await postWithCsrf(owner, '/api/collectibles', { title: `${prefix} Archived`, category: 'Toys' }, 201);
+      await requestWithCsrf(owner, 'DELETE', `/api/collectibles/${(await archived.json()).id}`, undefined, 200);
+      await select(owner, home);
+      expect((await getSearch('current')).map(({ id }) => Number(id))).toEqual([movieId]);
+      expect((await getSearch('accessible')).map(({ entity_type, id }) => [entity_type, Number(id)])).toEqual([
+        ...fixtures.map(({ type, id }) => [type, id]),
+        ['media', movieId]
+      ]);
+      await updateFeatureFlag(admin, 'collectibles_enabled', false);
+      try {
+        expect((await getSearch('accessible')).map(({ entity_type }) => entity_type)).toEqual(['event', 'media']);
+      } finally {
+        await updateFeatureFlag(admin, 'collectibles_enabled', true);
+      }
+
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.context().addCookies((await owner.storageState()).cookies);
+      const dialog = page.getByRole('dialog', { name: 'Search library' });
+      for (const { type, path, label, title } of fixtures) {
+        await select(owner, home);
+        await page.goto('/help');
+        await page.getByRole('button', { name: 'Search library', exact: true }).click();
+        const scope = dialog.getByRole('combobox', { name: 'Search scope' });
+        await expect(scope).toHaveValue('current');
+        await scope.selectOption('all');
+        await dialog.getByRole('searchbox').fill(prefix);
+        const result = dialog.getByRole('button', { name: new RegExp(title) });
+        await expect(result).toContainText(`${label}${type === 'event' ? ' · 2099' : ''} · ${sibling.name}`);
+        await result.click();
+        await expect(page).toHaveURL(new RegExp(`/library/${path}$`));
+        await expect(page.getByTestId(`${type}-detail-drawer`).getByRole('heading', { name: title, exact: true })).toBeVisible();
+      }
+
+      await select(owner, home);
+      await postWithCsrf(owner, `/api/libraries/${sibling.id}/transfer`, { new_owner_user_id: recipientUser.id }, 200);
+      transferred = true;
+      expect((await getSearch('accessible')).map(({ id }) => Number(id))).toEqual([movieId]);
+    } finally {
+      try {
+        if (transferred) {
+          await postWithCsrf(recipient, `/api/libraries/${sibling.id}/transfer`, { new_owner_user_id: ownerUser.id }, 200);
+        }
+        if (sibling) {
+          await select(owner, sibling);
+          for (const { id, path } of fixtures) await requestWithCsrf(owner, 'DELETE', `/api/${path}/${id}`, undefined, [200, 204]);
+        }
+        if (movieId) {
+          await select(owner, home);
+          await requestWithCsrf(owner, 'DELETE', `/api/media/${movieId}`, undefined, 200);
+        }
+        for (const library of [home, sibling].filter(Boolean)) {
+          await postWithCsrf(owner, `/api/libraries/${library.id}/archive`, { confirm_name: library.name }, 200);
+        }
+      } finally {
+        for (const key of flagKeys) {
+          if (!previouslyEnabled(key)) await updateFeatureFlag(admin, key, false);
+        }
+        await Promise.all([owner.dispose(), recipient.dispose(), admin.dispose()]);
+      }
     }
   });
 
