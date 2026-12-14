@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.39.1",
+      "version": "3.39.1",
+      "date": "2026-12-14",
+      "status": null,
+      "summary": "Find related provider settings from a single category on desktop and mobile.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Books contains BookOrbit, Google Books, OPDS, Kavita, and Comics.",
+            "Estimated Value contains PriceCharting and eBay Browse. Movies & TV contains Plex and TMDB.",
+            "Capture contains Barcode and OCR. Provider actions and test results stay with their provider."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.39.0",
       "version": "3.39.0",
       "date": "2026-12-14",
@@ -148,23 +165,6 @@
             "The Books detail drawer shows reviewed Editions, copy counts, and the Edition Consolidation action.",
             "Book Edition Apply requires the same reviewed print format and a matching valid ISBN on every Edition. Equivalent ISBN-10 and ISBN-13 values match.",
             "BookOrbit re-sync keeps the catalog identity attached to the Work while Edition groups change."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.37.0",
-      "version": "3.37.0",
-      "date": "2026-12-13",
-      "status": null,
-      "summary": "Compare two book records in the same library and keep distinct Editions and Owned Copies under one Work. Undo restores the original records.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Book comparison uses title, author, series position, and provider evidence. ISBNs are Edition evidence.",
-            "BookOrbit re-sync follows the active catalog identity. Apply and Undo preserve existing Editions, Owned Copies, identifiers, and source observations.",
-            "Unsupported relationships, conflicting Work evidence, and multiple active provider identities require separate review."
           ]
         }
       ]

@@ -6,10 +6,29 @@ const { ensureSavedAdminCredentials, createAuthenticatedRequestContext, getCurre
 const { getIntegrationSettings, snapshotIntegrationState, restoreIntegrationState } = require('../helpers/integrations');
 const { signInThroughUi } = require('../helpers/session');
 
+const INTEGRATION_PROVIDER_GROUPS = {
+  BookOrbit: 'Books',
+  'Google Books': 'Books',
+  OPDS: 'Books',
+  Kavita: 'Books',
+  Comics: 'Books',
+  Plex: 'Movies & TV',
+  TMDB: 'Movies & TV',
+  PriceCharting: 'Estimated Value',
+  'eBay Browse': 'Estimated Value',
+  Barcode: 'Capture',
+  OCR: 'Capture'
+};
+
 async function openIntegrationsSection(page, name) {
-  const tab = page.getByRole('tablist', { name: 'Integration sections' }).getByRole('tab', { name, exact: true });
-  await tab.click();
-  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  const group = INTEGRATION_PROVIDER_GROUPS[name] || name;
+  const category = page.getByRole('tablist', { name: 'Integration sections' }).getByRole('tab', { name: group, exact: true });
+  if ((await category.getAttribute('aria-selected')) !== 'true') await category.click();
+  await expect(category).toHaveAttribute('aria-selected', 'true');
+  if (group === name) return;
+  const provider = page.getByRole('tablist', { name: `${group} providers` }).getByRole('tab', { name, exact: true });
+  if ((await provider.getAttribute('aria-selected')) !== 'true') await provider.click();
+  await expect(provider).toHaveAttribute('aria-selected', 'true');
 }
 
 async function expectPlatformRuntime(page) {
@@ -97,8 +116,14 @@ test.describe('integrations browser regressions', () => {
     await page.goto('/workspace/settings');
 
     await page.getByRole('button', { name: 'Integrations', exact: true }).click();
-    const tabs = page.getByRole('tablist', { name: 'Integration sections' });
-    await tabs.getByRole('tab', { name: 'BookOrbit', exact: true }).click();
+    await openIntegrationsSection(page, 'BookOrbit');
+    await expect(page.getByRole('tablist', { name: 'Books providers' }).getByRole('tab')).toHaveText([
+      'BookOrbit',
+      'Google Books',
+      'OPDS',
+      'Kavita',
+      'Comics'
+    ]);
 
     await expect(page.getByText('BookOrbit connections', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'New connection', exact: true })).toBeVisible();
@@ -109,6 +134,23 @@ test.describe('integrations browser regressions', () => {
     await expect(page.getByLabel('Native API key (optional)')).toHaveAttribute('type', 'password');
     await expect(page.getByText('upstream provider IDs')).toBeVisible();
     await expect(page.getByText('Use the separate OPDS account configured in BookOrbit')).toBeVisible();
+
+    await openIntegrationsSection(page, 'Google Books');
+    await expect(page.getByLabel('Google Books API URL')).toBeVisible();
+    await openIntegrationsSection(page, 'OPDS');
+    await expect(page.getByLabel('OPDS Feed URL')).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const category = page.getByRole('combobox', { name: 'Integration', exact: true });
+    await category.selectOption('estimated-value');
+    const valuation = page.getByRole('tablist', { name: 'Estimated Value providers' });
+    await expect(valuation.getByRole('tab')).toHaveText(['PriceCharting', 'eBay Browse']);
+    await valuation.getByRole('tab', { name: 'eBay Browse', exact: true }).click();
+    await expect(page.getByLabel(/Client Secret/)).toBeVisible();
+
+    await category.selectOption('capture');
+    await page.getByRole('tablist', { name: 'Capture providers' }).getByRole('tab', { name: 'OCR', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Save OCR', exact: true })).toBeVisible();
   });
 
   test('platform admin runtime integrations expose observability sections and log settings persist after reload', async ({ page }) => {
@@ -392,17 +434,21 @@ test.describe('integrations browser regressions', () => {
       await openLocalIntegrations(page);
 
       const tabs = page.getByRole('tablist', { name: 'Integration sections' });
-      await expect(tabs.getByRole('tab', { name: 'Browser Companion', exact: true })).toBeVisible();
-      await expect(tabs.getByRole('tab', { name: 'Image OCR', exact: true })).toBeVisible();
-      await expect(tabs.getByRole('tab', { name: 'BookOrbit', exact: true })).toBeVisible();
-      await expect(tabs.getByRole('tab', { name: 'PriceCharting', exact: true })).toBeVisible();
-      await expect(tabs.getByRole('tab', { name: 'eBay Browse', exact: true })).toBeVisible();
+      await expect(tabs.getByRole('tab')).toHaveText([
+        'Audio',
+        'Books',
+        'Browser Companion',
+        'Games',
+        'Movies & TV',
+        'Estimated Value',
+        'Capture'
+      ]);
 
       await openIntegrationsSection(page, 'Browser Companion');
       await expectBrowserCompanionRelease(page);
 
-      await openIntegrationsSection(page, 'Image OCR');
-      await expect(page.getByText('Enable workspace image OCR', { exact: true })).toBeVisible();
+      await openIntegrationsSection(page, 'OCR');
+      await expect(page.getByText('Enable workspace OCR', { exact: true })).toBeVisible();
       await expect(activeSectionRoot(page).getByLabel(/OCR API Key/)).toBeVisible();
 
       await openIntegrationsSection(page, 'PriceCharting');
@@ -417,6 +463,12 @@ test.describe('integrations browser regressions', () => {
       await expect(page.getByText('BookOrbit connections', { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'New connection', exact: true })).toBeVisible();
       await expect(page.getByLabel('OPDS catalog path')).toHaveValue('/api/v1/opds');
+      await page.goto('/dashboard?tab=admin-integrations&integration=ebay');
+      await expect(page.getByRole('tab', { name: 'Estimated Value', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByRole('tab', { name: 'eBay Browse', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByLabel(/Client Secret/)).toBeVisible();
+      await page.reload();
+      await expect(page.getByRole('tab', { name: 'eBay Browse', exact: true })).toHaveAttribute('aria-selected', 'true');
     } finally {
       await requestContext.dispose();
     }
@@ -459,7 +511,7 @@ test.describe('integrations browser regressions', () => {
     await page.getByRole('button', { name: 'Test', exact: true }).click();
     await expect(gamesResult).toBeVisible();
 
-    await openIntegrationsSection(page, 'Image OCR');
+    await openIntegrationsSection(page, 'OCR');
     await expect(tmdbResult).toHaveCount(0);
     await expect(gamesResult).toHaveCount(0);
 

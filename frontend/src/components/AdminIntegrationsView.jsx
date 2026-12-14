@@ -69,6 +69,76 @@ const SETTINGS_SECTION_FEATURES = {
   metrics: 'metrics_enabled',
   logs: 'external_log_export_enabled'
 };
+const INTEGRATION_GROUPS = [
+  { id: 'audio', label: 'Audio', providers: [{ id: 'audio', label: 'Audio' }] },
+  {
+    id: 'books',
+    label: 'Books',
+    providers: [
+      { id: 'bookorbit', label: 'BookOrbit' },
+      { id: 'books', label: 'Google Books' },
+      { id: 'cwa', label: 'OPDS' },
+      { id: 'kavita', label: 'Kavita' },
+      { id: 'comics', label: 'Comics' }
+    ]
+  },
+  { id: 'companion', label: 'Browser Companion', providers: [{ id: 'companion', label: 'Browser Companion' }] },
+  { id: 'games', label: 'Games', providers: [{ id: 'games', label: 'Games' }] },
+  {
+    id: 'movies-tv',
+    label: 'Movies & TV',
+    providers: [
+      { id: 'plex', label: 'Plex' },
+      { id: 'tmdb', label: 'TMDB' }
+    ]
+  },
+  {
+    id: 'estimated-value',
+    label: 'Estimated Value',
+    requiresValuation: true,
+    providers: [
+      { id: 'pricecharting', label: 'PriceCharting' },
+      { id: 'ebay', label: 'eBay Browse' }
+    ]
+  },
+  {
+    id: 'capture',
+    label: 'Capture',
+    providers: [
+      { id: 'barcode', label: 'Barcode' },
+      { id: 'vision', label: 'OCR' }
+    ]
+  },
+  { id: 'logs', label: 'External Logs', requiresRuntime: true, providers: [{ id: 'logs', label: 'External Logs' }] },
+  { id: 'metrics', label: 'Metrics', requiresRuntime: true, providers: [{ id: 'metrics', label: 'Metrics' }] }
+];
+
+function IntegrationSectionPanel({ group, providerId, onProviderChange, children }) {
+  if (!group) return null;
+  const hasProviderTabs = group.providers.length > 1;
+  return (
+    <SectionTabPanel activeId={group.id} tabKey={group.id} idBase="integration-sections" className="min-w-0 space-y-4">
+      {hasProviderTabs ? (
+        <>
+          <SectionTabs
+            tabs={group.providers}
+            activeId={providerId}
+            onChange={onProviderChange}
+            ariaLabel={`${group.label} providers`}
+            idBase="integration-providers"
+            listClassName="flex-wrap"
+          />
+          <SectionTabPanel activeId={providerId} tabKey={providerId} idBase="integration-providers">
+            {children}
+          </SectionTabPanel>
+        </>
+      ) : (
+        children
+      )}
+    </SectionTabPanel>
+  );
+}
+
 function LabeledField({ label, className = '', children, cx }) {
   const generatedId = useId();
   const controlId = isValidElement(children) ? children.props.id || generatedId : generatedId;
@@ -494,40 +564,15 @@ export default function AdminIntegrationsView({
   allowImports = true,
   visibleSections = null
 }) {
-  const allIntegrationSections = useMemo(
-    () => [
-      { id: 'companion', label: 'Browser Companion' },
-      { id: 'audio', label: 'Audio' },
-      { id: 'barcode', label: 'Barcode' },
-      { id: 'bookorbit', label: 'BookOrbit' },
-      { id: 'books', label: 'Books' },
-      { id: 'cwa', label: 'CWA OPDS' },
-      { id: 'comics', label: 'Comics' },
-      ...(includeValuationSections
-        ? [
-            { id: 'pricecharting', label: 'PriceCharting' },
-            { id: 'ebay', label: 'eBay Browse' }
-          ]
-        : []),
-      { id: 'vision', label: 'Image OCR' },
-      { id: 'games', label: 'Games' },
-      { id: 'kavita', label: 'Kavita' },
-      ...(includeRuntimeSections
-        ? [
-            { id: 'logs', label: 'External Logs' },
-            { id: 'metrics', label: 'Metrics' }
-          ]
-        : []),
-      { id: 'plex', label: 'Plex' },
-      { id: 'tmdb', label: 'TMDB' }
-    ],
-    [includeRuntimeSections, includeValuationSections]
-  );
-  const integrationSections = useMemo(() => {
-    if (!Array.isArray(visibleSections) || visibleSections.length === 0) return allIntegrationSections;
-    const allowed = new Set(visibleSections);
-    return allIntegrationSections.filter((item) => allowed.has(item.id));
-  }, [allIntegrationSections, visibleSections]);
+  const integrationGroups = useMemo(() => {
+    const allowed = Array.isArray(visibleSections) && visibleSections.length ? new Set(visibleSections) : null;
+    return INTEGRATION_GROUPS.filter(
+      (group) => (!group.requiresRuntime || includeRuntimeSections) && (!group.requiresValuation || includeValuationSections)
+    )
+      .map((group) => ({ ...group, providers: group.providers.filter((provider) => !allowed || allowed.has(provider.id)) }))
+      .filter((group) => group.providers.length);
+  }, [includeRuntimeSections, includeValuationSections, visibleSections]);
+  const integrationSections = useMemo(() => integrationGroups.flatMap((group) => group.providers), [integrationGroups]);
   const [section, setSection] = useState(externalSection || integrationSections[0]?.id || 'logs');
   const [plexPanel, setPlexPanel] = useState('setup');
   const [form, setForm] = useState({
@@ -1740,10 +1785,6 @@ export default function AdminIntegrationsView({
     }
   };
 
-  const isConfigured = (id) => {
-    const currentStatus = getSectionStatus(id);
-    return currentStatus === 'configured' || currentStatus === 'ok';
-  };
   const activeSectionStatus = getSectionStatus(section);
   const activeSectionSource = integrationScope?.sections?.[section] || null;
   const sectionFeature = SETTINGS_SECTION_FEATURES[section] ? featureFlagMap.get(SETTINGS_SECTION_FEATURES[section]) : null;
@@ -1767,6 +1808,12 @@ export default function AdminIntegrationsView({
     setHeaderCompact(event.currentTarget.scrollTop > 24);
   }, []);
 
+  const activeGroup = integrationGroups.find((group) => group.providers.some((provider) => provider.id === section));
+  const activeGroupId = activeGroup?.id;
+  const selectGroup = (groupId) => {
+    const provider = integrationGroups.find((group) => group.id === groupId)?.providers[0];
+    if (provider && groupId !== activeGroupId) setSectionWithSync(provider.id);
+  };
   const mobileSectionPicker = (
     <div className="md:hidden">
       <label className="sr-only" htmlFor="integration-section-mobile">
@@ -1775,12 +1822,12 @@ export default function AdminIntegrationsView({
       <select
         id="integration-section-mobile"
         className="select h-9 w-full"
-        value={section}
-        onChange={(e) => setSectionWithSync(e.target.value)}
+        value={activeGroupId || ''}
+        onChange={(event) => selectGroup(event.target.value)}
       >
-        {integrationSections.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.label} {isConfigured(item.id) ? '✓' : ''}
+        {integrationGroups.map((group) => (
+          <option key={group.id} value={group.id}>
+            {group.label}
           </option>
         ))}
       </select>
@@ -1816,15 +1863,15 @@ export default function AdminIntegrationsView({
         {!header ? mobileSectionPicker : null}
         <div className="hidden md:block">
           <SectionTabs
-            tabs={integrationSections}
-            activeId={section}
-            onChange={setSectionWithSync}
+            tabs={integrationGroups}
+            activeId={activeGroupId}
+            onChange={selectGroup}
             ariaLabel="Integration sections"
             idBase="integration-sections"
           />
         </div>
 
-        <SectionTabPanel activeId={section} tabKey={section} idBase="integration-sections" className="min-w-0">
+        <IntegrationSectionPanel group={activeGroup} providerId={section} onProviderChange={setSectionWithSync}>
           <div className="space-y-4 min-w-0">
             <div className={section === 'companion' ? 'hidden' : 'flex items-center justify-end gap-3 pb-1'}>
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
@@ -2800,14 +2847,17 @@ export default function AdminIntegrationsView({
 
             {section === 'books' && (
               <>
-                <LabeledField label="Books API URL" cx={cx}>
+                <LabeledField label="Google Books API URL" cx={cx}>
                   <input
                     className="input"
                     value={form.booksApiUrl}
                     onChange={(e) => setForm((f) => ({ ...f, booksApiUrl: e.target.value }))}
                   />
                 </LabeledField>
-                <LabeledField label={`Books API Key ${meta.booksApiKeySet ? `(set: ${meta.booksApiKeyMasked})` : '(not set)'}`} cx={cx}>
+                <LabeledField
+                  label={`Google Books API Key ${meta.booksApiKeySet ? `(set: ${meta.booksApiKeyMasked})` : '(not set)'}`}
+                  cx={cx}
+                >
                   <input
                     className="input font-mono"
                     type="password"
@@ -2900,7 +2950,7 @@ export default function AdminIntegrationsView({
               <>
                 <div className="flex items-start justify-between gap-4 py-1">
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-ink">Enable workspace image OCR</p>
+                    <p className="text-sm font-medium text-ink">Enable workspace OCR</p>
                     <p className="mt-1 text-sm text-dim">
                       OCR runs only with this workspace&apos;s provider settings. Credentials are never inherited from the installation or
                       another workspace.
@@ -2910,7 +2960,7 @@ export default function AdminIntegrationsView({
                     type="button"
                     role="switch"
                     aria-checked={Boolean(form.visionEnabled)}
-                    aria-label={`${form.visionEnabled ? 'Disable' : 'Enable'} workspace image OCR`}
+                    aria-label={`${form.visionEnabled ? 'Disable' : 'Enable'} workspace OCR`}
                     onClick={() => setForm((f) => ({ ...f, visionEnabled: !f.visionEnabled }))}
                     className={[
                       'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-150',
@@ -3280,7 +3330,7 @@ export default function AdminIntegrationsView({
               </>
             )}
 
-            {!['bookorbit', 'metrics'].includes(section) && (
+            {!['bookorbit', 'companion', 'metrics'].includes(section) && (
               <div className="flex gap-3 pt-2 border-t border-edge">
                 {section !== 'logs' && (
                   <button onClick={() => test(section)} disabled={testLoading === section} className="btn-secondary btn-sm">
@@ -3297,7 +3347,7 @@ export default function AdminIntegrationsView({
                   disabled={saving || (section === 'logs' && Boolean(logExportControl?.readOnly))}
                   className="btn-primary btn-sm"
                 >
-                  {saving ? <Spinner size={14} /> : `Save ${section.toUpperCase()}`}
+                  {saving ? <Spinner size={14} /> : `Save ${section === 'vision' ? 'OCR' : section.toUpperCase()}`}
                 </button>
                 {section === 'plex' && (
                   <button onClick={testPlexProviders} disabled={testLoading === 'plex-providers'} className="btn-secondary btn-sm">
@@ -3322,7 +3372,7 @@ export default function AdminIntegrationsView({
               </p>
             )}
           </div>
-        </SectionTabPanel>
+        </IntegrationSectionPanel>
       </div>
     </FixedPageShell>
   );

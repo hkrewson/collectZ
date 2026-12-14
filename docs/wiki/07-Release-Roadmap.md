@@ -6,13 +6,23 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.39.1 — Group Integrations by Purpose
+
+- Make Books a single category with BookOrbit, Google Books, OPDS, Kavita, and Comics provider tabs. Put Plex and TMDB under Movies & TV and PriceCharting and eBay Browse under Estimated Value.
+- Group Barcode and OCR under Capture. Keep Audio, Browser Companion, and Games easy to reach and retain Platform runtime settings in their existing surface.
+- Use the existing settings tabs and mobile selector. Preserve provider forms, saved settings, scoped test results, edition-specific visibility, and existing provider links.
+
+The focused browser suite verified grouped Books navigation on desktop, Estimated Value and Capture on mobile, provider-specific test feedback, the masked password prompt, and Platform runtime settings. The full browser suite had 84 first-pass successes, six edition-specific skips, and one provider-observation history test that passed on retry. RBAC, Core and Platform runtime, migration authority through schema 167, dependency audits, all 11 observability checks, and Help > Releases readback passed. Hosted CI remains pending for secure-cookie Compose smoke, local-edition browser checks, gitleaks, and image scanning and SBOM generation.
+
+References include `docs/wiki/08-Backlog.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.39.1.md`.
+
 ## 3.39.0 — Search Art, Collectibles, and Events
 
 - Extend Library Search to enabled Art, Collectibles, and Events in both This library and All accessible libraries.
 - Return typed results and reuse the existing detail drawers and library selection. Check current membership, feature settings, and archive status when searching.
 - Verify that each result opens in its owning library, including native Art IDs, and exclude archived records, disabled features, and libraries where membership was removed.
 
-The focused browser checks verified one query returning media, Art, Collectibles, and Events, with each new type opening its existing drawer in the owning library. Core browser regression had 84 first-pass successes, six skips, and one Book Edition editor test that passed on retry. RBAC, OpenAPI, Core and Platform runtime, migration authority through schema 167, dependency audits, all 11 observability checks, and Help > Releases readback passed. CodeQL reported zero active findings. Hosted certification remains pending, including secure-cookie Compose smoke, gitleaks, and image scanning and SBOM generation.
+The focused browser checks verified one query returning media, Art, Collectibles, and Events, with each new type opening its existing drawer in the owning library. Core browser regression had 84 first-pass successes, six skips, and one Book Edition editor test that passed on retry. RBAC, OpenAPI, Core and Platform runtime, migration authority through schema 167, dependency audits, all 11 observability checks, and Help > Releases readback passed. Hosted release certification and Docker Hub mirroring passed in [49298429500](https://github.com/hkrewson/collectZ/actions/runs/49298429500). Hosted CodeQL passed in [49298429407](https://github.com/hkrewson/collectZ/actions/runs/49298429407).
 
 References include `docs/wiki/08-Backlog.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.39.0.md`.
 

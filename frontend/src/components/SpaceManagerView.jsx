@@ -52,6 +52,7 @@ export default function SpaceManagerView({
   const [memberResetLabel, setMemberResetLabel] = useState('Workspace password reset link');
   const [showInviteHistory, setShowInviteHistory] = useState(false);
   const [managerTab, setManagerTab] = useState('settings');
+  const [integrationSection, setIntegrationSection] = useState(null);
   const [peopleTab, setPeopleTab] = useState('members');
   const [openMemberMenuId, setOpenMemberMenuId] = useState(null);
   const [inviteStatusNow, setInviteStatusNow] = useState(() => Date.now());
@@ -84,6 +85,7 @@ export default function SpaceManagerView({
     setMemberResetLabel('Workspace password reset link');
     setShowInviteHistory(false);
     setManagerTab(canManage ? 'settings' : 'activity');
+    setIntegrationSection(null);
     setPeopleTab('members');
     setOpenMemberMenuId(null);
     setLoadError('');
@@ -741,6 +743,8 @@ export default function SpaceManagerView({
             onToast={onToast}
             Spinner={Spinner}
             cx={cx}
+            section={integrationSection}
+            onSectionChange={setIntegrationSection}
             endpointBase={`/spaces/${activeSpaceId}/integrations`}
             title=""
             includeRuntimeSections={false}
@@ -777,6 +781,7 @@ export default function SpaceManagerView({
               if (target?.managerTab) {
                 setManagerTab(target.managerTab);
                 if (target.managerTab === 'people') setPeopleTab('members');
+                if (target.managerTab === 'integrations') setIntegrationSection(target.integrationSection || null);
                 return;
               }
               onTimelineNavigate?.(target);
