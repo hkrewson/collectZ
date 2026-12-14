@@ -127,6 +127,18 @@ function normalizeOwnedFormatToken(value) {
     .replace(/\s+/g, ' ');
 }
 
+function normalizeBookFileFormat(value) {
+  const format = normalizeOwnedFormatToken(value);
+  return format === 'epub' || format === 'pdf' ? format : '';
+}
+
+function hasBookEditionFormatConflict(mediaType, incomingFormat, editionFormat) {
+  if (mediaType !== 'book') return false;
+  const incoming = normalizeBookFileFormat(incomingFormat);
+  const existing = normalizeBookFileFormat(editionFormat);
+  return Boolean(incoming || existing) && incoming !== existing;
+}
+
 function normalizeOwnedFormatValue(mediaType = 'movie', value) {
   const family = getOwnedFormatFamily(mediaType);
   const normalized = normalizeOwnedFormatToken(value);
@@ -215,6 +227,8 @@ module.exports = {
   getOwnedFormatFamily,
   getOwnedFormatOptions,
   getOwnedFormatLabel,
+  hasBookEditionFormatConflict,
+  normalizeBookFileFormat,
   normalizeOwnedFormatValue,
   normalizeOwnedFormats,
   sortOwnedFormats,

@@ -1,6 +1,7 @@
 'use strict';
 
 const { normalizeIdentifier } = require('./importStagingReview');
+const { hasBookEditionFormatConflict } = require('./mediaFormats');
 
 function clean(value, limit = 500) {
   return String(value ?? '')
@@ -40,6 +41,7 @@ function findSelectedCandidate(snapshot, candidateKey) {
       };
     }
     for (const edition of candidate.editions || []) {
+      if (edition.formatConflict) continue;
       if (edition.candidateKey === candidateKey) {
         return {
           candidateKey,
@@ -174,13 +176,17 @@ async function ensureStagedNativeTargets(client, { scope, actorUserId, batchId, 
   let editionId = selected?.editionId || null;
   let copyId = selected?.copyId || null;
   if (editionId) {
-    const current = await client.query('SELECT edition_id FROM collection_edition_membership WHERE source_id=$1 AND edition_id=$1 AND work_id=$2 AND space_id=$3 AND library_id=$4', [
-      editionId,
-      workId,
-      scope.spaceId,
-      scope.libraryId
-    ]);
+    const current = await client.query(
+      `SELECT e.format_label FROM collection_editions e
+         JOIN collection_edition_membership member ON member.source_id=e.id AND member.edition_id=e.id
+        WHERE e.id=$1 AND e.work_id=$2 AND e.space_id=$3 AND e.library_id=$4
+        FOR UPDATE OF e`,
+      [editionId, workId, scope.spaceId, scope.libraryId]
+    );
     if (!current.rowCount) throw Object.assign(new Error('The selected Edition no longer belongs to this Work.'), { code: 'STALE_TARGET' });
+    if (hasBookEditionFormatConflict(normalized.media_type, normalized.format, current.rows[0].format_label)) {
+      throw Object.assign(new Error('The proposed format no longer matches the selected Edition.'), { code: 'STALE_TARGET' });
+    }
     await client.query(
       `UPDATE collection_editions
           SET edition_name=COALESCE(edition_name,$2),

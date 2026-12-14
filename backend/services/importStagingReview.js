@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { hasBookEditionFormatConflict } = require('./mediaFormats');
 
 function clean(value) {
   return String(value ?? '').trim();
@@ -96,6 +97,7 @@ async function buildStagedMatchSnapshot(client, scope, normalizedData) {
   `, [workIds]) : { rows: [] };
 
   const editionsByWork = new Map();
+  const worksWithEditionIdentifier = new Set();
   for (const edition of editionRows.rows) {
     const values = Array.isArray(edition.identifiers) ? edition.identifiers : [];
     const exactIdentifier = values.some((entry) => {
@@ -103,6 +105,8 @@ async function buildStagedMatchSnapshot(client, scope, normalizedData) {
       if (['isbn', 'isbn.10', 'isbn.13'].includes(entry.scheme)) return normalizeIdentifier('isbn', entry.value) === identifiers.isbn && Boolean(identifiers.isbn);
       return entry.scheme === 'amazon.asin' && normalizeIdentifier('asin', entry.value) === identifiers.asin && Boolean(identifiers.asin);
     });
+    if (exactIdentifier) worksWithEditionIdentifier.add(edition.work_id);
+    const formatConflict = hasBookEditionFormatConflict(mediaType, normalizedData?.format, edition.format_label);
     const item = {
       id: edition.id,
       candidateKey: `edition:${edition.id}`,
@@ -113,7 +117,8 @@ async function buildStagedMatchSnapshot(client, scope, normalizedData) {
       providerItemId: edition.source_item_id,
       identifiers: values,
       ownedCopies: (edition.copies || []).map((copy) => ({ ...copy, candidateKey: `copy:${copy.id}` })),
-      exactIdentifier,
+      exactIdentifier: exactIdentifier && !formatConflict,
+      ...(formatConflict ? { formatConflict: true } : {}),
       targetVersion: String(edition.updated_at || '')
     };
     editionsByWork.set(edition.work_id, [...(editionsByWork.get(edition.work_id) || []), item]);
@@ -126,8 +131,7 @@ async function buildStagedMatchSnapshot(client, scope, normalizedData) {
     const legacyIsbn = identifiers.isbn && normalizeIdentifier('isbn', row.type_details?.isbn) === identifiers.isbn;
     const legacyAsin = identifiers.asin && normalizeIdentifier('asin', row.type_details?.asin) === identifiers.asin;
     const editions = editionsByWork.get(row.work_id) || [];
-    const editionIdentifier = editions.some((edition) => edition.exactIdentifier);
-    const exactIdentifier = Boolean(legacyUpc || legacyIsbn || legacyAsin || editionIdentifier);
+    const exactIdentifier = Boolean(legacyUpc || legacyIsbn || legacyAsin || worksWithEditionIdentifier.has(row.work_id));
     const reasons = [];
     if (exactIdentifier) reasons.push({ code: 'identifier_exact', label: 'Exact identifier match' });
     if (sameTitle && sameYear) reasons.push({ code: 'title_year_exact', label: 'Exact title and year' });
@@ -165,6 +169,7 @@ function candidateKeys(snapshot) {
   for (const candidate of snapshot?.candidates || []) {
     keys.add(candidate.candidateKey);
     for (const edition of candidate.editions || []) {
+      if (edition.formatConflict) continue;
       keys.add(edition.candidateKey);
       for (const copy of edition.ownedCopies || []) keys.add(copy.candidateKey);
     }

@@ -401,6 +401,116 @@ test.describe('csv import browser regressions', () => {
     }
   });
 
+  test('staged PDF can add a separate Edition to an EPUB Work with the same ISBN', async ({ page }) => {
+    const credentials = await createFreshUserCredentials({ noCache: true });
+    const requestContext = await createAuthenticatedRequestContext(credentials);
+    const title = `Staged ebook formats ${Date.now()}`;
+    const isbn = '9780140328721';
+
+    const stage = async (format) => {
+      const csrf = await requestContext.get('/api/auth/csrf-token');
+      const response = await requestContext.post('/api/media/import-staging', {
+        headers: { 'x-csrf-token': (await csrf.json()).csrfToken },
+        multipart: {
+          preset: 'collectz',
+          file: {
+            name: `${title} ${format}.csv`,
+            mimeType: 'text/csv',
+            buffer: Buffer.from(`title,media_type,format,isbn\n"${title}",book,${format},${isbn}`)
+          }
+        }
+      });
+      expect(response.status()).toBe(201);
+      const { batch } = await response.json();
+      const row = batch.rows[0];
+      const endpoint = `/api/media/import-staging/${batch.id}`;
+      const rowEndpoint = `${endpoint}/rows/${row.id}`;
+      const review = (selectedCandidateKey, expected = 200) =>
+        patchWithCsrf(
+          requestContext,
+          rowEndpoint,
+          {
+            expectedRowRevision: row.rowRevision,
+            expectedMappingRevision: batch.mappingRevision,
+            selectedCandidateKey
+          },
+          expected
+        );
+      const apply = (reviewed, idempotencyKey) =>
+        postWithCsrf(requestContext, `${endpoint}/apply`, {
+          idempotencyKey,
+          expectedMappingRevision: batch.mappingRevision,
+          rows: [{ id: row.id, expectedRowRevision: reviewed.rowRevision }]
+        });
+      return { batch, rowEndpoint, review, apply };
+    };
+
+    try {
+      const epub = await stage('EPUB');
+      const createdReview = (await (await epub.review('create:new')).json()).row;
+      const created = (await (await epub.apply(createdReview, crypto.randomUUID())).json()).run;
+      expect(created.createdCount).toBe(1);
+      const mediaId = created.outcomes[0].mediaId;
+      const readEditions = async () => (await (await requestContext.get(`/api/media/${mediaId}/editions`)).json()).editions;
+      const [originalEdition] = await readEditions();
+      const originalCopy = originalEdition.owned_copies[0];
+
+      const pdf = await stage('PDF');
+      const { row } = await (await requestContext.get(pdf.rowEndpoint)).json();
+      const [work] = row.match.candidates;
+      const [blocked] = work.editions;
+      expect(work.mediaId).toBe(mediaId);
+      expect(work.confidence).toBe('high');
+      expect(blocked).toMatchObject({ id: originalEdition.id, formatConflict: true, exactIdentifier: false });
+      await pdf.review(blocked.candidateKey, 409);
+      await pdf.review(blocked.ownedCopies[0].candidateKey, 409);
+
+      await page.context().addCookies((await requestContext.storageState()).cookies);
+      await page.goto('/library/import/files');
+      await page.getByRole('button', { name: new RegExp(pdf.batch.filename) }).click();
+      await page.getByRole('button', { name: title, exact: true }).click();
+      const drawer = page.getByTestId('staged-row-review-drawer');
+      await drawer.getByRole('radio', { name: 'Merge with existing' }).check();
+      await expect(drawer.getByRole('radio', { name: /Existing Edition: EPUB/i })).toBeDisabled();
+      await expect(drawer.getByRole('radio', { name: /Owned Copy 1/ })).toBeDisabled();
+      await expect(drawer.getByText(/Choose the Work to add a separate Edition/)).toBeVisible();
+      await drawer.getByRole('radio', { name: `Merge with ${title}`, exact: true }).check();
+      await drawer.getByRole('checkbox', { name: 'Include row 2' }).check();
+      const saveResponse = page.waitForResponse(
+        (response) => response.url().endsWith(pdf.rowEndpoint) && response.request().method() === 'PATCH'
+      );
+      await drawer.getByRole('button', { name: 'Save row review' }).click();
+      const saved = await saveResponse;
+      expect(saved.status()).toBe(200);
+      const reviewed = (await saved.json()).row;
+      expect(reviewed.selectedCandidateKey).toBe(work.candidateKey);
+
+      const key = crypto.randomUUID();
+      const applied = await (await pdf.apply(reviewed, key)).json();
+      expect(applied.run.createdCount).toBe(0);
+      expect(applied.run.outcomes[0].mediaId).toBe(mediaId);
+      const editions = await readEditions();
+      expect(editions).toHaveLength(2);
+      expect(editions.find(({ id }) => id === originalEdition.id).owned_copies.map(({ id }) => id)).toEqual([originalCopy.id]);
+      const pdfEdition = editions.find(({ format_label }) => format_label === 'PDF');
+      expect(pdfEdition.owned_copies).toHaveLength(1);
+      expect(pdfEdition.owned_copies[0].id).not.toBe(originalCopy.id);
+      const replay = await (await pdf.apply(reviewed, key)).json();
+      expect(replay.replayed).toBe(true);
+      const editionInventory = (rows) => rows.map(({ id, owned_copies }) => [id, owned_copies.map((copy) => copy.id)]);
+      expect(editionInventory(await readEditions())).toEqual(editionInventory(editions));
+
+      const epubReplay = await stage('EPUB');
+      const { row: replayRow } = await (await requestContext.get(epubReplay.rowEndpoint)).json();
+      const [matchedWork] = replayRow.match.candidates;
+      expect(matchedWork.editions.find(({ id }) => id === originalEdition.id).exactIdentifier).toBe(true);
+      expect(matchedWork.editions.find(({ id }) => id === pdfEdition.id).formatConflict).toBe(true);
+    } finally {
+      await deleteMediaByExactTitle(requestContext, title).catch(() => {});
+      await requestContext.dispose();
+    }
+  });
+
   test('successful staged rows stay committed while a failed row remains retryable', async () => {
     const credentials = await createFreshUserCredentials();
     const requestContext = await createAuthenticatedRequestContext(credentials);

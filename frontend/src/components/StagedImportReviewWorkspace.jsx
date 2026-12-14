@@ -303,6 +303,18 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onPreviewEnrichm
   const matchLoading = busy === `staged-row-load:${row.id}`;
   const matchReady = Boolean(row.match?.evaluatedAt);
   const matchCandidates = row.match?.candidates || [];
+  const mediaType = row.proposed?.media_type;
+  const proposedFileFormat = getBookFileFormat(mediaType, row.proposed?.format);
+  const blockedTargets = new Set();
+  for (const candidate of matchCandidates) {
+    for (const edition of candidate.editions || []) {
+      const existingFileFormat = getBookFileFormat(mediaType, edition.format);
+      if ((proposedFileFormat || existingFileFormat) && proposedFileFormat !== existingFileFormat) {
+        blockedTargets.add(edition.candidateKey);
+        for (const copy of edition.ownedCopies || []) blockedTargets.add(copy.candidateKey);
+      }
+    }
+  }
   const reviewTabsId = `staged-row-review-${row.id}`;
   const enrichmentLoading = busy === `staged-row-enrichment:${row.id}`;
 
@@ -599,17 +611,27 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onPreviewEnrichm
                           <input
                             type="radio"
                             name={`candidate-${row.id}`}
+                            disabled={blockedTargets.has(edition.candidateKey)}
                             checked={row.selectedCandidateKey === edition.candidateKey}
                             onChange={() => onChange((current) => ({ ...current, selectedCandidateKey: edition.candidateKey }))}
                           />
                           Existing Edition: {edition.name || edition.format || edition.providerItemId} · {edition.ownedCopies?.length || 0}{' '}
                           owned copies
                         </label>
+                        {blockedTargets.has(edition.candidateKey) ? (
+                          <p className="ml-5 text-xs text-warn">
+                            {edition.format
+                              ? `This Edition is recorded as ${edition.format}.`
+                              : 'This Edition has no recorded file format.'}{' '}
+                            Choose the Work to add a separate Edition.
+                          </p>
+                        ) : null}
                         {(edition.ownedCopies || []).map((copy, index) => (
                           <label key={copy.candidateKey} className="ml-5 mt-1 flex min-h-8 items-center gap-2 text-xs text-ghost">
                             <input
                               type="radio"
                               name={`candidate-${row.id}`}
+                              disabled={blockedTargets.has(copy.candidateKey)}
                               checked={row.selectedCandidateKey === copy.candidateKey}
                               onChange={() => onChange((current) => ({ ...current, selectedCandidateKey: copy.candidateKey }))}
                             />
@@ -635,7 +657,7 @@ function RowReviewDrawer({ batch, busy, row, onChange, onClose, onPreviewEnrichm
                 onSave(row, {
                   proposed: row.proposed,
                   included: row.included,
-                  selectedCandidateKey: row.selectedCandidateKey
+                  selectedCandidateKey: blockedTargets.has(row.selectedCandidateKey) ? null : row.selectedCandidateKey
                 })
               }
             >

@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.37.5",
+      "version": "3.37.5",
+      "date": "2026-12-13",
+      "status": null,
+      "summary": "A shared ISBN can identify an existing Work while its EPUB and PDF Editions remain separate.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "File Import review shows the recorded format when a proposed EPUB or PDF cannot link to an existing Edition or Owned Copy.",
+            "Reviewers can select the matching Work to add a separate Edition.",
+            "The staged Apply transaction checks the selected Edition again before changing it."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.37.4",
       "version": "3.37.4",
       "date": "2026-12-13",
@@ -148,22 +165,6 @@
             "The Apply confirmation includes how many relationships will move.",
             "Duplicate links, self-links, and archived or other-library links still block Apply.",
             "Undo checks that each moved link is still active with the reviewed endpoints and preserves later label and note edits."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.19",
-      "version": "3.36.19",
-      "date": "2026-12-13",
-      "status": null,
-      "summary": "The Library comparison shows why a compared movie's relationships require review before consolidation.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "The review lists active links within the selected library and identifies links that would duplicate an existing relationship or point back to the surviving record.",
-            "Archived and other-library links appear only as an aggregate count."
           ]
         }
       ]

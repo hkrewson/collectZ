@@ -10325,7 +10325,7 @@
       "get": {
         "tags": ["Media"],
         "summary": "Load one staged row with current advisory match candidates",
-        "description": "Lazily evaluates exact-library Work, Edition, and Owned Copy candidates when row review opens. This read does not authorize or perform Apply.",
+        "description": "Lazily evaluates exact-library Work, Edition, and Owned Copy candidates. An Edition with formatConflict is evidence for the Work match and is unavailable as an Edition or copy target.",
         "security": [{ "cookieSession": [] }, { "bearerAuth": [] }],
         "parameters": [
           { "in": "path", "name": "id", "required": true, "schema": { "type": "string", "format": "uuid" } },
@@ -10339,7 +10339,7 @@
       "patch": {
         "tags": ["Media"],
         "summary": "Edit and review one staged import row",
-        "description": "Uses optimistic row and mapping revisions, revalidates the proposal, and refreshes advisory match evidence without canonical mutation.",
+        "description": "Uses optimistic row and mapping revisions, revalidates the proposal, and refreshes advisory match evidence. An incompatible EPUB or PDF Edition and its Owned Copies cannot be selected.",
         "security": [{ "cookieSession": [], "csrfHeader": [] }, { "bearerAuth": [] }],
         "parameters": [
           { "in": "path", "name": "id", "required": true, "schema": { "type": "string", "format": "uuid" } },

@@ -6,6 +6,18 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.37.5 — Format-Aware Staged Ebook Matching
+
+- Keep ISBN matches available at the Work level when an incoming or existing EPUB or PDF has a different or unspecified format on the other side of the comparison.
+- Show the incompatible Edition in File Import review without allowing it or its copies to be selected. Revalidate the format during Apply.
+- Stage an EPUB and then a PDF with the same ISBN. Link the PDF to the existing Work as a separate Edition and verify that retry leaves both original Edition and Owned Copy IDs intact.
+
+The live staged import test rejected both direct EPUB target selections for the PDF row. Work-level Apply created a PDF Edition and one Owned Copy under the existing Work. Replaying the same Apply preserved both Edition and copy IDs. A later EPUB row identified the matching EPUB Edition and kept the PDF unavailable as a target. Backend unit, staged-import RLS, RBAC, migration authority through version 167, and Core and Platform runtime checks passed locally.
+
+Browser regression had 80 first-pass successes, six skips, and one valuation case that passed on retry. All 11 observability checks and Help > Releases readback passed. CodeQL reported zero active findings. Hosted certification remains pending.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.37.5.md`.
+
 ## 3.37.4 — Same-Release Digital Book Edition Consolidation
 
 - Support reviewed EPUB and PDF Editions in the existing Books comparison, Apply, and Undo workflow. Require the same explicit file format and a shared valid ISBN on every Edition in the group.
@@ -14,7 +26,7 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 
 The BookOrbit fixture grouped two reviewed EPUB Editions and kept the hardcover, PDF, and unspecified digital records separate. The PDF was blocked even with the same ISBN. Two re-syncs while grouped and two after Undo preserved Edition, copy, catalog identity, and observation IDs without introducing duplicates. The production-mode Core smoke sequence passed under the default API request limit.
 
-Backend unit, OpenAPI, RBAC, migration authority through version 167, and Platform runtime passed. Browser regression had 79 first-pass successes, six skips, and one book variant editor case that passed on retry. All 11 observability checks and Help > Releases readback passed. CodeQL reported zero active findings. Hosted certification remains pending.
+Backend unit, OpenAPI, RBAC, migration authority through version 167, and Platform runtime passed. Browser regression had 79 first-pass successes, six skips, and one book variant editor case that passed on retry. All 11 observability checks and Help > Releases readback passed. Hosted release workflow 49208854507 and CodeQL workflow 49208854596 passed, including Docker Hub digest verification.
 
 References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.37.4.md`.
 
