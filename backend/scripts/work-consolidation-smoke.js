@@ -8,7 +8,7 @@ const { listReviewedEditions } = require('../services/editionReadback');
 const { mergeDuplicateIntoCanonical, revertDuplicateAttachIntoSeparateRow } = require('./repair-book-comic-duplicates');
 const { loadWorkPair, reviewWorkConsolidation, applyWorkConsolidation, undoWorkConsolidation } = require('../services/workConsolidation');
 
-async function seedReviewedEdition(db, scope, actorId, mediaId, { label, format, provider, upc = null, workKind = 'movie' }) {
+async function seedReviewedEdition(db, scope, actorId, mediaId, { label, format, provider, upc = null, isbn = null, workKind = 'movie' }) {
   const [spaceId, libraryId] = [scope.spaceId, scope.libraryId];
   const sourceId = randomUUID();
   const hash = createHash('sha256').update(sourceId).digest('hex');
@@ -40,7 +40,7 @@ async function seedReviewedEdition(db, scope, actorId, mediaId, { label, format,
     `INSERT INTO collection_object_identifiers (space_id,library_id,target_kind,edition_id,identifier_scheme,
        identifier_value_raw,identifier_value_normalized,resolution_strength,source_provider,source_observation_id)
      VALUES ($1,$2,'edition',$3,$4,$5,$5,$6,$7,$8) RETURNING id`,
-    [spaceId, libraryId, editionId, upc ? 'gs1.upc' : 'source.product', upc || sourceId, upc ? 'corroborating' : 'exclusive', provider, observationId]
+    [spaceId, libraryId, editionId, isbn ? 'isbn' : upc ? 'gs1.upc' : 'source.product', isbn || upc || sourceId, isbn || upc ? 'corroborating' : 'exclusive', provider, observationId]
   )).rows[0];
   return { workId, editionId, copyId, observationId, identifierId };
 }
@@ -278,4 +278,4 @@ if (require.main === module) {
   }).finally(() => pool.end());
 }
 
-module.exports = { seedReviewedEdition };
+module.exports = { seedReviewedEdition, verifyEdition };

@@ -8,12 +8,20 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 
 ## 3.37.0 — BookOrbit-Linked Book Work Consolidation
 
-**Status:** Planned. The Library workflow starts with books in the same library and one active BookOrbit catalog identity across the pair.
+**Status:** Implemented locally. The Library workflow starts with books in the same library and one active BookOrbit catalog identity across the pair.
 
 - Compare Work evidence and show each existing Edition and Owned Copy. Use ISBN and other edition-level identifiers as Edition evidence. Keep conflicting Work identities, multiple active BookOrbit identities, and unsupported dependent moves blocked for review.
 - Apply and Undo under the existing Library authorization, preview, and receipt rules. Move the reviewed BookOrbit identity with the Work when needed. Keep distinct print, digital, and audio Editions and preserve existing identifiers, ownership, and immutable source observations.
 - Use a BookOrbit-linked book fixture with two Editions and legitimate owned copies. Re-sync while consolidated and again after Undo. Verify that the provider identity follows the surviving and restored Works, IDs and provenance remain stable, and repeat sync creates no duplicates. Include a conflicting identity and a sibling-library pair as controls.
 - Keep Edition-to-Edition consolidation and additional book providers in the backlog.
+
+The hardcover and EPUB fixture preserved both Edition IDs, both Owned Copy IDs, ISBN identifiers, immutable Edition observations, and the BookOrbit identity and series membership through Apply, Undo, and two re-syncs on each side of Undo. The survivor retained its print ISBN and publication year during refresh, and Undo restored the original provider control. No extra Works, Editions, or copies were created. The API rejected conflicting IDs, two active identities, and a sibling-library record. Backend unit, OpenAPI, RBAC, movie and comic regression fixtures, migration-chain authority through 167, and Core and Platform runtime checks passed. Help > Releases serves 3.37.0.
+
+The core browser regression had 77 first-pass successes, one Blu-ray batch comparison test that passed on retry, and six skips. Both BookOrbit Library discovery cases passed on the first attempt.
+
+The local release gate, dependency audits, CodeQL, and all 11 observability checks passed. Hosted certification remains pending, including secure-cookie Compose, Gitleaks, Trivy, and SBOM generation.
+
+References include `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.37.0.md`.
 
 ## 3.36.23 — Browse and Filter Blu-ray Batch Review
 

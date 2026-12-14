@@ -12744,8 +12744,8 @@
     "/api/media/{id}/consolidation": {
       "get": {
         "tags": ["Media"],
-        "summary": "Find movie or BookOrbit comic duplicates and preview Library consolidation",
-        "description": "Admin or support-admin session. Both records must have the same media type and belong to the selected record's exact authorized library. Comic Apply requires one active BookOrbit catalog identity across the pair. Discovery provides ranked evidence and omits dismissed pairs. Passing candidate_id previews keeping the path record as the Work and preserving both sets of Editions and Owned Copies. The pair preview includes Apply blockers, a fingerprint, and an optional movie legacy format proposal with no exact release identity or ownership claim. Candidate readback includes sanitized undoable operation summaries, chronological merge and Undo history, and saved suggestion decisions for the selected record. This endpoint is read-only.",
+        "summary": "Find movie, BookOrbit book, or BookOrbit comic duplicates and preview Library consolidation",
+        "description": "Admin or support-admin session. Both records must have the same media type and belong to the selected record's exact authorized library. Book and comic Apply require one active BookOrbit catalog identity across the pair. Books with distinct publication years require matching author evidence. Discovery provides ranked evidence and omits dismissed pairs. Passing candidate_id previews keeping the path record as the Work and preserving both sets of Editions and Owned Copies. The pair preview includes Apply blockers, a fingerprint, and an optional movie legacy format proposal with no exact release identity or ownership claim. Candidate readback includes sanitized undoable operation summaries, chronological merge and Undo history, and saved suggestion decisions for the selected record. This endpoint is read-only.",
         "security": [{ "cookieSession": [] }],
         "parameters": [
           { "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647 } },
@@ -12893,7 +12893,7 @@
       "post": {
         "tags": ["Media"],
         "summary": "Apply the reviewed distinct-Editions Work plan in one transaction",
-        "description": "Requires an admin or support-admin session with recent reauthentication and exact-library content management authority. Movie Work Apply supports reviewed relationship moves. Comic Work Apply preserves reviewed Editions and Owned Copies and follows one BookOrbit catalog identity and its series memberships. Returns the same operation receipt on a safe request retry. A compared Work with existing Work consolidation history carries its prior receipts into the new receipt.",
+        "description": "Requires an admin or support-admin session with recent reauthentication and exact-library content management authority. Movie Work Apply supports reviewed relationship moves. Book and comic Work Apply preserve reviewed Editions and Owned Copies and follows one BookOrbit catalog identity and its series memberships. Returns the same operation receipt on a safe request retry. A compared Work with existing Work consolidation history carries its prior receipts into the new receipt.",
         "security": [{ "cookieSession": [], "csrfHeader": [] }],
         "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647 } }],
         "requestBody": {

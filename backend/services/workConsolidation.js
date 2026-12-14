@@ -12,7 +12,7 @@ const MEDIA_LINKS = {
 };
 const WORK_LINKS = ['collection_editions', 'collection_object_identifiers', 'collection_work_user_states'];
 const WORK_METADATA_FIELDS = ['original_title', 'overview'];
-const WORK_CONSOLIDATION_TYPES = ['movie', 'comic_book'];
+const WORK_CONSOLIDATION_TYPES = ['movie', 'comic_book', 'book'];
 
 function fail(message, status = 409) {
   throw Object.assign(new Error(message), { status });
@@ -199,13 +199,14 @@ async function previewWorkRelationships(db, scope, survivorId, comparedId, lock)
   return { rows, moves, links, unavailable_count: unavailableCount };
 }
 
-async function reviewBookOrbitComic(db, scope, survivor, compared, first, second, blockers, lock) {
-  const moves = {};
+async function reviewBookOrbitWork(db, scope, survivor, compared, first, second, blockers, lock) {
+  const comic = survivor.media_type === 'comic_book';
+  const label = comic ? 'Comic' : 'Book';
   const identities = [first, second].flatMap(({ compatibility }) =>
     compatibility.external_media_identities.map(({ row }) => row).filter(({ active }) => active));
   if (identities.length !== 1) {
-    blockers.push('Comic consolidation requires one active BookOrbit catalog identity across the pair.');
-    return moves;
+    blockers.push(`${label} consolidation requires one active BookOrbit catalog identity across the pair.`);
+    return null;
   }
   const [identity] = identities;
   const connection = (await db.query(
@@ -213,27 +214,31 @@ async function reviewBookOrbitComic(db, scope, survivor, compared, first, second
     [identity.provider_connection_id, scope.spaceId]
   )).rows[0];
   if (connection?.provider_type !== 'bookorbit' || connection.status !== 'active' || identity.identity_kind !== 'book') {
-    blockers.push('Comic consolidation requires an active BookOrbit catalog connection.');
-    return moves;
+    blockers.push(`${label} consolidation requires an active BookOrbit catalog connection.`);
+    return null;
   }
   const linked = identity.media_id === survivor.id ? survivor : compared;
   const local = linked === survivor ? compared : survivor;
   const linkedDetails = linked.type_details || {};
   const localDetails = local.type_details || {};
   const normalized = (value) => String(value ?? '').trim().toLowerCase().replace(/^#\s*/, '');
-  const issue = (row) =>
-    normalized(row.type_details?.issue_number || row.title.match(/#\s*([\w.]+)\s*$/)?.[1]).replace(/^0+(?=\d)/, '');
-  const linkedIssue = issue(linked);
-  const localIssue = issue(local);
-  if (!linkedIssue || !localIssue) blockers.push('Confirm the issue number on both comics before applying.');
-  const conflicting = ['series', 'volume', 'provider_item_id',
-    ...Object.keys(localDetails).filter((key) => /^bookorbit_.*_id$/.test(key))].some((key) => {
+  const conflicts = (keys) => keys.some((key) => {
     const a = normalized(localDetails[key]);
     const b = normalized(linkedDetails[key]);
     return a && b && a !== b;
   });
-  if (conflicting || (linkedIssue && localIssue && linkedIssue !== localIssue)) {
-    blockers.push('The comic issues or provider identifiers conflict.');
+  const providerKeys = ['provider_item_id', ...Object.keys(localDetails).filter((key) => /^bookorbit_.*_id$/.test(key))];
+  if (comic) {
+    const issue = (row) =>
+      normalized(row.type_details?.issue_number || row.title.match(/#\s*([\w.]+)\s*$/)?.[1]).replace(/^0+(?=\d)/, '');
+    const linkedIssue = issue(linked);
+    const localIssue = issue(local);
+    if (!linkedIssue || !localIssue) blockers.push('Confirm the issue number on both comics before applying.');
+    if (conflicts(['series', 'volume', ...providerKeys]) || (linkedIssue && localIssue && linkedIssue !== localIssue)) {
+      blockers.push('The comic issues or provider identifiers conflict.');
+    }
+  } else if (conflicts(['author', 'series', 'series_index', ...providerKeys])) {
+    blockers.push('The book authors, series positions, or provider identifiers conflict.');
   }
   const { rows: memberships } = await db.query(
     `SELECT id, media_id, provider_connection_id, xmin::text AS revision
@@ -242,12 +247,12 @@ async function reviewBookOrbitComic(db, scope, survivor, compared, first, second
     [scope.spaceId, [survivor.id, compared.id]]
   );
   if (memberships.some((row) => row.media_id !== linked.id || row.provider_connection_id !== connection.id)) {
-    blockers.push('The comics have other series memberships that require separate review.');
+    blockers.push(`The ${comic ? 'comics' : 'books'} have other series memberships that require separate review.`);
   }
   return { connection, identityId: identity.id, moveIdentity: linked === compared, memberships };
 }
 
-async function moveBookOrbitComicMemberships(db, scope, connectionId, from, to) {
+async function moveBookOrbitMemberships(db, scope, connectionId, from, to) {
   await db.query(
     `UPDATE media_series_memberships SET media_id = $1
       WHERE space_id = $2 AND provider_connection_id = $3 AND media_id = $4`,
@@ -259,17 +264,24 @@ async function reviewWorkConsolidation(db, scope, survivor, compared, lock = fal
   const first = await readWorkGraph(db, scope, survivor.id, lock);
   const second = await readWorkGraph(db, scope, compared.id, lock);
   const blockers = [];
-  const comic = survivor.media_type === 'comic_book';
-  const comicProvider = comic ? await reviewBookOrbitComic(db, scope, survivor, compared, first, second, blockers, lock) : null;
-  const sameTitle = survivor.title.trim().replace(/\s+/g, ' ').toLowerCase() === compared.title.trim().replace(/\s+/g, ' ').toLowerCase();
-  const sharedMovieId = !comic && survivor.tmdb_id && survivor.tmdb_id === compared.tmdb_id;
-  if ((!sameTitle && !sharedMovieId) || (survivor.year && compared.year && survivor.year !== compared.year)) {
-    blockers.push('Confirm matching titles and release years before applying.');
+  const movie = survivor.media_type === 'movie';
+  const book = survivor.media_type === 'book';
+  const catalog = movie ? null : await reviewBookOrbitWork(db, scope, survivor, compared, first, second, blockers, lock);
+  const normalized = (value) => String(value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const sameTitle = normalized(survivor.title) === normalized(compared.title);
+  const sharedMovieId = movie && survivor.tmdb_id && survivor.tmdb_id === compared.tmdb_id;
+  const author = normalized(survivor.type_details?.author);
+  const sameBookAuthor = book && author && author === normalized(compared.type_details?.author);
+  const differentYears = survivor.year && compared.year && survivor.year !== compared.year;
+  if ((!sameTitle && !sharedMovieId) || (differentYears && !sameBookAuthor)) {
+    blockers.push(book
+      ? 'Confirm matching book titles and verify the author when publication years differ.'
+      : 'Confirm matching titles and release years before applying.');
   }
-  if (!comic && survivor.tmdb_id && compared.tmdb_id && survivor.tmdb_id !== compared.tmdb_id) {
+  if (movie && survivor.tmdb_id && compared.tmdb_id && survivor.tmdb_id !== compared.tmdb_id) {
     blockers.push('The movies have different TMDB IDs.');
   }
-  if (!comic && first.links.collection_editions.length + second.links.collection_editions.length === 0) {
+  if (movie && first.links.collection_editions.length + second.links.collection_editions.length === 0) {
     blockers.push('At least one reviewed Edition is required.');
   }
   if (await hasActiveEditionConsolidation(db, second.links.collection_editions.map(({ id }) => id))) {
@@ -305,7 +317,9 @@ async function reviewWorkConsolidation(db, scope, survivor, compared, lock = fal
   if (relationshipReview.unavailable_count) {
     blockers.push('Review archived or out-of-library relationships separately before applying.');
   }
-  if (comic && relationshipMoves.length) blockers.push('Comic relationships require separate review before consolidation.');
+  if (!movie && relationshipMoves.length) {
+    blockers.push(`${book ? 'Book' : 'Comic'} relationships require separate review before consolidation.`);
+  }
   const unsupported = (await db.query(
     `SELECT
        EXISTS (SELECT 1 FROM media_repair_history WHERE canonical_media_id = $1 AND reverted_at IS NULL) AS history,
@@ -320,23 +334,23 @@ async function reviewWorkConsolidation(db, scope, survivor, compared, lock = fal
        OR EXISTS (SELECT 1 FROM import_staging_rows WHERE applied_media_id = $2) AS imports,
        EXISTS (SELECT 1 FROM plex_reconciliation_reviews WHERE existing_media_id = $2 OR resolved_media_id = $2)
        OR (NOT $3::boolean AND EXISTS (SELECT 1 FROM media_series_memberships WHERE media_id = $2)) AS integrations`,
-    [survivor.id, compared.id, comic]
+    [survivor.id, compared.id, !movie]
   )).rows[0];
   unsupported.history = unsupported.history || comparedHistory.some(({ context }) => !context.workConsolidation);
   for (const [kind, present] of Object.entries(unsupported)) {
     if (present) blockers.push(`The pair has ${kind} that require separate review before consolidation.`);
   }
-  const legacyAdoption = comic ? null : proposeLegacyEdition(survivor, compared, first, second);
+  const legacyAdoption = movie ? proposeLegacyEdition(survivor, compared, first, second) : null;
   const controlledPaths = new Set([first, second].flatMap(({ compatibility }) =>
     compatibility.canonical_media_field_controls.map(({ row }) => row.field_path)));
-  const metadataChoices = (comic ? [] : WORK_METADATA_FIELDS)
+  const metadataChoices = (movie ? WORK_METADATA_FIELDS : [])
     .filter((key) => compared[key]?.trim() && survivor[key] !== compared[key])
     .map((key) => ({
       key, survivor: survivor[key], comparison: compared[key],
       selectable: !controlledPaths.has(`media.${key}`)
     }));
-  return { first, second, comparedHistory, legacyAdoption, metadataChoices, relationshipReview, relationshipMoves, comicProvider, blockers: [...new Set(blockers)],
-    fingerprint: digest({ survivor, compared, first, second, comparedHistory, unsupported, legacyAdoption, relationshipRows, relationshipReview, comicProvider }) };
+  return { first, second, comparedHistory, legacyAdoption, metadataChoices, relationshipReview, relationshipMoves, catalog, blockers: [...new Set(blockers)],
+    fingerprint: digest({ survivor, compared, first, second, comparedHistory, unsupported, legacyAdoption, relationshipRows, relationshipReview, catalog }) };
 }
 
 function publicOperation(history) {
@@ -470,15 +484,17 @@ async function applyWorkConsolidation(db, scope, actorId, survivorId, comparedId
   const adoptedEdition = adoptLegacy
     ? await createLegacyEdition(db, scope, actorId, targetWork.id, legacy, legacy.media_id === survivorId ? survivor.public_id : compared.public_id)
     : null;
-  const comicProvider = review.comicProvider;
-  if (comicProvider?.moveIdentity) {
-    await moveBookOrbitComicMemberships(db, scope, comicProvider.connection.id, comparedId, survivorId);
+  const { catalog } = review;
+  if (catalog?.moveIdentity) {
+    await moveBookOrbitMemberships(db, scope, catalog.connection.id, comparedId, survivorId);
   }
+  // Preserve the receipt key understood by older releases for comic operations.
+  const catalogReceiptKey = survivor.media_type === 'comic_book' ? 'bookOrbitComic' : 'bookOrbitCatalog';
   const operation = {
     adoptedEdition, metadataChanges, relationshipMoves: review.relationshipMoves,
-    bookOrbitComic: comicProvider && {
-      connectionId: comicProvider.connection.id, identityId: comicProvider.identityId, moved: comicProvider.moveIdentity
-    },
+    ...(catalog && { [catalogReceiptKey]: {
+      connectionId: catalog.connection.id, identityId: catalog.identityId, moved: catalog.moveIdentity
+    } }),
     id: randomUUID(), fingerprint, originalWork: review.second.work, targetWorkId: targetWork.id,
     createdTargetWork: !review.first.work, workLinks, mediaLinks,
     // The compared media row owns these receipts through a cascading foreign key.
@@ -524,7 +540,7 @@ async function undoWorkConsolidation(db, scope, actorId, survivorId, comparedId,
     fail('Work consolidation history was not found.', 404);
   }
   if (history.reverted_at) return publicOperation(history);
-  const bookOrbit = operation.bookOrbitComic;
+  const bookOrbit = operation.bookOrbitCatalog ?? operation.bookOrbitComic;
   const currentDetails = { ...survivor.type_details };
   const appliedDetails = { ...operation.appliedFields.typeDetails };
   let refreshedAt;
@@ -588,7 +604,7 @@ async function undoWorkConsolidation(db, scope, actorId, survivorId, comparedId,
   if (operation.adoptedEdition) await removeLegacyEdition(db, scope, operation.adoptedEdition);
   await revertDuplicateAttachIntoSeparateRow(db, survivor, comparedId, actorId, operation);
   if (bookOrbit?.moved) {
-    await moveBookOrbitComicMemberships(db, scope, bookOrbit.connectionId, survivorId, comparedId);
+    await moveBookOrbitMemberships(db, scope, bookOrbit.connectionId, survivorId, comparedId);
   }
   if (refreshedAt) {
     await db.query(
@@ -711,4 +727,4 @@ async function listWorkConsolidations(db, scope, media) {
   };
 }
 
-module.exports = { WORK_METADATA_FIELDS, loadWorkPair, reviewWorkConsolidation, applyWorkConsolidation, undoWorkConsolidation, listWorkConsolidations };
+module.exports = { WORK_CONSOLIDATION_TYPES, WORK_METADATA_FIELDS, loadWorkPair, reviewWorkConsolidation, applyWorkConsolidation, undoWorkConsolidation, listWorkConsolidations };

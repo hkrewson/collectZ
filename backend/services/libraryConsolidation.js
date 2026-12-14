@@ -16,6 +16,7 @@ function summarizeRecord(row) {
     upc: row.upc,
     tmdb_id: row.tmdb_id,
     director: row.director,
+    ...(row.media_type === 'book' && { author: row.type_details?.author || null }),
     original_title: row.original_title,
     estimated_value: row.estimated_value_mid,
     valuation_currency: row.valuation_currency
@@ -37,22 +38,24 @@ async function findLibraryDuplicateCandidates(db, record) {
          FROM scoped_identifiers anchor
          JOIN scoped_identifiers candidate USING (target_kind, identifier_scheme, identifier_value_normalized)
         WHERE anchor.media_id = $3 AND candidate.media_id <> $3
-     ), linked_comics AS (
+     ), bookorbit_records AS (
        SELECT i.media_id FROM external_media_identities i
        JOIN provider_connections c ON c.id = i.provider_connection_id AND c.space_id = i.space_id
        WHERE i.space_id = $1 AND i.active AND i.identity_kind = 'book'
-         AND c.provider_type = 'bookorbit' AND c.status = 'active' AND $9 = 'comic_book'
+         AND c.provider_type = 'bookorbit' AND c.status = 'active' AND $9 IN ('comic_book', 'book')
      ), matches AS (
        SELECT m.*,
               (shared.media_id IS NOT NULL) AS same_reviewed_identifier,
               (m.media_type = 'movie' AND m.tmdb_id IS NOT NULL AND m.tmdb_id = $4) AS same_tmdb,
               COALESCE(NULLIF(REGEXP_REPLACE(m.upc, '[^0-9]', '', 'g'), '') =
                        NULLIF(REGEXP_REPLACE($5::text, '[^0-9]', '', 'g'), ''), FALSE) AS same_barcode,
+              ($9 = 'book' AND NULLIF(LOWER(REGEXP_REPLACE(BTRIM(m.type_details->>'author'), '[[:space:]]+', ' ', 'g')), '') =
+                 NULLIF(LOWER(REGEXP_REPLACE(BTRIM($10::text), '[[:space:]]+', ' ', 'g')), '')) AS same_author,
               LOWER(REGEXP_REPLACE(BTRIM(m.title), '[[:space:]]+', ' ', 'g')) =
               LOWER(REGEXP_REPLACE(BTRIM($6::text), '[[:space:]]+', ' ', 'g')) AS same_title
          FROM media m LEFT JOIN shared_identifiers shared ON shared.media_id = m.id
         WHERE m.space_id = $1 AND m.library_id = $2 AND m.media_type = $9 AND m.id <> $3
-          AND ($9 = 'movie' OR EXISTS (SELECT 1 FROM linked_comics lc WHERE lc.media_id IN ($3, m.id)))
+          AND ($9 = 'movie' OR EXISTS (SELECT 1 FROM bookorbit_records lc WHERE lc.media_id IN ($3, m.id)))
           AND NOT EXISTS (
             SELECT 1 FROM media_merge_recommendation_feedback feedback
              WHERE feedback.space_id = $1 AND feedback.library_id = $2
@@ -63,10 +66,10 @@ async function findLibraryDuplicateCandidates(db, record) {
      )
      SELECT *, (same_title AND year IS NOT NULL AND year = $7) AS same_year
        FROM matches
-      WHERE same_reviewed_identifier OR same_tmdb OR same_barcode OR (same_title AND (year = $7 OR year IS NULL OR $7 IS NULL))
+      WHERE same_reviewed_identifier OR same_tmdb OR same_barcode OR (same_title AND (year = $7 OR year IS NULL OR $7 IS NULL OR same_author))
       ORDER BY same_reviewed_identifier DESC, same_tmdb DESC NULLS LAST, same_barcode DESC, same_year DESC NULLS LAST, id
       LIMIT $8`,
-    [record.space_id, record.library_id, record.id, record.tmdb_id, record.upc, record.title, record.year, CANDIDATE_LIMIT, record.media_type]
+    [record.space_id, record.library_id, record.id, record.tmdb_id, record.upc, record.title, record.year, CANDIDATE_LIMIT, record.media_type, record.type_details?.author]
   );
   return result.rows.map((row) => ({
     ...summarizeRecord(row),
@@ -74,7 +77,8 @@ async function findLibraryDuplicateCandidates(db, record) {
       ...(row.same_reviewed_identifier ? ['Shared reviewed identifier'] : []),
       ...(row.same_tmdb ? ['Shared TMDB movie ID'] : []),
       ...(row.same_barcode ? ['Shared barcode'] : []),
-      ...(row.same_title ? [row.same_year ? 'Matching title and year' : 'Matching title'] : [])
+      ...(row.same_title ? [row.same_year ? 'Matching title and year' : 'Matching title'] : []),
+      ...(row.same_author ? ['Matching author'] : [])
     ],
     confidence: row.same_reviewed_identifier || row.same_tmdb || row.same_barcode ? 'identifier match' : row.same_year ? 'title and year' : 'title only'
   }));

@@ -11,9 +11,14 @@ const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const { setCanonicalFieldControl } = require('../services/canonicalMediaFieldControls');
 const { HttpClient } = require('./edition-readback-http-smoke');
 const { createScopedSmokeUser } = require('./helpers/scopedSmokeUser');
-const { seedReviewedEdition } = require('./work-consolidation-smoke');
+const { seedReviewedEdition, verifyEdition } = require('./work-consolidation-smoke');
 
-async function main({ libraryConsolidation = false } = {}) {
+async function main({ libraryConsolidation = false, mediaType = 'comic_book' } = {}) {
+  const book = mediaType === 'book';
+  const author = 'BookOrbit Fixture Author';
+  const epubIsbn = '9780575077338';
+  const printIsbn = '9780575077017';
+  const providerField = book ? 'bookorbit_open_library_id' : 'bookorbit_comicvine_id';
   const suffix = randomUUID();
   const email = `bookorbit-merge-${suffix}@example.invalid`;
   const password = `Smoke-${randomBytes(24).toString('hex')}`;
@@ -24,20 +29,26 @@ async function main({ libraryConsolidation = false } = {}) {
   };
   const bookId = randomInt(100000000, 999999999);
   const externalId = `urn:bookorbit:book:${bookId}`;
-  const expectedIds = { comicvine: '315507', goodreads: '123777928' };
-  const metadataSource = { provider: 'comicvine', providerItemId: expectedIds.comicvine };
-  const title = 'Groo: Death and Taxes #3';
+  const expectedIds = book ? { openLibrary: 'OL123W', goodreads: '123777928' } : { comicvine: '315507', goodreads: '123777928' };
+  const metadataSource = book ? { provider: 'openLibrary', providerItemId: expectedIds.openLibrary }
+    : { provider: 'comicvine', providerItemId: expectedIds.comicvine };
+  const title = book ? 'BookOrbit Fixture Book' : 'Groo: Death and Taxes #3';
+  const seriesName = book ? 'BookOrbit Fixture Series' : 'Groo: Death and Taxes';
+  const [mime, format, mediaKind, libraryName] = book
+    ? ['application/epub+zip', 'epub', 'book', 'Books']
+    : ['application/vnd.comicbook+zip', 'cbz', 'comic', 'Comics'];
   let observedYear = 2002;
   const nativeYears = [];
   const server = createServer((req, res) => {
     if (req.url === '/api/v1/opds' && req.headers.authorization ===
       `Basic ${Buffer.from(`${credentials.username}:${credentials.password}`).toString('base64')}`) {
       res.writeHead(200, { 'content-type': 'application/atom+xml' }).end(
-        `<feed xmlns="http://www.w3.org/2005/Atom">
+        `<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">
           <id>urn:bookorbit:merge-smoke</id><title>BookOrbit merge fixture</title>
           <entry><id>${externalId}</id><title>${title}</title>
           <updated>2026-12-12T12:00:00Z</updated>
-          <link rel="http://opds-spec.org/acquisition" type="application/vnd.comicbook+zip" href="/download/${bookId}.cbz"/>
+          ${book ? `<author><name>${author}</name></author><dc:identifier>urn:isbn:${epubIsbn}</dc:identifier><published>2002-12-12T12:00:00Z</published>` : ''}
+          <link rel="http://opds-spec.org/acquisition" type="${mime}" href="/download/${bookId}.${format}"/>
           </entry></feed>`
       );
       return;
@@ -49,16 +60,16 @@ async function main({ libraryConsolidation = false } = {}) {
         originalPublishedYear: 2002, publishedYear: observedYear, linkGroupId: bookId + 1,
         linkIsLead: true,
         linkSelf: {
-          bookId, title, libraryName: 'Comics', formats: ['cbz'], mediaKind: 'comic',
-          status: 'available', isLead: true, editionName: 'Direct Market Edition',
+          bookId, title, libraryName, formats: [format], mediaKind,
+          status: 'available', isLead: true, editionName: book ? 'EPUB Edition' : 'Direct Market Edition',
           publishedYear: observedYear, originalPublishedYear: 2002
         },
         linkedBooks: [{
-          bookId: bookId + 2, title, libraryName: 'Comics', formats: ['cbz'],
-          mediaKind: 'comic', status: 'available', editionName: 'Newsstand Edition'
+          bookId: bookId + 2, title, libraryName, formats: [format],
+          mediaKind, status: 'available', editionName: book ? 'Alternate EPUB' : 'Newsstand Edition'
         }],
-        ...(libraryConsolidation && { seriesId: String(bookId + 3), seriesName: 'Groo: Death and Taxes', seriesIndex: '3' }),
-        comicMetadata: { issueNumber: '3' },
+        ...(libraryConsolidation && { seriesId: String(bookId + 3), seriesName, seriesIndex: '3' }),
+        ...(!book && { comicMetadata: { issueNumber: '3' } }),
         updatedAt: `${observedYear}-12-12T12:00:00Z`
       }));
       return;
@@ -108,16 +119,16 @@ async function main({ libraryConsolidation = false } = {}) {
       if (updated) assert.equal(result.auditRows[0]?.matched_by, 'external_identity');
     };
     const withScope = (work) => withAuthorizedScopeTransaction(pool, { spaceId, libraryId }, actorId, work);
-    const providerControl = async (id) => withScope(async (db) => (await db.query(
+    const providerControl = async (id, fieldPath = `type_details.${providerField}`) => withScope(async (db) => (await db.query(
       `SELECT authority, provider_write_mode, locked, last_observed_at
          FROM canonical_media_field_controls
         WHERE media_id=$1 AND source_provider_connection_id=$2
-          AND field_path='type_details.bookorbit_comicvine_id'`,
-      [id, connection.id]
+          AND field_path=$3`,
+      [id, connection.id, fieldPath]
     )).rows[0]);
     const readState = () => withScope(async (db) => ({
       media: (await db.query(
-        `SELECT id, public_id, import_source, COALESCE(type_details, '{}'::jsonb) AS type_details
+        `SELECT id, public_id, import_source, year, COALESCE(type_details, '{}'::jsonb) AS type_details
            FROM media WHERE library_id=$1 ORDER BY id`,
         [libraryId]
       )).rows,
@@ -139,6 +150,7 @@ async function main({ libraryConsolidation = false } = {}) {
     const [identity] = initial.identity;
     assert.deepEqual(initial.identity, [{ id: identity.id, media_id: imported.id, external_id_normalized: externalId }]);
     const originalControl = await providerControl(imported.id);
+    const originalIsbnControl = book ? await providerControl(imported.id, 'type_details.isbn') : null;
     assert.equal(originalControl.authority, 'provider');
     const [originalObservation] = await observationsFor(imported.id);
     const immutableFacts = ({ id, fingerprint, observedMediaPublicId, facts }) => ({
@@ -148,7 +160,11 @@ async function main({ libraryConsolidation = false } = {}) {
     assert.deepEqual(originalObservation.facts.metadataSource, metadataSource);
     assert.equal(originalObservation.facts.editionGroup?.providerGroupId, bookId + 1);
 
-    const survivor = await post('/api/media', { title, media_type: 'comic_book' }, 201);
+    const localDetails = book ? { author, isbn: printIsbn } : {};
+    const survivor = await post('/api/media', {
+      title, media_type: mediaType,
+      ...(book && { year: 2012, owned_formats: ['hardcover'], type_details: localDetails })
+    }, 201);
     const originalSurvivor = (await readState()).media.find(({ id }) => id === survivor.id);
     assert.notEqual(originalSurvivor.import_source, 'bookorbit');
     const merge = { canonical_id: survivor.id, duplicate_id: imported.id };
@@ -158,27 +174,57 @@ async function main({ libraryConsolidation = false } = {}) {
       assert.equal(plan.edition_count, 0);
       assert.equal(plan.owned_copy_count, 0);
       assert.deepEqual(plan.blockers, []);
-      await withScope((db) => db.query("UPDATE media SET type_details = '{\"issue_number\":\"4\"}' WHERE id=$1", [survivor.id]));
+      const contradictory = book ? { ...localDetails, bookorbit_book_id: String(bookId + 10) } : { issue_number: '4' };
+      await withScope((db) => db.query('UPDATE media SET type_details=$2::jsonb WHERE id=$1', [survivor.id, contradictory]));
       const { plan: conflict } = await get(`${endpoint}?candidate_id=${imported.id}`);
-      assert.match(conflict.blockers[0], /issue.*conflict/i);
+      assert.match(conflict.blockers[0], book ? /provider identifiers conflict/i : /issue.*conflict/i);
       await post(`${endpoint}/apply`, { compared_id: imported.id, fingerprint: conflict.fingerprint }, 409);
-      await withScope((db) => db.query("UPDATE media SET type_details = '{}' WHERE id=$1", [survivor.id]));
+      await withScope((db) => db.query('UPDATE media SET type_details=$2::jsonb WHERE id=$1', [survivor.id, localDetails]));
       await withScope(async (db) => {
         await db.query('UPDATE media SET tmdb_id=$1 WHERE id=ANY($2::int[])', [bookId, [imported.id, survivor.id]]);
-        await db.query("UPDATE media SET title='Another comic #3' WHERE id=$1", [survivor.id]);
+        await db.query("UPDATE media SET title='Another Work' WHERE id=$1", [survivor.id]);
       });
       const { plan: differentTitle } = await get(`${endpoint}?candidate_id=${imported.id}`);
-      assert.ok(differentTitle.blockers.some((message) => message.includes('matching titles')));
+      assert.ok(differentTitle.blockers.some((message) => message.includes(book ? 'matching book titles' : 'matching titles')));
       await post(`${endpoint}/apply`, { compared_id: imported.id, fingerprint: differentTitle.fingerprint }, 409);
       await withScope(async (db) => {
         await db.query('UPDATE media SET tmdb_id = NULL WHERE id=ANY($1::int[])', [[imported.id, survivor.id]]);
         await db.query('UPDATE media SET title=$2 WHERE id=$1', [survivor.id, title]);
       });
     }
+    if (book) {
+      const alternate = await withScope(async (db) => (await db.query(
+        `INSERT INTO external_media_identities (space_id, provider_connection_id, identity_kind, external_id_raw, external_id_normalized, media_id)
+         VALUES ($1,$2,'book',$3,$3,$4) RETURNING id`,
+        [spaceId, connection.id, `urn:bookorbit:book:${bookId + 10}`, survivor.id]
+      )).rows[0].id);
+      const { plan: twoIdentities } = await get(`${endpoint}?candidate_id=${imported.id}`);
+      assert.match(twoIdentities.blockers[0], /one active BookOrbit catalog identity/);
+      await post(`${endpoint}/apply`, { compared_id: imported.id, fingerprint: twoIdentities.fingerprint }, 409);
+      await withScope((db) => db.query('DELETE FROM external_media_identities WHERE id=$1', [alternate]));
+
+      const { id: siblingLibraryId } = await post('/api/libraries', { name: 'Sibling Work fixture' }, 201);
+      const sibling = await post(`/api/media?library_id=${siblingLibraryId}`, { title, media_type: mediaType, type_details: localDetails }, 201);
+      // Creating a library selects it. Restore this disposable admin's original fixture scope.
+      // Global admins can only use the normal library switch endpoint during support sessions.
+      await pool.query('UPDATE users SET active_library_id=$2 WHERE id=$1', [actorId, libraryId]);
+      assert.equal((await get('/api/auth/scope')).active_library_id, libraryId);
+      await get(`${endpoint}?candidate_id=${sibling.id}`, 404);
+      const { candidates } = await get(endpoint);
+      assert(!candidates.some(({ id }) => id === sibling.id));
+      await http.request(`/api/media/${sibling.id}?library_id=${siblingLibraryId}`, { method: 'DELETE', csrf: true, expected: 200 });
+      await post(`/api/libraries/${siblingLibraryId}/archive`, { confirm_name: 'Sibling Work fixture' });
+    }
     const scope = { spaceId, libraryId };
     const editions = libraryConsolidation ? await withScope(async (db) => [
-      await seedReviewedEdition(db, scope, actorId, survivor.id, { workKind: 'comic_book', label: 'Newsstand', format: 'physical', provider: 'manual' }),
-      await seedReviewedEdition(db, scope, actorId, imported.id, { workKind: 'comic_book', label: 'Direct Market', format: 'physical', provider: 'manual' })
+      await seedReviewedEdition(db, scope, actorId, survivor.id, {
+        workKind: mediaType, label: book ? 'Hardcover' : 'Newsstand', format: book ? 'hardcover' : 'physical',
+        provider: 'manual', isbn: book ? printIsbn : null
+      }),
+      await seedReviewedEdition(db, scope, actorId, imported.id, {
+        workKind: mediaType, label: book ? 'EPUB' : 'Direct Market', format: book ? 'digital' : 'physical',
+        provider: 'manual', isbn: book ? epubIsbn : null
+      })
     ]) : [];
     const checkEditions = async (id, expected) => {
       const { editions: rows } = await get(`/api/media/${id}/editions`);
@@ -197,10 +243,17 @@ async function main({ libraryConsolidation = false } = {}) {
       assert.deepEqual(plan.blockers, []);
       assert.equal(plan.edition_count, 2);
       assert.equal(plan.owned_copy_count, 2);
+      if (book) {
+        assert.deepEqual(plan.editions.flatMap(({ identifiers }) => identifiers.filter(({ scheme }) => scheme === 'isbn').map(({ value }) => value)).sort(),
+          [printIsbn, epubIsbn].sort());
+      }
       const body = { compared_id: imported.id, fingerprint: plan.fingerprint };
       operation = await post(`${endpoint}/apply`, body);
       assert.deepEqual(await post(`${endpoint}/apply`, body), operation);
       await checkEditions(survivor.id, editions);
+      await withScope(async (db) => {
+        for (const edition of editions) await verifyEdition(db, edition, editions[0].workId);
+      });
     };
     const undo = (expected = 200) => libraryConsolidation
       ? post(`${endpoint}/undo`, { compared_id: imported.id, operation_id: operation.id }, expected)
@@ -217,14 +270,23 @@ async function main({ libraryConsolidation = false } = {}) {
         const expected = mediaIds.length === 1 ? editions : [editions[1]];
         await checkEditions(mediaId, expected);
         if (mediaIds.length === 2) await checkEditions(survivor.id, [editions[0]]);
+        await withScope(async (db) => {
+          for (const edition of editions) {
+            await verifyEdition(db, edition, mediaIds.length === 1 ? editions[0].workId : edition.workId);
+          }
+        });
       }
       assert.deepEqual(media.map(({ id }) => id), mediaIds);
       const currentMedia = media.find(({ id }) => id === mediaId);
       assert.equal(currentMedia.import_source, 'bookorbit');
       const current = currentMedia.type_details;
+      if (book) {
+        assert.equal(current.isbn, mediaId === survivor.id ? printIsbn : epubIsbn);
+        assert.equal(currentMedia.year, mediaId === survivor.id ? 2012 : 2002);
+      }
       assert.equal(current.provider_item_id, externalId);
       assert.equal(Number(current.bookorbit_book_id), bookId);
-      assert.equal(current.bookorbit_comicvine_id, expectedIds.comicvine);
+      assert.equal(current[providerField], book ? expectedIds.openLibrary : expectedIds.comicvine);
       assert.equal(current.bookorbit_goodreads_id, expectedIds.goodreads);
       assert.equal(current.bookorbit_metadata_source_provider, metadataSource.provider);
       assert.equal(current.bookorbit_metadata_source_item_id, metadataSource.providerItemId);
@@ -245,6 +307,7 @@ async function main({ libraryConsolidation = false } = {}) {
     assert.notEqual(refresh.fingerprint, originalObservation.fingerprint);
     const mergedControl = await providerControl(survivor.id);
     assert.ok(mergedControl.last_observed_at > originalControl.last_observed_at);
+    if (book) assert.equal((await providerControl(survivor.id, 'type_details.isbn')).provider_write_mode, 'preserve');
     assert.equal(mergedObservations.length, 3);
 
     assert.equal((await undo())[libraryConsolidation ? 'undone' : 'reverted'], true);
@@ -252,6 +315,11 @@ async function main({ libraryConsolidation = false } = {}) {
     assert.deepEqual(restored, originalSurvivor);
     assert.deepEqual(await providerControl(imported.id), mergedControl);
     assert.equal(await providerControl(survivor.id), undefined);
+    if (book) {
+      const restoredIsbnControl = await providerControl(imported.id, 'type_details.isbn');
+      assert.equal(restoredIsbnControl.provider_write_mode, originalIsbnControl.provider_write_mode);
+      assert.equal(await providerControl(survivor.id, 'type_details.isbn'), undefined);
+    }
     assert.deepEqual(await observationsFor(survivor.id), []);
     observedYear = 2004;
     await sync(0, 1);
@@ -269,14 +337,14 @@ async function main({ libraryConsolidation = false } = {}) {
     await apply();
     await sync(0, 1);
     await withScope((db) => setCanonicalFieldControl(db, {
-      spaceId, mediaId: survivor.id, fieldPath: 'type_details.bookorbit_comicvine_id',
+      spaceId, mediaId: survivor.id, fieldPath: `type_details.${providerField}`,
       authority: 'manual', providerWriteMode: 'preserve', locked: true, actorId
     }));
     const blocked = await undo(409);
     if (!libraryConsolidation) assert.equal(blocked.code, 'CANONICAL_FIELD_CONTROL_CONFLICT');
     await assertCurrent(survivor.id, [survivor.id]);
     console.log(libraryConsolidation
-      ? 'BookOrbit comic Library Apply, Undo and re-sync preserved both Edition and Owned Copy IDs, catalog and provider IDs, series membership, and provenance.'
+       ? `BookOrbit ${book ? 'book' : 'comic'} Library Apply, Undo and re-sync preserved both Edition and Owned Copy IDs, catalog and provider IDs, series membership, and provenance.`
       : 'BookOrbit comic re-sync followed canonical merge and Undo, preserving provider identity and provenance.');
   } finally {
     try {
@@ -300,7 +368,7 @@ async function main({ libraryConsolidation = false } = {}) {
   }
 }
 
-main().then(() => main({ libraryConsolidation: true })).catch((error) => {
+main().then(() => main({ libraryConsolidation: true })).then(() => main({ libraryConsolidation: true, mediaType: 'book' })).catch((error) => {
   console.error(`BookOrbit merge re-sync smoke failed: ${error.stack}`);
   process.exitCode = 1;
 }).finally(() => pool.end());

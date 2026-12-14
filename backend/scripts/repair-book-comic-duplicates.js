@@ -11,6 +11,7 @@ const {
 } = require('../services/bookComicNormalization');
 const { buildMergedOwnedFormatsPayload } = require('../services/mediaFormats');
 const { buildMediaIdentityAliasEntries } = require('../services/mediaIdentityAliases');
+const { decideProviderFieldUpdate } = require('../services/canonicalMediaFieldControls');
 const {
   reassignMediaIdentitiesForMerge,
   restoreMediaIdentitiesFromMerge
@@ -390,21 +391,36 @@ async function snapshotDuplicateState(client, duplicateId) {
   };
 }
 
-async function mergeDuplicateFieldControls(client, canonicalId, duplicateId) {
+async function mergeDuplicateFieldControls(client, canonicalId, duplicateId, preservePaths = []) {
   const inserted = await client.query(
     `INSERT INTO canonical_media_field_controls
        (space_id, media_id, field_path, authority, provider_write_mode, locked,
         source_provider_connection_id, last_observed_at, decided_by, decided_at, created_at, updated_at)
-     SELECT space_id, $1, field_path, authority, provider_write_mode, locked,
+     SELECT space_id, $1, field_path, authority,
+            CASE WHEN field_path = ANY($3::text[]) THEN 'preserve' ELSE provider_write_mode END, locked,
             source_provider_connection_id, last_observed_at, decided_by, decided_at, created_at, updated_at
        FROM canonical_media_field_controls
       WHERE media_id = $2
      ON CONFLICT (media_id, field_path) DO NOTHING
      RETURNING *`,
-    [canonicalId, duplicateId]
+    [canonicalId, duplicateId, preservePaths]
   );
   await client.query('DELETE FROM canonical_media_field_controls WHERE media_id = $1', [duplicateId]);
   return inserted.rows || [];
+}
+
+function bookOrbitSurvivorFieldPaths(operation, canonical, duplicate, controls) {
+  const catalog = operation?.bookOrbitCatalog;
+  if (!catalog?.moved) return [];
+  // Keep populated survivor fields when a moved provider control would refresh them with the other release's data.
+  // Undo restores the original controls from the compared record's snapshot.
+  return controls.filter((control) => {
+    if (control.source_provider_connection_id !== catalog.connectionId) return false;
+    const [storage, field] = control.field_path.split('.');
+    const currentValue = (storage === 'media' ? canonical : canonical.type_details)?.[field];
+    const proposedValue = (storage === 'media' ? duplicate : duplicate.type_details)?.[field];
+    return decideProviderFieldUpdate({ currentValue, proposedValue, control, providerConnectionId: catalog.connectionId }).action === 'refresh';
+  }).map(({ field_path }) => field_path);
 }
 
 async function mergeDuplicateMetadataIntoCanonical(client, canonicalId, duplicateId) {
@@ -586,7 +602,8 @@ async function mergeDuplicateIntoCanonical(client, canonicalRow, duplicateRow, m
   const mergedTaxonomy = await mergeDuplicateTaxonomyIntoCanonical(client, canonicalRow.id, duplicateRow.id);
   const mergedSeasons = await mergeDuplicateSeasonsIntoCanonical(client, canonicalRow.id, duplicateRow.id);
   const rewired = await rewireDuplicateReferences(client, canonicalRow.id, duplicateRow.id);
-  const mergedFieldControls = await mergeDuplicateFieldControls(client, canonicalRow.id, duplicateRow.id);
+  const preservePaths = bookOrbitSurvivorFieldPaths(workConsolidation, canonicalRow, duplicateRow, snapshot.canonical_field_controls);
+  const mergedFieldControls = await mergeDuplicateFieldControls(client, canonicalRow.id, duplicateRow.id, preservePaths);
   attachContext.mergedCanonicalFieldControls = mergedFieldControls;
   await upsertDuplicateAttachHistory(client, canonicalRow.id, duplicateRow.id, snapshot, attachContext);
   await moveReviewedWorkRelationships(client, canonicalRow.id, duplicateRow.id, workConsolidation, identityActorId, false);
@@ -625,7 +642,9 @@ async function restoreDuplicateFieldControls(client, duplicateId, snapshot = {},
     : [];
   const bookOrbitConnections = new Set();
   const identityIds = context.reassignedExternalIdentityIds || [];
-  if ((!context.workConsolidation || context.workConsolidation.bookOrbitComic?.moved) && identityIds.length > 0) {
+  const operation = context.workConsolidation;
+  const bookOrbit = operation?.bookOrbitCatalog ?? operation?.bookOrbitComic;
+  if ((!operation || bookOrbit?.moved) && identityIds.length > 0) {
     const { rows } = await client.query(
       `SELECT DISTINCT i.provider_connection_id
          FROM external_media_identities i

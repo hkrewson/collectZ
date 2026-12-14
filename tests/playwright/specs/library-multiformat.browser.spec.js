@@ -221,21 +221,36 @@ test.describe('library multi-format browser regressions', () => {
     }
   });
 
-  test('comic Library comparison discovers the same BookOrbit issue', async ({ page }) => {
-    const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
-    const context = await createAuthenticatedRequestContext(credentials);
-    const library = await createLibraryInActiveScope(context, `Comic consolidation ${Date.now()}`);
-    const title = `Groo mini-series ${Date.now()} #3`;
-    const records = [];
-    let fixture;
-    try {
-      for (let index = 0; index < 2; index += 1) {
-        const record = await (await postWithCsrf(context, '/api/media', { title, media_type: 'comic_book' }, 201)).json();
-        records.push(record.id);
-      }
-      fixture = JSON.parse(
-        runBackendNodeScript(
-          `
+  for (const [mediaType, label, path] of [
+    ['comic_book', 'comic', 'comics'],
+    ['book', 'book', 'books']
+  ]) {
+    test(`${label} Library comparison discovers the same BookOrbit Work`, async ({ page }) => {
+      const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
+      const context = await createAuthenticatedRequestContext(credentials);
+      const library = await createLibraryInActiveScope(context, `BookOrbit ${label} consolidation ${Date.now()}`);
+      const title = label === 'book' ? `BookOrbit Browser Book ${Date.now()}` : `Groo mini-series ${Date.now()} #3`;
+      const records = [];
+      let fixture;
+      try {
+        for (let index = 0; index < 2; index += 1) {
+          const record = await (
+            await postWithCsrf(
+              context,
+              '/api/media',
+              {
+                title,
+                media_type: mediaType,
+                ...(label === 'book' && { year: 2002 + index * 10, type_details: { author: 'Browser Fixture Author' } })
+              },
+              201
+            )
+          ).json();
+          records.push(record.id);
+        }
+        fixture = JSON.parse(
+          runBackendNodeScript(
+            `
         const pool = require('./db/pool');
         const { withAuthorizedScopeTransaction } = require('./db/scopeBroker');
         (async () => {
@@ -243,30 +258,30 @@ test.describe('library multi-format browser regressions', () => {
           const { rows: [movie] } = await pool.query('SELECT space_id, library_id, added_by FROM media WHERE id=$1', [id]);
           const scope = { spaceId: movie.space_id, libraryId: movie.library_id };
           const connection = await withAuthorizedScopeTransaction(pool, scope, movie.added_by, async (db) => {
-            const { rows: [connection] } = await db.query("INSERT INTO provider_connections (space_id,provider_type,display_name) VALUES ($1,'bookorbit','Browser comic fixture') RETURNING id", [scope.spaceId]);
+            const { rows: [connection] } = await db.query("INSERT INTO provider_connections (space_id,provider_type,display_name) VALUES ($1,'bookorbit','Browser BookOrbit fixture') RETURNING id", [scope.spaceId]);
             await db.query("INSERT INTO external_media_identities (space_id,provider_connection_id,identity_kind,external_id_raw,external_id_normalized,media_id) VALUES ($1,$2,'book',$3,$3,$4)", [scope.spaceId, connection.id, 'urn:bookorbit:book:' + id, id]);
             return connection.id;
           });
           console.log(JSON.stringify({ scope, connection, actorId: movie.added_by }));
         })().catch((error) => { console.error(error.message); process.exitCode = 1; }).finally(() => pool.end());
         `,
-          [String(records[0])]
-        )
-      );
-      await page.context().addCookies((await context.storageState()).cookies);
-      await page.goto('/library/comics');
-      await getLibrarySearchInput(page).fill(title);
-      await page.locator('article').filter({ hasText: title }).first().click();
-      await page.getByRole('button', { name: 'Find possible duplicates' }).click();
-      const drawer = page.getByRole('dialog', { name: 'Library Consolidation' });
-      await expect(drawer.getByText('Selected comic', { exact: true })).toBeVisible();
-      await drawer.getByRole('button', { name: /Compare/ }).click();
-      await expect(drawer.getByRole('button', { name: 'Apply consolidation' })).toBeVisible();
-    } finally {
-      try {
-        if (fixture) {
-          runBackendNodeScript(
-            `
+            [String(records[0])]
+          )
+        );
+        await page.context().addCookies((await context.storageState()).cookies);
+        await page.goto(`/library/${path}`);
+        await getLibrarySearchInput(page).fill(title);
+        await page.locator('article').filter({ hasText: title }).first().click();
+        await page.getByRole('button', { name: 'Find possible duplicates' }).click();
+        const drawer = page.getByRole('dialog', { name: 'Library Consolidation' });
+        await expect(drawer.getByText(`Selected ${label}`, { exact: true })).toBeVisible();
+        await drawer.getByRole('button', { name: /Compare/ }).click();
+        await expect(drawer.getByRole('button', { name: 'Apply consolidation' })).toBeVisible();
+      } finally {
+        try {
+          if (fixture) {
+            runBackendNodeScript(
+              `
             const pool = require('./db/pool');
             const { withAuthorizedScopeTransaction } = require('./db/scopeBroker');
             const { scope, connection, actorId } = JSON.parse(process.argv[1]);
@@ -275,17 +290,18 @@ test.describe('library multi-format browser regressions', () => {
               await db.query('DELETE FROM provider_connections WHERE id=$1 AND space_id=$2', [connection, scope.spaceId]);
             }).catch((error) => { console.error(error.message); process.exitCode = 1; }).finally(() => pool.end());
             `,
-            [JSON.stringify(fixture)]
-          );
+              [JSON.stringify(fixture)]
+            );
+          }
+          for (const id of records)
+            await requestWithCsrf(context, 'DELETE', `/api/media/${id}?library_id=${library.id}`, undefined, [200, 404]);
+          await postWithCsrf(context, `/api/libraries/${library.id}/archive`, { confirm_name: library.name }, 200);
+        } finally {
+          await context.dispose();
         }
-        for (const id of records)
-          await requestWithCsrf(context, 'DELETE', `/api/media/${id}?library_id=${library.id}`, undefined, [200, 404]);
-        await postWithCsrf(context, `/api/libraries/${library.id}/archive`, { confirm_name: library.name }, 200);
-      } finally {
-        await context.dispose();
       }
-    }
-  });
+    });
+  }
 
   test('same-title movie suggestions can be deferred, restored, and dismissed without changing inventory', async ({ page }) => {
     const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });

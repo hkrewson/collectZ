@@ -66,7 +66,7 @@ function RecordSummary({ record, label }) {
         <div className="min-w-0">
           <p className="text-xs text-dim">{label}</p>
           <h3 className="break-words font-medium text-ink">{record.title}</h3>
-          <p className="text-sm text-dim">{[record.year, ...formats].filter(Boolean).join(' · ')}</p>
+          <p className="text-sm text-dim">{[record.author, record.year, ...formats].filter(Boolean).join(' · ')}</p>
         </div>
       </div>
       {identifiers.length > 0 && <p className="break-words text-sm text-dim">{identifiers.join(' · ')}</p>}
@@ -417,7 +417,7 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
             <>
               <RecordSummary
                 record={current.data.record}
-                label={current.data.record.media_type === 'comic_book' ? 'Selected comic' : 'Selected movie'}
+                label={{ comic_book: 'Selected comic', book: 'Selected book' }[current.data.record.media_type] || 'Selected movie'}
               />
               {current.data.history?.length > 0 && (
                 <section aria-labelledby="work-consolidation-history" className="space-y-2 border-t border-edge pt-4">
@@ -487,7 +487,7 @@ export default function LibraryConsolidationDrawer({ mediaId, candidateId, apiCa
               )}
               <h3 className="font-medium">Possible duplicates</h3>
               {current.data.candidates.length === 0 && <p className="text-sm text-dim">No likely duplicates in this library.</p>}
-              {current.data.record.media_type === 'comic_book' && onOpenMergeReview && (
+              {['book', 'comic_book'].includes(current.data.record.media_type) && onOpenMergeReview && (
                 <button type="button" className="btn-ghost" onClick={() => onOpenMergeReview(current.data.record)}>
                   Open Workspace Merge Review
                 </button>

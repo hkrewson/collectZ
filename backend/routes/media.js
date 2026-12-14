@@ -163,7 +163,7 @@ const {
   buildMergedOwnedFormatsPayload
 } = require('../services/mediaFormats');
 const { formatSyncJob } = require('../services/syncJobs');
-const { WORK_METADATA_FIELDS, loadWorkPair, reviewWorkConsolidation, applyWorkConsolidation, undoWorkConsolidation, listWorkConsolidations } =
+const { WORK_CONSOLIDATION_TYPES, WORK_METADATA_FIELDS, loadWorkPair, reviewWorkConsolidation, applyWorkConsolidation, undoWorkConsolidation, listWorkConsolidations } =
   require('../services/workConsolidation');
 const { getEditionConsolidation, applyEditionConsolidation, undoEditionConsolidation } = require('../services/editionConsolidation');
 const { listReviewedEditions } = require('../services/editionReadback');
@@ -18379,7 +18379,7 @@ function isConsolidationMediaId(value) {
   return Number.isInteger(value) && value >= 1 && value <= 2147483647;
 }
 
-async function resolveConsolidationScope(req, mediaId, mediaTypes = ['movie', 'comic_book']) {
+async function resolveConsolidationScope(req, mediaId, mediaTypes = WORK_CONSOLIDATION_TYPES) {
   const scope = resolveScopeContext(req);
   if (!scope.spaceId) return null;
   return withAuthorizedScopeTransaction(pool, scope, req.user.id, async (db) => {

@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.37.0",
+      "version": "3.37.0",
+      "date": "2026-12-13",
+      "status": null,
+      "summary": "Compare two book records in the same library and keep distinct Editions and Owned Copies under one Work. Undo restores the original records.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Book comparison uses title, author, series position, and provider evidence. ISBNs are Edition evidence.",
+            "BookOrbit re-sync follows the active catalog identity. Apply and Undo preserve existing Editions, Owned Copies, identifiers, and source observations.",
+            "Unsupported relationships, conflicting Work evidence, and multiple active provider identities require separate review."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.36.23",
       "version": "3.36.23",
       "date": "2026-12-13",
@@ -148,23 +165,6 @@
             "Not duplicates keeps the pair out of suggestions from either record after refresh.",
             "Deferred suggestions can be restored from either movie's Library Consolidation drawer.",
             "Decisions use the same exact-library feedback records as Workspace Merge Review and leave the Works, Editions, and Owned Copies intact."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.14",
-      "version": "3.36.14",
-      "date": "2026-12-13",
-      "status": null,
-      "summary": "The Library Consolidation drawer shows the chronological Work merge and Undo history. Each new event records the two Work records, affected Editions, and the number of Owned Copies attached to those Editions at the time.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Follow earlier receipts once a Work is restored and use Undo from the timeline.",
-            "Recognize events across two merges and both Undo steps even after reopening the final Work's drawer.",
-            "Show the recorded Edition count and indicate unavailable copy counts on older receipts."
           ]
         }
       ]
