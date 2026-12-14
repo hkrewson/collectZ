@@ -7,6 +7,7 @@ const { normalizeIsbn } = require('./importIdentifiers');
 const EDITION_CONSOLIDATION_TYPES = ['movie', 'book', 'comic_book'];
 const BARCODE_SCHEMES = new Set(['gs1.upc', 'gs1.ean']);
 const ISBN_SCHEMES = new Set(['isbn', 'isbn.10', 'isbn.13']);
+const BOOK_FILE_FORMATS = new Set(['epub', 'pdf']);
 
 function fail(message, status = 409) {
   throw Object.assign(new Error(message), { status });
@@ -122,6 +123,14 @@ function publicHistory(receipts, rows, undoable) {
 
 function reviewedFormats(mediaType, row) {
   const formats = normalizeOwnedFormats(mediaType, row.owned_formats, row.format_label).sort();
+  if (mediaType === 'book') {
+    const fileFormat = String(row.format_label || '').trim().toLowerCase();
+    const ownedFormats = (row.owned_formats || []).map((value) => String(value ?? '').trim().toLowerCase()).filter(Boolean);
+    if (BOOK_FILE_FORMATS.has(fileFormat)) {
+      return ownedFormats.every((value) => value === fileFormat || value === 'digital') ? [fileFormat] : [];
+    }
+    if (ownedFormats.some((value) => BOOK_FILE_FORMATS.has(value))) return [];
+  }
   return mediaType === 'movie' ? formats.filter((value) => value !== 'digital') : formats;
 }
 
@@ -191,7 +200,9 @@ function reviewPair(mediaType, left, right, evidence, receipts) {
       const formats = reviewedFormats(mediaType, a);
       if (!formats.length || formats.join(',') !== reviewedFormats(mediaType, b).join(',') ||
           (mediaType !== 'movie' && (formats.length !== 1 || formats.includes('digital')))) {
-        blockers.push('Choose Editions with the same reviewed physical format.');
+        blockers.push(mediaType === 'book'
+          ? 'Choose Editions with the same reviewed format. Digital books require EPUB or PDF.'
+          : 'Choose Editions with the same reviewed physical format.');
       }
       if (a.country && b.country && a.country.trim().toLowerCase() !== b.country.trim().toLowerCase()) {
         blockers.push('The Editions have different release markets.');

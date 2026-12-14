@@ -193,7 +193,7 @@ Work Apply and Undo for supported distinct movie Editions moved to roadmap 3.36.
 
 Edition Apply and Undo for reviewed movie releases moved to roadmap 3.36.2. More complex groups and expansion beyond movies, print books, and print comics remain unscheduled.
 
-- BookOrbit-linked comic Work review moved to 3.36.21. BookOrbit-linked Book Work review moved to 3.37.0, and same-release print Book Edition consolidation moved to 3.37.1. Digital book Edition consolidation and additional providers remain unscheduled. Prove that the Work, physical Edition, copy, and provider identifiers survive merge, re-sync, and Undo before broadening another source or media type.
+- BookOrbit-linked comic Work review moved to 3.36.21. BookOrbit-linked Book Work review moved to 3.37.0, and same-release print Book Edition consolidation moved to 3.37.1. Additional providers and digital formats beyond reviewed EPUB and PDF remain unscheduled. Prove that the Work, physical Edition, copy, and provider identifiers survive merge, re-sync, and Undo before broadening another source or media type.
 
 Legacy movie adoption moved to roadmap 3.36.3. Adoption for other media families remains unscheduled.
 

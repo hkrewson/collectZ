@@ -8,7 +8,7 @@ const { listReviewedEditions } = require('../services/editionReadback');
 const { mergeDuplicateIntoCanonical, revertDuplicateAttachIntoSeparateRow } = require('./repair-book-comic-duplicates');
 const { loadWorkPair, reviewWorkConsolidation, applyWorkConsolidation, undoWorkConsolidation } = require('../services/workConsolidation');
 
-async function seedReviewedEdition(db, scope, actorId, mediaId, { label, format, provider, upc = null, isbn = null, workKind = 'movie' }) {
+async function seedReviewedEdition(db, scope, actorId, mediaId, { label, format, formatLabel = label, provider, upc = null, isbn = null, workKind = 'movie' }) {
   const [spaceId, libraryId] = [scope.spaceId, scope.libraryId];
   const sourceId = randomUUID();
   const hash = createHash('sha256').update(sourceId).digest('hex');
@@ -23,8 +23,8 @@ async function seedReviewedEdition(db, scope, actorId, mediaId, { label, format,
   )).rows[0];
   const { id: editionId } = (await db.query(
     `INSERT INTO collection_editions (space_id,library_id,work_id,source_provider,source_item_id,edition_name,format_label,owned_formats,reviewed_at,reviewed_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$6,ARRAY[$7::text],NOW(),$8) RETURNING id`,
-    [spaceId, libraryId, workId, provider, sourceId, label, format, actorId]
+     VALUES ($1,$2,$3,$4,$5,$6,$7,ARRAY[$8::text],NOW(),$9) RETURNING id`,
+    [spaceId, libraryId, workId, provider, sourceId, label, formatLabel, format, actorId]
   )).rows[0];
   const { id: copyId } = (await db.query(
     `INSERT INTO owned_copies (space_id,library_id,edition_id,source_kind,source_item_key,condition_label,created_by)

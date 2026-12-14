@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-14T03:16:39.584Z",
+  "generatedAt": "2026-12-14T03:48:27.399Z",
   "baselineVersion": 166,
   "latestVersion": 167,
   "status": "passed",
   "databases": {
-    "legacyDb": "collectz_rehearsal_legacy_mxmpb9xp",
-    "snapshotDb": "collectz_rehearsal_snapshot_mxmpb9xp",
-    "rollbackDb": "collectz_rehearsal_rollback_mxmpb9xp",
-    "restoredDb": "collectz_rehearsal_restored_mxmpb9xp"
+    "legacyDb": "collectz_rehearsal_legacy_mxmqg60l",
+    "snapshotDb": "collectz_rehearsal_snapshot_mxmqg60l",
+    "rollbackDb": "collectz_rehearsal_rollback_mxmqg60l",
+    "restoredDb": "collectz_rehearsal_restored_mxmqg60l"
   },
   "preUpgradeCounts": {
     "users": 1,
@@ -98,7 +98,7 @@
     "contains_secret_values": false
   },
   "restoreAuthority": {
-    "generatedAt": "2026-12-14T03:16:42.842Z",
+    "generatedAt": "2026-12-14T03:48:29.156Z",
     "status": "passed",
     "certificationMode": "restored_migration_built_runtime_authority",
     "authority": {

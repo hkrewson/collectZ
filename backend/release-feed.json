@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.37.4",
+      "version": "3.37.4",
+      "date": "2026-12-13",
+      "status": null,
+      "summary": "Group duplicate records for a digital book release while retaining each Owned Copy. Undo restores the original Edition views.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Books Edition Apply accepts a shared valid ISBN when every reviewed record names the same EPUB or PDF format.",
+            "File Import review offers EPUB and PDF as explicit formats and retains Digital ownership.",
+            "BookOrbit regression covers matching EPUB copies and separate Editions through Apply, Undo, and repeated re-sync."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.37.3",
       "version": "3.37.3",
       "date": "2026-12-13",
@@ -147,22 +164,6 @@
           "bullets": [
             "The review lists active links within the selected library and identifies links that would duplicate an existing relationship or point back to the surviving record.",
             "Archived and other-library links appear only as an aggregate count."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.36.18",
-      "version": "3.36.18",
-      "date": "2026-12-13",
-      "status": null,
-      "summary": "The Work comparison shows both records’ original title and overview where they differ. Reviewers can choose whether to use a value from the compared record before confirming Apply.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Work consolidation keeps the surviving values by default and supports explicit choices for original title and overview.",
-            "Fields with canonical controls require separate review. Undo restores each selected field and protects subsequent changes."
           ]
         }
       ]

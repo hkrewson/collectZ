@@ -3,6 +3,10 @@ import { CheckboxControl, DetailDrawerShell, MEDIA_TYPES, SectionTabPanel, Secti
 import { getOwnedFormatOptions, normalizeOwnedFormatValue, normalizeOwnedFormats, sortOwnedFormats } from './app/mediaFormats';
 
 const PAGE_SIZE = 25;
+const BOOK_FILE_FORMATS = [
+  { value: 'epub', label: 'EPUB' },
+  { value: 'pdf', label: 'PDF' }
+];
 const PROPOSED_FIELD_GROUPS = [
   {
     id: 'record',
@@ -148,25 +152,37 @@ function proposedFieldValue(proposed, field) {
   return proposed?.[field] ?? '';
 }
 
+function getBookFileFormat(mediaType, value) {
+  if (mediaType !== 'book') return '';
+  const format = String(value ?? '')
+    .trim()
+    .toLowerCase();
+  return BOOK_FILE_FORMATS.find((option) => option.value === format)?.value || '';
+}
+
 function updateProposedField(current, field, value) {
   const proposed = current.proposed || {};
   const mediaType = proposed.media_type || 'movie';
   if (field === 'media_type') {
     const ownedFormats = sortOwnedFormats(value, normalizeOwnedFormats(value, proposed.owned_formats, proposed.format));
-    const format = normalizeOwnedFormatValue(value, proposed.format) || ownedFormats[0] || '';
+    const format = getBookFileFormat(value, proposed.format) || normalizeOwnedFormatValue(value, proposed.format) || ownedFormats[0] || '';
     return { ...current, proposed: { ...proposed, media_type: value, format, owned_formats: ownedFormats } };
   }
   if (field === 'format') {
-    const normalizedFormat = normalizeOwnedFormatValue(mediaType, value) || '';
-    const ownedFormats = normalizedFormat
-      ? sortOwnedFormats(mediaType, [...normalizeOwnedFormats(mediaType, proposed.owned_formats), normalizedFormat])
+    const fileFormat = getBookFileFormat(mediaType, value);
+    const format = fileFormat || normalizeOwnedFormatValue(mediaType, value) || '';
+    const ownershipFormat = fileFormat ? 'digital' : format;
+    const ownedFormats = ownershipFormat
+      ? sortOwnedFormats(mediaType, [...normalizeOwnedFormats(mediaType, proposed.owned_formats), ownershipFormat])
       : sortOwnedFormats(mediaType, proposed.owned_formats);
-    return { ...current, proposed: { ...proposed, format: normalizedFormat, owned_formats: ownedFormats } };
+    return { ...current, proposed: { ...proposed, format, owned_formats: ownedFormats } };
   }
   if (field === 'owned_formats') {
     const ownedFormats = sortOwnedFormats(mediaType, value);
+    const fileFormat = getBookFileFormat(mediaType, proposed.format);
     const currentFormat = normalizeOwnedFormatValue(mediaType, proposed.format);
-    const format = currentFormat && ownedFormats.includes(currentFormat) ? currentFormat : ownedFormats[0] || '';
+    const matchingFormat = fileFormat && ownedFormats.includes('digital') ? fileFormat : '';
+    const format = matchingFormat || (ownedFormats.includes(currentFormat) ? currentFormat : ownedFormats[0]) || '';
     return { ...current, proposed: { ...proposed, format, owned_formats: ownedFormats } };
   }
   if (IDENTIFIER_FIELDS.includes(field)) {
@@ -213,10 +229,12 @@ function ProposedField({ field, label, proposed, onChange }) {
   const value = proposedFieldValue(proposed, field);
 
   if (field === 'owned_formats') {
+    const fileFormat = getBookFileFormat(mediaType, proposed?.format);
+    const ownedFormats = fileFormat ? [...normalizeOwnedFormats(mediaType, proposed?.owned_formats), 'digital'] : proposed?.owned_formats;
     return (
       <div className="text-xs text-dim">
         <span className="mb-1 block text-ghost">{label}</span>
-        <ProposedOwnedFormatPicker mediaType={mediaType} value={proposed?.owned_formats} onChange={(next) => onChange(field, next)} />
+        <ProposedOwnedFormatPicker mediaType={mediaType} value={ownedFormats} onChange={(next) => onChange(field, next)} />
       </div>
     );
   }
@@ -242,11 +260,11 @@ function ProposedField({ field, label, proposed, onChange }) {
         <select
           className="input w-full"
           aria-label={`Proposed ${label}`}
-          value={normalizeOwnedFormatValue(mediaType, value) || ''}
+          value={getBookFileFormat(mediaType, value) || normalizeOwnedFormatValue(mediaType, value) || ''}
           onChange={(event) => onChange(field, event.target.value)}
         >
           <option value="">Choose a format</option>
-          {getOwnedFormatOptions(mediaType).map((option) => (
+          {[...getOwnedFormatOptions(mediaType), ...(mediaType === 'book' ? BOOK_FILE_FORMATS : [])].map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>

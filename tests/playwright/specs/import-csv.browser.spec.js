@@ -283,6 +283,11 @@ test.describe('csv import browser regressions', () => {
       await expect(reviewDrawer.getByRole('button', { name: 'Digital', exact: true })).toHaveAttribute('aria-pressed', 'true');
       await expect(reviewDrawer.getByRole('button', { name: 'Paperback', exact: true })).toBeVisible();
       await expect(reviewDrawer.getByRole('button', { name: 'DVD', exact: true })).toHaveCount(0);
+      await formatSelect.selectOption('epub');
+      await expect(formatSelect).toHaveValue('epub');
+      await expect(reviewDrawer.getByRole('button', { name: 'Digital', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await formatSelect.selectOption('pdf');
+      await expect(formatSelect).toHaveValue('pdf');
       await mediaTypeSelect.selectOption('movie');
       await formatSelect.selectOption('bluray');
       await reviewDrawer.getByRole('button', { name: 'DVD', exact: true }).click();

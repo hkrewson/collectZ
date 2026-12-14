@@ -58,7 +58,7 @@ async function openAddMediaDrawer(page, buttonName) {
   }).toPass({ timeout: 10000 });
 }
 
-const seedEdition = (id, label, format, provider, upc = '', isbn = '') =>
+const seedEdition = (id, label, format, provider, upc = '', isbn = '', formatLabel = label) =>
   JSON.parse(
     runBackendNodeScript(
       `
@@ -71,12 +71,12 @@ const seedEdition = (id, label, format, provider, upc = '', isbn = '') =>
     const scope = { spaceId: movie.space_id, libraryId: movie.library_id };
     const record = await withAuthorizedScopeTransaction(pool, scope, movie.added_by, (db) => seedReviewedEdition(
       db, scope, movie.added_by, mediaId,
-      { label: process.argv[2], format: process.argv[3], provider: process.argv[4], upc: process.argv[5], isbn: process.argv[6], workKind: movie.media_type }
+      { label: process.argv[2], format: process.argv[3], provider: process.argv[4], upc: process.argv[5], isbn: process.argv[6], formatLabel: process.argv[7], workKind: movie.media_type }
     ));
     console.log(JSON.stringify(record));
   })().catch((error) => { console.error(error.message); process.exitCode = 1; }).finally(() => pool.end());
 `,
-      [String(id), label, format, provider, upc, isbn]
+      [String(id), label, format, provider, upc, isbn, formatLabel]
     )
   );
 
@@ -678,7 +678,7 @@ test.describe('library multi-format browser regressions', () => {
     }
   });
 
-  test('Books Library previews matching hardcover Editions and blocks the EPUB', async ({ page }) => {
+  test('Books Library previews matching hardcover and EPUB Editions separately', async ({ page }) => {
     const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
     const context = await createAuthenticatedRequestContext(credentials);
     const title = `Reviewed book Editions ${Date.now()}`;
@@ -689,7 +689,9 @@ test.describe('library multi-format browser regressions', () => {
       mediaId = (await created.json()).id;
       const first = seedEdition(mediaId, 'Hardcover', 'hardcover', 'manual', '', '9780575077010');
       const second = seedEdition(mediaId, 'Hardcover duplicate', 'hardcover', 'file_import', '', '0575077018');
-      const digital = seedEdition(mediaId, 'EPUB', 'digital', 'manual', '', '9780140328721');
+      const digital = seedEdition(mediaId, 'EPUB', 'EPUB', 'manual', '', '9780140328721');
+      const epubDuplicate = seedEdition(mediaId, 'EPUB duplicate', 'epub', 'file_import', '', '9780140328721', 'epub');
+      const pdf = seedEdition(mediaId, 'PDF', 'PDF', 'file_import', '', '9780140328721');
       await page.context().addCookies((await context.storageState()).cookies);
       await page.goto('/library/books');
       await getLibrarySearchInput(page).fill(title);
@@ -700,11 +702,22 @@ test.describe('library multi-format browser regressions', () => {
       await drawer.getByLabel('Edition to keep').selectOption(first.editionId);
       await drawer.getByLabel('Edition to consolidate').selectOption(digital.editionId);
       await drawer.getByRole('button', { name: 'Preview Editions' }).click();
-      await expect(drawer.getByText('Choose Editions with the same reviewed physical format.')).toBeVisible();
+      await expect(drawer.getByText('Choose Editions with the same reviewed format. Digital books require EPUB or PDF.')).toBeVisible();
       await drawer.getByLabel('Edition to consolidate').selectOption(second.editionId);
       await drawer.getByRole('button', { name: 'Preview Editions' }).click();
       await expect(drawer.getByText('2 Owned Copies · 2 source observations')).toBeVisible();
       const apply = drawer.getByRole('button', { name: 'Apply Edition consolidation' });
+      await expect(apply).toBeDisabled();
+      await drawer.getByLabel('These records represent the same release').check();
+      await expect(apply).toBeEnabled();
+      await drawer.getByLabel('Edition to keep').selectOption(digital.editionId);
+      await drawer.getByLabel('Edition to consolidate').selectOption(pdf.editionId);
+      await drawer.getByRole('button', { name: 'Preview Editions' }).click();
+      await expect(drawer.getByText('Choose Editions with the same reviewed format. Digital books require EPUB or PDF.')).toBeVisible();
+      await expect(apply).toHaveCount(0);
+      await drawer.getByLabel('Edition to consolidate').selectOption(epubDuplicate.editionId);
+      await drawer.getByRole('button', { name: 'Preview Editions' }).click();
+      await expect(drawer.getByText('2 Owned Copies · 2 source observations')).toBeVisible();
       await expect(apply).toBeDisabled();
       await drawer.getByLabel('These records represent the same release').check();
       await expect(apply).toBeEnabled();

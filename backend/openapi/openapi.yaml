@@ -13010,7 +13010,7 @@
       "post": {
         "tags": ["Media"],
         "summary": "Apply a confirmed same-release Edition preview",
-        "description": "Requires an authorized exact-library reviewer with recent session reauthentication. Books require the same reviewed print format and valid ISBN throughout the group. Print comics require a matching full release barcode, including the five-digit supplement, on every reviewed Edition. Returns the same receipt for a safe request retry.",
+        "description": "Requires an authorized exact-library reviewer with recent session reauthentication. Books require the same reviewed format and valid ISBN throughout the group. Digital books require an explicit EPUB or PDF format. Print comics require a matching full release barcode, including the five-digit supplement, on every reviewed Edition. Returns the same receipt for a safe request retry.",
         "security": [{ "cookieSession": [], "csrfHeader": [] }],
         "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
         "requestBody": {
