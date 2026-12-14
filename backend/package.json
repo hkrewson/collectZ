@@ -186,7 +186,7 @@
     "express-session": "^1.17.3",
     "fast-xml-parser": "^5.12.1",
     "form-data": "^4.0.0",
-    "helmet": "^8.3.0",
+    "helmet": "^9.0.0",
     "multer": "^2.5.0",
     "nodemailer": "^10.3.1",
     "pg": "^8.23.1",
