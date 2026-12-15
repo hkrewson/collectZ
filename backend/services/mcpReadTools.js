@@ -19,6 +19,7 @@ const SAFE_METADATA_KEYS = Object.freeze([
   'barcode',
   'tmdb_id',
   'imdb_id',
+  'metron_issue_id',
   'provider_item_id',
   'provider_issue_id',
   'calibre_entry_id',
@@ -198,7 +199,8 @@ async function searchItems(principal, { query, media_type: mediaType = null, lim
   if (!normalizedQuery) throw new Error('Search query is required.');
   const boundedLimit = Math.max(1, Math.min(MAX_SEARCH_RESULTS, Number(limit) || 20));
   const normalizedMediaType = String(mediaType || '').trim().toLowerCase() || null;
-  const bookOrbitId = /^(?:bookorbit:|urn:bookorbit:book:)(\d+)$/i.exec(normalizedQuery)?.[1];
+  const bookOrbitQuery = /^(?:bookorbit:|urn:bookorbit:book:)(\d*)$/i.exec(normalizedQuery);
+  const bookOrbitId = bookOrbitQuery?.[1];
 
   return withAuthorizedScopeTransaction(
     pool,
@@ -206,21 +208,21 @@ async function searchItems(principal, { query, media_type: mediaType = null, lim
     scope.actorId,
     async (client) => {
       const params = [scope.spaceId, scope.libraryId, normalizedQuery];
-      if (!bookOrbitId) params.push(`%${normalizedQuery}%`, SAFE_METADATA_KEYS);
+      if (!bookOrbitQuery) params.push(`%${normalizedQuery}%`, SAFE_METADATA_KEYS);
       let mediaTypeClause = '';
       if (normalizedMediaType) {
         params.push(normalizedMediaType);
         mediaTypeClause = `AND m.media_type = $${params.length}`;
       }
       let exactBookOrbitClause = '';
-      if (bookOrbitId) {
-        params.push(`urn:bookorbit:book:${bookOrbitId}`);
+      if (bookOrbitQuery) {
+        if (bookOrbitId) params.push(`urn:bookorbit:book:${bookOrbitId}`);
         exactBookOrbitClause = `EXISTS (
           SELECT 1 FROM external_media_identities emi
           JOIN provider_connections pc ON pc.space_id = emi.space_id AND pc.id = emi.provider_connection_id
           WHERE emi.media_id = m.id AND emi.space_id = m.space_id AND emi.active
             AND pc.provider_type = 'bookorbit' AND emi.identity_kind = 'book'
-            AND emi.external_id_normalized = $${params.length}
+            ${bookOrbitId ? `AND emi.external_id_normalized = $${params.length}` : ''}
         )`;
       }
       params.push(boundedLimit);

@@ -6,6 +6,19 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.40.2 — Import identity and metadata repair
+
+- Verify BookOrbit configuration and linkage before changing the sync writer. Add an exact ISBN-barcode match for existing books and make generic `bookorbit:` search discover linked records in the active MCP library.
+- Restore Metron issue ID readback and prefer conflict-free stored claims when reconciling older issues.
+- Normalize Kavita chapter titles without changing source identifiers. Upgrade supported Google Books cover URLs to HTTPS.
+- Rehearse the separate operator repair plan in dry-run mode. Historical ownership, classification, and source-driven regional-title changes require review.
+
+Production workspace 1, library 5 had no BookOrbit connection, target, jobs or observations. The repair preview found 37 local books with viable ISBNs, 238 Metron registry attachments with zero conflicts, 7 Kavita year repairs, 6 Kavita collection title repairs, and 31 Google Books cover URL repairs. It flagged 16 books with a format but an empty owned format list for inventory review. No repair writes were run in production.
+
+The canonical development stack passed 406 backend unit checks, OpenAPI validation, and Help → Releases readback at 3.40.2. A migration-built scratch database passed Platform authority, Metron and BookOrbit sync, the MCP protocol contract, and both repair Apply paths with empty repeat plans. Hosted release certification remains pending.
+
+References include `docs/wiki/55-CollectZ-MCP-Server.md`, `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/56-Library-Intake-Repair.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.40.2.md`.
+
 ## 3.40.1 — MCP setup in Integrations
 
 - Show the copyable server URL and Streamable HTTP connection steps in Settings → Integrations → MCP.

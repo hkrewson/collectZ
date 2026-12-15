@@ -15,6 +15,11 @@ function resolveBooksPreset(preset) {
   return BOOKS_PRESETS[key] || BOOKS_PRESETS.googlebooks;
 }
 
+function normalizeGoogleBooksCoverUrl(value) {
+  if (typeof value !== 'string') return value;
+  return value.replace(/^http:\/\/(books\.google\.com|books\.googleusercontent\.com)\//i, 'https://$1/');
+}
+
 function mapGoogleBooksItem(item = {}) {
   const info = item.volumeInfo || {};
   const imageLinks = info.imageLinks || {};
@@ -27,7 +32,7 @@ function mapGoogleBooksItem(item = {}) {
     overview: info.description || null,
     genre: Array.isArray(info.categories) ? info.categories.join(', ') : null,
     external_url: info.infoLink || null,
-    poster_path: imageLinks.thumbnail || imageLinks.smallThumbnail || null,
+    poster_path: normalizeGoogleBooksCoverUrl(imageLinks.thumbnail || imageLinks.smallThumbnail || null),
     type_details: {
       author: Array.isArray(info.authors) ? info.authors.join(', ') : null,
       publisher: info.publisher || null,
@@ -148,6 +153,7 @@ async function searchBooksByIsbn(isbn, config = {}, limit = 10) {
 }
 
 module.exports = {
+  normalizeGoogleBooksCoverUrl,
   resolveBooksPreset,
   searchBooksByTitle,
   searchBooksByIsbn

@@ -11,7 +11,9 @@ const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const { setCanonicalFieldControl } = require('../services/canonicalMediaFieldControls');
 const { createProviderSyncTargetStore } = require('../services/providerSyncTargets');
 const { appendProviderSourceObservation } = require('../services/providerSourceObservations');
+const { createMetronImportIdentityModule } = require('../services/metronImportIdentity');
 const { createScopedSmokeUser } = require('./helpers/scopedSmokeUser');
+const { runLibraryIntakeRepair } = require('./library-intake-repair');
 const mediaRouter = require('../routes/media');
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
@@ -387,8 +389,15 @@ async function main() {
       csrf: true,
       body: JSON.stringify({ connectionId })
     });
+    const legacyBarcodeBook = await client.request('/api/media', {
+      method: 'POST',
+      status: 201,
+      csrf: true,
+      body: JSON.stringify({ title: 'Legacy barcode book', media_type: 'book', upc: firstIsbn })
+    });
     const firstImport = await importConnection(firstConnectionId);
-    assert.equal(firstImport.summary.created, 4);
+    assert.equal(firstImport.summary.created, 3);
+    assert.equal(firstImport.summary.updated, 1);
     assert.equal(firstImport.summary.skipped_invalid, 1);
     assert.equal(firstImport.summary.errors.length, 0);
     assert.equal(firstImport.summary.completedWithErrors, false);
@@ -427,6 +436,7 @@ async function main() {
       );
       const mediaId = Number(identity.rows[0]?.media_id || 0);
       assert.ok(mediaId, 'BookOrbit smoke could not resolve the first canonical row');
+      assert.equal(mediaId, Number(legacyBarcodeBook.id), 'BookOrbit must attach to the existing ISBN barcode row');
       await db.query(
         'UPDATE media SET title = $3, poster_path = $4 WHERE id = $1 AND space_id = $2',
         [mediaId, spaceId, 'Manual BookOrbit Title', '/uploads/manual-bookorbit-cover.jpg']
@@ -449,6 +459,18 @@ async function main() {
         providerWriteMode: 'preserve',
         locked: false,
         providerConnectionId: null,
+        actorId: userId
+      });
+      // This scenario explicitly delegates the type of the previously manual
+      // barcode row to BookOrbit before exercising provider-led transitions.
+      await setCanonicalFieldControl(db, {
+        spaceId,
+        mediaId,
+        fieldPath: 'media.media_type',
+        authority: 'provider',
+        providerWriteMode: 'refresh',
+        locked: false,
+        providerConnectionId: firstConnectionId,
         actorId: userId
       });
       return mediaId;
@@ -1052,6 +1074,58 @@ async function main() {
       [spaceId]
     );
     assert.equal(Number(unscopedObservations.rows[0]?.count || 0), 0);
+
+    await createMetronImportIdentityModule({ pool }).open({ spaceId, libraryId, actorId: userId, endpointUrl: 'https://metron.example.invalid/api/issue/' });
+    const { rows: [legacyRepair] } = await pool.query(
+      `INSERT INTO media (title, media_type, library_id, space_id, added_by, import_source, type_details)
+       VALUES ('Legacy Metron issue', 'comic_book', $1, $2, $3, 'metron', '{"provider_issue_id":"1403"}') RETURNING id`,
+      [libraryId, spaceId, userId]
+    );
+    const { rows: [legacyTitle] } = await pool.query(
+      `INSERT INTO media (title, media_type, library_id, space_id, added_by, import_source, type_details, poster_path)
+       VALUES ('(1987) Death of Groo The Wanderer', 'comic_book', $1, $2, $3, 'kavita',
+               '{"kavita_chapter_id":3487,"kavita_chapter_title":"(1987) Death of Groo The Wanderer"}',
+               'http://books.google.com/books?id=fixture') RETURNING id`,
+      [libraryId, spaceId, userId]
+    );
+    const libraryRepairScope = { spaceId, libraryId, actorId: userId };
+    const plan = await runLibraryIntakeRepair(libraryRepairScope);
+    assert.equal(plan.mode, 'dry-run');
+    assert.equal(plan.counts.metron_registry_attach, 1);
+    assert.equal(plan.counts.kavita_year_prefix, 1);
+    assert.equal(plan.counts.google_books_https, 1);
+    assert.equal((await pool.query('SELECT year FROM media WHERE id=$1', [legacyTitle.id])).rows[0].year, null);
+    await runLibraryIntakeRepair({ ...libraryRepairScope, apply: plan.fingerprint });
+    const { rows: [updatedTitle] } = await pool.query('SELECT title, year, poster_path FROM media WHERE id=$1', [legacyTitle.id]);
+    assert.deepEqual(updatedTitle, {
+      title: 'Death of Groo The Wanderer', year: 1987, poster_path: 'https://books.google.com/books?id=fixture'
+    });
+    const binding = await withAuthorizedScopeTransaction(pool, { spaceId, libraryId }, userId, (client) => client.query(
+      'SELECT external_id_normalized FROM external_media_identities WHERE space_id=$1 AND media_id=$2 AND active',
+      [spaceId, legacyRepair.id]
+    ));
+    assert.deepEqual(binding.rows, [{ external_id_normalized: '1403' }]);
+    const repeatedPlan = await runLibraryIntakeRepair(libraryRepairScope);
+    assert.equal(repeatedPlan.counts.metron_registry_attach + repeatedPlan.counts.kavita_year_prefix + repeatedPlan.counts.google_books_https, 0);
+
+    const repairIsbn = randomIsbn13();
+    const repairBook = await client.request('/api/media', {
+      method: 'POST',
+      status: 201,
+      csrf: true,
+      body: JSON.stringify({ title: 'Keep the library title', media_type: 'book', upc: repairIsbn })
+    });
+    two.entries = () => [entry({ id: 99, title: 'BookOrbit source title', isbn: repairIsbn })];
+    const repairScope = { spaceId, libraryId, actorId: userId, connectionId: secondConnectionId };
+    const repairPlan = await runLibraryIntakeRepair(repairScope);
+    assert.deepEqual(repairPlan.bookorbit.candidates, [{ media_id: repairBook.id, bookorbit_id: 'urn:bookorbit:book:99' }]);
+    await assert.rejects(runLibraryIntakeRepair({ ...repairScope, applyBookOrbit: '0'.repeat(64) }), /fresh BookOrbit dry run/);
+    const appliedRepair = await runLibraryIntakeRepair({ ...repairScope, applyBookOrbit: repairPlan.bookorbit.fingerprint });
+    assert.equal(appliedRepair.bookorbit.status, 'applied');
+    const repairedMedia = await client.request(`/api/media/${repairBook.id}/provider-observations`);
+    assert.equal(repairedMedia.media.title, 'Keep the library title');
+    assert.equal(repairedMedia.observations.length, 1);
+    assert.equal((await runLibraryIntakeRepair(repairScope)).bookorbit.exact_isbn_matches, 0);
 
     console.log(JSON.stringify({
       passed: true,

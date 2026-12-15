@@ -221,6 +221,11 @@ async function verifyProposals({ userId, activeScope, siblingScope, readClient, 
     assert.strictEqual(tools.find((tool) => tool.name === name).annotations.readOnlyHint, false);
     const result = await client.callTool({ name: 'collectz_search_items', arguments: { query: `bookorbit:${bookOrbitId}` } });
     assert.deepStrictEqual(result.structuredContent.items.map(({ canonical_id }) => canonical_id), [item.canonicalId]);
+    const linked = await client.callTool({
+      name: 'collectz_search_items',
+      arguments: { query: 'bookorbit:', media_type: mediaType }
+    });
+    assert.deepStrictEqual(linked.structuredContent.items.map(({ canonical_id }) => canonical_id), [item.canonicalId]);
     const planned = await client.callTool({
       name: 'collectz_plan_metadata_update',
       arguments: { id: item.canonicalId, observation_id: observation.id }
@@ -380,6 +385,9 @@ async function main() {
       providerId: `hidden-${suffix}`,
       upc: '012345678905'
     });
+    await withAuthorizedScopeTransaction(pool, activeScope, userId, (client) =>
+      client.query('INSERT INTO media_metadata (media_id, key, value) VALUES ($1, $2, $3)',
+        [activeItem.mediaId, 'metron_issue_id', '1403']));
     const activeObservation = await createObservationFixture({
       userId,
       ...activeScope,
@@ -552,6 +560,9 @@ async function main() {
     assert.strictEqual(item.structuredContent.item.editions[0].id, activeItem.editionId);
     assert.strictEqual(item.structuredContent.item.owned_copies.length, 1);
     assert.ok(item.structuredContent.item.identifiers.some((identity) => identity.scheme === 'bluray.product'));
+    assert.ok(item.structuredContent.item.identifiers.some(
+      (identity) => identity.scheme === 'metron_issue_id' && identity.value === '1403'
+    ));
 
     const observations = await client.callTool({
       name: 'collectz_list_metadata_observations',

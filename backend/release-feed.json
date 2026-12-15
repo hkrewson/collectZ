@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.40.2",
+      "version": "3.40.2",
+      "date": "2026-12-15",
+      "status": null,
+      "summary": "BookOrbit sync can link a legacy book by a valid ISBN stored as a barcode. MCP can list BookOrbit-linked items and expose historical Metron issue IDs. Kavita normalizes chapter display titles and Google Books cover links use HTTPS.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Search MCP with `bookorbit:` for linked items or `bookorbit:<id>` for a specific catalog item in the active library.",
+            "BookOrbit sync rejects an ambiguous book identifier instead of choosing the newest local match.",
+            "Metron sync reports competing legacy issue IDs. MCP shows the captured Metron issue ID even before authoritative identity backfill.",
+            "Kavita preserves the supplied chapter title in source metadata while parsing leading publication years and giving long story lists distinct numbered collection titles.",
+            "Upgraded known Google Books cover hosts to HTTPS.",
+            "Barcode and capture lookup leave book format empty when the provider has no format evidence."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.40.1",
       "version": "3.40.1",
       "date": "2026-12-15",
@@ -149,23 +169,6 @@
             "Search for media, artwork, collectibles, and events together. Results identify the record type and, for cross-library search, the library.",
             "Open matches in the existing Art, Collectibles, and Events detail drawers.",
             "Search honors workspace feature settings, library membership, and archive status."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.38.1",
-      "version": "3.38.1",
-      "date": "2026-12-13",
-      "status": null,
-      "summary": "Search across accessible libraries and open a match in the library that owns it.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Search opens with This library selected. Choose All accessible libraries to include sibling libraries in the current workspace.",
-            "Cross-library results include the library name. Opening a result checks access again and opens the existing Library drawer.",
-            "The search API checks live memberships and excludes archived libraries and workspaces."
           ]
         }
       ]

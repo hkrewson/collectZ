@@ -4163,13 +4163,24 @@ function getIdentifierMatchPriority({ mediaType, importSource }) {
   return ['ean_upc', 'isbn', 'asin'];
 }
 
-async function findExistingByIdentifier({ identifierType, identifierValue, normalizedMediaType, scopeContext = null, client = pool }) {
+async function findExistingByIdentifier({
+  identifierType, identifierValue, normalizedMediaType, scopeContext = null,
+  bookOrbitBook = false, client = pool
+}) {
   if (!identifierValue) return { row: null, conflict: false };
   const params = [normalizedMediaType, identifierValue];
   let condition = '';
   if (identifierType === 'isbn') {
     const aliasKey = buildMediaIdentityAliasKey('isbn', identifierValue);
-    condition = `(COALESCE(m.type_details->>'isbn', '') = $2 OR (mm."key" = 'isbn' AND mm."value" = $2)${appendMetadataKeyMatchSql(params, aliasKey)})`;
+    const legacyBarcode = bookOrbitBook
+      ? `OR (NULLIF(regexp_replace(COALESCE(m.type_details->>'isbn', ''), '[^0-9]', '', 'g'), '') IS NULL
+             AND regexp_replace(COALESCE(m.upc, ''), '[^0-9]', '', 'g') = $2
+             AND NOT EXISTS (
+               SELECT 1 FROM media_metadata isbn
+               WHERE isbn.media_id = m.id AND isbn."key" = 'isbn' AND isbn."value" <> $2
+             ))`
+      : '';
+    condition = `(COALESCE(m.type_details->>'isbn', '') = $2 OR (mm."key" = 'isbn' AND mm."value" = $2)${appendMetadataKeyMatchSql(params, aliasKey)} ${legacyBarcode})`;
   } else if (identifierType === 'ean_upc') {
     const aliasKey = buildMediaIdentityAliasKey('eanUpc', identifierValue);
     condition = `(COALESCE(m.upc, '') = $2 OR (mm."key" IN ('ean', 'ean_upc', 'upc') AND mm."value" = $2)${appendMetadataKeyMatchSql(params, aliasKey)})`;
@@ -4625,6 +4636,7 @@ async function upsertImportedMedia({
       }
     : baseIdentifiers;
   const identifierAttempted = Boolean(resolvedIdentifiers.isbn || resolvedIdentifiers.eanUpc || resolvedIdentifiers.asin);
+  const bookOrbitBook = authoritativeProviderMode && importSource === 'bookorbit' && normalizedMediaType === 'book';
   const dedupLockKey = buildMediaDedupLockKey({ ...item, title, ...resolvedIdentifiers }, scopeContext);
   return withDedupLock(dedupLockKey, async () => {
     let existingRow = null;
@@ -4675,10 +4687,16 @@ async function upsertImportedMedia({
         identifierType,
         identifierValue,
         normalizedMediaType,
+        bookOrbitBook,
         scopeContext,
         client
       });
       if (matchByIdentifier.row) {
+        if (bookOrbitBook && matchByIdentifier.conflict) {
+          const error = new Error('BookOrbit book identifier matches multiple records in this library');
+          error.code = 'EXTERNAL_IDENTITY_CONFLICT';
+          throw error;
+        }
         matchedBy = `identifier_${identifierType}`;
         identifierConflict = matchByIdentifier.conflict;
         let sameConnectionIdentity = false;
@@ -4980,7 +4998,8 @@ async function upsertImportedMedia({
         item.original_title || null,
         item.release_date || null,
         item.year || null,
-        ownedFormatState.format || 'Digital',
+        ownedFormatState.format || (normalizedMediaType === 'book' &&
+          ['barcode_scanner', 'capture_lookup', 'capture_review'].includes(importSource) ? null : 'Digital'),
         ownedFormatState.ownedFormats,
         item.genre || null,
         item.director || null,

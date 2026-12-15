@@ -657,12 +657,24 @@ function applyKavitaVolumeDetails(normalized = null, volumes = [], { status = 'l
   };
 }
 
-function buildKavitaChapterIssueTitle(seriesTitle = '', chapter = {}, chapterNumber = '') {
-  const chapterTitle = firstString(chapter.titleName, chapter.title);
-  if (chapterTitle) return chapterTitle;
+function normalizeKavitaChapterDisplay({ seriesTitle, chapterTitle, chapterNumber, volumeNumber, year, seriesYear } = {}) {
+  const rawTitle = firstString(chapterTitle);
+  const yearPrefix = /^\(((?:18|19|20)\d{2})\)\s+(.+)$/.exec(rawTitle);
+  const title = yearPrefix?.[2] || rawTitle;
   const parentTitle = firstString(seriesTitle, 'Kavita issue');
-  if (chapterNumber) return `${parentTitle} #${chapterNumber}`;
-  return parentTitle;
+  const importedYear = year || (yearPrefix ? Number(yearPrefix[1]) : (seriesYear || null));
+  const numericChapter = /^\d+(?:\.\d+)?$/.test(chapterNumber || '');
+  const numericVolume = /^\d+(?:\.\d+)?$/.test(volumeNumber || '');
+  if (seriesTitle && title.length >= 75 && title.split(';').filter((part) => part.trim()).length >= 3) {
+    // Kavita may group several collection files into one API volume. The
+    // numeric chapter distinguishes those releases when the volume is shared.
+    const number = numericChapter ? chapterNumber : (numericVolume ? volumeNumber : null);
+    if (number) return { title: `${parentTitle} Vol. ${number}`, year: importedYear };
+  }
+  return {
+    title: title || (chapterNumber ? `${parentTitle} #${chapterNumber}` : parentTitle),
+    year: importedYear
+  };
 }
 
 function hasKavitaChapterDisplayMetadata(chapter = {}) {
@@ -714,7 +726,14 @@ function normalizeKavitaChapterIssueRows(normalized = null, volumes = [], config
 
       const chapterNumber = normalizeKavitaChapterNumber(chapter);
       const chapterDate = normalizeKavitaDate(firstString(chapter.releaseDate, chapter.createdUtc, chapter.created));
-      const chapterTitle = buildKavitaChapterIssueTitle(normalized.title, chapter, chapterNumber);
+      const display = normalizeKavitaChapterDisplay({
+        seriesTitle: normalized.title,
+        chapterTitle: firstString(chapter.titleName, chapter.title),
+        chapterNumber,
+        volumeNumber,
+        year: chapterDate.year,
+        seriesYear: normalized.year
+      });
       const chapterCoverProxyUrl = buildKavitaChapterCoverProxyPath(chapterId);
       const launchUrl = buildKavitaReaderWebUrl(config.kavitaBaseUrl, {
         libraryId: details.kavita_library_id,
@@ -726,9 +745,9 @@ function normalizeKavitaChapterIssueRows(normalized = null, volumes = [], config
       const chapterPages = firstString(chapter.pages);
 
       rows.push({
-        title: chapterTitle,
+        title: display.title,
         media_type: 'comic_book',
-        year: chapterDate.year || normalized.year || null,
+        year: display.year,
         release_date: chapterDate.release_date || normalized.release_date || null,
         format: 'Digital',
         overview: normalized.overview || null,
@@ -1035,6 +1054,7 @@ module.exports = {
   isKavitaComicLibraryType,
   summarizeKavitaVolumeDetails,
   applyKavitaVolumeDetails,
+  normalizeKavitaChapterDisplay,
   normalizeKavitaChapterIssueRows,
   testKavitaConnection
 };

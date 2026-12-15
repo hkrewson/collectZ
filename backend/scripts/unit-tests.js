@@ -1865,6 +1865,30 @@ results.push(run('valuations.extractPriceChartingValuation normalizes cents-styl
   });
 }));
 
+results.push(run('intake repair uses exact ISBN and preserves protected Kavita metadata and other cover hosts', () => {
+  const { planBookOrbitBooks, planMediaRepairs } = require('./library-intake-repair');
+  const books = [
+    { id: 9760, media_type: 'book', upc: '9781250389824' },
+    { id: 4963, media_type: 'book', upc: '9781250389824', type_details: { isbn: '9780345391803' } }
+  ];
+  const catalog = [{
+    media_type: 'book', type_details: { isbn: '9781250389824', provider_item_id: 'urn:bookorbit:book:42' }
+  }];
+  assert.deepStrictEqual(planBookOrbitBooks(books, catalog).candidates, [
+    { media_id: 9760, bookorbit_id: 'urn:bookorbit:book:42' }
+  ]);
+  assert.strictEqual(planBookOrbitBooks([...books, { ...books[0], id: 9762 }], catalog).ambiguous_local_books, 2);
+  const plan = planMediaRepairs([
+    { id: 9775, title: 'Book', year: 1981, poster_path: 'http://books.google.com/books?id=fixture' },
+    { id: 9764, title: 'Custom cover', year: 2022, poster_path: 'http://books.google.com.example/books' },
+    { id: 5239, import_source: 'kavita', title: '(1993) Life of Groo The Wanderer', year: null,
+      protected_year: true, type_details: { kavita_chapter_id: 3484, kavita_chapter_title: '(1993) Life of Groo The Wanderer' } }
+  ]);
+  assert.deepStrictEqual(plan.media.map(({ id, cover }) => ({ id, cover })), [
+    { id: 9775, cover: 'https://books.google.com/books?id=fixture' }
+  ]);
+}));
+
 results.push(run('releaseNotes.parseReleaseMarkdown extracts summary and change sections for help center feed', () => {
   const parsed = parseReleaseMarkdown(`# v9.9.9
 
@@ -4330,6 +4354,27 @@ results.push(run('kavita chapter fan-out rows stay comic-only and keep provider 
   assert.strictEqual(fanout.rows[2].title, 'Fanout Smoke Series #100');
   assert.strictEqual(fanout.rows[2].type_details.issue_number, '100');
   assert.strictEqual(fanout.rows[2].type_details.kavita_chapter_sort_order, '100');
+
+  // Production media 5240 and 5426 were imported from chapter 3487 and 4400.
+  const importedCollections = normalizeKavitaChapterIssueRows({
+    ...normalized,
+    title: 'Marvel Masterworks: The Uncanny X-Men (1)'
+  }, [{
+    id: 9602,
+    minNumber: 1,
+    maxNumber: 1,
+    chapters: [
+      { id: 3487, title: '(1987) Death of Groo The Wanderer', isSpecial: true },
+      { id: 4400, range: '9', title: 'God Loves, Man Kills; Professor Xavier is a Jerk!; Catacombs; Dancin\' in the Dark' }
+    ]
+  }]).rows;
+  const groo = importedCollections.find((entry) => entry.type_details.kavita_chapter_id === 3487);
+  assert.strictEqual(groo.title, 'Death of Groo The Wanderer');
+  assert.strictEqual(groo.year, 1987);
+  assert.strictEqual(groo.type_details.kavita_chapter_title, '(1987) Death of Groo The Wanderer');
+  const omnibus = importedCollections.find((entry) => entry.type_details.kavita_chapter_id === 4400);
+  assert.strictEqual(omnibus.title, 'Marvel Masterworks: The Uncanny X-Men (1) Vol. 9');
+  assert.strictEqual(omnibus.type_details.provider_item_id, 'kavita:chapter:4400');
 
   const bookFanout = normalizeKavitaChapterIssueRows({
     ...normalized,

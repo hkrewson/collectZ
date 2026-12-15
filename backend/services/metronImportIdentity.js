@@ -85,7 +85,17 @@ function createMetronImportIdentityModule({ pool } = {}) {
         libraryColumn: 'm.library_id'
       });
       const result = await client.query(
-        `SELECT DISTINCT m.id
+        `SELECT m.id, ARRAY(
+                  SELECT DISTINCT btrim(claim)
+                    FROM (
+                      SELECT m.type_details->>'provider_issue_id' AS claim
+                      UNION ALL
+                      SELECT metadata."value" FROM media_metadata metadata
+                       WHERE metadata.media_id = m.id
+                         AND metadata."key" IN ('provider_issue_id', 'metron_issue_id')
+                    ) evidence
+                   WHERE NULLIF(btrim(claim), '') IS NOT NULL
+                ) AS legacy_claims
            FROM media m
            LEFT JOIN media_metadata mm ON mm.media_id = m.id
           WHERE m.media_type = 'comic_book'
@@ -95,12 +105,13 @@ function createMetronImportIdentityModule({ pool } = {}) {
               OR (mm."key" IN ('provider_issue_id', 'metron_issue_id') AND mm."value" = $1)
             )
             ${scopeClause}
-          ORDER BY m.id DESC
+        GROUP BY m.id
+        ORDER BY m.id DESC
           LIMIT 2`,
         params
       );
-      if (result.rows.length > 1) {
-        const error = new Error('Metron issue identity matches multiple legacy canonical objects');
+      if (result.rows.length > 1 || result.rows[0]?.legacy_claims.length > 1) {
+        const error = new Error('Metron issue identity conflicts with existing legacy claims');
         error.code = 'EXTERNAL_IDENTITY_CONFLICT';
         error.status = 409;
         throw error;

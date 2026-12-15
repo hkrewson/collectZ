@@ -121,6 +121,18 @@ async function main() {
             WHERE media_id = $1 AND "key" IN ('provider_issue_id', 'metron_issue_id') AND "value" = '42'`,
           [mediaId]
         )).rows[0].count), 2);
+        const legacy = await client.query(
+          `INSERT INTO media (title, media_type, library_id, space_id, added_by, import_source, type_details)
+           VALUES ('Legacy Groo issue', 'comic_book', $1, $2, $3, 'metron', '{"provider_issue_id":"1403"}') RETURNING id`,
+          [libraryId, spaceId, userId]
+        );
+        await client.query(
+          'INSERT INTO media_metadata (media_id, key, value) VALUES ($1, $2, $3)',
+          [legacy.rows[0].id, 'metron_issue_id', '1410']
+        );
+        await assert.rejects(session.reconcileIssue({ providerIssueId: '1403', item: firstItem }, () => {
+          assert.fail('Contradictory legacy claims must stop before upsert');
+        }), { code: 'EXTERNAL_IDENTITY_CONFLICT' });
         throw new Error(ROLLBACK);
       }),
       (error) => error.message === ROLLBACK
