@@ -6,6 +6,16 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.39.4 — Submit BookOrbit Comic Metadata Proposals through MCP
+
+- Find a comic by its exact BookOrbit ID, preview a stored provider observation, and submit one field for review with an explicit proposal scope, a plan fingerprint, and an idempotency key.
+- Surface the submitted values, rationale, and submitter in the comic’s Provider history. Use the existing human field review and Apply controls.
+- Verify read-only credential isolation, stale plans, repeat submissions, sibling-library scope, and unchanged canonical data until a person reviews and applies an update.
+
+Migration 168 and the reviewed ownership inventory passed in the canonical stack. The MCP SDK smoke passed against migration-built Core and Platform scratch databases, including concurrent replay and human review and Apply. The final Platform smoke also confirmed a proposal blocks consolidation that would discard its receipt. The Core browser suite had 85 first-pass successes, two cases that passed on retry, and six edition-specific skips locally. The provider-history and consolidation browser cases then passed three focused runs. RBAC, unit, OpenAPI, local preflight, observability, and Help > Releases readback passed. Hosted certification remains pending.
+
+References include `docs/wiki/08-Backlog.md`, `docs/wiki/55-CollectZ-MCP-Server.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.39.4.md`.
+
 ## 3.39.3 — Find Records by BookOrbit and Blu-ray.com IDs
 
 - Match exact numeric BookOrbit book IDs and Blu-ray.com product IDs in the current library. Rank those matches before text matches and show the provider in each result.
@@ -16,6 +26,8 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 All three focused browser scenarios passed three consecutive runs. The Core browser suite had 86 first-pass successes, one provider-history case that passed on retry, and six edition-specific skips. Backend unit, OpenAPI, RBAC, migration authority through schema 167, and Core and Platform runtime checks passed in the canonical development containers. Dependency audits and all 11 observability checks passed, and Help > Releases served 3.39.3. Hosted certification remains pending.
 
 References include `docs/wiki/08-Backlog.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.39.3.md`.
+
+Hosted release certification and Docker Hub mirroring passed in [49454684689](https://github.com/hkrewson/collectZ/actions/runs/49454684689). Hosted CodeQL passed in [49454684422](https://github.com/hkrewson/collectZ/actions/runs/49454684422).
 
 ## 3.39.2 — Simplify Search for One Library
 

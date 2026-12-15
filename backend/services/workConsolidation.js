@@ -327,6 +327,7 @@ async function reviewWorkConsolidation(db, scope, survivor, compared, lock = fal
        OR EXISTS (SELECT 1 FROM media_loan_reminders WHERE media_id = $2) AS loans,
        EXISTS (SELECT 1 FROM provider_observation_field_reviews WHERE media_id = $2)
        OR EXISTS (SELECT 1 FROM provider_observation_apply_events WHERE media_id = $2)
+       OR EXISTS (SELECT 1 FROM provider_observation_proposals WHERE media_id = $2 AND space_id = $4 AND library_id = $5)
        OR EXISTS (SELECT 1 FROM media_review_decisions WHERE media_id = $2)
        OR EXISTS (SELECT 1 FROM media_merge_recommendation_feedback
                     WHERE pair_low_media_id = $2 OR pair_high_media_id = $2 OR canonical_media_id = $2 OR duplicate_media_id = $2) AS reviews,
@@ -334,7 +335,7 @@ async function reviewWorkConsolidation(db, scope, survivor, compared, lock = fal
        OR EXISTS (SELECT 1 FROM import_staging_rows WHERE applied_media_id = $2) AS imports,
        EXISTS (SELECT 1 FROM plex_reconciliation_reviews WHERE existing_media_id = $2 OR resolved_media_id = $2)
        OR (NOT $3::boolean AND EXISTS (SELECT 1 FROM media_series_memberships WHERE media_id = $2)) AS integrations`,
-    [survivor.id, compared.id, !movie]
+    [survivor.id, compared.id, !movie, scope.spaceId, scope.libraryId]
   )).rows[0];
   unsupported.history = unsupported.history || comparedHistory.some(({ context }) => !context.workConsolidation);
   for (const [kind, present] of Object.entries(unsupported)) {

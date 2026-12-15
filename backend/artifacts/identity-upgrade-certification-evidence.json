@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-15T02:45:11.974Z",
+  "generatedAt": "2026-12-15T04:16:33.727Z",
   "status": "passed",
   "manifestSchemaVersion": 1,
   "baselineVersion": 127,
-  "latestVersion": 167,
+  "latestVersion": 168,
   "certifiedMigrationVersions": [
     128,
     129,
@@ -44,7 +44,8 @@
     164,
     165,
     166,
-    167
+    167,
+    168
   ],
   "selectorMatches": [
     {
@@ -174,6 +175,10 @@
     {
       "version": 167,
       "description": "Authorize exact-library Work relationship moves from consolidation receipts"
+    },
+    {
+      "version": 168,
+      "description": "Store scoped provider observation proposals for human review"
     }
   ],
   "fixturePolicy": {
@@ -250,13 +255,13 @@
       {
         "id": 1,
         "user_id": 1,
-        "expires_at": "2026-12-22T02:45:12.651Z",
+        "expires_at": "2026-12-22T04:16:34.548Z",
         "storedCredentialPresent": true
       },
       {
         "id": 2,
         "user_id": 1,
-        "expires_at": "2026-12-22T02:45:12.652Z",
+        "expires_at": "2026-12-22T04:16:34.549Z",
         "storedCredentialPresent": true
       }
     ],
@@ -312,7 +317,7 @@
             "libraries:read"
           ],
           "revoked_at": null,
-          "expires_at": "2026-12-22T02:45:12.655Z",
+          "expires_at": "2026-12-22T04:16:34.551Z",
           "storedCredentialPresent": true
         }
       ],
@@ -328,7 +333,7 @@
             "/api/libraries"
           ],
           "revoked_at": null,
-          "expires_at": "2026-12-22T02:45:12.655Z",
+          "expires_at": "2026-12-22T04:16:34.552Z",
           "storedCredentialPresent": true
         }
       ]

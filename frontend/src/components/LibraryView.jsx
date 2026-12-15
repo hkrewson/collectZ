@@ -2822,6 +2822,30 @@ function MediaDetail({
                         {providerObservationSummary(observation) ? (
                           <p className="mt-2 break-words text-xs text-dim">{providerObservationSummary(observation)}</p>
                         ) : null}
+                        {observation.proposals?.length > 0 ? (
+                          <div className="mt-3 border-t border-edge/60 pt-3">
+                            <p className="text-xs font-medium text-ink">MCP proposals</p>
+                            <ul className="mt-2 space-y-2">
+                              {observation.proposals.map((proposal) => (
+                                <li key={proposal.id} className="rounded-md border border-edge/60 px-2.5 py-2 text-xs">
+                                  <p className="font-medium text-ink">{proposal.comparison.label}</p>
+                                  <p className="mt-1 text-ghost">
+                                    {proposal.submitterName || 'Former user'} ·{' '}
+                                    {proposal.credentialKind === 'service_account' ? 'Service account' : 'Personal token'} ·{' '}
+                                    {new Date(proposal.createdAt).toLocaleString()} · BookOrbit #{proposal.comparison.bookOrbitId}
+                                  </p>
+                                  <p className="mt-1 break-words text-dim">
+                                    At submission: {providerObservationComparisonValue(proposal.comparison.currentValue)}
+                                  </p>
+                                  <p className="mt-1 break-words text-dim">
+                                    Proposed: {providerObservationComparisonValue(proposal.comparison.proposedValue)}
+                                  </p>
+                                  <p className="mt-1 whitespace-pre-wrap break-words text-dim">{proposal.rationale}</p>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
                         {observation.sourceKind === 'bookorbit_native' && observation.facts?.editionGroup ? (
                           <div className="mt-3 border-t border-edge/60 pt-3" aria-label="BookOrbit editions">
                             <div className="flex flex-wrap items-center justify-between gap-2">

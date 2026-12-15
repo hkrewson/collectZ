@@ -13,6 +13,7 @@ const { createServiceAccountKey, revokeServiceAccountKey } = require('../service
 const { createSession } = require('../services/sessions');
 const { createMobileAuthSession } = require('../services/mobileAuthTokens');
 const { appendProviderSourceObservation } = require('../services/providerSourceObservations');
+const { loadWorkPair, reviewWorkConsolidation } = require('../services/workConsolidation');
 
 const BASE_URL = String(process.env.BASE_URL || 'http://localhost:3001').replace(/\/+$/, '');
 
@@ -89,35 +90,38 @@ async function createEditionFixture({ userId, spaceId, libraryId, title, provide
   });
 }
 
-async function createObservationFixture({ userId, spaceId, libraryId, item, suffix, title }) {
+async function createObservationFixture({ userId, spaceId, libraryId, item, suffix, title, bookOrbitId }) {
   return withAuthorizedScopeTransaction(pool, { spaceId, libraryId }, userId, async (client) => {
+    const provider = bookOrbitId ? 'bookorbit' : 'mcp_contract';
+    const identityKind = bookOrbitId ? 'book' : 'movie';
+    const externalId = bookOrbitId ? `urn:bookorbit:book:${bookOrbitId}` : `mcp-contract-${suffix}`;
     const connection = await client.query(
       `INSERT INTO provider_connections (space_id, provider_type, display_name, status, created_by)
-       VALUES ($1, 'mcp_contract', 'MCP Contract Provider', 'active', $2)
+       VALUES ($1, $2, 'MCP Contract Provider', 'active', $3)
        RETURNING id`,
-      [spaceId, userId]
+      [spaceId, provider, userId]
     );
     const providerConnectionId = connection.rows[0].id;
     const identity = await client.query(
       `INSERT INTO external_media_identities
          (space_id, provider_connection_id, identity_kind, external_id_raw,
           external_id_normalized, media_id, active, created_by, updated_by)
-       VALUES ($1, $2, 'movie', $3, $3, $4, true, $5, $5)
+       VALUES ($1, $2, $3, $4, $4, $5, true, $6, $6)
        RETURNING id`,
-      [spaceId, providerConnectionId, `mcp-contract-${suffix}`, item.mediaId, userId]
+      [spaceId, providerConnectionId, identityKind, externalId, item.mediaId, userId]
     );
     return appendProviderSourceObservation(client, {
       spaceId,
       providerConnectionId,
       externalIdentityId: identity.rows[0].id,
       actorId: userId,
-      sourceKind: 'mcp_contract',
+      sourceKind: bookOrbitId ? 'bookorbit_native' : 'mcp_contract',
       batchKey: `mcp-contract-${suffix}`,
       facts: {
-        identity: { kind: 'movie', externalId: `mcp-contract-${suffix}` },
+        identity: { kind: identityKind, externalId },
         bibliographic: {
           title: `${title} Remastered`,
-          mediaType: 'movie',
+          mediaType: bookOrbitId ? 'comic_book' : 'movie',
           year: 2027,
           format: '4K Ultra HD'
         }
@@ -186,6 +190,102 @@ async function readProtocolResponse(response) {
     return JSON.parse(dataLine.slice(5).trim());
   }
   return JSON.parse(text);
+}
+
+async function verifyProposals({ userId, activeScope, siblingScope, readClient, sessionToken, csrfToken, suffix }) {
+  async function comic(scope, title) {
+    const { rows: [media] } = await pool.query(
+      `INSERT INTO media (space_id,library_id,added_by,title,media_type)
+       VALUES ($1,$2,$3,$4,'comic_book') RETURNING id,public_id`,
+      [scope.spaceId, scope.libraryId, userId, title]
+    );
+    return { mediaId: media.id, canonicalId: media.public_id };
+  }
+  const title = `MCP Comic ${suffix}`;
+  const item = await comic(activeScope, title);
+  const foreign = await comic(siblingScope, title);
+  const bookOrbitId = String(Date.now());
+  const observation = await createObservationFixture({ userId, ...activeScope, item, suffix: `comic-${suffix}`, title, bookOrbitId });
+  const credential = await createPersonalAccessToken({ userId, name: 'MCP proposal smoke', scopes: ['mcp:read', 'mcp:propose'] });
+  const client = await connectClient(credential.token, 'collectz-mcp-proposals');
+  const name = 'collectz_submit_metadata_proposal';
+  try {
+    const tools = (await client.listTools()).tools;
+    assert.strictEqual(tools.length, 7);
+    assert.strictEqual(tools.find((tool) => tool.name === name).annotations.readOnlyHint, false);
+    const result = await client.callTool({ name: 'collectz_search_items', arguments: { query: `bookorbit:${bookOrbitId}` } });
+    assert.deepStrictEqual(result.structuredContent.items.map(({ canonical_id }) => canonical_id), [item.canonicalId]);
+    const planned = await client.callTool({
+      name: 'collectz_plan_metadata_update',
+      arguments: { id: item.canonicalId, observation_id: observation.id }
+    });
+    const args = {
+      id: item.canonicalId,
+      observation_id: observation.id,
+      field_path: 'media.title',
+      proposal_fingerprint: planned.structuredContent.plan.proposal_fingerprint,
+      rationale: 'Review the observed title.',
+      idempotency_key: crypto.randomUUID()
+    };
+    const submit = (input) => client.callTool({ name, arguments: input });
+    await assert.rejects(async () => {
+      const response = await readClient.callTool({ name, arguments: args });
+      if (response.isError) throw new Error('Read-only credential could not submit a proposal');
+    });
+    assert.strictEqual((await submit({ ...args, id: foreign.canonicalId })).structuredContent.error.code, 'MCP_ITEM_NOT_FOUND');
+    assert.strictEqual((await submit({ ...args, proposal_fingerprint: '0'.repeat(64) })).structuredContent.error.code, 'MCP_PROPOSAL_STALE');
+    const [first, second] = await Promise.all([submit(args), submit(args)]);
+    assert.strictEqual(first.structuredContent.proposal_id, second.structuredContent.proposal_id);
+    assert.deepStrictEqual([first.structuredContent.replayed, second.structuredContent.replayed].sort(), [false, true]);
+    assert.strictEqual((await submit({ ...args, rationale: 'Different rationale for the same key.' })).structuredContent.error.code, 'MCP_PROPOSAL_KEY_CONFLICT');
+    const { rows: [pending] } = await pool.query('SELECT title FROM media WHERE id = $1', [item.mediaId]);
+    assert.strictEqual(pending.title, title);
+    const survivor = await comic(activeScope, title);
+    await withAuthorizedScopeTransaction(pool, activeScope, userId, async (db) => {
+      const pair = await loadWorkPair(db, activeScope, survivor.mediaId, item.mediaId);
+      const consolidation = await reviewWorkConsolidation(db, activeScope, ...pair);
+      assert.ok(consolidation.blockers.some((message) => message.includes('reviews that require separate review')));
+    });
+    const request = (path, body) => fetch(`${BASE_URL}${path}`, {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        Cookie: `session_token=${sessionToken}; csrf_token=${csrfToken}`,
+        'X-CSRF-Token': csrfToken,
+        'Content-Type': 'application/json'
+      },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    const historyPath = `/api/media/${item.mediaId}/provider-observations`;
+    const bearerReview = await fetch(`${BASE_URL}${historyPath}/${observation.id}/reviews`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${credential.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fieldPath: 'media.title', decision: 'approved' })
+    });
+    assert.strictEqual(bearerReview.status, 403);
+    const history = await request(historyPath);
+    assert.strictEqual(history.status, 200);
+    const [evidence] = (await history.json()).observations;
+    assert.strictEqual(evidence.id, observation.id);
+    assert.strictEqual(evidence.proposals.length, 1);
+    const [proposal] = evidence.proposals;
+    assert.strictEqual(proposal.submitterName, 'MCP read contract');
+    assert.deepStrictEqual(proposal.comparison, { label: 'Title', bookOrbitId, currentValue: title, proposedValue: `${title} Remastered` });
+    assert.strictEqual(evidence.comparison.fields.find((field) => field.fieldPath === 'media.title').review, null);
+    const review = await request(`${historyPath}/${observation.id}/reviews`, { fieldPath: 'media.title', decision: 'approved' });
+    assert.strictEqual(review.status, 201, await review.text());
+    const preview = await request(`${historyPath}/${observation.id}/apply-preview`);
+    assert.strictEqual(preview.status, 200);
+    const { planFingerprint } = await preview.json();
+    const apply = await request(`${historyPath}/${observation.id}/apply`, { planFingerprint });
+    assert.strictEqual(apply.status, 200, await apply.text());
+    const { rows: [applied] } = await pool.query('SELECT title FROM media WHERE id = $1', [item.mediaId]);
+    assert.strictEqual(applied.title, `${title} Remastered`);
+    const replay = await submit(args);
+    assert.strictEqual(replay.structuredContent.replayed, true);
+    assert.strictEqual(replay.structuredContent.proposal_id, proposal.id);
+  } finally {
+    await client.close();
+  }
 }
 
 async function main() {
@@ -458,6 +558,8 @@ async function main() {
     assert.strictEqual(malformedItem.isError, true);
     assert.strictEqual(malformedItem.structuredContent.error.code, 'INVALID_MCP_ARGUMENT');
 
+    await verifyProposals({ userId, activeScope, siblingScope, readClient: client, sessionToken, csrfToken, suffix });
+
     const audit = await pool.query(
       `SELECT COUNT(*)::int AS count FROM activity_log
         WHERE user_id = $1 AND action = 'mcp.tool.read'`,
@@ -486,7 +588,7 @@ async function main() {
     }
     assert.strictEqual(revokedServiceAccountDenied, true);
 
-    console.log('CollectZ MCP read contract smoke passed');
+    console.log('CollectZ MCP read and proposal contract smoke passed');
   } finally {
     if (client) await client.close().catch(() => {});
     if (userId) {

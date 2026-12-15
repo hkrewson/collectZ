@@ -14,7 +14,8 @@ Current supported scopes:
 - `libraries:write`
 - `media:read`
 - `media:write`
-- `mcp:read` — connect to the read-only CollectZ MCP endpoint and use its bounded discovery/search/detail tools
+- `mcp:read` — connect to CollectZ MCP and use discovery, search, and planning tools.
+- `mcp:propose` — submit stored BookOrbit comic observations for human review. Also requires `mcp:read`.
 - `events:read`
 - `events:write`
 - `collectibles:read`

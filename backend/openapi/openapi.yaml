@@ -1385,10 +1385,39 @@
             "type": "array",
             "items": { "$ref": "#/components/schemas/ProviderObservationApplyEvent" }
           },
+          "proposals": {
+            "type": "array",
+            "maxItems": 5,
+            "items": { "$ref": "#/components/schemas/ProviderObservationProposal" }
+          },
           "sourceUpdatedAt": { "type": ["string", "null"], "format": "date-time" },
           "observedAt": { "type": "string", "format": "date-time" }
         },
         "required": ["id", "providerConnection", "identity", "observedMediaPublicId", "sourceKind", "schemaVersion", "fingerprint", "facts", "comparison", "applies", "sourceUpdatedAt", "observedAt"]
+      },
+      "ProviderObservationProposal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "fieldPath", "comparison", "rationale", "credentialKind", "submitterName", "createdAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "fieldPath": { "type": "string" },
+          "comparison": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "currentValue", "proposedValue", "bookOrbitId"],
+            "properties": {
+              "label": { "type": "string" },
+              "currentValue": { "type": ["string", "number", "boolean", "null"] },
+              "proposedValue": { "type": ["string", "number", "boolean", "null"] },
+              "bookOrbitId": { "type": "string", "pattern": "^[0-9]+$" }
+            }
+          },
+          "rationale": { "type": "string", "maxLength": 500 },
+          "credentialKind": { "type": "string", "enum": ["pat", "service_account"] },
+          "submitterName": { "type": ["string", "null"] },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
       },
       "ProviderObservationComparison": {
         "type": "object",
@@ -4915,7 +4944,7 @@
                   "type": "object",
                   "properties": {
                     "resource": { "type": "string", "format": "uri" },
-                    "scopes_supported": { "type": "array", "items": { "type": "string", "enum": ["mcp:read"] } },
+                    "scopes_supported": { "type": "array", "items": { "type": "string", "enum": ["mcp:read", "mcp:propose"] } },
                     "bearer_methods_supported": { "type": "array", "items": { "type": "string", "enum": ["header"] } },
                     "resource_name": { "type": "string" }
                   },
@@ -4930,8 +4959,8 @@
     "/api/mcp": {
       "post": {
         "tags": ["MCP"],
-        "summary": "Call the read-only CollectZ MCP server",
-        "description": "Stateless Streamable HTTP MCP endpoint. Requires a personal access token or service-account key carrying mcp:read. Browser session cookies and mobile tokens are rejected. Collection tools are fixed to the credential owner's exact active workspace and library.",
+        "summary": "Call the CollectZ MCP server",
+        "description": "Stateless Streamable HTTP MCP endpoint. Requires a personal access token or service-account key carrying mcp:read. The additional explicit mcp:propose scope enables submission of observed BookOrbit comic metadata for human review. Collection tools use the credential owner's exact active workspace and library. Browser session cookies and mobile tokens cannot connect.",
         "security": [{ "bearerAuth": [] }],
         "requestBody": {
           "required": true,
@@ -13168,7 +13197,7 @@
       "get": {
         "tags": ["Media"],
         "summary": "List immutable provider observations for a media record",
-        "description": "Returns newest-first, normalized provider evidence attached to identities currently linked to the media record, plus a read-only allowlisted comparison with the current canonical record. Cover differences are included only for BookOrbit or Kavita references served through credential-safe CollectZ proxy paths. BookOrbit edition groups are provider-owned provenance only and never become comparison/apply or rematch evidence. The projection omits workspace implementation ids, actors, field-control connection ids, idempotency keys, credentials, connection endpoints, raw provider payloads, upstream cover URLs, provider reading progress, and authorization data.",
+        "description": "Returns normalized provider evidence and a read-only comparison with the current record. Browser sessions see proposal-bearing observations first and receive up to five recent proposals per observation with submitter display names. Cover differences use credential-safe CollectZ proxy paths. BookOrbit edition groups are provenance only. Internal scope identifiers, idempotency keys, credentials, connection endpoints, and raw provider payloads are excluded.",
         "security": [
           { "cookieSession": [] },
           { "bearerAuth": [] }

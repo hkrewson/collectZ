@@ -1125,12 +1125,12 @@ These are product-level capability gaps discovered from the current shape of the
 ### Backlog Item: CollectZ MCP Server and Reviewed Agent Tools
 **Type:** Platform capability and external-agent integration
 **Tags:** `mcp`, `agents`, `api`, `openapi`, `automation`, `auth`, `workspaces`, `review`, `audit`
-**Status:** The read-only foundation shipped in `3.33.0`, and provider-observation review planning moved to roadmap milestone `3.33.1`; durable proposal submission, reviewed mutation, and operational automation remain unscheduled here.
+**Status:** Read-only tools and provider-observation planning shipped in `3.33.0` and `3.33.1`. Proposal submission for existing BookOrbit comic observations moved to `3.39.4`. Broader proposal types, MCP Apply, and operational automation remain unscheduled.
 
 **Goal:** Let approved MCP clients such as Claude, ChatGPT, n8n, and local agent tools inspect CollectZ safely and submit reviewable, idempotent changes without direct database access or cross-workspace leakage.
 
 **Remaining delivery order**
-1. **Durable proposal submission:** after the `3.33.1` read-only provider-observation planning seam is proven, let clients submit bounded metadata, identity, Edition, valuation, or import proposals with evidence, explanation, uncertainty, and expected revisions; proposals must not mutate canonical records.
+1. **Additional proposal types:** consider expanding the BookOrbit comic flow to other stored observations, identities, Editions, valuations, or staged imports when their application review contracts are ready.
 2. **Reviewed mutation tools:** expose explicit Apply operations only where CollectZ already owns validation, authorization, optimistic concurrency, idempotency, independent outcomes, safe retry, audit history, and human review.
 3. **Operational automation:** add narrowly scoped durable-job controls only after read/proposal/Apply boundaries are proven; keep schedules, provider credentials, and cost-bearing execution governed by CollectZ.
 

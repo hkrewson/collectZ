@@ -837,6 +837,7 @@ jobs:
           docker cp "${BACKEND_CID}:/tmp/runtime-migration-authority-evidence.json" \
             artifacts/runtime-migration-authority/runtime-migration-authority-evidence.json
           docker compose -p "${CI_PROJECT}" --env-file .env.ci exec -T -e BASE_URL=http://frontend:3000 -e PLAYWRIGHT_E2E_BYPASS_TOKEN="${PLAYWRIGHT_E2E_BYPASS_TOKEN}" backend node scripts/homelab-edition-boundary-smoke.js
+          docker compose -p "${CI_PROJECT}" --env-file .env.ci exec -T backend node scripts/mcp-read-contract-smoke.js
 
       - name: Upload runtime migration authority evidence
         if: always()

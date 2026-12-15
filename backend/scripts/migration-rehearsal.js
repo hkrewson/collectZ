@@ -165,6 +165,7 @@ async function verifyCriticalColumns(client) {
     ['provider_source_observations', 'normalized_facts'],
     ['provider_source_observations', 'content_hash'],
     ['provider_observation_field_reviews', 'canonical_value_fingerprint'],
+    ['provider_observation_proposals', 'request_fingerprint'],
     ['provider_observation_apply_events', 'plan_fingerprint'],
     ['integration_credential_lifecycle_events', 'credential_kind']
   ];

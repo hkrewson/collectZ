@@ -7,6 +7,7 @@ const SERVICE_ACCOUNT_KEY_SCOPES = [
   'media:read',
   'media:write',
   'mcp:read',
+  'mcp:propose',
   'events:read',
   'events:write',
   'collectibles:read',

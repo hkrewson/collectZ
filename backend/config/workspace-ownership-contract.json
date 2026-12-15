@@ -1478,6 +1478,49 @@
       ]
     },
     {
+      "name": "provider_observation_proposals",
+      "category": "library_owned",
+      "ownershipKey": "library_id",
+      "rationale": "MCP proposal receipts inherit exact library, media, and provider observation ownership.",
+      "sameWorkspaceForeignKeys": [
+        {
+          "column": "media_id",
+          "referencesTable": "media",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "space_id",
+          "referencesTable": "media",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "library_id",
+          "referencesTable": "media",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "space_id",
+          "referencesTable": "libraries",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "library_id",
+          "referencesTable": "libraries",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "provider_observation_id",
+          "referencesTable": "provider_source_observations",
+          "expectation": "same_workspace"
+        },
+        {
+          "column": "space_id",
+          "referencesTable": "provider_source_observations",
+          "expectation": "same_workspace"
+        }
+      ]
+    },
+    {
       "name": "provider_source_observations",
       "category": "workspace_owned",
       "ownershipKey": "space_id",

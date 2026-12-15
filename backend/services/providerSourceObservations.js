@@ -925,6 +925,7 @@ async function listProviderSourceObservations(client, {
   spaceId: spaceIdValue,
   mediaId: mediaIdValue,
   canonicalMedia = null,
+  proposalsLibraryId = null,
   page: pageValue = 1,
   limit: limitValue = 25
 } = {}) {
@@ -975,9 +976,13 @@ async function listProviderSourceObservations(client, {
           AND pc.id = pso.provider_connection_id
         WHERE pso.space_id = $1
           AND emi.media_id = $2
-        ORDER BY pso.observed_at DESC, pso.id DESC
+        ORDER BY EXISTS (
+          SELECT 1 FROM provider_observation_proposals proposal
+           WHERE proposal.space_id = pso.space_id AND proposal.library_id = $5
+             AND proposal.media_id = emi.media_id AND proposal.provider_observation_id = pso.id
+        ) DESC, pso.observed_at DESC, pso.id DESC
         LIMIT $3 OFFSET $4`,
-      [spaceId, mediaId, limit, offset]
+      [spaceId, mediaId, limit, offset, proposalsLibraryId]
     ),
     canonicalMedia
       ? client.query(
@@ -991,6 +996,35 @@ async function listProviderSourceObservations(client, {
       : Promise.resolve({ rows: [] })
   ]);
   const observationIds = rowsResult.rows.map((row) => row.id);
+  const proposals = new Map();
+  if (proposalsLibraryId && observationIds.length) {
+    const { rows } = await client.query(
+      `SELECT recent.id, recent.provider_observation_id, recent.field_path, recent.comparison,
+              recent.rationale, recent.credential_kind, recent.created_at, u.name AS submitter_name
+         FROM unnest($4::uuid[]) AS observation(id)
+         CROSS JOIN LATERAL (
+           SELECT * FROM provider_observation_proposals
+            WHERE space_id = $1 AND library_id = $2 AND media_id = $3
+              AND provider_observation_id = observation.id
+            ORDER BY created_at DESC, id DESC LIMIT 5
+         ) recent
+         LEFT JOIN users u ON u.id = recent.submitted_by`,
+      [spaceId, proposalsLibraryId, mediaId, observationIds]
+    );
+    for (const row of rows) {
+      const items = proposals.get(row.provider_observation_id) || [];
+      items.push({
+        id: row.id,
+        fieldPath: row.field_path,
+        comparison: row.comparison,
+        rationale: row.rationale,
+        credentialKind: row.credential_kind,
+        submitterName: row.submitter_name,
+        createdAt: row.created_at
+      });
+      proposals.set(row.provider_observation_id, items);
+    }
+  }
   const reviewsResult = observationIds.length > 0
     ? await client.query(
         `SELECT DISTINCT ON (provider_observation_id, field_path)
@@ -1031,7 +1065,8 @@ async function listProviderSourceObservations(client, {
         controls: controlsResult.rows,
         reviews
       }),
-      applies: Object.freeze(applies.get(row.id) || [])
+      applies: Object.freeze(applies.get(row.id) || []),
+      ...(proposalsLibraryId ? { proposals: proposals.get(row.id) || [] } : {})
     }))),
     pagination: Object.freeze({
       page,

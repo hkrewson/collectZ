@@ -9,6 +9,7 @@ const PERSONAL_ACCESS_TOKEN_SCOPES = [
   'media:read',
   'media:write',
   'mcp:read',
+  'mcp:propose',
   'events:read',
   'events:write',
   'collectibles:read',

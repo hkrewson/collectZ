@@ -109,9 +109,9 @@ router.get('/.well-known/oauth-protected-resource/api/mcp', validateMcpHostAndOr
   const resource = `${getRequestOrigin(req)}/api/mcp`;
   res.json({
     resource,
-    scopes_supported: ['mcp:read'],
+    scopes_supported: ['mcp:read', 'mcp:propose'],
     bearer_methods_supported: ['header'],
-    resource_name: 'CollectZ read-only MCP server'
+    resource_name: 'CollectZ MCP server'
   });
 });
 
@@ -129,7 +129,7 @@ router.post(
     req.auth = {
       token: '[redacted]',
       clientId: `collectz:${req.authContext.type}:${authId}`,
-      scopes: ['mcp:read'],
+      scopes: ['mcp:read', ...(req.authContext.scopes?.includes('mcp:propose') ? ['mcp:propose'] : [])],
       extra: {
         principal: {
           actorId: Number(req.user.id),

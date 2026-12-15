@@ -1,5 +1,6 @@
 'use strict';
 
+const { createHash } = require('node:crypto');
 const pool = require('../db/pool');
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const { listLibrariesForUser } = require('./libraries');
@@ -95,14 +96,14 @@ function itemLocator(id) {
   return { numericId, uuidId };
 }
 
-async function loadScopedMedia(client, scope, id) {
+async function loadScopedMedia(client, scope, id, { lock = false } = {}) {
   const { numericId, uuidId } = itemLocator(id);
   const result = await client.query(
     `SELECT m.*
        FROM media m
       WHERE m.space_id = $1 AND m.library_id = $2
         AND (($3::integer IS NOT NULL AND m.id = $3) OR ($4::uuid IS NOT NULL AND m.public_id = $4))
-      LIMIT 1`,
+      LIMIT 1 ${lock ? 'FOR SHARE' : ''}`,
     [scope.spaceId, scope.libraryId, numericId, uuidId]
   );
   return result.rows[0] || null;
@@ -197,17 +198,30 @@ async function searchItems(principal, { query, media_type: mediaType = null, lim
   if (!normalizedQuery) throw new Error('Search query is required.');
   const boundedLimit = Math.max(1, Math.min(MAX_SEARCH_RESULTS, Number(limit) || 20));
   const normalizedMediaType = String(mediaType || '').trim().toLowerCase() || null;
+  const bookOrbitId = /^(?:bookorbit:|urn:bookorbit:book:)(\d+)$/i.exec(normalizedQuery)?.[1];
 
   return withAuthorizedScopeTransaction(
     pool,
     { spaceId: scope.spaceId, libraryId: scope.libraryId },
     scope.actorId,
     async (client) => {
-      const params = [scope.spaceId, scope.libraryId, normalizedQuery, `%${normalizedQuery}%`, SAFE_METADATA_KEYS];
+      const params = [scope.spaceId, scope.libraryId, normalizedQuery];
+      if (!bookOrbitId) params.push(`%${normalizedQuery}%`, SAFE_METADATA_KEYS);
       let mediaTypeClause = '';
       if (normalizedMediaType) {
         params.push(normalizedMediaType);
         mediaTypeClause = `AND m.media_type = $${params.length}`;
+      }
+      let exactBookOrbitClause = '';
+      if (bookOrbitId) {
+        params.push(`urn:bookorbit:book:${bookOrbitId}`);
+        exactBookOrbitClause = `EXISTS (
+          SELECT 1 FROM external_media_identities emi
+          JOIN provider_connections pc ON pc.space_id = emi.space_id AND pc.id = emi.provider_connection_id
+          WHERE emi.media_id = m.id AND emi.space_id = m.space_id AND emi.active
+            AND pc.provider_type = 'bookorbit' AND emi.identity_kind = 'book'
+            AND emi.external_id_normalized = $${params.length}
+        )`;
       }
       params.push(boundedLimit);
       const result = await client.query(
@@ -218,7 +232,7 @@ async function searchItems(principal, { query, media_type: mediaType = null, lim
            LEFT JOIN collection_works cw
              ON cw.media_id = m.id AND cw.space_id = m.space_id AND cw.library_id = m.library_id
           WHERE m.space_id = $1 AND m.library_id = $2
-            AND (
+            AND (${exactBookOrbitClause || `
               m.public_id::text = $3
               OR m.id::text = $3
               OR to_tsvector('simple', COALESCE(m.title, '') || ' ' || COALESCE(m.original_title, ''))
@@ -240,8 +254,7 @@ async function searchItems(principal, { query, media_type: mediaType = null, lim
                      SELECT ce.id FROM collection_editions ce WHERE ce.work_id = cw.id
                    ))
                    AND coi.identifier_value_raw ILIKE $4
-              )
-            )
+              )`})
             ${mediaTypeClause}
           ORDER BY CASE WHEN lower(m.title) = lower($3) THEN 0 ELSE 1 END,
                    m.title ASC, m.id ASC
@@ -435,6 +448,7 @@ async function planMetadataUpdate(principal, { id, observation_id: observationId
         plan: {
           observation_id: preview.observationId,
           observation_fingerprint: preview.observationFingerprint,
+          proposal_fingerprint: proposalPlanFingerprint(preview),
           provider: {
             type: preview.providerConnection?.providerType || null,
             display_name: preview.providerConnection?.displayName || null
@@ -451,10 +465,16 @@ async function planMetadataUpdate(principal, { id, observation_id: observationId
   );
 }
 
+function proposalPlanFingerprint(preview) {
+  return createHash('sha256').update(`collectz:mcp:metadata-proposal:v1:${preview.planFingerprint}`).digest('hex');
+}
+
 module.exports = {
   MAX_SEARCH_RESULTS,
   SAFE_METADATA_KEYS,
   exactScope,
+  loadScopedMedia,
+  proposalPlanFingerprint,
   listLibraries,
   searchItems,
   getItem,

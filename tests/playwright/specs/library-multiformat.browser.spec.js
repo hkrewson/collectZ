@@ -1349,6 +1349,17 @@ test.describe('library multi-format browser regressions', () => {
                 sourceKind: 'bookorbit_native',
                 schemaVersion: 1,
                 fingerprint: 'a'.repeat(64),
+                proposals: [
+                  {
+                    id: '09ac1b9c-96a1-4d0b-a87e-2ca35d98e6ac',
+                    fieldPath: 'media.title',
+                    comparison: { label: 'Title', currentValue: title, proposedValue: 'Observed Provider Title', bookOrbitId: '1264' },
+                    rationale: 'Review the title from the BookOrbit observation.',
+                    credentialKind: 'pat',
+                    submitterName: 'Catalog Reviewer',
+                    createdAt: '2026-12-14T12:00:00.000Z'
+                  }
+                ],
                 facts: {
                   identity: { kind: 'book', externalId: 'urn:bookorbit:book:1264' },
                   bibliographic: { title: 'Observed Provider Title' },
@@ -1585,7 +1596,10 @@ test.describe('library multi-format browser regressions', () => {
 
       const storageState = await requestContext.storageState();
       await page.context().addCookies(storageState.cookies || []);
-      await page.goto('/library/comics');
+      await page.goto('/help');
+      const navigation = page.getByRole('navigation');
+      await expect(navigation.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
+      await navigation.getByRole('button', { name: 'Comics', exact: true }).click();
       await getLibrarySearchInput(page).fill(title);
       const resultCard = page
         .locator('article')
@@ -1600,6 +1614,12 @@ test.describe('library multi-format browser regressions', () => {
 
       await expect(page.getByText('Provider history', { exact: true })).toBeVisible();
       await expect(page.getByText('BookOrbit Shelf', { exact: true })).toBeVisible();
+      await expect(page.getByText('MCP proposals', { exact: true })).toBeVisible();
+      const proposal = page.getByRole('listitem').filter({ hasText: 'Catalog Reviewer' });
+      await expect(proposal).toContainText('BookOrbit #1264');
+      await expect(proposal).toContainText(`At submission: ${title}`);
+      await expect(proposal).toContainText('Proposed: Observed Provider Title');
+      await expect(proposal).toContainText('Review the title from the BookOrbit observation.');
       await expect(page.getByText(/Metadata source: ComicVine #315507/i)).toBeVisible();
       await expect(page.getByText(/ComicVine: 315507/i)).toBeVisible();
       await expect(page.getByText(/Provider ID urn:bookorbit:book:1264/i)).toBeVisible();

@@ -11419,6 +11419,7 @@ router.get('/:id/provider-observations', asyncHandler(async (req, res) => {
         spaceId: scopeContext.spaceId,
         mediaId,
         canonicalMedia: media,
+        proposalsLibraryId: req.authContext?.type === 'session' ? media.library_id : null,
         page,
         limit
       });

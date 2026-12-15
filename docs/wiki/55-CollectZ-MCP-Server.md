@@ -1,6 +1,6 @@
 # CollectZ MCP Server
 
-CollectZ `3.33.1` provides an optional, read-only Model Context Protocol server for approved assistants and automation clients. The endpoint is:
+CollectZ provides an optional Model Context Protocol server for approved assistants and automation clients. The endpoint is:
 
 ```text
 https://your-collectz-host.example/api/mcp
@@ -12,22 +12,31 @@ It uses stateless Streamable HTTP. CollectZ remains fully usable without an MCP 
 
 The `collectz.mcp.read.v1` contract exposes six tools:
 
-- `collectz_get_context`: server version, read-only contract, credential type, and exact active workspace/library.
+- `collectz_get_context`: server version, capabilities, credential type, and exact active workspace/library.
 - `collectz_list_libraries`: libraries the credential owner can access, item counts, and which library is active. It does not change scope.
 - `collectz_search_items`: bounded search of only the active library by title, canonical UUID, numeric media id, UPC/ISBN, or reviewed provider identifier.
 - `collectz_get_item`: exact active-library readback of canonical media, Work, reviewed Editions, Owned Copies, identifiers, safe provider identities, and bounded provenance summaries.
 - `collectz_list_metadata_observations`: bounded normalized Source Observation differences for one exact item, with current human review state but no raw provider payload.
 - `collectz_plan_metadata_update`: a current Metadata Review Plan that classifies reviewed fields as eligible or blocked without submitting a decision or applying metadata.
 
-Every tool is annotated read-only, idempotent, non-destructive, and closed-world. Search returns at most 50 rows and observation listing at most 25 rows. Detail and planning output exclude raw provider payloads, provider-connection ids, encrypted settings, credentials, endpoints, internal paths, private network configuration, and stack traces.
+The six discovery and planning tools are read-only, idempotent, non-destructive, and closed-world. Search returns at most 50 rows and observation listing at most 25 rows. Detail and planning output exclude raw provider payloads, provider-connection ids, encrypted settings, credentials, endpoints, internal paths, private network configuration, and stack traces.
 
-The Metadata Review Plan reuses CollectZ's existing Source Observation comparison, field controls, human review decisions, and reviewed Apply preview. `canonical_apply_available` means the current CollectZ browser workflow has at least one still-current human-approved field; it does not grant the MCP client Apply authority. MCP returns the observation fingerprint for evidence versioning but deliberately omits the internal Apply plan fingerprint.
+The Metadata Review Plan reuses CollectZ's existing Source Observation comparison, field controls, human review decisions, and reviewed Apply preview. `canonical_apply_available` means the current CollectZ browser workflow has at least one still-current human-approved field; it does not grant the MCP client Apply authority. MCP returns the observation fingerprint and a separate `proposal_fingerprint` so a proposal can be checked against the current evidence. The Apply fingerprint stays in the human review flow.
+
+## Submit a comic proposal
+
+1. Use `collectz_search_items` with `bookorbit:1264` to find a linked comic in your library.
+2. Use `collectz_list_metadata_observations` and `collectz_plan_metadata_update` to select an observation and field.
+3. Call `collectz_submit_metadata_proposal` with the canonical item ID, observation ID, field path, `proposal_fingerprint`, a short rationale, and a UUID idempotency key. Reuse that key on retries. A stale plan or a key reused with different inputs returns an error.
+4. Open the comic in CollectZ and find **MCP proposals** under **Provider history**. The card shows the submitted values, BookOrbit ID, rationale, and submitter. Review the live observation using the existing controls. Confirm Apply only after checking the approved values in its preview.
+
+Submission uses saved BookOrbit evidence. It accepts one supported bibliographic field per request and leaves approval and Apply to the existing CollectZ workflow.
 
 ## Create a credential
 
 1. Sign in to CollectZ normally.
 2. Open **Profile → Personal Access Tokens**.
-3. Create a token with only `mcp:read` unless the same credential has a separate, reviewed API purpose.
+3. Create a token with `mcp:read`. Grant `mcp:propose` explicitly if it should submit proposals.
 4. Copy the token when CollectZ displays it. It cannot be shown again.
 5. Store it in the MCP client's credential/secret manager, not in workflow JSON, source control, screenshots, or chat history.
 
@@ -48,7 +57,7 @@ In a client that supports remote Streamable HTTP MCP servers:
 1. Add a custom MCP server using the `/api/mcp` URL.
 2. Choose static bearer/API-token authentication if the client offers an authentication mode.
 3. Put the CollectZ credential in the client's secret field or secret manager.
-4. Connect and confirm that exactly six `collectz_*` read tools are discovered.
+4. Connect and confirm the six read tools. Credentials with `mcp:propose` also discover the submission tool.
 5. Call `collectz_get_context` first and verify the active library before searching.
 
 For n8n or another automation host, keep the token in an encrypted credential and inject the bearer header at execution time. Do not paste it into an HTTP node, exported workflow, or MCP server definition that will be committed or shared.
@@ -73,7 +82,7 @@ The endpoint enforces all of these boundaries:
 
 ## Auditing and metrics
 
-Each tool call writes a bounded `mcp.tool.read` activity event containing only tool name, outcome, duration, correlation id, and a safe error code when applicable. Arguments, search text, titles, identifiers, payloads, and credentials are not written to the tool audit event.
+Tool calls record bounded `mcp.tool.read` or `mcp.tool.propose` activity. Proposal audit entries also include the receipt ID and whether the request was a replay. Arguments, search text, titles, identifiers, payloads, and credentials are not written to the tool audit event.
 
 When metrics export is enabled, CollectZ publishes:
 
@@ -84,18 +93,18 @@ Normal HTTP request/failure/duration metrics also cover `/api/mcp`. `RATE_LIMIT_
 
 ## Threat boundary
 
-| Threat | `3.33.0` control |
+| Threat | Control |
 | --- | --- |
-| Prompt or tool injection | All tools are closed-world reads; provider prose is returned only as bounded canonical fields, never executed as instructions. |
+| Prompt or tool injection | Provider text and proposal rationale are untrusted display data. Proposal inputs refer to saved observations and cannot specify executable instructions or arbitrary values. |
 | Confused-deputy scope change | Tools accept no workspace/library arguments and use the server-side active exact scope. |
 | Credential theft | Opaque, revocable, optionally expiring credentials; no browser cookie reuse; credentials are excluded from logs and responses. |
 | Excessive extraction | Exact active-library boundary, search cap, request/body limits, endpoint rate limiting, and bounded detail projections. |
-| Replay | Read operations are idempotent and cannot mutate state. Write replay controls are deferred with write tools. |
+| Replay | The exact-library actor and idempotency key identify a receipt. A request fingerprint rejects conflicting reuse. |
 | Denial of service | Global plus MCP-specific rate limits, 64 KiB request cap, bounded result sizes, and stateless handling. |
 | Malicious provider content | No raw provider payloads or arbitrary URLs are returned or fetched by MCP tools. Canonical/provider text remains untrusted display data. |
-| Unsafe mutation | Observation and planning tools only recompute existing review evidence. No propose, review-decision, Apply, merge, import, job, schedule, credential, SQL, filesystem, or arbitrary HTTP tool exists in this milestone. |
+| Unsafe mutation | The proposal tool writes a scoped receipt. Human decisions and the reviewed Apply preview control canonical updates. |
 
-Before any write-capable milestone, this threat model must be revisited for expected revisions, idempotency, human review, independent outcomes, failed-only retry, durable audit history, cost/provider limits, and prompt/content injection at the proposal boundary.
+Review expected revisions, independently recoverable outcomes, audit history, cost limits, and prompt/content injection again before adding more mutation capabilities.
 
 ## Verification
 
@@ -105,7 +114,7 @@ The canonical-stack contract check is:
 docker compose --env-file .env -p collectz-private exec -T backend node scripts/mcp-read-contract-smoke.js
 ```
 
-It uses generated ephemeral credentials and removes its fixtures. It proves official SDK discovery/calls, personal-token and service-account authorization, a raw automation initialization request, anonymous/session/insufficient-scope/disallowed-prefix/hostile-origin challenges, active-library search/detail, normalized observation listing, read-only metadata planning, sibling-observation denial, identifier lookup, malformed-id handling, audit evidence, and revoked-credential denial. It never writes a credential into an artifact.
+Run the contract check on a disposable migration-built database because it creates immutable provider evidence. It uses generated ephemeral credentials. It proves official SDK discovery/calls, personal-token and service-account authorization, a raw automation initialization request, anonymous/session/insufficient-scope/disallowed-prefix/hostile-origin challenges, active-library search/detail, normalized observation listing, read-only metadata planning, sibling-observation denial, exact BookOrbit lookup, scoped submission, concurrent replay, conflicting keys, stale plans, human approval and Apply, audit evidence, and revoked-credential denial. It never writes a credential into an artifact.
 
 The maintained wire contract is also described in `backend/openapi/openapi.yaml`.
 
