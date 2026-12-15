@@ -1,5 +1,6 @@
 import React from 'react';
 import ImportViewComponent from '../ImportView';
+import ImportActivity from '../ImportActivity';
 import ProfileViewComponent from '../ProfileView';
 import LibraryReviewWorkspace from '../LibraryReviewWorkspace';
 import AdminSettingsView from '../AdminSettingsView';
@@ -182,6 +183,7 @@ export default function DashboardContent({
   activeLibrary,
   setUiSettings,
   activeIntegrationSection,
+  attention,
   setActiveIntegrationSection,
   libraryReviewFilter,
   setLibraryReviewFilter,
@@ -262,6 +264,16 @@ export default function DashboardContent({
     if (target.tab) setActiveTab(target.tab);
   };
 
+  const navigateImportTab = (tab) => {
+    const paths = {
+      'library-import': '/library/import',
+      'library-import-review': '/library/import/review',
+      'library-import-activity': '/library/import/activity'
+    };
+    if (paths[tab] && tab !== activeTab) window.history.pushState({}, '', paths[tab]);
+    setActiveTab(tab);
+  };
+
   switch (activeTab) {
     case 'dashboard':
       return (
@@ -272,6 +284,8 @@ export default function DashboardContent({
           setActiveTab={setActiveTab}
           setActiveIntegrationSection={setActiveIntegrationSection}
           setLibraryReviewFilter={setLibraryReviewFilter}
+          attentionSummary={attention?.summary}
+          canOpenLibraryReview={user?.role === 'admin'}
           activeSpace={activeSpace}
           activeLibrary={activeLibrary}
           Icons={Icons}
@@ -414,18 +428,13 @@ export default function DashboardContent({
           key={`import:${scopeKey}`}
           apiCall={apiCall}
           onToast={showToast}
-          onImported={() => loadMedia()}
-          canImportPlex={user?.role === 'admin'}
-          onQueueJob={upsertImportJob}
-          importJobs={importJobs}
+          onImported={loadMedia}
           apiUrl={apiUrl}
           Icons={Icons}
           Spinner={Spinner}
           cx={cx}
           activeLibrary={activeLibrary}
-          section="overview"
-          onNavigate={setActiveTab}
-          canManageIntegrations={canManageActiveSpace || user?.role === 'admin'}
+          onNavigate={navigateImportTab}
           canManageContent={canManageContent}
         />
       );
@@ -439,31 +448,20 @@ export default function DashboardContent({
           Icons={Icons}
           Spinner={Spinner}
           importWorkspace
-          onNavigate={setActiveTab}
+          onNavigate={navigateImportTab}
           canCompareLibrary={['admin', 'support_admin'].includes(user?.role)}
           canManageContent={canManageContent}
         />
       );
-    case 'library-import-sources':
-    case 'library-import-files':
+    case 'library-import-activity':
       return (
-        <ImportViewComponent
-          key={`import:${scopeKey}:${activeTab}`}
+        <ImportActivity
+          key={scopeKey}
           apiCall={apiCall}
-          onToast={showToast}
-          onImported={() => loadMedia()}
-          canImportPlex={user?.role === 'admin'}
-          onQueueJob={upsertImportJob}
           importJobs={importJobs}
-          apiUrl={apiUrl}
-          Icons={Icons}
-          Spinner={Spinner}
-          cx={cx}
-          activeLibrary={activeLibrary}
-          section={activeTab === 'library-import-sources' ? 'sources' : 'files'}
-          onNavigate={setActiveTab}
+          onNavigate={navigateImportTab}
           canManageIntegrations={canManageActiveSpace || user?.role === 'admin'}
-          canManageContent={canManageContent}
+          Spinner={Spinner}
         />
       );
     case 'profile':

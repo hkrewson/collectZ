@@ -100,6 +100,79 @@ function DetailRow({ label, value }) {
   );
 }
 
+function downloadAudit(auditRows, auditName) {
+  if (!auditRows.length) return;
+  const esc = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const lines = [
+    [
+      'row',
+      'media_type',
+      'status',
+      'audit_outcome',
+      'classification_detail',
+      'title',
+      'detail',
+      'match_mode',
+      'matched_by',
+      'enrichment_status',
+      'lookup_path',
+      'lookup_status',
+      'confidence_score',
+      'diagnostic_flagged',
+      'provider_item_id',
+      'current_media_type',
+      'proposed_media_type',
+      'transition_reason',
+      'dropped_fields',
+      'review_reasons',
+      'isbn',
+      'ean_upc',
+      'asin'
+    ]
+      .map(esc)
+      .join(','),
+    ...auditRows.map((r) =>
+      [
+        r.row,
+        r.media_type || '',
+        r.status,
+        r.audit_outcome || '',
+        r.classification_detail || '',
+        r.title,
+        r.detail,
+        r.match_mode || '',
+        r.matched_by || '',
+        r.enrichment_status || '',
+        r.lookup_path || '',
+        r.lookup_status || '',
+        r.confidence_score ?? '',
+        r.diagnostic_flagged ?? '',
+        r.provider_item_id || '',
+        r.current_media_type || r.provider_type_transition?.from || '',
+        r.proposed_media_type || r.provider_type_transition?.to || '',
+        r.transition_reason || r.provider_type_transition?.reason || '',
+        Array.isArray(r.dropped_fields) ? r.dropped_fields.join('; ') : '',
+        Array.isArray(r.review_reasons) ? r.review_reasons.join('; ') : '',
+        r.isbn || '',
+        r.ean_upc || '',
+        r.asin || ''
+      ]
+        .map(esc)
+        .join(',')
+    )
+  ];
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  a.download = `collectz-import-audit-${auditName || 'report'}-${stamp}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 export default function SyncJobDetailDrawer({ apiCall, jobId, initialJob = null, onClose, Spinner }) {
   const [job, setJob] = useState(initialJob);
   const [loading, setLoading] = useState(Boolean(jobId));
@@ -186,6 +259,11 @@ export default function SyncJobDetailDrawer({ apiCall, jobId, initialJob = null,
               <DetailRow label="Finished" value={formatDateTime(job?.finished_at)} />
             </dl>
 
+            {job?.summary?.auditRows?.length > 0 && (
+              <button type="button" className="btn-secondary btn-sm" onClick={() => downloadAudit(job.summary.auditRows, job.provider)}>
+                Download audit CSV
+              </button>
+            )}
             {summaryStats.length > 0 ? (
               <section>
                 <h3 className="text-sm font-semibold text-ink">Result</h3>

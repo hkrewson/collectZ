@@ -1,3 +1,4 @@
+import { notifyAttentionChanged } from './app/AttentionMenu';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CollectionPaginationFooter,
@@ -28,6 +29,12 @@ const BATCH_MATCH_LABELS = {
   needs_status_mapping: 'Collection status needs review',
   excluded_source_state: 'Excluded collection status'
 };
+
+const INTAKE_TABS = [
+  { id: 'captures', label: 'Captures' },
+  { id: 'batches', label: 'Collection batches' },
+  { id: 'files', label: 'Staged files' }
+];
 
 const STATUS_TABS = [
   { id: 'active', label: 'Active' },
@@ -1303,6 +1310,28 @@ export default function CaptureInboxView({
   canManageContent = true
 }) {
   const editorRef = useRef(null);
+  const [intake, setIntake] = useState(() =>
+    INTAKE_TABS.some(({ id }) => id === new URLSearchParams(location.search).get('kind'))
+      ? new URLSearchParams(location.search).get('kind')
+      : 'captures'
+  );
+  const [selectedCaptureId, setSelectedCaptureId] = useState(null);
+  const intakeRequest = useRef(0);
+  const [intakePage, setIntakePage] = useState(1);
+  const [batchSearch, setBatchSearch] = useState('');
+  const [stagedFiles, setStagedFiles] = useState([]);
+  const [hasMoreIntake, setHasMoreIntake] = useState(false);
+  const [intakePending, setIntakePending] = useState(false);
+  const [intakeError, setIntakeError] = useState('');
+  const goToIntake = (kind) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('kind', kind);
+    window.history.replaceState(window.history.state, '', url);
+    intakeRequest.current += 1;
+    setIntake(kind);
+    setIntakePage(1);
+    setBatchSearch('');
+  };
   const [items, setItems] = useState([]);
   const [captureBatches, setCaptureBatches] = useState([]);
   const [batchDetail, setBatchDetail] = useState(null);
@@ -1347,6 +1376,8 @@ export default function CaptureInboxView({
   const [batchEvents, setBatchEvents] = useState([]);
   const [lastBatchSummary, setLastBatchSummary] = useState(null);
 
+  const [initialBatchId] = useState(() => new URLSearchParams(window.location.search).get('batch'));
+
   const loadCaptures = useCallback(
     async (page = 1) => {
       setLoading(true);
@@ -1355,7 +1386,7 @@ export default function CaptureInboxView({
         const params = new URLSearchParams();
         params.set('status', status);
         params.set('page', String(page));
-        params.set('limit', '50');
+        params.set('limit', '20');
         if (reviewFilter !== 'all') params.set('review_filter', reviewFilter);
         if (captureType !== 'all') params.set('capture_type', captureType);
         if (sourceFilter !== 'all') params.set('source_filter', sourceFilter);
@@ -1385,13 +1416,24 @@ export default function CaptureInboxView({
   );
 
   const loadCaptureBatches = useCallback(async () => {
+    const request = ++intakeRequest.current;
+    const isFile = intake === 'files';
+    const params = new URLSearchParams({ status: isFile ? 'ready' : 'active', limit: '15', page: String(intakePage) });
+    if (batchSearch.trim()) params.set('q', batchSearch.trim());
+    setIntakePending(true);
+    setIntakeError('');
     try {
-      const payload = await apiCall('get', '/capture-batches?status=active');
-      setCaptureBatches(Array.isArray(payload?.batches) ? payload.batches : []);
-    } catch (err) {
-      onToast?.(err?.message || 'Could not load collection capture batches.', 'error');
+      const endpoint = isFile ? '/media/import-staging' : '/capture-batches';
+      const payload = await apiCall('get', `${endpoint}?${params}`);
+      if (request !== intakeRequest.current) return;
+      (isFile ? setStagedFiles : setCaptureBatches)(payload.batches || []);
+      setHasMoreIntake(Boolean(payload.pagination?.hasMore));
+    } catch {
+      if (request === intakeRequest.current) setIntakeError(`Could not load ${isFile ? 'staged files' : 'collection batches'}.`);
+    } finally {
+      if (request === intakeRequest.current) setIntakePending(false);
     }
-  }, [apiCall, onToast]);
+  }, [apiCall, batchSearch, intake, intakePage]);
 
   const openCaptureBatch = useCallback(
     async (batchId) => {
@@ -1435,7 +1477,8 @@ export default function CaptureInboxView({
         failures ? `${failures} editions still need attention.` : 'Included editions added to the library.',
         failures ? 'warning' : 'success'
       );
-      await Promise.all([openCaptureBatch(batchDetail.batch.id), loadCaptureBatches(), loadCaptures(1)]);
+      await Promise.all([openCaptureBatch(batchDetail.batch.id), loadCaptureBatches(), loadCaptures(pagination.page || 1)]);
+      notifyAttentionChanged();
       return true;
     } catch (err) {
       onToast?.(err?.message || 'Could not apply the batch review.', 'error');
@@ -1450,8 +1493,14 @@ export default function CaptureInboxView({
   }, [loadCaptures]);
 
   useEffect(() => {
-    loadCaptureBatches();
-  }, [loadCaptureBatches]);
+    if (importWorkspace && intake === 'captures') return;
+    const request = window.setTimeout(loadCaptureBatches, 180);
+    return () => window.clearTimeout(request);
+  }, [importWorkspace, intake, loadCaptureBatches]);
+
+  useEffect(() => {
+    if (initialBatchId && /^[0-9a-f-]{36}$/i.test(initialBatchId)) openCaptureBatch(initialBatchId);
+  }, [initialBatchId, openCaptureBatch]);
 
   const visibleCounts = useMemo(() => {
     const counts = { active: 0, conflicts: 0, scanner: 0, barcode: 0, photo: 0 };
@@ -1747,6 +1796,7 @@ export default function CaptureInboxView({
       await apiCall('patch', `/capture-items/${item.id}`, { status: nextStatus });
       onToast?.(`Capture marked ${nextStatus}.`, 'success');
       await loadCaptures(pagination.page || 1);
+      notifyAttentionChanged();
     } catch (err) {
       onToast?.(err?.message || 'Could not update capture.', 'error');
     }
@@ -1757,6 +1807,7 @@ export default function CaptureInboxView({
       await apiCall('post', `/capture-items/${item.id}/convert-wishlist`, {});
       onToast?.('Capture added to Wishlist.', 'success');
       await loadCaptures(pagination.page || 1);
+      notifyAttentionChanged();
     } catch (err) {
       onToast?.(err?.message || 'Could not convert capture.', 'error');
     }
@@ -1779,6 +1830,7 @@ export default function CaptureInboxView({
         count ? 'success' : 'info'
       );
       await loadCaptures(pagination.page || 1);
+      notifyAttentionChanged();
     } catch (err) {
       onToast?.(err?.message || 'Could not extract OCR candidates.', 'error');
     } finally {
@@ -1800,6 +1852,7 @@ export default function CaptureInboxView({
         count ? 'success' : 'info'
       );
       await loadCaptures(pagination.page || 1);
+      notifyAttentionChanged();
     } catch (err) {
       onToast?.(err?.message || 'Could not read text from image.', 'error');
     } finally {
@@ -1816,6 +1869,7 @@ export default function CaptureInboxView({
       });
       onToast?.('OCR candidate applied.', 'success');
       await loadCaptures(pagination.page || 1);
+      notifyAttentionChanged();
     } catch (err) {
       onToast?.(err?.message || 'Could not apply OCR candidate.', 'error');
     } finally {
@@ -1839,6 +1893,7 @@ export default function CaptureInboxView({
         count ? 'success' : 'info'
       );
       await loadCaptures(pagination.page || 1);
+      notifyAttentionChanged();
     } catch (err) {
       onToast?.(err?.message || 'Could not find capture matches.', 'error');
     } finally {
@@ -1856,6 +1911,7 @@ export default function CaptureInboxView({
       const action = response?.import?.action === 'matched_existing' ? 'linked' : 'imported';
       onToast?.(`Capture ${action} to library.`, 'success');
       await loadCaptures(pagination.page || 1);
+      notifyAttentionChanged();
     } catch (err) {
       onToast?.(err?.message || 'Could not import capture match.', 'error');
     } finally {
@@ -1898,6 +1954,7 @@ export default function CaptureInboxView({
         return next;
       });
       await loadCaptures(pagination.page || 1);
+      notifyAttentionChanged();
     } catch (err) {
       onToast?.(err?.message || 'Could not import capture.', 'error');
     } finally {
@@ -1911,6 +1968,7 @@ export default function CaptureInboxView({
       await apiCall('post', `/capture-items/${item.id}/resolve-replay-conflict`, { action });
       onToast?.(action === 'apply_incoming' ? 'Replayed values applied.' : 'Replay conflict kept current values.', 'success');
       await loadCaptures(pagination.page || 1);
+      notifyAttentionChanged();
     } catch (err) {
       onToast?.(err?.message || 'Could not resolve replay conflict.', 'error');
     } finally {
@@ -1924,6 +1982,7 @@ export default function CaptureInboxView({
       await apiCall('delete', `/capture-items/${item.id}`);
       onToast?.('Capture deleted.', 'success');
       await loadCaptures(pagination.page || 1);
+      notifyAttentionChanged();
     } catch (err) {
       onToast?.(err?.message || 'Could not delete capture.', 'error');
     }
@@ -2043,8 +2102,26 @@ export default function CaptureInboxView({
   );
 
   const header = importWorkspace ? (
-    <ImportWorkspaceHeader activeSection="review" compact={headerCompact} onNavigate={onNavigate} actions={headerActions}>
-      {captureControls}
+    <ImportWorkspaceHeader
+      activeSection="review"
+      compact={headerCompact}
+      onNavigate={onNavigate}
+      actions={intake === 'captures' && canManageContent ? headerActions : undefined}
+    >
+      <SectionTabs tabs={INTAKE_TABS} activeId={intake} onChange={goToIntake} ariaLabel="Intake type" idBase="import-intake" />
+      {intake === 'captures' ? (
+        captureControls
+      ) : (
+        <input
+          className="input w-full"
+          aria-label={intake === 'files' ? 'Search staged files' : 'Search collection batches'}
+          value={batchSearch}
+          onChange={(event) => {
+            setBatchSearch(event.target.value);
+            setIntakePage(1);
+          }}
+        />
+      )}
     </ImportWorkspaceHeader>
   ) : (
     <UtilityPageHeader
@@ -2055,6 +2132,264 @@ export default function CaptureInboxView({
       controls={captureControls}
     />
   );
+
+  const renderCapture = (item, detailed) => {
+    if (!detailed) {
+      const title = item.title || item.barcode || item.ocr_text || item.notes || 'Untitled capture';
+      return (
+        <button
+          key={item.id}
+          type="button"
+          className="flex w-full items-center gap-3 py-3 text-left hover:bg-panel"
+          onClick={() => setSelectedCaptureId(item.id)}
+        >
+          <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{title}</span>
+          <span className="text-xs text-dim">{item.status}</span>
+        </button>
+      );
+    }
+    const primary = item.title || item.barcode || item.ocr_text || item.notes || 'Untitled capture';
+    const scannerCapture = isScannerCapture(item);
+    const secondary = [
+      typeLabel(item.capture_type, CAPTURE_TYPES),
+      typeLabel(item.object_type, OBJECT_TYPES),
+      scannerCapture ? 'Scanner app' : null,
+      item.barcode,
+      dateLabel(item.updated_at)
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const ocrCandidates = Array.isArray(item.review_decision?.ocr_candidates) ? item.review_decision.ocr_candidates : [];
+    const selectedCandidateId = item.review_decision?.selected_ocr_candidate?.id || '';
+    const lookupMatchesList = Array.isArray(item.review_decision?.capture_lookup_matches)
+      ? item.review_decision.capture_lookup_matches
+      : [];
+    const lookupStatus = item.review_decision?.capture_lookup_status || {};
+    const reviewReasons = Array.isArray(item.review_reasons) ? item.review_reasons : [];
+    const importPreview = Array.isArray(item.import_mapping?.preview) ? item.import_mapping.preview : [];
+    const reviewPlan = Array.isArray(item.import_mapping?.review_plan) ? item.import_mapping.review_plan : [];
+    const importPreviewText = importPreview
+      .map((entry) => [entry?.label, entry?.value].filter(Boolean).join(' '))
+      .filter(Boolean)
+      .join(' · ');
+    const replayConflict = latestReplayConflict(item);
+    const replayFields = Array.isArray(replayConflict?.fields) ? replayConflict.fields : [];
+    const reviewImportType = captureReviewImportType(item, reviewImportTypes);
+    const canImportTitleCapture = Boolean(
+      item.status !== 'converted' && item.status !== 'discarded' && String(item.title || '').trim() && lookupMatchesList.length === 0
+    );
+    return (
+      <div
+        key={item.id}
+        className={importWorkspace ? 'grid gap-3 py-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start' : 'grid gap-3 py-3 md:grid-cols-[auto_1fr_auto] md:items-center'}
+      >
+        {item.image_path ? (
+          <img src={posterUrl(item.image_path)} alt="" className="h-16 w-12 rounded-md border border-edge object-cover" loading="lazy" />
+        ) : (
+          <div className={importWorkspace ? 'hidden w-12 sm:block' : 'hidden h-16 w-12 md:block'} aria-hidden="true" />
+        )}
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="truncate text-sm font-medium text-ink">{primary}</div>
+            <span className="text-xs text-ghost">#{item.id}</span>
+            <span className="text-xs text-dim">{item.status}</span>
+          </div>
+          <div className="mt-1 text-xs text-ghost">{secondary}</div>
+          {reviewReasons.length ? (
+            <div className="mt-1 text-xs text-ghost" aria-label="Capture review reasons">
+              Review: {reviewReasons.map((reason) => reason.label).join(' · ')}
+            </div>
+          ) : null}
+          {importPreviewText ? (
+            <div className="mt-1 line-clamp-2 text-xs text-dim" aria-label="Import mapping preview">
+              Will add: {importPreviewText}
+            </div>
+          ) : null}
+          {reviewPlan.length ? (
+            <div className="mt-2" aria-label="Reviewed collection outcome">
+              <div className="text-xs font-medium text-ink">After you review and add</div>
+              <ul className="mt-1 flex flex-wrap gap-1.5 text-xs text-dim">
+                {reviewPlan.map((step) => (
+                  <li key={`${item.id}-${step.key}`} className="rounded-md border border-edge bg-panel/60 px-2 py-1 text-pretty">
+                    <span className="font-medium text-ink">{step.label}:</span> {step.value}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {item.image_path ? <div className="mt-1 truncate text-xs text-dim">{item.image_path}</div> : null}
+          {item.ocr_text ? <div className="mt-1 line-clamp-2 text-xs text-dim">{item.ocr_text}</div> : null}
+          {replayFields.length ? (
+            <div className="mt-3 border-l-2 border-warn/60 pl-3" aria-label="Replay conflict review">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="text-xs font-medium text-warn">Replay conflict</span>
+                <span className="text-xs text-ghost">{replayFields.map((conflict) => titleCase(conflict.field)).join(', ')}</span>
+              </div>
+              <div className="mt-2 grid gap-1 text-xs md:max-w-2xl">
+                {replayFields.slice(0, 4).map((conflict) => (
+                  <div key={`${item.id}-${conflict.field}`} className="grid gap-1 md:grid-cols-[7rem_1fr_1fr]">
+                    <span className="text-ghost">{titleCase(conflict.field)}</span>
+                    <span className="truncate text-dim">Current: {displayConflictValue(conflict.existing)}</span>
+                    <span className="truncate text-dim">Replayed: {displayConflictValue(conflict.incoming)}</span>
+                  </div>
+                ))}
+              </div>
+              <div className={canManageContent ? 'mt-2 flex flex-wrap gap-2' : 'hidden'}>
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm"
+                  disabled={workingCaptureId === item.id}
+                  onClick={() => resolveReplayConflict(item, 'keep_existing')}
+                >
+                  Keep current
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm"
+                  disabled={workingCaptureId === item.id}
+                  onClick={() => resolveReplayConflict(item, 'apply_incoming')}
+                >
+                  Use replayed values
+                </button>
+              </div>
+            </div>
+          ) : null}
+          {canManageContent && ocrCandidates.length ? (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="text-xs text-ghost">OCR candidates</span>
+              {ocrCandidates.slice(0, 4).map((candidate) => (
+                <button
+                  key={candidate.id || candidate.value}
+                  type="button"
+                  className={cx('btn-ghost btn-sm h-7 px-2 text-xs', selectedCandidateId === candidate.id ? 'border-ok/50 text-ok' : '')}
+                  disabled={workingCaptureId === item.id}
+                  onClick={() => applyOcrCandidate(item, candidate)}
+                >
+                  {selectedCandidateId === candidate.id ? 'Using ' : 'Use '}
+                  {candidate.label || candidate.value}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {lookupMatchesList.length ? (
+            <div className="mt-2 border-l-2 border-edge pl-3" aria-label="Capture lookup matches">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="text-xs font-medium text-ink">Matches</span>
+                <span className="text-xs text-ghost">
+                  {lookupStatus.catalog_count || 0} catalog · {lookupStatus.provider_count || 0} provider
+                </span>
+              </div>
+              <div className="mt-2 grid gap-1 md:max-w-2xl">
+                {lookupMatchesList.slice(0, 4).map((match) => (
+                  <div
+                    key={match.id || `${item.id}-${match.title}`}
+                    className="grid items-center gap-2 text-xs md:grid-cols-[1fr_auto_auto]"
+                  >
+                    <span className="truncate text-dim">
+                      {match.title || 'Untitled match'}
+                      {match.media_type || match.mediaTypeGuess
+                        ? ` · ${typeLabel(match.media_type || match.mediaTypeGuess, OBJECT_TYPES)}`
+                        : ''}
+                    </span>
+                    <span className={cx('text-ghost', match.already_imported ? 'text-ok' : '')}>
+                      {match.already_imported ? 'In library' : titleCase(match.source || 'provider')}
+                    </span>
+                    {canManageContent && item.status !== 'converted' ? (
+                      <button
+                        type="button"
+                        className="btn-ghost btn-sm h-7 px-2 text-xs"
+                        disabled={workingCaptureId === item.id}
+                        onClick={() => importLookupMatch(item, match)}
+                      >
+                        {match.already_imported ? 'Link' : 'Import'}
+                      </button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : lookupStatus.provider_error ? (
+            <div className="mt-2 text-xs text-warn" aria-label="Capture lookup warning">
+              Match lookup warning: {lookupStatus.provider_error}
+            </div>
+          ) : null}
+          {item.notes ? <div className="mt-1 line-clamp-2 text-xs text-dim">{item.notes}</div> : null}
+        </div>
+        <div className={canManageContent ? `flex flex-wrap gap-2 ${importWorkspace ? 'sm:col-start-2' : 'md:justify-end'}` : 'hidden'}>
+          {canImportTitleCapture ? (
+            <>
+              <select
+                className="select h-8 min-w-32 py-1 text-sm"
+                value={reviewImportType}
+                aria-label={`Library type for ${primary}`}
+                disabled={workingCaptureId === item.id}
+                onChange={(event) => {
+                  const nextType = event.target.value;
+                  setReviewImportTypes((current) => ({ ...current, [item.id]: nextType }));
+                }}
+              >
+                <option value="">Choose type</option>
+                {MEDIA_IMPORT_TYPES.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                disabled={workingCaptureId === item.id || !reviewImportType}
+                aria-label={`Add ${primary} to library`}
+                onClick={() => importCaptureReview(item)}
+              >
+                Add to library
+              </button>
+            </>
+          ) : null}
+          {item.image_path && (
+            <button type="button" className="btn-ghost btn-sm" disabled={workingCaptureId === item.id} onClick={() => readImageText(item)}>
+              Read image text
+            </button>
+          )}
+          {item.ocr_text && (
+            <button
+              type="button"
+              className="btn-ghost btn-sm"
+              disabled={workingCaptureId === item.id}
+              onClick={() => extractOcrCandidates(item)}
+            >
+              Extract IDs
+            </button>
+          )}
+          {item.barcode && (
+            <button type="button" className="btn-ghost btn-sm" disabled={workingCaptureId === item.id} onClick={() => lookupMatches(item)}>
+              Find matches
+            </button>
+          )}
+          {item.status !== 'reviewed' && item.status !== 'converted' && (
+            <button type="button" className="btn-ghost btn-sm" onClick={() => updateStatus(item, 'reviewed')}>
+              {Icons?.Check ? <Icons.Check /> : null}
+              Reviewed
+            </button>
+          )}
+          {item.status !== 'converted' && (
+            <button type="button" className="btn-ghost btn-sm" onClick={() => convertToWishlist(item)}>
+              Wishlist
+            </button>
+          )}
+          {item.status !== 'discarded' && item.status !== 'converted' && (
+            <button type="button" className="btn-ghost btn-sm text-err" onClick={() => updateStatus(item, 'discarded')}>
+              Discard
+            </button>
+          )}
+          <button type="button" className="btn-ghost btn-sm text-err" onClick={() => deleteCapture(item)}>
+            {Icons?.Trash ? <Icons.Trash /> : null}
+          </button>
+        </div>
+      </div>
+    );
+  };
+  const selectedCapture = items.find((item) => item.id === selectedCaptureId);
 
   return (
     <FixedPageShell
@@ -2070,14 +2405,13 @@ export default function CaptureInboxView({
       bodyInnerRole={importWorkspace ? 'tabpanel' : undefined}
       bodyInnerAriaLabelledBy={importWorkspace ? 'import-workspace-tabs-tab-review' : undefined}
     >
-      {captureBatches.length ? (
+      {(!importWorkspace || intake === 'batches') && captureBatches.length ? (
         <section aria-labelledby="collection-batches-heading" className="border-y border-edge">
           <div className="flex items-center justify-between gap-3 py-3">
             <div>
               <h2 id="collection-batches-heading" className="text-sm font-medium text-ink">
                 Collection batches
               </h2>
-              <p className="mt-1 text-xs text-ghost">Authenticated traversal receipts stay grouped until you review them.</p>
             </div>
             <span className="text-xs text-ghost">{captureBatches.length}</span>
           </div>
@@ -2105,435 +2439,234 @@ export default function CaptureInboxView({
           </div>
         </section>
       ) : null}
-      {lastBatchSummary ? (
-        <div className="border-y border-edge py-3" aria-label="Batch scan summary">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <div className="text-sm font-medium text-ink">Batch summary</div>
-              <div className="mt-1 text-xs text-ghost">
-                {lastBatchSummary.stats.imported} added · {lastBatchSummary.stats.linked} linked · {lastBatchSummary.stats.needs_choice}{' '}
-                need choice · {lastBatchSummary.stats.no_match} no match
-                {lastBatchSummary.stats.errors ? ` · ${lastBatchSummary.stats.errors} failed` : ''}
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {lastBatchSummary.stats.needs_choice ? (
-                <button
-                  type="button"
-                  className="btn-ghost btn-sm"
-                  onClick={() => {
-                    setStatus('active');
-                    setReviewFilter('needs_choice');
-                  }}
-                >
-                  Review choices
-                </button>
-              ) : null}
-              {lastBatchSummary.stats.no_match ? (
-                <button
-                  type="button"
-                  className="btn-ghost btn-sm"
-                  onClick={() => {
-                    setStatus('active');
-                    setReviewFilter('no_match');
-                  }}
-                >
-                  Review no matches
-                </button>
-              ) : null}
-              <button type="button" className="btn-ghost btn-sm" onClick={() => setLastBatchSummary(null)}>
-                Dismiss
-              </button>
-            </div>
-          </div>
-          {lastBatchSummary.events.length ? (
-            <div className="mt-3 divide-y divide-edge/70 border-t border-edge/70">
-              {lastBatchSummary.events.slice(0, 5).map((event) => (
-                <div key={event.id} className="grid gap-1 py-2 text-xs sm:grid-cols-[7rem_1fr_auto] sm:items-center">
-                  <span
-                    className={cx(
-                      'font-medium',
-                      event.status === 'error' ? 'text-err' : event.status === 'needs_choice' ? 'text-warn' : 'text-ghost'
-                    )}
-                  >
-                    {titleCase(event.status)}
-                  </span>
-                  <span className="truncate text-ink">{event.title}</span>
-                  <span className="truncate text-ghost">{event.detail}</span>
-                </div>
+      {importWorkspace && intake !== 'captures' && (
+        <>
+          {intakePending && (
+            <p role="status" className="text-sm text-dim">
+              Loading…
+            </p>
+          )}
+          {intakeError && (
+            <p role="alert" className="text-sm text-err">
+              {intakeError}
+            </p>
+          )}
+          {!intakePending && !intakeError && intake === 'batches' && !captureBatches.length && (
+            <p className="text-sm text-dim">No active collection batches.</p>
+          )}
+          {intake === 'files' && (
+            <ul className="divide-y divide-edge border-y border-edge">
+              {stagedFiles.map((file) => (
+                <li key={file.id}>
+                  <a className="flex flex-wrap gap-3 py-3 hover:bg-panel" href={`/library/import?file=${encodeURIComponent(file.id)}`}>
+                    <span className="min-w-0 flex-1 break-words text-sm font-medium text-ink">{file.filename}</span>
+                    <span className="text-xs text-dim">{file.rowCount} rows</span>
+                  </a>
+                </li>
               ))}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {showScannerShortcut || showAllSourcesShortcut ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-edge py-3" aria-label="Capture source shortcuts">
-          <div>
-            <div className="text-sm font-medium text-ink">
-              {sourceFilter === 'scanner' ? 'Scanner app captures' : 'Scanner captures waiting'}
-            </div>
-            <div className="mt-1 text-xs text-ghost">
-              {sourceFilter === 'scanner'
-                ? `${pagination.total || 0} scanner capture${(pagination.total || 0) === 1 ? '' : 's'} in this view`
-                : `${sourceCounts.scanner} scanner capture${sourceCounts.scanner === 1 ? '' : 's'} in the current status`}
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {showScannerShortcut ? (
-              <button
-                type="button"
-                className="btn-ghost btn-sm"
-                onClick={() => {
-                  setStatus('active');
-                  setSourceFilter('scanner');
-                  setReviewFilter('all');
-                }}
-              >
-                Review scanner captures
-              </button>
-            ) : null}
-            {showAllSourcesShortcut ? (
-              <button type="button" className="btn-ghost btn-sm" onClick={() => setSourceFilter('all')}>
-                Show all sources
-              </button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        <div className="border-b border-edge pb-2">
-          <div className="text-xs text-ghost">Active</div>
-          <div className="mt-1 text-xl font-semibold text-ink">{visibleCounts.active}</div>
-        </div>
-        <div className="border-b border-edge pb-2">
-          <div className="text-xs text-ghost">Replay conflicts</div>
-          <div className="mt-1 text-xl font-semibold text-ink">{visibleCounts.conflicts}</div>
-        </div>
-        <div className="border-b border-edge pb-2">
-          <div className="text-xs text-ghost">Scanner</div>
-          <div className="mt-1 text-xl font-semibold text-ink">{visibleCounts.scanner}</div>
-        </div>
-        <div className="border-b border-edge pb-2">
-          <div className="text-xs text-ghost">Barcode</div>
-          <div className="mt-1 text-xl font-semibold text-ink">{visibleCounts.barcode}</div>
-        </div>
-        <div className="border-b border-edge pb-2">
-          <div className="text-xs text-ghost">Photo</div>
-          <div className="mt-1 text-xl font-semibold text-ink">{visibleCounts.photo}</div>
-        </div>
-      </div>
-
-      {editorOpen ? (
-        <CaptureEditor
-          form={form}
-          setForm={setForm}
-          saving={saving}
-          formLookup={formLookup}
-          formImporting={formImporting}
-          batchMode={batchMode}
-          batchStats={batchStats}
-          scanRequest={scanRequest}
-          onSave={saveCapture}
-          onToast={onToast}
-          onLookupBarcode={lookupFormBarcode}
-          onClearLookup={() => setFormLookup(EMPTY_FORM_LOOKUP)}
-          onImportMatch={importFormLookupMatch}
-          onSaveAndScanNext={saveAndScanNext}
-          onStopBatch={stopBatchScan}
-          Icons={Icons}
-          editorRef={editorRef}
-          onCancel={() => {
-            setEditorOpen(false);
-            resetEditorForm();
-          }}
-        />
-      ) : null}
-
-      {editorOpen && items.length === 0 ? null : loading ? (
-        <div className="flex min-h-52 items-center justify-center text-ghost">{Spinner ? <Spinner /> : 'Loading...'}</div>
-      ) : error ? (
-        <div className="py-4 text-sm text-err">{error}</div>
-      ) : items.length === 0 ? (
-        <div className="border-b border-edge/70 py-6 text-sm text-ghost">{emptyReviewMessage(reviewFilter)}</div>
-      ) : (
-        <div className="divide-y divide-edge/70 border-b border-edge/70">
-          {items.map((item) => {
-            const primary = item.title || item.barcode || item.ocr_text || item.notes || 'Untitled capture';
-            const scannerCapture = isScannerCapture(item);
-            const secondary = [
-              typeLabel(item.capture_type, CAPTURE_TYPES),
-              typeLabel(item.object_type, OBJECT_TYPES),
-              scannerCapture ? 'Scanner app' : null,
-              item.barcode,
-              dateLabel(item.updated_at)
-            ]
-              .filter(Boolean)
-              .join(' · ');
-            const ocrCandidates = Array.isArray(item.review_decision?.ocr_candidates) ? item.review_decision.ocr_candidates : [];
-            const selectedCandidateId = item.review_decision?.selected_ocr_candidate?.id || '';
-            const lookupMatchesList = Array.isArray(item.review_decision?.capture_lookup_matches)
-              ? item.review_decision.capture_lookup_matches
-              : [];
-            const lookupStatus = item.review_decision?.capture_lookup_status || {};
-            const reviewReasons = Array.isArray(item.review_reasons) ? item.review_reasons : [];
-            const importPreview = Array.isArray(item.import_mapping?.preview) ? item.import_mapping.preview : [];
-            const reviewPlan = Array.isArray(item.import_mapping?.review_plan) ? item.import_mapping.review_plan : [];
-            const importPreviewText = importPreview
-              .map((entry) => [entry?.label, entry?.value].filter(Boolean).join(' '))
-              .filter(Boolean)
-              .join(' · ');
-            const replayConflict = latestReplayConflict(item);
-            const replayFields = Array.isArray(replayConflict?.fields) ? replayConflict.fields : [];
-            const reviewImportType = captureReviewImportType(item, reviewImportTypes);
-            const canImportTitleCapture = Boolean(
-              item.status !== 'converted' &&
-              item.status !== 'discarded' &&
-              String(item.title || '').trim() &&
-              lookupMatchesList.length === 0
-            );
-            return (
-              <div key={item.id} className="grid gap-3 py-3 md:grid-cols-[auto_1fr_auto] md:items-center">
-                {item.image_path ? (
-                  <img
-                    src={posterUrl(item.image_path)}
-                    alt=""
-                    className="h-16 w-12 rounded-md border border-edge object-cover"
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="hidden h-16 w-12 md:block" aria-hidden="true" />
-                )}
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="truncate text-sm font-medium text-ink">{primary}</div>
-                    <span className="text-xs text-ghost">#{item.id}</span>
-                    <span className="text-xs text-dim">{item.status}</span>
+            </ul>
+          )}
+          {!intakePending && !intakeError && intake === 'files' && !stagedFiles.length && (
+            <p className="text-sm text-dim">No staged files to review.</p>
+          )}
+          <CollectionPaginationFooter
+            page={intakePage}
+            hasMore={hasMoreIntake}
+            loading={intakePending}
+            showPageSize={false}
+            onPrevious={() => setIntakePage((page) => Math.max(1, page - 1))}
+            onNext={() => setIntakePage((page) => page + 1)}
+          />
+        </>
+      )}
+      {(!importWorkspace || intake === 'captures') && (
+        <>
+          {lastBatchSummary ? (
+            <div className="border-y border-edge py-3" aria-label="Batch scan summary">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="text-sm font-medium text-ink">Batch summary</div>
+                  <div className="mt-1 text-xs text-ghost">
+                    {lastBatchSummary.stats.imported} added · {lastBatchSummary.stats.linked} linked · {lastBatchSummary.stats.needs_choice}{' '}
+                    need choice · {lastBatchSummary.stats.no_match} no match
+                    {lastBatchSummary.stats.errors ? ` · ${lastBatchSummary.stats.errors} failed` : ''}
                   </div>
-                  <div className="mt-1 text-xs text-ghost">{secondary}</div>
-                  {reviewReasons.length ? (
-                    <div className="mt-1 text-xs text-ghost" aria-label="Capture review reasons">
-                      Review: {reviewReasons.map((reason) => reason.label).join(' · ')}
-                    </div>
-                  ) : null}
-                  {importPreviewText ? (
-                    <div className="mt-1 line-clamp-2 text-xs text-dim" aria-label="Import mapping preview">
-                      Will add: {importPreviewText}
-                    </div>
-                  ) : null}
-                  {reviewPlan.length ? (
-                    <div className="mt-2" aria-label="Reviewed collection outcome">
-                      <div className="text-xs font-medium text-ink">After you review and add</div>
-                      <ul className="mt-1 flex flex-wrap gap-1.5 text-xs text-dim">
-                        {reviewPlan.map((step) => (
-                          <li key={`${item.id}-${step.key}`} className="rounded-md border border-edge bg-panel/60 px-2 py-1 text-pretty">
-                            <span className="font-medium text-ink">{step.label}:</span> {step.value}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : null}
-                  {item.image_path ? <div className="mt-1 truncate text-xs text-dim">{item.image_path}</div> : null}
-                  {item.ocr_text ? <div className="mt-1 line-clamp-2 text-xs text-dim">{item.ocr_text}</div> : null}
-                  {replayFields.length ? (
-                    <div className="mt-3 border-l-2 border-warn/60 pl-3" aria-label="Replay conflict review">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className="text-xs font-medium text-warn">Replay conflict</span>
-                        <span className="text-xs text-ghost">{replayFields.map((conflict) => titleCase(conflict.field)).join(', ')}</span>
-                      </div>
-                      <div className="mt-2 grid gap-1 text-xs md:max-w-2xl">
-                        {replayFields.slice(0, 4).map((conflict) => (
-                          <div key={`${item.id}-${conflict.field}`} className="grid gap-1 md:grid-cols-[7rem_1fr_1fr]">
-                            <span className="text-ghost">{titleCase(conflict.field)}</span>
-                            <span className="truncate text-dim">Current: {displayConflictValue(conflict.existing)}</span>
-                            <span className="truncate text-dim">Replayed: {displayConflictValue(conflict.incoming)}</span>
-                          </div>
-                        ))}
-                      </div>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          className="btn-ghost btn-sm"
-                          disabled={workingCaptureId === item.id}
-                          onClick={() => resolveReplayConflict(item, 'keep_existing')}
-                        >
-                          Keep current
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-ghost btn-sm"
-                          disabled={workingCaptureId === item.id}
-                          onClick={() => resolveReplayConflict(item, 'apply_incoming')}
-                        >
-                          Use replayed values
-                        </button>
-                      </div>
-                    </div>
-                  ) : null}
-                  {ocrCandidates.length ? (
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <span className="text-xs text-ghost">OCR candidates</span>
-                      {ocrCandidates.slice(0, 4).map((candidate) => (
-                        <button
-                          key={candidate.id || candidate.value}
-                          type="button"
-                          className={cx(
-                            'btn-ghost btn-sm h-7 px-2 text-xs',
-                            selectedCandidateId === candidate.id ? 'border-ok/50 text-ok' : ''
-                          )}
-                          disabled={workingCaptureId === item.id}
-                          onClick={() => applyOcrCandidate(item, candidate)}
-                        >
-                          {selectedCandidateId === candidate.id ? 'Using ' : 'Use '}
-                          {candidate.label || candidate.value}
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
-                  {lookupMatchesList.length ? (
-                    <div className="mt-2 border-l-2 border-edge pl-3" aria-label="Capture lookup matches">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className="text-xs font-medium text-ink">Matches</span>
-                        <span className="text-xs text-ghost">
-                          {lookupStatus.catalog_count || 0} catalog · {lookupStatus.provider_count || 0} provider
-                        </span>
-                      </div>
-                      <div className="mt-2 grid gap-1 md:max-w-2xl">
-                        {lookupMatchesList.slice(0, 4).map((match) => (
-                          <div
-                            key={match.id || `${item.id}-${match.title}`}
-                            className="grid items-center gap-2 text-xs md:grid-cols-[1fr_auto_auto]"
-                          >
-                            <span className="truncate text-dim">
-                              {match.title || 'Untitled match'}
-                              {match.media_type || match.mediaTypeGuess
-                                ? ` · ${typeLabel(match.media_type || match.mediaTypeGuess, OBJECT_TYPES)}`
-                                : ''}
-                            </span>
-                            <span className={cx('text-ghost', match.already_imported ? 'text-ok' : '')}>
-                              {match.already_imported ? 'In library' : titleCase(match.source || 'provider')}
-                            </span>
-                            {item.status !== 'converted' ? (
-                              <button
-                                type="button"
-                                className="btn-ghost btn-sm h-7 px-2 text-xs"
-                                disabled={workingCaptureId === item.id}
-                                onClick={() => importLookupMatch(item, match)}
-                              >
-                                {match.already_imported ? 'Link' : 'Import'}
-                              </button>
-                            ) : null}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ) : lookupStatus.provider_error ? (
-                    <div className="mt-2 text-xs text-warn" aria-label="Capture lookup warning">
-                      Match lookup warning: {lookupStatus.provider_error}
-                    </div>
-                  ) : null}
-                  {item.notes ? <div className="mt-1 line-clamp-2 text-xs text-dim">{item.notes}</div> : null}
                 </div>
-                <div className="flex flex-wrap gap-2 md:justify-end">
-                  {canImportTitleCapture ? (
-                    <>
-                      <select
-                        className="select h-8 min-w-32 py-1 text-sm"
-                        value={reviewImportType}
-                        aria-label={`Library type for ${primary}`}
-                        disabled={workingCaptureId === item.id}
-                        onChange={(event) => {
-                          const nextType = event.target.value;
-                          setReviewImportTypes((current) => ({ ...current, [item.id]: nextType }));
-                        }}
-                      >
-                        <option value="">Choose type</option>
-                        {MEDIA_IMPORT_TYPES.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        className="btn-secondary btn-sm"
-                        disabled={workingCaptureId === item.id || !reviewImportType}
-                        aria-label={`Add ${primary} to library`}
-                        onClick={() => importCaptureReview(item)}
-                      >
-                        Add to library
-                      </button>
-                    </>
+                <div className="flex flex-wrap gap-2">
+                  {lastBatchSummary.stats.needs_choice ? (
+                    <button
+                      type="button"
+                      className="btn-ghost btn-sm"
+                      onClick={() => {
+                        setStatus('active');
+                        setReviewFilter('needs_choice');
+                      }}
+                    >
+                      Review choices
+                    </button>
                   ) : null}
-                  {item.image_path && (
+                  {lastBatchSummary.stats.no_match ? (
                     <button
                       type="button"
                       className="btn-ghost btn-sm"
-                      disabled={workingCaptureId === item.id}
-                      onClick={() => readImageText(item)}
+                      onClick={() => {
+                        setStatus('active');
+                        setReviewFilter('no_match');
+                      }}
                     >
-                      Read image text
+                      Review no matches
                     </button>
-                  )}
-                  {item.ocr_text && (
-                    <button
-                      type="button"
-                      className="btn-ghost btn-sm"
-                      disabled={workingCaptureId === item.id}
-                      onClick={() => extractOcrCandidates(item)}
-                    >
-                      Extract IDs
-                    </button>
-                  )}
-                  {item.barcode && (
-                    <button
-                      type="button"
-                      className="btn-ghost btn-sm"
-                      disabled={workingCaptureId === item.id}
-                      onClick={() => lookupMatches(item)}
-                    >
-                      Find matches
-                    </button>
-                  )}
-                  {item.status !== 'reviewed' && item.status !== 'converted' && (
-                    <button type="button" className="btn-ghost btn-sm" onClick={() => updateStatus(item, 'reviewed')}>
-                      {Icons?.Check ? <Icons.Check /> : null}
-                      Reviewed
-                    </button>
-                  )}
-                  {item.status !== 'converted' && (
-                    <button type="button" className="btn-ghost btn-sm" onClick={() => convertToWishlist(item)}>
-                      Wishlist
-                    </button>
-                  )}
-                  {item.status !== 'discarded' && item.status !== 'converted' && (
-                    <button type="button" className="btn-ghost btn-sm text-err" onClick={() => updateStatus(item, 'discarded')}>
-                      Discard
-                    </button>
-                  )}
-                  <button type="button" className="btn-ghost btn-sm text-err" onClick={() => deleteCapture(item)}>
-                    {Icons?.Trash ? <Icons.Trash /> : null}
+                  ) : null}
+                  <button type="button" className="btn-ghost btn-sm" onClick={() => setLastBatchSummary(null)}>
+                    Dismiss
                   </button>
                 </div>
               </div>
-            );
-          })}
-        </div>
-      )}
+              {lastBatchSummary.events.length ? (
+                <div className="mt-3 divide-y divide-edge/70 border-t border-edge/70">
+                  {lastBatchSummary.events.slice(0, 5).map((event) => (
+                    <div key={event.id} className="grid gap-1 py-2 text-xs sm:grid-cols-[7rem_1fr_auto] sm:items-center">
+                      <span
+                        className={cx(
+                          'font-medium',
+                          event.status === 'error' ? 'text-err' : event.status === 'needs_choice' ? 'text-warn' : 'text-ghost'
+                        )}
+                      >
+                        {titleCase(event.status)}
+                      </span>
+                      <span className="truncate text-ink">{event.title}</span>
+                      <span className="truncate text-ghost">{event.detail}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
-      <CollectionPaginationFooter
-        page={pagination.page}
-        totalPages={pagination.total_pages}
-        hasMore={(pagination.page || 1) < (pagination.total_pages || 1)}
-        loading={loading}
-        pageSize={pagination.limit || 50}
-        showPageSize={false}
-        onPrevious={() => loadCaptures(Math.max(1, (pagination.page || 1) - 1))}
-        onNext={() => loadCaptures(Math.min(pagination.total_pages || 1, (pagination.page || 1) + 1))}
-        leadingContent={`${pagination.total || 0} captures`}
-        className="px-0"
-      />
+          {showScannerShortcut || showAllSourcesShortcut ? (
+            <div
+              className="flex flex-wrap items-center justify-between gap-3 border-y border-edge py-3"
+              aria-label="Capture source shortcuts"
+            >
+              <div>
+                <div className="text-sm font-medium text-ink">
+                  {sourceFilter === 'scanner' ? 'Scanner app captures' : 'Scanner captures waiting'}
+                </div>
+                <div className="mt-1 text-xs text-ghost">
+                  {sourceFilter === 'scanner'
+                    ? `${pagination.total || 0} scanner capture${(pagination.total || 0) === 1 ? '' : 's'} in this view`
+                    : `${sourceCounts.scanner} scanner capture${sourceCounts.scanner === 1 ? '' : 's'} in the current status`}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {showScannerShortcut ? (
+                  <button
+                    type="button"
+                    className="btn-ghost btn-sm"
+                    onClick={() => {
+                      setStatus('active');
+                      setSourceFilter('scanner');
+                      setReviewFilter('all');
+                    }}
+                  >
+                    Review scanner captures
+                  </button>
+                ) : null}
+                {showAllSourcesShortcut ? (
+                  <button type="button" className="btn-ghost btn-sm" onClick={() => setSourceFilter('all')}>
+                    Show all sources
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+            <div className="border-b border-edge pb-2">
+              <div className="text-xs text-ghost">Active</div>
+              <div className="mt-1 text-xl font-semibold text-ink">{visibleCounts.active}</div>
+            </div>
+            <div className="border-b border-edge pb-2">
+              <div className="text-xs text-ghost">Replay conflicts</div>
+              <div className="mt-1 text-xl font-semibold text-ink">{visibleCounts.conflicts}</div>
+            </div>
+            <div className="border-b border-edge pb-2">
+              <div className="text-xs text-ghost">Scanner</div>
+              <div className="mt-1 text-xl font-semibold text-ink">{visibleCounts.scanner}</div>
+            </div>
+            <div className="border-b border-edge pb-2">
+              <div className="text-xs text-ghost">Barcode</div>
+              <div className="mt-1 text-xl font-semibold text-ink">{visibleCounts.barcode}</div>
+            </div>
+            <div className="border-b border-edge pb-2">
+              <div className="text-xs text-ghost">Photo</div>
+              <div className="mt-1 text-xl font-semibold text-ink">{visibleCounts.photo}</div>
+            </div>
+          </div>
+
+          {editorOpen ? (
+            <CaptureEditor
+              form={form}
+              setForm={setForm}
+              saving={saving}
+              formLookup={formLookup}
+              formImporting={formImporting}
+              batchMode={batchMode}
+              batchStats={batchStats}
+              scanRequest={scanRequest}
+              onSave={saveCapture}
+              onToast={onToast}
+              onLookupBarcode={lookupFormBarcode}
+              onClearLookup={() => setFormLookup(EMPTY_FORM_LOOKUP)}
+              onImportMatch={importFormLookupMatch}
+              onSaveAndScanNext={saveAndScanNext}
+              onStopBatch={stopBatchScan}
+              Icons={Icons}
+              editorRef={editorRef}
+              onCancel={() => {
+                setEditorOpen(false);
+                resetEditorForm();
+              }}
+            />
+          ) : null}
+
+          {editorOpen && items.length === 0 ? null : loading ? (
+            <div className="flex min-h-52 items-center justify-center text-ghost">{Spinner ? <Spinner /> : 'Loading...'}</div>
+          ) : error ? (
+            <div className="py-4 text-sm text-err">{error}</div>
+          ) : items.length === 0 ? (
+            <div className="border-b border-edge/70 py-6 text-sm text-ghost">{emptyReviewMessage(reviewFilter)}</div>
+          ) : (
+            <div className="divide-y divide-edge/70 border-b border-edge/70">
+              {items.map((item) => renderCapture(item, !importWorkspace))}
+            </div>
+          )}
+
+          <CollectionPaginationFooter
+            page={pagination.page}
+            totalPages={pagination.total_pages}
+            hasMore={(pagination.page || 1) < (pagination.total_pages || 1)}
+            loading={loading}
+            pageSize={pagination.limit || 50}
+            showPageSize={false}
+            onPrevious={() => loadCaptures(Math.max(1, (pagination.page || 1) - 1))}
+            onNext={() => loadCaptures(Math.min(pagination.total_pages || 1, (pagination.page || 1) + 1))}
+            leadingContent={`${pagination.total || 0} captures`}
+            className="px-0"
+          />
+        </>
+      )}
+      {importWorkspace && selectedCapture && (
+        <DetailDrawerShell onClose={() => setSelectedCaptureId(null)} panelClassName="max-w-3xl" testId="capture-review-drawer">
+          <div className="flex items-center justify-between border-b border-edge px-5 py-4">
+            <h2 className="text-lg font-semibold text-ink">Review capture</h2>
+            <button type="button" className="btn-icon" aria-label="Close capture review" onClick={() => setSelectedCaptureId(null)}>
+              <Icons.X />
+            </button>
+          </div>
+          <div className="overflow-y-auto px-5 py-3">{renderCapture(selectedCapture, true)}</div>
+        </DetailDrawerShell>
+      )}
       {batchDetail || batchDetailLoading ? (
         <BatchReviewDrawer
           key={batchDetail?.batch?.id || 'loading'}

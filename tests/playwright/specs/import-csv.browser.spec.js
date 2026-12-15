@@ -166,7 +166,9 @@ test.describe('csv import browser regressions', () => {
       await page.goto('/library/import/files');
       await expect(page.getByText('Bring collection records into this library and review what needs a decision.')).toHaveCount(0);
       await expect(page.getByText('Editable review plan')).toHaveCount(0);
-      await page.getByRole('button', { name: new RegExp(filename) }).click();
+      await page.getByRole('tab', { name: 'Needs review' }).click();
+      await page.getByRole('tab', { name: 'Staged files' }).click();
+      await page.getByRole('link', { name: new RegExp(filename) }).click();
       await page.getByRole('button', { name: existingTitle, exact: true }).click();
       const drawer = page.getByTestId('staged-row-review-drawer');
       await expect(drawer).not.toContainText('Edit the normalized values');
@@ -248,8 +250,8 @@ test.describe('csv import browser regressions', () => {
       expect(importPayload?.originalUploadRetained).toBe(false);
       const evidenceDir = path.resolve(__dirname, '..', '..', '..', 'artifacts', 'ui-evidence', 'file-import-review-v3.33.9');
       await fs.mkdir(evidenceDir, { recursive: true });
+      await expect(page).toHaveURL(new RegExp(`file=${importPayload.batch.id}`));
       await page.reload();
-      await page.getByRole('button', { name: new RegExp(path.basename(csvPath)) }).click();
       const previewHeading = page.getByRole('heading', { name: path.basename(csvPath) });
       await expect(previewHeading).toBeVisible();
       await expect(page.getByRole('cell', { name: title, exact: true })).toBeVisible();
@@ -369,8 +371,8 @@ test.describe('csv import browser regressions', () => {
       await previewHeading.scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(evidenceDir, 'staged-preview-desktop-1440x900.png') });
       await page.setViewportSize({ width: 390, height: 844 });
+      await expect(page).toHaveURL(new RegExp(`file=${importPayload.batch.id}`));
       await page.reload();
-      await page.getByRole('button', { name: new RegExp(path.basename(csvPath)) }).click();
       const mobilePreviewHeading = page.getByRole('heading', { name: path.basename(csvPath) });
       await expect(mobilePreviewHeading).toBeVisible();
       await page.getByRole('button', { name: new RegExp(`^${notesTitle}`) }).click();
@@ -397,8 +399,8 @@ test.describe('csv import browser regressions', () => {
       await mobileHistoryHeading.scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(evidenceDir, 'apply-history-mobile-390x844.png') });
       await page.setViewportSize({ width: 1440, height: 900 });
+      await expect(page).toHaveURL(new RegExp(`file=${importPayload.batch.id}`));
       await page.reload();
-      await page.getByRole('button', { name: new RegExp(path.basename(csvPath)) }).click();
       const desktopHistoryHeading = page.getByRole('heading', { name: 'Apply history' });
       await expect(desktopHistoryHeading).toBeVisible();
       await desktopHistoryHeading.scrollIntoViewIfNeeded();
@@ -476,7 +478,9 @@ test.describe('csv import browser regressions', () => {
 
       await page.context().addCookies((await requestContext.storageState()).cookies);
       await page.goto('/library/import/files');
-      await page.getByRole('button', { name: new RegExp(pdf.batch.filename) }).click();
+      await page.getByRole('tab', { name: 'Needs review' }).click();
+      await page.getByRole('tab', { name: 'Staged files' }).click();
+      await page.getByRole('link', { name: new RegExp(pdf.batch.filename) }).click();
       await page.getByRole('button', { name: title, exact: true }).click();
       const drawer = page.getByTestId('staged-row-review-drawer');
       await drawer.getByRole('radio', { name: 'Merge with existing' }).check();
@@ -572,7 +576,9 @@ test.describe('csv import browser regressions', () => {
 
       await page.context().addCookies((await requestContext.storageState()).cookies);
       await page.goto('/library/import/files');
-      await page.getByRole('button', { name: evidence.batch.filename, exact: false }).click();
+      await page.getByRole('tab', { name: 'Needs review' }).click();
+      await page.getByRole('tab', { name: 'Staged files' }).click();
+      await page.getByRole('link', { name: evidence.batch.filename, exact: false }).click();
       await page.getByRole('button', { name: title, exact: true }).click();
       const drawer = page.getByTestId('staged-row-review-drawer');
       await expect(drawer.getByRole('radio', { name: /Original Edition: Second source/ })).toBeChecked();

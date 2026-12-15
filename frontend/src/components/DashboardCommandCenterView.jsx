@@ -1,3 +1,4 @@
+import { notifyAttentionChanged } from './app/AttentionMenu';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import SyncJobDetailDrawer from './SyncJobDetailDrawer';
 import { CoverImagePicker, DetailDrawerShell, SectionTabs, inferTmdbSearchType, posterUrl } from './app/AppPrimitives';
@@ -69,7 +70,9 @@ function itemMeta(item) {
     item?.issue_number ? `#${item.issue_number}` : null,
     item?.author,
     item?.provider_name || item?.import_source
-  ].filter(Boolean).join(' · ');
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 function reviewClue(item) {
@@ -82,7 +85,10 @@ function reviewClue(item) {
     : metadataRecommendations.length
       ? `Add ${metadataRecommendations.join(', ')}.`
       : '';
-  return [reason, recommendation].filter(Boolean).join('. ').replace(/\.{2,}/g, '.');
+  return [reason, recommendation]
+    .filter(Boolean)
+    .join('. ')
+    .replace(/\.{2,}/g, '.');
 }
 
 function Panel({ title, action, children, className = '' }) {
@@ -185,7 +191,10 @@ function ReviewDecisionHistory({ history }) {
       <p className="text-sm font-medium text-ink">Recent review decisions</p>
       <div className="mt-2 divide-y divide-edge">
         {items.map((entry) => (
-          <div key={entry.id || `${entry.action}:${entry.created_at}`} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
+          <div
+            key={entry.id || `${entry.action}:${entry.created_at}`}
+            className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0"
+          >
             <div className="min-w-0">
               <p className="text-sm text-ink">{reviewDecisionLabel(entry.action, entry.previous_action)}</p>
               {entry.action === 'dashboard.review.deferred' && entry.deferred_until ? (
@@ -311,7 +320,14 @@ function HiddenReviewDecisionList({ decisions, restoringId, onRestore }) {
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-ink">{decision.title || 'Untitled'}</p>
               <p className="mt-1 truncate text-xs text-ghost">
-                {[reviewFindingLabel(decision.finding_type), decision.action === 'deferred' && decision.deferred_until ? `until ${formatDateTime(decision.deferred_until)}` : decision.action].filter(Boolean).join(' · ')}
+                {[
+                  reviewFindingLabel(decision.finding_type),
+                  decision.action === 'deferred' && decision.deferred_until
+                    ? `until ${formatDateTime(decision.deferred_until)}`
+                    : decision.action
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
             </div>
             <button
@@ -412,11 +428,7 @@ function ReviewField({ field, label, value, onChange }) {
   return (
     <label className="block min-w-0">
       <span className="text-xs font-medium text-ghost">{label}</span>
-      <input
-        className="input mt-1 w-full"
-        value={value || ''}
-        onChange={(event) => onChange(field, event.target.value)}
-      />
+      <input className="input mt-1 w-full" value={value || ''} onChange={(event) => onChange(field, event.target.value)} />
     </label>
   );
 }
@@ -529,7 +541,8 @@ function manualFallbackGuidance({ reviewType, mediaType, canLookup, canUploadCov
       : 'Add the missing descriptive fields you know. Leave uncertain values blank.';
   }
   if (canLookup) {
-    if (mediaType === 'book') return 'Use book lookup first. Edit these fields only when the title, author, or known ISBN is the better fix.';
+    if (mediaType === 'book')
+      return 'Use book lookup first. Edit these fields only when the title, author, or known ISBN is the better fix.';
     if (mediaType === 'comic_book') return 'Use comic lookup first. Edit these fields when the series or issue wording needs cleanup.';
     if (mediaType === 'audio') return 'Use album lookup first. Edit these fields when artist or format cleanup is the better fix.';
     if (mediaType === 'game') return 'Use game lookup first. Edit these fields when platform or title cleanup is the better fix.';
@@ -596,9 +609,8 @@ function MediaReviewDrawer({
   const lookupConfig = lookupActionConfig(mediaType);
   const nextAction = item?.review_next_action || record?.review_next_action || '';
   const manualGuidance = manualFallbackGuidance({ reviewType, mediaType, canLookup, canUploadCover });
-  const canUseLookupTitle = canLookup
-    && String(lookupQuery || '').trim()
-    && String(lookupQuery || '').trim() !== String(form.title || '').trim();
+  const canUseLookupTitle =
+    canLookup && String(lookupQuery || '').trim() && String(lookupQuery || '').trim() !== String(form.title || '').trim();
   const busy = saving || Boolean(decisionSaving);
   const decisionHistory = Array.isArray(item?.review_decision_history) ? item.review_decision_history : [];
   const identityRecord = record || item || {};
@@ -619,9 +631,7 @@ function MediaReviewDrawer({
             <p className="text-sm font-medium text-ink">Why it is here</p>
             <p className="mt-1 text-sm text-dim">{clue}</p>
             {nextAction ? <p className="mt-2 text-xs leading-5 text-ghost">{nextAction}</p> : null}
-            {recommendation.length ? (
-              <p className="mt-2 text-xs text-ghost">Recommended: {recommendation.join(', ')}</p>
-            ) : null}
+            {recommendation.length ? <p className="mt-2 text-xs text-ghost">Recommended: {recommendation.join(', ')}</p> : null}
           </div>
         ) : null}
 
@@ -636,7 +646,13 @@ function MediaReviewDrawer({
             <Spinner size={28} />
           </div>
         ) : (
-          <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); onSave(); }}>
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              onSave();
+            }}
+          >
             {canUploadCover ? (
               <div className="rounded-lg border border-edge bg-panel p-3">
                 <CoverImagePicker
@@ -665,11 +681,14 @@ function MediaReviewDrawer({
             {canLookup ? (
               <div className="rounded-lg border border-edge bg-panel p-3">
                 <p className="text-sm font-medium text-ink">{lookupConfig.title}</p>
-                <p className="mt-1 text-xs leading-5 text-ghost">
-                  {lookupConfig.help}
-                </p>
+                <p className="mt-1 text-xs leading-5 text-ghost">{lookupConfig.help}</p>
                 {canUseLookupTitle ? (
-                  <button type="button" className="mt-2 text-xs font-medium text-accent hover:text-ink" onClick={onUseLookupTitle} disabled={busy}>
+                  <button
+                    type="button"
+                    className="mt-2 text-xs font-medium text-accent hover:text-ink"
+                    onClick={onUseLookupTitle}
+                    disabled={busy}
+                  >
                     Use search text as title
                   </button>
                 ) : null}
@@ -730,7 +749,10 @@ function MediaReviewDrawer({
               </div>
             ) : null}
 
-            <details className="rounded-lg border border-edge bg-panel p-3" open={reviewType === 'sparse-metadata' || (!canLookup && !canUploadCover)}>
+            <details
+              className="rounded-lg border border-edge bg-panel p-3"
+              open={reviewType === 'sparse-metadata' || (!canLookup && !canUploadCover)}
+            >
               <summary className="cursor-pointer text-sm font-medium text-ink">Manual fallback</summary>
               <p className="mt-2 text-xs leading-5 text-ghost">{manualGuidance}</p>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -738,13 +760,7 @@ function MediaReviewDrawer({
                 <ReviewField field="year" label="Year" value={form.year} onChange={onChange} />
                 <ReviewField field="format" label="Format" value={form.format} onChange={onChange} />
                 {manualFields.map(([field, label]) => (
-                  <ReviewField
-                    key={`${mediaType}:${field}`}
-                    field={field}
-                    label={label}
-                    value={form[field]}
-                    onChange={onChange}
-                  />
+                  <ReviewField key={`${mediaType}:${field}`} field={field} label={label} value={form[field]} onChange={onChange} />
                 ))}
               </div>
             </details>
@@ -788,7 +804,9 @@ function FailedSyncList({ jobs, onOpenJob }) {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-ink">{job.provider || job.job_type || `Job #${job.id}`}</p>
-              <p className="mt-1 text-xs text-ghost">{job.job_type || 'sync'} · {formatDateTime(job.updated_at || job.created_at)}</p>
+              <p className="mt-1 text-xs text-ghost">
+                {job.job_type || 'sync'} · {formatDateTime(job.updated_at || job.created_at)}
+              </p>
               <p className="mt-1 break-words text-xs text-err">{job.error || job.summary?.message || 'No failure detail was recorded.'}</p>
             </div>
             <span className="shrink-0 text-xs font-medium text-err">Open</span>
@@ -805,6 +823,8 @@ export default function DashboardCommandCenterView({
   setActiveTab,
   setActiveIntegrationSection,
   setLibraryReviewFilter,
+  attentionSummary,
+  canOpenLibraryReview,
   activeSpace,
   activeLibrary,
   Icons,
@@ -814,6 +834,7 @@ export default function DashboardCommandCenterView({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeDashboardTab, setActiveDashboardTab] = useState('attention');
+  const [initialFinding] = useState(() => new URLSearchParams(window.location.search).get('finding'));
   const [activeAttentionTab, setActiveAttentionTab] = useState('failed-syncs');
   const [selectedSyncJob, setSelectedSyncJob] = useState(null);
   const [selectedReview, setSelectedReview] = useState(null);
@@ -868,10 +889,7 @@ export default function DashboardCommandCenterView({
   const hiddenReviewDecisions = Array.isArray(summary?.attention_details?.hidden_review_decisions)
     ? summary.attention_details.hidden_review_decisions
     : [];
-  const attentionCounts = useMemo(
-    () => Object.fromEntries(attention.map((item) => [item.id, Number(item.count || 0)])),
-    [attention]
-  );
+  const attentionCounts = useMemo(() => Object.fromEntries(attention.map((item) => [item.id, Number(item.count || 0)])), [attention]);
 
   const scopeLabel = useMemo(() => {
     const libraryName = activeLibrary?.name || '';
@@ -895,31 +913,53 @@ export default function DashboardCommandCenterView({
     setActiveAttentionTab(tabId);
   };
 
-  const openReviewItem = useCallback(async (item, reviewType) => {
-    if (!item?.id) return;
-    setSelectedReview({ item, reviewType });
-    setSelectedReviewRecord(null);
-    setReviewForm(buildReviewForm(item));
-    setReviewError('');
-    setReviewLookupQuery(suggestedReviewLookupTitle(item));
-    setReviewLookupContext(suggestedReviewLookupContext(item));
-    setReviewLookupMatches([]);
-    setReviewLookupError('');
-    setReviewLoading(true);
-    try {
-      const record = await apiCall('get', `/media/${item.id}`);
-      setSelectedReviewRecord(record);
-      setReviewForm(buildReviewForm(record));
-      setReviewLookupQuery(suggestedReviewLookupTitle(item, record));
-      setReviewLookupContext(suggestedReviewLookupContext(item, record));
-    } catch (err) {
-      const message = err?.response?.data?.error || 'Failed to load this review item';
-      setReviewError(message);
-      onToast?.(message, 'error');
-    } finally {
-      setReviewLoading(false);
-    }
-  }, [apiCall, onToast]);
+  const openReviewItem = useCallback(
+    async (item, reviewType) => {
+      if (!item?.id) return;
+      setSelectedReview({ item, reviewType });
+      setSelectedReviewRecord(null);
+      setReviewForm(buildReviewForm(item));
+      setReviewError('');
+      setReviewLookupQuery(suggestedReviewLookupTitle(item));
+      setReviewLookupContext(suggestedReviewLookupContext(item));
+      setReviewLookupMatches([]);
+      setReviewLookupError('');
+      setReviewLoading(true);
+      try {
+        const record = await apiCall('get', `/media/${item.id}`);
+        setSelectedReviewRecord(record);
+        setReviewForm(buildReviewForm(record));
+        setReviewLookupQuery(suggestedReviewLookupTitle(item, record));
+        setReviewLookupContext(suggestedReviewLookupContext(item, record));
+      } catch (err) {
+        const message = err?.response?.data?.error || 'Failed to load this review item';
+        setReviewError(message);
+        onToast?.(message, 'error');
+      } finally {
+        setReviewLoading(false);
+      }
+    },
+    [apiCall, onToast]
+  );
+
+  const [initialReviewRecord] = useState(() => Number(new URLSearchParams(window.location.search).get('record')));
+  useEffect(() => {
+    if (!initialReviewRecord || !['missing-covers', 'missing-identifiers', 'sparse-metadata'].includes(initialFinding)) return undefined;
+    let active = true;
+    apiCall('get', `/dashboard/attention?media_ids=${initialReviewRecord}`)
+      .then(({ records }) => {
+        if (!active || !records?.[0]?.findings?.includes(initialFinding)) return;
+        return apiCall('get', `/media/${initialReviewRecord}`).then((record) => {
+          if (active) return openReviewItem(record, initialFinding);
+        });
+      })
+      .catch(() => {
+        if (active) onToast?.('This review item is unavailable.', 'error');
+      });
+    return () => {
+      active = false;
+    };
+  }, [apiCall, initialFinding, initialReviewRecord, onToast, openReviewItem]);
 
   const closeReviewItem = () => {
     setSelectedReview(null);
@@ -1114,6 +1154,7 @@ export default function DashboardCommandCenterView({
       await apiCall('patch', `/media/${record.id}`, payload);
       onToast?.('Review item updated', 'success');
       closeReviewItem();
+      notifyAttentionChanged();
       await loadSummary();
     } catch (err) {
       const message = err?.response?.data?.error || 'Failed to save review item';
@@ -1138,6 +1179,7 @@ export default function DashboardCommandCenterView({
       });
       onToast?.(action === 'defer' ? 'Review item deferred for 7 days' : 'Review item dismissed until it changes', 'success');
       closeReviewItem();
+      notifyAttentionChanged();
       await loadSummary();
     } catch (err) {
       const message = err?.response?.data?.error || 'Failed to update this review item';
@@ -1154,6 +1196,7 @@ export default function DashboardCommandCenterView({
     try {
       await apiCall('delete', `/dashboard/review-decisions/${decision.id}`);
       onToast?.('Review item restored', 'success');
+      notifyAttentionChanged();
       await loadSummary();
     } catch (err) {
       const message = err?.response?.data?.error || 'Failed to restore this review item';
@@ -1164,111 +1207,149 @@ export default function DashboardCommandCenterView({
   };
 
   const plexConflictAttention = attention.find((item) => item.id === 'plex-conflicts');
-  const attentionTabs = useMemo(() => [
-    {
-      id: 'failed-syncs',
-      label: 'Failed syncs',
-      shortLabel: 'Failed',
-      count: failedJobs.length,
-      content: <FailedSyncList jobs={failedJobs} onOpenJob={setSelectedSyncJob} />
-    },
-    {
-      id: 'missing-covers',
-      label: 'Missing covers',
-      shortLabel: 'Covers',
-      count: attentionCounts['missing-covers'] || missingCoverItems.length,
-      content: (
-        <div className="space-y-2">
-          <AttentionListHeader
-            count={attentionCounts['missing-covers'] || missingCoverItems.length}
-            itemCount={missingCoverItems.length}
-          />
-          <MediaAttentionList
-            items={missingCoverItems}
-            emptyText="No items without cover art found."
-            reviewType="missing-covers"
-            onOpenItem={openReviewItem}
-          />
-        </div>
-      )
-    },
-    {
-      id: 'missing-identifiers',
-      label: 'Missing identifiers',
-      shortLabel: 'IDs',
-      count: attentionCounts['missing-identifiers'] || missingIdentifierItems.length,
-      content: (
-        <div className="space-y-2">
-          <AttentionListHeader
-            count={attentionCounts['missing-identifiers'] || missingIdentifierItems.length}
-            itemCount={missingIdentifierItems.length}
-          />
-          <MediaAttentionList
-            items={missingIdentifierItems}
-            emptyText="No items missing identifiers found."
-            reviewType="missing-identifiers"
-            onOpenItem={openReviewItem}
-          />
-        </div>
-      )
-    },
-    {
-      id: 'sparse-metadata',
-      label: 'Sparse metadata',
-      shortLabel: 'Meta',
-      count: attentionCounts['sparse-metadata'] || sparseMetadataItems.length,
-      content: (
-        <div className="space-y-2">
-          <AttentionListHeader
-            count={attentionCounts['sparse-metadata'] || sparseMetadataItems.length}
-            itemCount={sparseMetadataItems.length}
-          />
-          <MediaAttentionList
-            items={sparseMetadataItems}
-            emptyText="No sparse metadata items found."
-            reviewType="sparse-metadata"
-            onOpenItem={openReviewItem}
-          />
-        </div>
-      )
-    },
-    {
-      id: 'plex-conflicts',
-      label: 'Plex conflicts',
-      shortLabel: 'Plex',
-      count: attentionCounts['plex-conflicts'] || 0,
-      content: plexConflictAttention && Number(plexConflictAttention.count || 0) > 0 ? (
-        <button
-          type="button"
-          onClick={() => go(plexConflictAttention.target_tab, plexConflictAttention.target_section)}
-          className={`w-full rounded-lg border p-3 text-left transition hover:bg-raised/60 ${severityClasses(plexConflictAttention.severity)}`}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-sm font-semibold text-ink">{plexConflictAttention.label}</p>
-              <p className="mt-1 text-xs text-ghost">{plexConflictAttention.description}</p>
-            </div>
-            <span className="text-xl font-semibold">{plexConflictAttention.count}</span>
+  const attentionTabs = useMemo(
+    () => [
+      {
+        id: 'failed-syncs',
+        label: 'Failed syncs',
+        shortLabel: 'Failed',
+        count: failedJobs.length,
+        content: <FailedSyncList jobs={failedJobs} onOpenJob={setSelectedSyncJob} />
+      },
+      {
+        id: 'missing-covers',
+        label: 'Missing covers',
+        shortLabel: 'Covers',
+        count: attentionCounts['missing-covers'] || missingCoverItems.length,
+        content: (
+          <div className="space-y-2">
+            <AttentionListHeader
+              count={attentionCounts['missing-covers'] || missingCoverItems.length}
+              itemCount={missingCoverItems.length}
+            />
+            <MediaAttentionList
+              items={missingCoverItems}
+              emptyText="No items without cover art found."
+              reviewType="missing-covers"
+              onOpenItem={openReviewItem}
+            />
           </div>
-        </button>
-      ) : (
-        <EmptyLine>No open Plex reconciliation conflicts in this scope.</EmptyLine>
-      )
-    }
-  ], [attentionCounts, failedJobs, missingCoverItems, missingIdentifierItems, sparseMetadataItems, plexConflictAttention, openReviewItem]);
+        )
+      },
+      {
+        id: 'missing-identifiers',
+        label: 'Missing identifiers',
+        shortLabel: 'IDs',
+        count: attentionCounts['missing-identifiers'] || missingIdentifierItems.length,
+        content: (
+          <div className="space-y-2">
+            <AttentionListHeader
+              count={attentionCounts['missing-identifiers'] || missingIdentifierItems.length}
+              itemCount={missingIdentifierItems.length}
+            />
+            <MediaAttentionList
+              items={missingIdentifierItems}
+              emptyText="No items missing identifiers found."
+              reviewType="missing-identifiers"
+              onOpenItem={openReviewItem}
+            />
+          </div>
+        )
+      },
+      {
+        id: 'sparse-metadata',
+        label: 'Sparse metadata',
+        shortLabel: 'Meta',
+        count: attentionCounts['sparse-metadata'] || sparseMetadataItems.length,
+        content: (
+          <div className="space-y-2">
+            <AttentionListHeader
+              count={attentionCounts['sparse-metadata'] || sparseMetadataItems.length}
+              itemCount={sparseMetadataItems.length}
+            />
+            <MediaAttentionList
+              items={sparseMetadataItems}
+              emptyText="No sparse metadata items found."
+              reviewType="sparse-metadata"
+              onOpenItem={openReviewItem}
+            />
+          </div>
+        )
+      },
+      {
+        id: 'plex-conflicts',
+        label: 'Plex conflicts',
+        shortLabel: 'Plex',
+        count: attentionCounts['plex-conflicts'] || 0,
+        content:
+          plexConflictAttention && Number(plexConflictAttention.count || 0) > 0 ? (
+            <button
+              type="button"
+              onClick={() => go(plexConflictAttention.target_tab, plexConflictAttention.target_section)}
+              className={`w-full rounded-lg border p-3 text-left transition hover:bg-raised/60 ${severityClasses(plexConflictAttention.severity)}`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-ink">{plexConflictAttention.label}</p>
+                  <p className="mt-1 text-xs text-ghost">{plexConflictAttention.description}</p>
+                </div>
+                <span className="text-xl font-semibold">{plexConflictAttention.count}</span>
+              </div>
+            </button>
+          ) : (
+            <EmptyLine>No open Plex reconciliation conflicts in this scope.</EmptyLine>
+          )
+      }
+    ],
+    [attentionCounts, failedJobs, missingCoverItems, missingIdentifierItems, sparseMetadataItems, plexConflictAttention, openReviewItem]
+  );
 
   const activeAttention = attentionTabs.find((tab) => tab.id === activeAttentionTab) || attentionTabs[0];
 
   useEffect(() => {
-    const preferredTab = attentionTabs.find((tab) => Number(tab.count || 0) > 0) || attentionTabs[0];
+    const preferredTab =
+      attentionTabs.find((tab) => tab.id === initialFinding) || attentionTabs.find((tab) => Number(tab.count || 0) > 0) || attentionTabs[0];
     if (preferredTab && activeAttentionTab !== preferredTab.id) {
       setActiveAttentionTab(preferredTab.id);
     }
   }, [summary]);
 
+  const actionGroups = [
+    { count: attentionSummary?.captures, label: 'Captures', href: '/library/import/review?kind=captures' },
+    { count: attentionSummary?.batches, label: 'Collection batches', href: '/library/import/review?kind=batches' },
+    { count: attentionSummary?.files, label: 'Staged files', href: '/library/import/review?kind=files' },
+    { count: attentionSummary?.proposals, label: 'Metadata proposals', href: '/workspace/review?section=mcp-proposals' }
+  ].filter(({ count }) => count > 0);
   const attentionPanel = (
     <Panel title="Review">
       <div className="space-y-3">
+        {(actionGroups.length > 0 || attentionSummary?.conflicts > 0) && (
+          <section aria-label="Needs attention" className="border-b border-edge pb-3">
+            <h3 className="text-sm font-semibold text-ink">Needs attention</h3>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {actionGroups.map(({ count, label, href }) => (
+                <a key={href} className="btn-secondary btn-sm" href={href}>
+                  {label} · {count}
+                </a>
+              ))}
+              {attentionSummary?.conflicts > 0 && (
+                <button type="button" className="btn-secondary btn-sm" onClick={() => go('admin-integrations', 'plex')}>
+                  Plex conflicts · {attentionSummary.conflicts}
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+        {canOpenLibraryReview && (
+          <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+            <a className="text-accent hover:underline" href="/workspace/review">
+              Consolidation
+            </a>
+            <a className="text-accent hover:underline" href="/workspace/review?section=mcp-proposals">
+              Metadata proposals
+            </a>
+          </div>
+        )}
         <div className="flex min-w-0 items-center gap-4 overflow-x-auto border-b border-edge" role="tablist" aria-label="Review sections">
           {attentionTabs.map((tab) => {
             const active = tab.id === activeAttention.id;
@@ -1281,9 +1362,7 @@ export default function DashboardCommandCenterView({
                 aria-label={`${tab.label} ${tab.count}`}
                 onClick={() => setActiveAttentionTab(tab.id)}
                 className={`shrink-0 border-b-2 px-0 pb-2 text-sm transition ${
-                  active
-                    ? 'border-accent text-ink'
-                    : 'border-transparent text-ghost hover:text-ink'
+                  active ? 'border-accent text-ink' : 'border-transparent text-ghost hover:text-ink'
                 }`}
               >
                 <span>{tab.shortLabel || tab.label}</span>
@@ -1295,11 +1374,7 @@ export default function DashboardCommandCenterView({
         <div className="min-w-0" role="tabpanel" aria-label={activeAttention.label}>
           {activeAttention.content}
         </div>
-        <HiddenReviewDecisionList
-          decisions={hiddenReviewDecisions}
-          restoringId={reviewRestoreId}
-          onRestore={restoreReviewDecision}
-        />
+        <HiddenReviewDecisionList decisions={hiddenReviewDecisions} restoringId={reviewRestoreId} onRestore={restoreReviewDecision} />
       </div>
     </Panel>
   );
@@ -1307,7 +1382,11 @@ export default function DashboardCommandCenterView({
   const providerHealthPanel = (
     <Panel
       title="Provider health"
-      action={<button type="button" className="btn-secondary btn-sm" onClick={() => go('space-manage')}>Workspace</button>}
+      action={
+        <button type="button" className="btn-secondary btn-sm" onClick={() => go('space-manage')}>
+          Workspace
+        </button>
+      }
     >
       <div className="space-y-2">
         {providers.map((provider) => (
@@ -1338,7 +1417,9 @@ export default function DashboardCommandCenterView({
             <div key={job.id} className="flex items-start justify-between gap-3 border-t border-edge/70 pt-2 first:border-t-0 first:pt-0">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-ink">{job.provider || job.job_type || `Job #${job.id}`}</p>
-                <p className="mt-1 text-xs text-ghost">{job.job_type || 'sync'} · {formatDateTime(job.updated_at || job.created_at)}</p>
+                <p className="mt-1 text-xs text-ghost">
+                  {job.job_type || 'sync'} · {formatDateTime(job.updated_at || job.created_at)}
+                </p>
                 {job.error ? <p className="mt-1 truncate text-xs text-err">{job.error}</p> : null}
               </div>
               <span className={`shrink-0 text-xs font-medium ${statusClass(job.status)}`}>{job.status}</span>
@@ -1361,7 +1442,10 @@ export default function DashboardCommandCenterView({
                 <p className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{item.title || item.action}</p>
                 <span className="shrink-0 text-xs text-ghost">{formatDateTime(item.created_at)}</span>
               </div>
-              <p className="mt-1 min-w-0 truncate text-xs text-ghost">{item.action}{item.summary ? ` · ${item.summary}` : ''}</p>
+              <p className="mt-1 min-w-0 truncate text-xs text-ghost">
+                {item.action}
+                {item.summary ? ` · ${item.summary}` : ''}
+              </p>
             </div>
           ))}
         </div>
@@ -1374,7 +1458,11 @@ export default function DashboardCommandCenterView({
   const upcomingEventsPanel = (
     <Panel
       title="Upcoming events"
-      action={<button type="button" className="btn-secondary btn-sm" onClick={() => go('library-events')}>Events</button>}
+      action={
+        <button type="button" className="btn-secondary btn-sm" onClick={() => go('library-events')}>
+          Events
+        </button>
+      }
     >
       {upcomingEvents.length > 0 ? (
         <div className="space-y-2">
@@ -1386,7 +1474,10 @@ export default function DashboardCommandCenterView({
               className="w-full rounded-lg border border-edge bg-raised/25 px-3 py-2 text-left transition hover:bg-raised/60"
             >
               <p className="truncate text-sm font-medium text-ink">{event.title}</p>
-              <p className="mt-1 truncate text-xs text-ghost">{formatDate(event.date_start)}{event.location ? ` · ${event.location}` : ''}</p>
+              <p className="mt-1 truncate text-xs text-ghost">
+                {formatDate(event.date_start)}
+                {event.location ? ` · ${event.location}` : ''}
+              </p>
             </button>
           ))}
         </div>
@@ -1415,9 +1506,7 @@ export default function DashboardCommandCenterView({
   if (error && !summary) {
     return (
       <div className="h-full overflow-y-auto p-4 sm:p-6">
-        <div className="rounded-lg border border-err/40 bg-err/10 p-4 text-sm text-err">
-          {error}
-        </div>
+        <div className="rounded-lg border border-err/40 bg-err/10 p-4 text-sm text-err">{error}</div>
       </div>
     );
   }
@@ -1430,7 +1519,8 @@ export default function DashboardCommandCenterView({
           <p className="mt-1 truncate text-sm text-ghost">{scopeLabel}</p>
         </div>
         <button type="button" className="btn-secondary btn-sm" onClick={loadSummary} disabled={loading}>
-          <Icons.Refresh />{loading ? 'Refreshing' : 'Refresh'}
+          <Icons.Refresh />
+          {loading ? 'Refreshing' : 'Refresh'}
         </button>
       </div>
 

@@ -314,6 +314,38 @@ test.describe('library lifecycle browser regressions', () => {
           status: 'pending',
           canOpen: true
         };
+        let isPending = true;
+        await page.route('**/api/dashboard/attention*', (route) => {
+          const ids = new URL(route.request().url()).searchParams.get('media_ids');
+          return route.fulfill({
+            json: ids
+              ? {
+                  records: ids.split(',').map(Number).includes(item.id)
+                    ? [
+                        {
+                          id: item.id,
+                          findings: [],
+                          proposals: isPending ? [{ id: pending.id, observationId: targetId, fieldLabel: 'Title' }] : []
+                        }
+                      ]
+                    : []
+                }
+              : {
+                  captures: 0,
+                  batches: 0,
+                  files: 0,
+                  proposals: isPending ? 1 : 0,
+                  jobs: [{ id: 4242, provider: 'bookorbit', status: 'failed' }]
+                }
+          });
+        });
+        await page.route('**/api/media/sync-jobs/4242/result', (route) =>
+          route.fulfill({ json: { id: 4242, provider: 'bookorbit', status: 'failed', error: 'BookOrbit unavailable' } })
+        );
+        await page.route(`**/api/media/${item.id}/provider-observations/${targetId}/reviews`, (route) => {
+          isPending = false;
+          return route.fulfill({ json: { review: { decision: 'approved', current: true } } });
+        });
         await page.route('**/api/media/provider-observation-proposals?page=1', (route) =>
           route.fulfill({
             json: {
@@ -355,7 +387,12 @@ test.describe('library lifecycle browser regressions', () => {
         await page.goto('/help');
         const navigation = page.getByRole('navigation');
         await expect(navigation.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
-        await navigation.getByRole('button', { name: 'Review', exact: true }).click();
+        await expect(navigation.getByRole('button', { name: 'Review', exact: true })).toHaveCount(0);
+        await page.getByLabel('Notifications', { exact: true }).filter({ visible: true }).click();
+        await expect(page.getByRole('link', { name: /Items need review/ })).toBeVisible();
+        await expect(page.getByRole('link', { name: /bookorbit sync.*failed/i })).toBeVisible();
+        await page.getByRole('link', { name: /Items need review/ }).click();
+        await page.getByRole('link', { name: /^Metadata proposals · 1$/ }).click();
         await page.getByRole('tab', { name: 'MCP proposals' }).click();
         const queue = page.getByRole('region', { name: 'MCP proposals' });
         await expect(queue.getByText('Stale', { exact: true })).toBeVisible();
@@ -370,6 +407,15 @@ test.describe('library lifecycle browser regressions', () => {
         await expect(observation.getByText('Observed: Proposed title')).toBeVisible();
         await expect(observation.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
         await expect(page.getByText('Other observation', { exact: true })).toHaveCount(0);
+        const drawer = page.getByTestId('media-detail-drawer');
+        await expect(drawer.getByRole('region', { name: 'Record review' })).toBeVisible();
+        await observation.getByRole('button', { name: 'Approve', exact: true }).click();
+        await expect(drawer.getByRole('region', { name: 'Record review' })).toHaveCount(0);
+        await page.goto('/dashboard');
+        await page.getByLabel('Notifications', { exact: true }).filter({ visible: true }).click();
+        await expect(page.getByRole('link', { name: /Items need review/ })).toHaveCount(0);
+        await page.getByRole('link', { name: /bookorbit sync.*failed/i }).click();
+        await expect(page.getByTestId('sync-job-detail-drawer')).toContainText('BookOrbit unavailable');
       } finally {
         if (item) await requestWithCsrf(context, 'DELETE', `/api/media/${item.id}`, undefined, [200, 404]);
         await context.dispose();

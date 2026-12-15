@@ -21,8 +21,9 @@ describe('import workspace routing', () => {
   it.each([
     ['/library/import', 'library-import'],
     ['/library/import/review', 'library-import-review'],
-    ['/library/import/sources', 'library-import-sources'],
-    ['/library/import/files', 'library-import-files']
+    ['/library/import/sources', 'library-import-activity'],
+    ['/library/import/activity', 'library-import-activity'],
+    ['/library/import/files', 'library-import']
   ])('maps %s to %s', (path, tab) => {
     expect(readDashboardStateFromLocation(path)).toEqual({
       tab,

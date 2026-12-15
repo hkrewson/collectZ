@@ -9,7 +9,9 @@ const SECTIONS = [
 ];
 
 export default function LibraryReviewWorkspace({ onOpenProposal, ...reviewProps }) {
-  const [section, setSection] = useState('consolidation');
+  const [section, setSection] = useState(() =>
+    new URLSearchParams(window.location.search).get('section') === 'mcp-proposals' ? 'mcp-proposals' : 'consolidation'
+  );
   return (
     <div className="flex h-full min-h-0 flex-col">
       <SectionTabs

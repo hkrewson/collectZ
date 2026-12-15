@@ -2910,7 +2910,21 @@
       "locality": "core_local"
     },
     {
-      "id": "dashboard.js:router:GET:'/dashboard/summary':3",
+      "id": "dashboard.js:router:GET:'/dashboard/attention':3",
+      "module": "dashboard.js",
+      "router": "router",
+      "method": "GET",
+      "routeExpression": "'/dashboard/attention'",
+      "ownership": "workspace",
+      "permission": "workspace.content.read",
+      "scopeSource": "active_workspace_library",
+      "authentication": "required",
+      "csrf": "not_applicable",
+      "reauthentication": "session_credential_required",
+      "locality": "core_local"
+    },
+    {
+      "id": "dashboard.js:router:GET:'/dashboard/summary':4",
       "module": "dashboard.js",
       "router": "router",
       "method": "GET",

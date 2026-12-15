@@ -117,7 +117,23 @@ function CollectZApp() {
 
   useEffect(() => {
     if (route !== 'dashboard') return;
-    const nextUrl = dashboardUrl(activeTab, activeIntegrationSection, dashboardRouteOptions);
+    const baseUrl = dashboardUrl(activeTab, activeIntegrationSection, dashboardRouteOptions);
+    const currentTab = readDashboardStateFromUrl().tab;
+    const viewParameters = {
+      dashboard: ['section', 'finding', 'record'],
+      'library-import': ['file'],
+      'library-import-review': ['kind', 'batch'],
+      'library-import-activity': ['job', 'view'],
+      'admin-merges': ['section']
+    };
+    const params = new URLSearchParams();
+    if (currentTab === activeTab) {
+      const currentParams = new URLSearchParams(window.location.search);
+      for (const key of viewParameters[activeTab] || []) {
+        if (currentParams.has(key)) params.set(key, currentParams.get(key));
+      }
+    }
+    const nextUrl = params.size ? `${baseUrl}?${params}` : baseUrl;
     const currentUrl = `${window.location.pathname}${window.location.search}`;
     if (currentUrl !== nextUrl) window.history.replaceState({}, '', nextUrl);
   }, [route, activeTab, activeIntegrationSection, dashboardRouteOptions]);

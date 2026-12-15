@@ -1030,6 +1030,12 @@ test.describe('admin shell browser regressions', () => {
     const title = `Playwright Capture ${suffix}`;
     const photoTitle = `Playwright Photo Capture ${suffix}`;
     const browserCaptureTitle = `Playwright Browser Capture ${suffix}`;
+    const openCaptureReview = async () => {
+      await Promise.all([
+        page.waitForResponse((response) => response.url().endsWith('/api/auth/scope') && response.ok()),
+        page.goto('/dashboard?tab=library-capture')
+      ]);
+    };
     const clientCaptureId = `playwright-capture-${suffix}`;
     const photoClientCaptureId = `playwright-photo-${suffix}`;
     const scannerClientCaptureId = `playwright-scanner-${suffix}`;
@@ -1281,7 +1287,7 @@ test.describe('admin shell browser regressions', () => {
       const captureResponse = page.waitForResponse(
         (response) => response.url().includes('/api/capture-items') && response.request().method() === 'GET'
       );
-      await page.goto('/dashboard?tab=library-capture');
+      await openCaptureReview();
       expect((await captureResponse).ok()).toBeTruthy();
       await expect(page.getByRole('heading', { name: 'Import', exact: true })).toBeVisible();
       const captureFilterButton = page.getByRole('button', { name: /Filter captures/ });
@@ -1295,12 +1301,10 @@ test.describe('admin shell browser regressions', () => {
       );
       await page.getByRole('button', { name: 'Review scanner captures' }).click();
       expect((await scannerUiFilterResponse).ok()).toBeTruthy();
-      const scannerRow = page
-        .locator('div')
-        .filter({ hasText: `Scanner Queue Capture ${suffix}` })
-        .filter({ hasText: 'Scanner app' })
-        .first();
+      const scannerRow = page.getByRole('button', { name: new RegExp(`Scanner Queue Capture ${suffix}`) });
       await expect(scannerRow).toBeVisible();
+      await scannerRow.click();
+      await expect(page.getByTestId('capture-review-drawer')).toContainText('Scanner app');
       const allCapturesResponse = page.waitForResponse(
         (response) =>
           response.url().includes('/api/capture-items') &&
@@ -1308,14 +1312,13 @@ test.describe('admin shell browser regressions', () => {
           !response.url().includes('source_filter=scanner') &&
           response.request().method() === 'GET'
       );
-      await page.goto('/dashboard?tab=library-capture');
+      await openCaptureReview();
       expect((await allCapturesResponse).ok()).toBeTruthy();
       await expect(page.getByText(title, { exact: true })).toBeVisible();
       await expect(page.getByText(photoTitle, { exact: true })).toBeVisible();
       await expect(page.getByText(browserCaptureTitle, { exact: true })).toBeVisible();
-      const browserCaptureRow = page
-        .getByText(browserCaptureTitle, { exact: true })
-        .locator('xpath=ancestor::div[contains(@class, "md:grid-cols-[auto_1fr_auto]")][1]');
+      await page.getByRole('button', { name: new RegExp(browserCaptureTitle) }).click();
+      const browserCaptureRow = page.getByTestId('capture-review-drawer');
       await expect(browserCaptureRow.getByLabel('Import mapping preview')).toContainText(
         'Will add: Year 2021 · Runtime 155 min · Formats Blu-ray + 4K UHD + Digital'
       );
@@ -1323,7 +1326,7 @@ test.describe('admin shell browser regressions', () => {
       const reviewedOutcome = browserCaptureRow.getByLabel('Reviewed collection outcome');
       await expect(reviewedOutcome).toContainText('Work: Reuse the reviewed movie title');
       await expect(reviewedOutcome).toContainText('Edition: Add or update this exact Blu-ray release');
-      await expect(reviewedOutcome).toContainText('Owned Copy: Add one copy to this library');
+      await expect(reviewedOutcome).toContainText('Owned Copy: Record ownership for this Edition. Keep any existing copies.');
       const browserImportType = browserCaptureRow.getByLabel(`Library type for ${browserCaptureTitle}`);
       const browserImportButton = browserCaptureRow.getByRole('button', { name: `Add ${browserCaptureTitle} to library` });
       await expect(browserImportType).toHaveValue('');
@@ -1415,7 +1418,8 @@ test.describe('admin shell browser regressions', () => {
       await expect(reviewedEdition).toContainText('used asking price · Amazon');
       await expect(reviewedEdition).toContainText('not a confirmed sale or authoritative market value');
       await expect(reviewedEdition).toContainText('blu ray: 9.1');
-      await page.goto('/dashboard?tab=library-capture');
+      await openCaptureReview();
+      await page.getByRole('button', { name: new RegExp(title) }).click();
       const replayConflictReview = page.getByLabel('Replay conflict review').first();
       const replayReason = page.getByLabel('Capture review reasons').filter({ hasText: 'Replay conflict' }).first();
       await expect(replayReason).toBeVisible();
@@ -1431,18 +1435,22 @@ test.describe('admin shell browser regressions', () => {
       await page.getByRole('button', { name: 'Keep current' }).click();
       expect((await resolveResponse).ok()).toBeTruthy();
       await expect(page.getByLabel('Replay conflict review')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Close capture review' }).click();
+      await page.getByRole('button', { name: new RegExp(photoTitle) }).click();
       await expect(page.locator(`img[src*="${uploadPayload.item.image_path}"]`)).toBeVisible();
       await expect(page.getByRole('button', { name: 'Read image text' })).toBeVisible();
       await expect(page.getByText('OCR candidates')).toBeVisible();
       await expect(page.getByRole('button', { name: /Using ISBN 9780553572391/ })).toBeVisible();
-      const photoCaptureRow = page.locator('div').filter({ hasText: photoTitle }).filter({ hasText: 'Find matches' }).first();
-      await expect(photoCaptureRow.getByLabel('Capture lookup matches')).toBeVisible();
+      const photoCaptureRow = page.getByTestId('capture-review-drawer');
+      const captureMatches = photoCaptureRow.getByLabel('Capture lookup matches');
+      await expect(captureMatches).toBeVisible();
       await expect(photoCaptureRow.getByText('Matches', { exact: true })).toBeVisible();
-      await expect(photoCaptureRow.getByText('In library')).toBeVisible();
+      const catalogMatch = captureMatches.getByText(`${photoTitle} Catalog Match · Book`, { exact: true }).locator('..');
+      await expect(catalogMatch.getByText('In library')).toBeVisible();
       const importMatchResponse = page.waitForResponse(
         (response) => response.url().includes(`/api/capture-items/${photoCaptureId}/import-match`) && response.request().method() === 'POST'
       );
-      await photoCaptureRow.getByRole('button', { name: 'Link' }).first().click();
+      await catalogMatch.getByRole('button', { name: 'Link' }).click();
       const importMatchPayload = await (await importMatchResponse).json();
       expect(importMatchPayload?.ok).toBe(true);
       expect(importMatchPayload?.item?.status).toBe('converted');
@@ -1602,7 +1610,8 @@ test.describe('admin shell browser regressions', () => {
       createdIds.push(Number(movie.id));
 
       await signInThroughUi(page, adminCredentials);
-      await page.getByRole('button', { name: 'Review', exact: true }).click();
+      await page.getByRole('navigation').getByRole('button', { name: 'Dashboard', exact: true }).click();
+      await page.getByRole('link', { name: 'Consolidation', exact: true }).click();
 
       await expect(page.getByRole('heading', { name: 'Merge Review' })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Recommended pairs' })).toBeVisible();
@@ -1779,11 +1788,18 @@ test.describe('admin shell browser regressions', () => {
       );
 
       await signInThroughUi(page, adminCredentials);
-      await page.getByRole('button', { name: 'Review', exact: true }).click();
+      await page.getByRole('navigation').getByRole('button', { name: 'Dashboard', exact: true }).click();
+      await Promise.all([
+        page.waitForResponse((response) => response.url().endsWith('/api/auth/scope') && response.ok()),
+        page.getByRole('link', { name: 'Consolidation', exact: true }).click()
+      ]);
 
-      await page.getByRole('tab', { name: 'Collections' }).click();
-      await page.getByPlaceholder('Search duplicate collections').fill(collectionTitle);
-      await expect(page.getByText(collectionTitle).first()).toBeVisible();
+      const collectionsTab = page.getByRole('tab', { name: 'Collections' });
+      await collectionsTab.click();
+      const collectionsPanel = page.getByRole('tabpanel', { name: 'Collections' });
+      await expect(collectionsPanel).toBeVisible();
+      await collectionsPanel.getByPlaceholder('Search duplicate collections').fill(collectionTitle);
+      await expect(collectionsPanel.getByText(collectionTitle).first()).toBeVisible();
 
       const previewResponsePromise = page.waitForResponse(
         (response) =>

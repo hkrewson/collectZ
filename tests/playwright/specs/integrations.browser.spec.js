@@ -158,6 +158,38 @@ test.describe('integrations browser regressions', () => {
     await expect(page.getByRole('button', { name: 'Save OCR', exact: true })).toBeVisible();
   });
 
+  test('BookOrbit Sync now runs from its selected connection in Settings', async ({ page }) => {
+    await signInThroughUi(page, await ensureSavedAdminCredentials());
+    const id = '55a73bea-c0f3-4b89-aed6-691243f96c30';
+    await page.route('**/integrations/bookorbit-connections?includeArchived=true', (route) =>
+      route.fulfill({
+        json: {
+          connections: [
+            {
+              id,
+              displayName: 'Library BookOrbit',
+              endpointUrl: 'https://bookorbit.example',
+              status: 'active',
+              credentialsConfigured: true
+            }
+          ]
+        }
+      })
+    );
+    await page.route(`**/integrations/bookorbit-connections/${id}/sync-target**`, (route) => route.fulfill({ json: { target: null } }));
+    await page.route('**/api/media/import-bookorbit?async=true', (route) => {
+      expect(route.request().postDataJSON()).toEqual({ connectionId: id });
+      return route.fulfill({ status: 202, json: { job: { id: 7301, status: 'queued' } } });
+    });
+    await page.goto('/workspace/settings');
+    await page.getByRole('button', { name: 'Integrations', exact: true }).click();
+    await openIntegrationsSection(page, 'BookOrbit');
+    await page.getByRole('button', { name: /Library BookOrbit/ }).click();
+    await page.getByRole('button', { name: 'Sync now', exact: true }).click();
+    await expect(page.getByText('BookOrbit sync queued.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View import activity' })).toHaveAttribute('href', '/library/import/activity');
+  });
+
   test('BookOrbit scheduling uses the active library without a destination picker', async ({ page }) => {
     const adminCredentials = await ensureSavedAdminCredentials();
     const providerPassword = randomBytes(24).toString('base64url');

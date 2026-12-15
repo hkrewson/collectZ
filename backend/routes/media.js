@@ -14419,17 +14419,27 @@ router.post('/import-staging', tempUpload.single('file'), asyncHandler(async (re
 
 router.get('/import-staging', asyncHandler(async (req, res) => {
   const scope = requireExactImportScope(resolveScopeContext(req));
-  const limit = Math.max(1, Math.min(50, Number(req.query.limit || 20) || 20));
-  const batches = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
+  const limit = Math.max(1, Math.min(50, Number.parseInt(req.query.limit, 10) || 20));
+  const page = Math.max(1, Math.min(10000, Number.parseInt(req.query.page, 10) || 1));
+  const readyOnly = req.query.status === 'ready';
+  const query = String(req.query.q || '').trim().slice(0, 120);
+  const rows = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
     await expireImportStaging(client);
     const result = await client.query(
       `SELECT b.*, l.name AS library_name
          FROM import_staging_batches b JOIN libraries l ON l.id = b.library_id AND l.space_id = b.space_id
-        ORDER BY b.created_at DESC LIMIT $1`, [limit]
+        WHERE b.space_id = $1 AND b.library_id = $2
+          AND (NOT $3::boolean OR b.status = 'ready')
+          AND ($4 = '' OR strpos(lower(b.source_filename), lower($4)) > 0)
+        ORDER BY b.created_at DESC, b.id DESC LIMIT $5 OFFSET $6`,
+      [scope.spaceId, scope.libraryId, readyOnly, query, limit + 1, (page - 1) * limit]
     );
-    return result.rows.map((row) => formatImportStagingBatch(row));
+    return result.rows;
   });
-  res.json({ batches });
+  res.json({
+    batches: rows.slice(0, limit).map((row) => formatImportStagingBatch(row)),
+    pagination: { page, hasMore: rows.length > limit }
+  });
 }));
 
 router.get('/import-staging/:id', asyncHandler(async (req, res) => {

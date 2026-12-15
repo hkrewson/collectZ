@@ -1811,8 +1811,8 @@ results.push(run('playwright multi-format regressions cover create, edit, and im
   assert.ok(libraryMultiFormatBrowserSpecSource.includes("getByRole('button', { name: 'Show more', exact: true })"));
   assert.ok(libraryMultiFormatBrowserSpecSource.includes("toHaveAttribute('aria-expanded', 'false')"));
   assert.ok(libraryMultiFormatBrowserSpecSource.includes("toHaveAttribute('aria-expanded', 'true')"));
-  assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'File Import', exact: true })"));
-  assert.ok(importBrowserSpecSource.includes("toHaveURL(/\\/library\\/import\\/files$/)"));
+  assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'File import' })"));
+  assert.ok(importBrowserSpecSource.includes("toHaveAttribute('aria-selected', 'true')"));
   assert.ok(importCsvBrowserSpecSource.includes('edit, match, and idempotently Apply a staged CSV row'));
   assert.ok(importCsvBrowserSpecSource.includes('successful staged rows stay committed while a failed row remains retryable'));
   assert.ok(importCsvBrowserSpecSource.includes("getByLabel('Include row 2', { exact: true }).click()"));
@@ -3577,7 +3577,7 @@ results.push(run('edition boundary source includes backend-owned homelab shell a
   assert.ok(homelabHelpBrowserSpecSource.includes("not.toHaveURL(/\\/platform\\/workspaces$/)"));
   assert.ok(homelabSharedBrowserSpecSource.includes('/dashboard?tab=library-movies'));
   assert.ok(homelabSharedBrowserSpecSource.includes('/dashboard?tab=library-import'));
-  assert.ok(homelabSharedBrowserSpecSource.includes("name: 'File Import'"));
+  assert.ok(homelabSharedBrowserSpecSource.includes("name: 'File import'"));
   assert.ok(homelabSharedBrowserSpecSource.includes("name: 'Choose CollectZ CSV file'"));
   assert.ok(homelabSharedBrowserSpecSource.includes("name: 'Download Mixed media template', exact: true"));
   assert.ok(homelabSharedBrowserSpecSource.includes('/dashboard?tab=profile'));
@@ -3828,13 +3828,13 @@ results.push(run('repo includes 2.9.4 Playwright browser regression foundation h
   assert.ok(integrationsBrowserSpecSource.includes("saveSection(page, 'External Logs')"));
   assert.ok(integrationsBrowserSpecSource.includes("getByRole('tablist', { name: 'Integration sections' })"));
   assert.ok(integrationsBrowserSpecSource.includes('Metrics Export'));
-  assert.ok(importBrowserSpecSource.includes("page.goto('/library/import')"));
+  assert.ok(importBrowserSpecSource.includes("page.goto('/library/import/sources')"));
   assert.ok(importBrowserSpecSource.includes("getByRole('tablist', { name: 'Import workspace' })"));
-  assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'Overview', exact: true })"));
-  assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'Review Queue', exact: true })"));
-  assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'Connected Sources', exact: true })"));
-  assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'File Import', exact: true })"));
-  assert.ok(importBrowserSpecSource.includes('Choose Delicious Library CSV file'));
+  assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'File import' })"));
+  assert.ok(importBrowserSpecSource.includes("getByRole('button', { name: 'Needs review', exact: true })"));
+  assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'Activity' })"));
+  assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'File import' })"));
+  assert.ok(importCsvBrowserSpecSource.includes('Delicious staging normalizes source types'));
   assert.ok(importCsvBrowserSpecSource.includes('/api/media/import-staging'));
   assert.ok(importCsvBrowserSpecSource.includes('originalUploadRetained'));
   assert.ok(importCsvBrowserSpecSource.includes('Apply ready (1)'));
@@ -8230,7 +8230,7 @@ results.push(run('dashboard shell exposes merge review as workspace-scoped opera
   assert.ok(sidebarNavSource.includes('showWorkspaceSettingsLink'));
   assert.ok(sidebarNavSource.includes('showLocalAdminSettingsLink'));
   assert.ok(sidebarNavSource.includes('showLocalAdminIntegrationsLink'));
-  assert.ok(sidebarNavSource.includes('showWorkspaceMergeReviewLink'));
+  assert.ok(!sidebarNavSource.includes('showWorkspaceMergeReviewLink'));
   assert.ok(sidebarNavSource.includes('showPlatformHelpAdmin'));
   assert.ok(sidebarNavSource.includes('function NavUnderline'));
   assert.ok(sidebarNavSource.includes('function AccountMenuItem'));
@@ -8247,11 +8247,9 @@ results.push(run('dashboard shell exposes merge review as workspace-scoped opera
   assert.ok(sidebarNavSource.includes('navStateClass(active)'));
   assert.ok(sidebarNavSource.includes('label="Help"'));
   assert.ok(!sidebarNavSource.includes('label="Help Admin"'));
-  assert.ok(sidebarNavSource.includes('label="Review" sub'));
-  assert.ok(sidebarNavSource.includes("id=\"admin-merges\""));
+  assert.ok(!sidebarNavSource.includes('label="Review" sub'));
   assert.ok(sidebarNavSource.includes("'admin-merges'"));
   assert.ok(sidebarNavSource.includes('{showWorkspaceNavigation && showWorkspaceSettingsLink && ('));
-  assert.ok(sidebarNavSource.includes('{showWorkspaceMergeReviewLink && <NavLink id="admin-merges"'));
   assert.ok(!sidebarNavSource.includes('{showPlatformNavigation && showPlatformGroup && ('));
   assert.ok(dashboardContentSource.includes("case 'admin-merges'"));
   assert.ok(dashboardContentSource.includes('LibraryReviewWorkspace'));
@@ -9485,7 +9483,7 @@ results.push(run('manual merge apply source records activity log evidence', () =
 }));
 
 results.push(run('admin shell browser coverage includes manual merge review preview and cross-type guardrails', () => {
-  assert.ok(adminShellBrowserSpecSource.includes("getByRole('button', { name: 'Review', exact: true })"));
+  assert.ok(adminShellBrowserSpecSource.includes("getByRole('link', { name: 'Consolidation', exact: true })"));
   assert.ok(adminShellBrowserSpecSource.includes('Preview merge'));
   assert.ok(adminShellBrowserSpecSource.includes('Apply merge'));
   assert.ok(adminShellBrowserSpecSource.includes('Cross-type merges are not allowed'));
@@ -10128,9 +10126,9 @@ results.push(run('mobile capture inbox foundation is scoped, routed, and reviewa
   assert.ok(openApiSource.includes('"CaptureItem"'));
   assert.ok(dashboardRoutingSource.includes("'library-capture'"));
   assert.ok(productEditionFrontendSource.includes("'library-capture'"));
-  assert.ok(importWorkspaceHeaderSource.includes("{ id: 'review', label: 'Review Queue', tab: 'library-import-review' }"));
+  assert.ok(importWorkspaceHeaderSource.includes("{ id: 'review', label: 'Needs review', tab: 'library-import-review' }"));
   assert.ok(importWorkspaceHeaderSource.includes('ariaLabel="Import workspace"'));
-  assert.ok(sidebarNavSource.includes("'library-import-review', 'library-import-sources', 'library-import-files'"));
+  assert.ok(sidebarNavSource.includes("'library-import-review', 'library-import-activity'"));
   assert.ok(dashboardContentSource.includes("case 'library-capture'"));
   assert.ok(dashboardContentSource.includes("case 'library-import-review'"));
   assert.ok(dashboardContentSource.includes('importWorkspace'));

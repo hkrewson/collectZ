@@ -9,297 +9,54 @@ const { signInThroughUi } = require('../helpers/session');
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe('import browser regressions', () => {
-  test('end user moves among route-backed overview, review, source, and file import areas', async ({ page }) => {
-    const credentials = await createFreshUserCredentials({ role: 'admin', noCache: true });
-    const queuedSourceImports = [];
-
-    await signInThroughUi(page, credentials);
-    await page.route('**/api/media/sync-jobs?limit=50', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([
-          {
-            id: 999998,
-            provider: 'plex',
-            status: 'failed',
-            created_at: '2026-11-29T19:00:00.000Z',
-            updated_at: '2026-11-29T19:02:00.000Z',
-            progress: { total: 4, processed: 2, created: 1, updated: 0, skipped: 0, errorCount: 1 },
-            summary: { errorCount: 1 }
-          },
-          {
-            id: 999999,
-            provider: 'bookorbit',
-            status: 'succeeded',
-            created_at: '2026-11-29T18:00:00.000Z',
-            updated_at: '2026-11-29T18:05:00.000Z',
-            progress: { total: 12, processed: 12, created: 9, updated: 0, skipped: 2, errorCount: 1 },
-            summary: { completedWithErrors: true, completedWithSkips: true, duplicateTitleReviewRows: 3 }
-          },
-          {
-            id: 999997,
-            provider: 'kavita',
-            status: 'succeeded',
-            created_at: '2026-11-29T17:00:00.000Z',
-            updated_at: '2026-11-29T17:04:00.000Z',
-            progress: { total: 8, processed: 8, created: 2, updated: 6, skipped: 0, errorCount: 0 }
-          },
-          {
-            id: 999996,
-            provider: 'metron',
-            status: 'succeeded',
-            created_at: '2026-11-29T16:00:00.000Z',
-            updated_at: '2026-11-29T16:04:00.000Z',
-            progress: { total: 6, processed: 6, created: 1, updated: 5, skipped: 0, errorCount: 0 }
-          }
-        ])
-      });
-    });
-    await page.route('**/api/dashboard/summary', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          scope: { space_id: 1, library_id: 1 },
-          generated_at: '2026-11-29T19:03:00.000Z',
-          providers: [
-            { id: 'plex', label: 'Plex', configured: true, last_received_at: '2026-11-29T18:55:00.000Z' },
-            { id: 'kavita', label: 'Kavita', configured: true },
-            { id: 'books', label: 'Google Books', configured: true },
-            { id: 'barcode', label: 'Barcode', configured: false },
-            { id: 'comics', label: 'Comics', configured: true }
-          ]
-        })
-      });
-    });
-    await page.route(/\/api\/spaces\/\d+\/integrations$/, async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          cwaOpdsUrl: 'http://private-cwa.local/opds',
-          comicsProvider: 'metron',
-          comicsApiKeySet: true,
-          plexReconciliationSyncSettings: { enabled: true, intervalMinutes: 180 },
-          tmdbApiKeySet: true,
-          audioApiKeySet: false,
-          gamesClientId: 'configured',
-          gamesClientSecretSet: true,
-          visionEnabled: true,
-          visionApiKeySet: true,
-          valuationProviders: {
-            pricecharting: { enabled: true, apiKeySet: true },
-            ebayBrowse: { enabled: false, clientId: '', clientSecretSet: false }
-          }
-        })
-      });
-    });
-    await page.route('**/api/capture-items?status=new&limit=1', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ items: [], review_counts: { all: 4 } })
-      });
-    });
-    await page.route('**/api/capture-batches?status=active', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ batches: [{ id: 'overview-batch', status: 'ready' }] })
-      });
-    });
-    await page.route('**/api/media/bookorbit-connections', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ connections: [{ id: 'bookorbit-overview', displayName: 'BookOrbit' }] })
-      });
-    });
-    await page.route('**/api/media/import-kavita?async=true', async (route) => {
-      queuedSourceImports.push('kavita');
-      await route.fulfill({
-        status: 202,
-        contentType: 'application/json',
-        body: JSON.stringify({ job: { id: 1000001, provider: 'kavita', status: 'queued' } })
-      });
-    });
-    await page.route('**/api/media/import-comics?async=true', async (route) => {
-      queuedSourceImports.push('metron');
-      await route.fulfill({
-        status: 202,
-        contentType: 'application/json',
-        body: JSON.stringify({ job: { id: 1000002, provider: 'metron', status: 'queued' } })
-      });
-    });
-    await page.evaluate(() => {
-      localStorage.setItem(
-        'collectz_import_jobs',
-        JSON.stringify([
-          {
-            id: 999999,
-            provider: 'bookorbit',
-            status: 'succeeded',
-            progress: { total: 12, processed: 12, created: 9, updated: 0, skipped: 2, errorCount: 1 },
-            summary: { completedWithErrors: true, completedWithSkips: true, duplicateTitleReviewRows: 3 }
-          }
-        ])
-      );
-    });
-    await page.reload();
-    await page.goto('/library/import');
-
-    await expect(page.getByRole('heading', { name: 'Import', exact: true })).toBeVisible();
-    const workspaceTabs = page.getByRole('tablist', { name: 'Import workspace' });
-    await expect(workspaceTabs).toBeVisible();
-
-    await expect(workspaceTabs.getByRole('tab', { name: 'Overview', exact: true })).toHaveAttribute('aria-selected', 'true');
-    await expect(workspaceTabs.getByRole('tab', { name: 'Review Queue', exact: true })).toBeVisible();
-    await expect(workspaceTabs.getByRole('tab', { name: 'Connected Sources', exact: true })).toBeVisible();
-    await expect(workspaceTabs.getByRole('tab', { name: 'File Import', exact: true })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Import health summary' }).getByText('5')).toBeVisible();
-    await expect(page.getByText('4 captures · 1 batch')).toBeVisible();
-    await expect(page.getByText('BookOrbit').first()).toBeVisible();
-    await expect(page.getByText('Plex').first()).toBeVisible();
-    await expect(page.getByText('Attention needed')).toHaveCount(2);
-    await expect(page.getByText('bookorbit · Job #999999')).toBeVisible();
-    await expect(page.getByText('plex · Job #999998')).toBeVisible();
-    await expect(page.getByText('3 provider records need audit review.')).toBeVisible();
-    await page.locator('.fixed.bottom-6.left-6').getByRole('button').click();
-    const evidenceDir = process.env.COLLECTZ_UI_EVIDENCE_DIR;
-    if (evidenceDir) {
-      fs.mkdirSync(evidenceDir, { recursive: true });
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: path.join(evidenceDir, 'overview-desktop-1440x900.png'), fullPage: true });
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: path.join(evidenceDir, 'overview-mobile-390x844.png'), fullPage: true });
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.waitForTimeout(400);
-    }
-
-    await workspaceTabs.getByRole('tab', { name: 'Overview', exact: true }).focus();
+  test('Import opens on file upload and keeps intake and activity in their own views', async ({ page }) => {
+    await signInThroughUi(page, await createFreshUserCredentials({ role: 'admin', noCache: true }));
+    await page.route('**/api/media/sync-jobs?limit=50', (route) =>
+      route.fulfill({ json: [{ id: 999998, provider: 'plex', status: 'failed', updated_at: '2026-11-29T19:02:00.000Z' }] })
+    );
+    await page.route('**/api/media/sync-jobs/999998/result', (route) =>
+      route.fulfill({ json: { id: 999998, provider: 'plex', status: 'failed', error: 'Connection unavailable' } })
+    );
+    await page.getByRole('navigation').getByRole('button', { name: 'Import', exact: true }).click();
+    const tabs = page.getByRole('tablist', { name: 'Import workspace' });
+    await expect(tabs.getByRole('tab', { name: 'File import' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('button', { name: 'Needs review', exact: true })).toBeVisible();
+    await tabs.getByRole('tab', { name: 'File import' }).focus();
     await page.keyboard.press('ArrowRight');
-    await expect(page).toHaveURL(/\/library\/import\/review$/);
-    await expect(page.getByRole('tab', { name: 'Review Queue', exact: true })).toBeFocused();
-    await expect(page.getByRole('tablist', { name: 'Review queue status' })).toBeVisible();
-    await expect(page.getByLabel('Search review queue')).toBeVisible();
-
-    await page.getByRole('tablist', { name: 'Import workspace' }).getByRole('tab', { name: 'File Import', exact: true }).click();
-    await expect(page).toHaveURL(/\/library\/import\/files$/);
-    const collectzPreset = page.getByRole('radio', { name: /^CollectZ CSV/ });
-    const deliciousPreset = page.getByRole('radio', { name: /^Delicious Library/ });
-    await expect(collectzPreset).toBeChecked();
-    await expect(page.getByRole('button', { name: 'Choose CollectZ CSV file', exact: true })).toBeVisible();
-    await expect(page.getByLabel('Starter template')).toHaveValue('mixed');
-    await expect(page.getByRole('link', { name: 'Download Mixed media template', exact: true })).toBeVisible();
-    await deliciousPreset.focus();
-    await page.keyboard.press('Space');
-    await expect(deliciousPreset).toBeChecked();
-    await expect(page.getByRole('button', { name: 'Choose Delicious Library CSV file', exact: true })).toBeVisible();
-    await expect(page.getByLabel('Starter template')).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Download Mixed media template', exact: true })).toHaveCount(0);
-    await expect(page.getByText('UPC, ISBN, ASIN, and provider identity before title fallback.')).toBeVisible();
-    await page.getByText('CollectZ CSV', { exact: true }).click();
-    if (evidenceDir) {
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: path.join(evidenceDir, 'files-desktop-1440x900.png'), fullPage: true });
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: path.join(evidenceDir, 'files-mobile-390x844.png'), fullPage: true });
-    }
-
-    await page.getByRole('tablist', { name: 'Import workspace' }).getByRole('tab', { name: 'Connected Sources', exact: true }).click();
-    await expect(page).toHaveURL(/\/library\/import\/sources$/);
-    await expect(page.getByLabel('BookOrbit server')).toHaveValue('bookorbit-overview');
-    await expect(page.getByText('Attention needed')).toHaveCount(2);
-    await expect(page.getByRole('heading', { name: 'Collection sources', exact: true })).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Collection sources' }).getByText('Kavita', { exact: true })).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Collection sources' }).getByText('Metron', { exact: true })).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Collection sources' }).getByText('CWA OPDS', { exact: true })).toBeVisible();
-    await expect(page.getByText('Automatic every 3 hours')).toBeVisible();
-    await expect(page.getByText('Manual sync only')).toHaveCount(2);
-    await expect(page.getByText('Manual collection sync; metadata lookup on demand')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Enrichment services', exact: true })).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Enrichment services' }).getByText('TMDB', { exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Recent collection-source activity', exact: true })).toBeVisible();
-    await expect(page.getByText('kavita · Job #999997')).toBeVisible();
-    await expect(page.getByText('metron · Job #999996')).toBeVisible();
-    await expect(page.getByText('private-cwa.local')).toHaveCount(0);
-    const collectionSources = page.getByRole('list', { name: 'Collection sources' });
-    const kavitaSourceRow = collectionSources.getByRole('listitem').filter({ hasText: 'Kavita' });
-    const metronSourceRow = collectionSources.getByRole('listitem').filter({ hasText: 'Metron' });
-    await kavitaSourceRow.getByRole('button', { name: 'Sync now', exact: true }).click();
-    await expect.poll(() => queuedSourceImports).toContain('kavita');
-    await expect(kavitaSourceRow.getByText('Running', { exact: true })).toBeVisible();
-    await metronSourceRow.getByRole('button', { name: 'Sync now', exact: true }).click();
-    await expect.poll(() => queuedSourceImports).toEqual(['kavita', 'metron']);
-    await expect(metronSourceRow.getByText('Running', { exact: true })).toBeVisible();
-    if (evidenceDir) {
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await kavitaSourceRow.scrollIntoViewIfNeeded();
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: path.join(evidenceDir, 'sources-desktop-1440x900.png'), fullPage: true });
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: path.join(evidenceDir, 'sources-mobile-390x844.png'), fullPage: true });
-    }
-
-    await page.getByRole('tablist', { name: 'Import workspace' }).getByRole('tab', { name: 'Review Queue', exact: true }).click();
-    await expect(page).toHaveURL(/\/library\/import\/review$/);
-    await expect(page.getByRole('heading', { name: 'Import', exact: true })).toBeVisible();
-    if (evidenceDir) {
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: path.join(evidenceDir, 'review-mobile-390x844.png'), fullPage: true });
-    }
+    await expect(tabs.getByRole('tab', { name: 'Needs review' })).toBeFocused();
+    await page.getByRole('tab', { name: 'Staged files' }).click();
+    await expect(page.getByRole('textbox', { name: 'Search staged files' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Search review queue' })).toHaveCount(0);
+    await tabs.getByRole('tab', { name: 'Activity' }).click();
+    await page.getByRole('combobox', { name: 'Run status' }).selectOption('failed');
+    await page.getByRole('button', { name: /plex.*999998/i }).click();
+    await expect(page.getByTestId('sync-job-detail-drawer')).toContainText('Connection unavailable');
+    await page.goBack();
+    await expect(page.getByRole('tab', { name: 'Staged files' })).toHaveAttribute('aria-selected', 'true');
+    await page.goto('/library/import/sources');
+    await expect(page).toHaveURL(/\/library\/import\/activity$/);
+    await expect(page.getByRole('button', { name: 'Manage integrations' })).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(tabs.getByRole('tab', { name: 'Activity' })).toBeVisible();
   });
 
-  test('overview preserves partial evidence and offers a retry when one readback fails', async ({ page }) => {
-    const credentials = await createFreshUserCredentials({ noCache: true });
-    await signInThroughUi(page, credentials);
-    await page.route('**/api/media/sync-jobs?limit=50', async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Temporarily unavailable' }) });
-    });
-    await page.route('**/api/dashboard/summary', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ providers: [{ id: 'plex', label: 'Plex', configured: true }] })
-      });
-    });
-    await page.route('**/api/capture-items?status=new&limit=1', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ review_counts: { all: 2 } })
-      });
-    });
-    await page.route('**/api/capture-batches?status=active', async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ batches: [] }) });
-    });
-    await page.route('**/api/media/bookorbit-connections', async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ connections: [] }) });
-    });
-    await page.route(/\/api\/spaces\/\d+\/integrations$/, async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) });
-    });
-
-    await page.goto('/library/import');
-    await expect(page.getByRole('region', { name: 'Partial import health evidence' })).toContainText('recent import jobs');
-    await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
-    await expect(page.getByText('2 captures · 0 batches')).toBeVisible();
-    await expect(page.getByText('Never run')).toBeVisible();
-    await expect(page.getByText('No recent import jobs', { exact: true })).toBeVisible();
-    await page.getByRole('tablist', { name: 'Import workspace' }).getByRole('tab', { name: 'Connected Sources', exact: true }).click();
-    await expect(page.getByRole('region', { name: 'Partial connected source evidence' })).toContainText('recent import jobs');
-    await expect(page.getByText('Configuration changes require workspace integration-management permission.')).toBeVisible();
-    await expect(page.getByText('No recent collection-source jobs', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Retry', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeDisabled();
+  test('Activity retains file history when runs are unavailable and can refresh', async ({ page }) => {
+    await signInThroughUi(page, await createFreshUserCredentials({ noCache: true }));
+    let available = false;
+    await page.route('**/api/media/sync-jobs?limit=50', (route) =>
+      available ? route.fulfill({ json: [] }) : route.fulfill({ status: 500, json: { error: 'Unavailable' } })
+    );
+    await page.route('**/api/media/import-staging?limit=50', (route) =>
+      route.fulfill({ json: { batches: [{ id: 'file-fixture', filename: 'Library export.csv', rowCount: 2, status: 'completed' }] } })
+    );
+    await page.goto('/library/import/activity');
+    await expect(page.getByRole('alert')).toContainText('Could not load import runs.');
+    await page.getByRole('tab', { name: 'Files', exact: true }).click();
+    await expect(page.getByRole('link', { name: /Library export.csv/ })).toHaveAttribute('href', '/library/import?file=file-fixture');
+    available = true;
+    await page.getByRole('button', { name: 'Refresh' }).click();
+    await page.getByRole('tab', { name: 'Runs', exact: true }).click();
+    await expect(page.getByText('No matching import runs.')).toBeVisible();
   });
 
   test('manual source syncs stay behind workspace integration management', async ({ page }) => {
@@ -311,42 +68,10 @@ test.describe('import browser regressions', () => {
     } finally {
       await requestContext.dispose();
     }
-
     await signInThroughUi(page, credentials);
-    await page.route('**/api/media/sync-jobs?limit=50', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([{ id: 1000010, provider: 'metron', status: 'succeeded', created_at: '2026-12-02T01:00:00.000Z' }])
-      });
-    });
-    await page.route('**/api/dashboard/summary', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ providers: [{ id: 'kavita', label: 'Kavita', configured: true }] })
-      });
-    });
-    await page.route('**/api/capture-items?status=new&limit=1', async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ review_counts: { all: 0 } }) });
-    });
-    await page.route('**/api/capture-batches?status=active', async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ batches: [] }) });
-    });
-    await page.route('**/api/media/bookorbit-connections', async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ connections: [] }) });
-    });
-
     await page.goto('/library/import/sources');
-    const collectionSources = page.getByRole('list', { name: 'Collection sources' });
-    await expect(collectionSources.getByRole('listitem').filter({ hasText: 'Kavita' })).toBeVisible();
-    await expect(collectionSources.getByRole('listitem').filter({ hasText: 'Metron' })).toBeVisible();
-    await expect(
-      collectionSources.getByRole('listitem').filter({ hasText: 'Kavita' }).getByRole('button', { name: 'Sync now', exact: true })
-    ).toHaveCount(0);
-    await expect(
-      collectionSources.getByRole('listitem').filter({ hasText: 'Metron' }).getByRole('button', { name: 'Sync now', exact: true })
-    ).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Activity' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('button', { name: 'Manage integrations' })).toHaveCount(0);
   });
 
   test('file preset keeps one staging action and reports a rejected file without canonical mutation', async ({ page }) => {
@@ -363,7 +88,7 @@ test.describe('import browser regressions', () => {
     });
 
     await navigation.getByRole('button', { name: 'Import', exact: true }).click();
-    await page.getByRole('tab', { name: 'File Import' }).click();
+    await page.getByRole('tab', { name: 'File import' }).click();
     const calibrePreset = page.getByRole('radio', { name: /^Calibre / });
     try {
       await page.getByText('Calibre', { exact: true }).click();
@@ -397,7 +122,7 @@ test.describe('import browser regressions', () => {
     let resolved = false;
     let comparisonOpened = false;
     let batchWrites = 0;
-    await page.route('**/api/capture-batches?status=active', (route) => route.fulfill({ json: { batches: [batch] } }));
+    await page.route('**/api/capture-batches?status=active&**', (route) => route.fulfill({ json: { batches: [batch] } }));
     await page.route(`**/api/capture-batches/${batchId}`, (route) =>
       route.fulfill({
         json: {
@@ -446,7 +171,8 @@ test.describe('import browser regressions', () => {
     const navigation = page.getByRole('navigation');
     await expect(navigation.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
     await navigation.getByRole('button', { name: 'Import', exact: true }).click();
-    await page.getByRole('tab', { name: 'Review Queue' }).click();
+    await page.getByRole('tab', { name: 'Needs review' }).click();
+    await page.getByRole('tab', { name: 'Collection batches' }).click();
     await page.getByRole('button', { name: /Blu-ray collection/ }).click();
     const batchDrawer = page.getByTestId('capture-batch-review-drawer');
     await expect(batchDrawer.getByRole('list', { name: 'Edition results' }).getByText(/Multiple Work matches/)).toBeVisible();
@@ -469,7 +195,7 @@ test.describe('import browser regressions', () => {
     await expect(batchDrawer.getByRole('button', { name: 'Compare in Library' })).toHaveCount(0);
     await expect(batchDrawer.getByRole('button', { name: 'Apply included items' })).toBeDisabled();
     expect(batchWrites).toBe(0);
-    await expect(page).toHaveURL(/\/library\/import\/review$/);
+    await expect(page).toHaveURL(/\/library\/import\/review(?:\?.*)?$/);
   });
 
   test('Blu-ray batch Apply leaves unreviewed editions in the list', async ({ page }) => {
@@ -495,7 +221,7 @@ test.describe('import browser regressions', () => {
       candidates: index === 3 ? [{ media_id: 500, title: 'Matched film', year: 2007 }] : [],
       source_context: { enrichment_status: 'enriched', identifiers: { bluray_product_id: String(index + 700) } }
     }));
-    await page.route('**/api/capture-batches?status=active', (route) => route.fulfill({ json: { batches: [batch] } }));
+    await page.route('**/api/capture-batches?status=active&**', (route) => route.fulfill({ json: { batches: [batch] } }));
     await page.route(`**/api/capture-batches/${batchId}`, (route) => route.fulfill({ json: { batch, items: rows } }));
     await page.route(`**/api/capture-batches/${batchId}/items/*`, (route) => {
       const id = Number(new URL(route.request().url()).pathname.split('/').at(-1));
@@ -514,6 +240,7 @@ test.describe('import browser regressions', () => {
       return route.fulfill({ json: { ok: true, results: included.map(({ id }) => ({ id, ok: true })) } });
     });
     await page.goto('/library/import/review');
+    await page.getByRole('tab', { name: 'Collection batches' }).click();
     await page.getByRole('button', { name: /Blu-ray collection/ }).click();
     const drawer = page.getByTestId('capture-batch-review-drawer');
     const list = drawer.getByRole('list', { name: 'Edition results' });
@@ -563,7 +290,7 @@ test.describe('import browser regressions', () => {
     const staged = [];
 
     await signInThroughUi(page, credentials);
-    await page.route('**/api/capture-batches?status=active', async (route) => {
+    await page.route('**/api/capture-batches?status=active&**', async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ batches: [batch] }) });
     });
     await page.route(`**/api/capture-batches/${batchId}`, async (route) => {
@@ -651,6 +378,7 @@ test.describe('import browser regressions', () => {
     });
 
     await page.goto('/dashboard?tab=library-capture');
+    await page.getByRole('tab', { name: 'Collection batches' }).click();
     await expect(page.getByRole('heading', { name: 'Collection batches' })).toBeVisible();
     await expect(page.getByText(/1 of 2 enriched · 1 need retry/i)).toBeVisible();
     await page.getByRole('button', { name: /Blu-ray collection/ }).click();

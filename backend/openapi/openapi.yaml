@@ -5518,6 +5518,20 @@
         }
       }
     },
+    "/api/dashboard/attention": {
+      "get": {
+        "tags": ["Dashboard"],
+        "summary": "Read active-library review counts or per-record review indicators",
+        "description": "Requires a browser session and exact active-library scope. With media_ids, returns permitted findings and pending proposal references for matching visible records. Without IDs, returns actionable counts and up to five recent terminal import runs.",
+        "security": [{ "cookieSession": [] }],
+        "parameters": [{ "name": "media_ids", "in": "query", "schema": { "type": "string" }, "description": "Comma-separated list of up to 100 positive media IDs." }],
+        "responses": {
+          "200": { "description": "Scoped attention summary or record indicators", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } },
+          "400": { "description": "Invalid media IDs" },
+          "403": { "description": "Browser session with active library required. Scope overrides are denied." }
+        }
+      }
+    },
     "/api/dashboard/summary": {
       "get": {
         "tags": ["Dashboard"],
@@ -6135,8 +6149,13 @@
       "get": {
         "tags": ["Capture"], "summary": "List authenticated collection capture batches",
         "security": [{ "cookieSession": [] }, { "bearerAuth": [] }, { "mobileBearerAuth": [] }],
-        "parameters": [{ "name": "status", "in": "query", "schema": { "type": "string", "enum": ["active", "all"] } }],
-        "responses": { "200": { "description": "Scoped batch receipts", "content": { "application/json": { "schema": { "type": "object", "properties": { "batches": { "type": "array", "items": { "$ref": "#/components/schemas/CaptureBatch" } } }, "required": ["batches"] } } } } }
+        "parameters": [
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["active", "all"] } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 50 } },
+          { "name": "q", "in": "query", "schema": { "type": "string", "maxLength": 120 } }
+        ],
+        "responses": { "200": { "description": "Scoped batch receipts", "content": { "application/json": { "schema": { "type": "object", "properties": { "batches": { "type": "array", "items": { "$ref": "#/components/schemas/CaptureBatch" } }, "pagination": { "type": "object", "properties": { "page": { "type": "integer" }, "hasMore": { "type": "boolean" } } } }, "required": ["batches"] } } } } }
       },
       "post": {
         "tags": ["Capture"], "summary": "Start or resume an idempotent Blu-ray collection capture batch",
@@ -10182,6 +10201,9 @@
           }
         ],
         "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["ready", "all"] } },
+          { "name": "q", "in": "query", "schema": { "type": "string", "maxLength": 120 } },
           {
             "in": "query",
             "name": "limit",
@@ -10200,6 +10222,7 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "pagination": { "type": "object", "properties": { "page": { "type": "integer" }, "hasMore": { "type": "boolean" } } },
                     "batches": {
                       "type": "array",
                       "items": {

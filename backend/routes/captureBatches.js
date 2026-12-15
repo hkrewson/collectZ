@@ -394,7 +394,9 @@ router.get(
   '/capture-batches',
   asyncHandler(async (req, res) => {
     const scope = resolveScopeContext(req);
-    const limit = Math.min(50, Math.max(1, Number(req.query.limit || 20)));
+    const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
+    const page = Math.min(10000, Math.max(1, Number.parseInt(req.query.page, 10) || 1));
+    const query = clean(req.query.q, 120) || '';
     const includeCompleted = String(req.query.status || 'active') === 'all';
     const result = await scopedQuery(
       req,
@@ -412,10 +414,15 @@ router.get(
          ) e ON true
         WHERE b.space_id = $1 AND b.library_id = $2
           AND ($3::boolean OR b.status NOT IN ('completed', 'discarded'))
-        ORDER BY b.updated_at DESC LIMIT $4`,
-      [scope.spaceId, scope.libraryId, includeCompleted, limit]
+          AND ($6 = '' OR strpos(lower(COALESCE(b.source_collection_key, '')), lower($6)) > 0
+            OR strpos(lower(b.source_provider), lower($6)) > 0 OR b.id::text = $6)
+        ORDER BY b.updated_at DESC, b.id DESC LIMIT $4 OFFSET $5`,
+      [scope.spaceId, scope.libraryId, includeCompleted, limit + 1, (page - 1) * limit, query]
     );
-    return res.json({ batches: result.rows.map(shapeBatch) });
+    return res.json({
+      batches: result.rows.slice(0, limit).map(shapeBatch),
+      pagination: { page, hasMore: result.rows.length > limit }
+    });
   })
 );
 

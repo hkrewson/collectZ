@@ -291,6 +291,24 @@ async function verifyProposals({ userId, activeScope, siblingScope, readClient, 
     assert.strictEqual(queued.bookOrbitId, bookOrbitId);
     assert.strictEqual(queued.mediaType, mediaType);
     assert.strictEqual(queued.canOpen, true);
+    const attention = async (ids) => {
+      const response = await request(`/api/dashboard/attention${ids ? `?media_ids=${ids.join(',')}` : ''}`);
+      assert.strictEqual(response.status, 200);
+      return response.json();
+    };
+    assert.strictEqual((await attention()).proposals, 0);
+    const operatorAttention = async (ids) => {
+      await pool.query("UPDATE users SET role = 'admin' WHERE id = $1", [userId]);
+      try {
+        return await attention(ids);
+      } finally {
+        await pool.query("UPDATE users SET role = 'user' WHERE id = $1", [userId]);
+      }
+    };
+    assert.strictEqual((await operatorAttention()).proposals, 1);
+    const visibleRecord = { id: item.mediaId, proposals: [{ id: proposal.id, observationId: observation.id, fieldLabel: label }] };
+    const visibleAttention = (await operatorAttention([item.mediaId, foreign.mediaId])).records;
+    assert.deepStrictEqual(visibleAttention.map(({ id, proposals }) => ({ id, proposals })), [visibleRecord]);
     const directlyOpened = await request(`${historyPath}?observation_id=${queued.observationId}`);
     assert.deepStrictEqual((await directlyOpened.json()).observations.map(({ id }) => id), [observation.id]);
     const missingObservation = await request(`${historyPath}?observation_id=${crypto.randomUUID()}`);
@@ -310,6 +328,8 @@ async function verifyProposals({ userId, activeScope, siblingScope, readClient, 
     const review = await request(`${historyPath}/${observation.id}/reviews`, { fieldPath, decision: 'approved' });
     assert.strictEqual(review.status, 201, await review.text());
     assert.deepStrictEqual(await queue(proposal.id), { ...queued, status: 'decided', decision: 'approved' });
+    assert.strictEqual((await operatorAttention()).proposals, 0);
+    assert.deepStrictEqual((await operatorAttention([item.mediaId])).records[0].proposals, []);
     const preview = await request(`${historyPath}/${observation.id}/apply-preview`);
     assert.strictEqual(preview.status, 200);
     const { planFingerprint } = await preview.json();

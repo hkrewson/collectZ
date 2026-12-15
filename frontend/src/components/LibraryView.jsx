@@ -1,3 +1,4 @@
+import { notifyAttentionChanged, useAttentionRevision } from './app/AttentionMenu';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Icons,
@@ -562,7 +563,8 @@ function MediaCard({
   selected = false,
   onToggleSelect = null,
   onSelectionGesture = null,
-  selectionEnabled = false
+  selectionEnabled = false,
+  needsReview = false
 }) {
   const onPointerUp = (e) => {
     if (e.pointerType !== 'touch') return;
@@ -622,15 +624,18 @@ function MediaCard({
         `${item.year || '—'}${item.director ? ` · ${item.director}` : ''}${item.media_type === 'tv_series' && item.tv_all_seasons_completed ? ' · Completed' : ''}`
       }
       meta={
-        // This wrapper prevents rating clicks from opening the card.
-        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-        <div onClick={(e) => e.stopPropagation()}>
-          <StarRating
-            value={userRatingToStars(item.user_rating)}
-            readOnly={!onRating}
-            onChange={onRating ? (r) => onRating(item.id, starsToUserRating(r)) : undefined}
-          />
-        </div>
+        <>
+          {/* Keep rating clicks from opening the card. */}
+          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+          <div onClick={(e) => e.stopPropagation()}>
+            <StarRating
+              value={userRatingToStars(item.user_rating)}
+              readOnly={!onRating}
+              onChange={onRating ? (r) => onRating(item.id, starsToUserRating(r)) : undefined}
+            />
+          </div>
+          {needsReview && <span className="badge badge-warn text-[10px]">Needs review</span>}
+        </>
       }
     />
   );
@@ -670,7 +675,8 @@ function MediaListRow({
   selected = false,
   onToggleSelect = null,
   onSelectionGesture = null,
-  selectionEnabled = false
+  selectionEnabled = false,
+  needsReview = false
 }) {
   const onPointerUp = (e) => {
     if (e.pointerType !== 'touch') return;
@@ -751,6 +757,7 @@ function MediaListRow({
       </div>
       <div className="flex-1 min-w-0">
         <p className="font-medium truncate text-ink">{item.title}</p>
+        {needsReview && <span className="badge badge-warn text-[10px]">Needs review</span>}
         <p className="text-sm text-ghost break-words">
           {[item.year, getOwnedFormatSummary(item).join(', '), mediaTypeLabel(item.media_type), item.director].filter(Boolean).join(' · ')}
         </p>
@@ -1152,7 +1159,9 @@ function MediaDetail({
   onMetadataApplied,
   onToast,
   onFindPossibleDuplicates,
-  observationFocus = null,
+  observationFocus: initialObservationFocus = null,
+  attentionRecord = null,
+  canReviewRecord = false,
   canConsolidateEditions = false,
   canWritePlex = false
 }) {
@@ -1165,11 +1174,13 @@ function MediaDetail({
   const [mergeDetails, setMergeDetails] = useState(null);
   const [mergeDetailsLoading, setMergeDetailsLoading] = useState(false);
   const [openMergeEntryId, setOpenMergeEntryId] = useState(null);
+  const [observationFocus, setObservationFocus] = useState(initialObservationFocus);
+  const focus = observationFocus ?? initialObservationFocus;
   const [providerObservations, setProviderObservations] = useState([]);
   const [providerObservationTotal, setProviderObservationTotal] = useState(0);
   const [providerObservationsLoading, setProviderObservationsLoading] = useState(false);
   const focusedObservationRef = useRef(null);
-  const observationId = observationFocus?.observationId;
+  const observationId = focus?.observationId;
   const providerHistoryQuery = observationId ? `observation_id=${encodeURIComponent(observationId)}` : 'limit=10';
   const [providerReviewSaving, setProviderReviewSaving] = useState({});
   const [providerApplyPreviews, setProviderApplyPreviews] = useState({});
@@ -1399,6 +1410,7 @@ function MediaDetail({
         delete next[observationId];
         return next;
       });
+      notifyAttentionChanged();
       onToast?.(`Provider difference ${decision}`);
     } catch (error) {
       onToast?.(error?.response?.data?.error || 'Failed to save provider review', 'error');
@@ -2387,6 +2399,42 @@ function MediaDetail({
       <div className="divider" />
 
       <div className="flex-1 overflow-y-auto scroll-area p-6 space-y-6">
+        {(attentionRecord?.proposals.length > 0 || attentionRecord?.findings.length > 0) && (
+          <section aria-label="Record review" className="space-y-2 border-b border-edge px-5 py-3">
+            <h3 className="text-sm font-semibold text-ink">Needs review</h3>
+            <ul className="space-y-1 text-sm">
+              {attentionRecord.findings.map((finding) => {
+                const label = {
+                  'missing-covers': 'Missing cover',
+                  'missing-identifiers': 'Missing identifiers',
+                  'sparse-metadata': 'Sparse metadata'
+                }[finding];
+                return (
+                  <li key={finding}>
+                    {canReviewRecord ? (
+                      <a className="text-accent hover:underline" href={`/dashboard?section=review&finding=${finding}&record=${item.id}`}>
+                        {label}
+                      </a>
+                    ) : (
+                      <span className="text-dim">{label}</span>
+                    )}
+                  </li>
+                );
+              })}
+              {attentionRecord.proposals.map((proposal) => (
+                <li key={proposal.id}>
+                  <button
+                    type="button"
+                    className="text-accent hover:underline"
+                    onClick={() => setObservationFocus({ observationId: proposal.observationId, fieldLabel: proposal.fieldLabel })}
+                  >
+                    Review proposed {proposal.fieldLabel}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {!showLoanFocusedView ? <CollectibleTraitReadback traits={item.collectible_traits} /> : null}
         {!showLoanFocusedView ? <DrawerMetadataList items={drawerMetadataItems} /> : null}
         {!showLoanFocusedView && item.overview ? (
@@ -2823,9 +2871,7 @@ function MediaDetail({
                         ref={observation.id === observationId ? focusedObservationRef : null}
                         tabIndex={observation.id === observationId ? -1 : undefined}
                         role={observation.id === observationId ? 'region' : undefined}
-                        aria-label={
-                          observation.id === observationId ? `Provider observation for ${observationFocus.fieldLabel}` : undefined
-                        }
+                        aria-label={observation.id === observationId ? `Provider observation for ${focus.fieldLabel}` : undefined}
                         className="rounded-lg border border-edge/70 bg-panel px-3 py-3"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -6902,6 +6948,30 @@ export default function LibraryView({
   ]);
 
   const displayedVisibleItems = isComicsLibrary ? comicPagedState.items : visibleItems;
+  const attentionRevision = useAttentionRevision();
+  const visibleAttentionIds = [
+    ...new Set([...displayedVisibleItems.map((item) => Number(item.id)), ...(detail?.id ? [Number(detail.id)] : [])])
+  ]
+    .filter((id) => Number.isInteger(id) && id > 0)
+    .join(',');
+  const [recordAttention, setRecordAttention] = useState({});
+  useEffect(() => {
+    if (!visibleAttentionIds || !apiCall) return undefined;
+    let active = true;
+    const ids = visibleAttentionIds.split(',');
+    const batches = [];
+    for (let start = 0; start < ids.length; start += 100) batches.push(ids.slice(start, start + 100).join(','));
+    Promise.allSettled(batches.map((batch) => apiCall('get', `/dashboard/attention?media_ids=${batch}`))).then((results) => {
+      if (!active) return;
+      const records = results.flatMap((result) => (result.status === 'fulfilled' ? result.value?.records || [] : []));
+      setRecordAttention(Object.fromEntries(records.map((record) => [record.id, record])));
+    });
+    return () => {
+      active = false;
+    };
+  }, [apiCall, attentionRevision, visibleAttentionIds]);
+  const needsRecordReview = (id) => Boolean(recordAttention[id]?.findings.length || recordAttention[id]?.proposals.length);
+
   const displayedCardEntries = isComicsLibrary ? comicPagedState.cardEntries : renderedCardEntries;
   const displayedComicSeriesSummaries = isComicsLibrary ? comicPagedState.seriesSummaries : comicSeriesSummaries;
   const footerTotalPages = isCollectionMode
@@ -7581,6 +7651,7 @@ export default function LibraryView({
                       <MediaCard
                         key={entry.id}
                         item={entry.item}
+                        needsReview={needsRecordReview(entry.item.id)}
                         onOpen={() => openDetail(entry.item)}
                         onEdit={canManageContent ? () => setEditing(entry.item) : null}
                         onDelete={
@@ -7608,6 +7679,7 @@ export default function LibraryView({
                   <MediaListRow
                     key={item.id}
                     item={item}
+                    needsReview={needsRecordReview(item.id)}
                     onOpen={() => openDetail(item)}
                     onEdit={canManageContent ? () => setEditing(item) : null}
                     onDelete={
@@ -7721,7 +7793,10 @@ export default function LibraryView({
 
       {detail && (
         <MediaDetail
+          key={detail.id}
           item={detail}
+          attentionRecord={recordAttention[detail.id]}
+          canReviewRecord={canManageContent}
           observationFocus={detailObservationFocus}
           onClose={() => setDetail(null)}
           onEdit={

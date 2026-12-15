@@ -921,7 +921,7 @@ async function applyProviderObservationPreview(client, {
   });
 }
 
-async function listProviderObservationProposals(client, { spaceId, libraryId, page, limit }) {
+async function listProviderObservationProposals(client, { spaceId, libraryId, page = 1, limit = null, mediaIds = null }) {
   const { rows } = await client.query(
     `SELECT p.id, p.media_id, p.provider_observation_id, p.field_path, p.comparison, p.created_at,
             m.title, m.media_type, m.year, m.release_date, m.type_details, u.name AS submitter_name,
@@ -943,13 +943,13 @@ async function listProviderObservationProposals(client, { spaceId, libraryId, pa
             AND created_at >= p.created_at
           ORDER BY created_at DESC, id DESC LIMIT 1
        ) r ON TRUE
-      WHERE p.space_id = $1 AND p.library_id = $2
+      WHERE p.space_id = $1 AND p.library_id = $2 AND ($5::int[] IS NULL OR m.id = ANY($5))
       ORDER BY p.created_at DESC, p.id DESC LIMIT $3 OFFSET $4`,
-    [spaceId, libraryId, limit + 1, (page - 1) * limit]
+    [spaceId, libraryId, limit === null ? null : limit + 1, (page - 1) * (limit ?? 0), mediaIds]
   );
   const now = Date.now();
   return {
-    items: rows.slice(0, limit).map((row) => {
+    items: (limit === null ? rows : rows.slice(0, limit)).map((row) => {
       const [storage, key] = row.field_path.split('.');
       const currentValue = storage === 'media' ? row[key] : row.type_details?.[key];
       const submittedValue = canonicalValueFingerprint(row.field_path, row.comparison.currentValue);
@@ -975,7 +975,7 @@ async function listProviderObservationProposals(client, { spaceId, libraryId, pa
         canOpen
       };
     }),
-    pagination: { page, hasMore: rows.length > limit }
+    pagination: { page, hasMore: limit !== null && rows.length > limit }
   };
 }
 

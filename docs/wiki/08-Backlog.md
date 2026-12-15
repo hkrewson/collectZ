@@ -613,15 +613,7 @@ These are product-level capability gaps discovered from the current shape of the
 
 **Goal:** Replace the button-oriented Import page with a route-aware workspace that explains intake health and activity, keeps unresolved decisions in one review queue, supports automated connected sources, and stages file imports for safe row-level review before mutation.
 
-**Product model and navigation**
-- Use one shared, left-aligned Import page shell with route-aware tabs so navigating to review work never recenters the page or removes the path back to the other Import surfaces.
-- Make `Overview` the default landing tab instead of selecting the first configured provider.
-- Use these top-level areas:
-  - `Overview` for aggregate intake health, recent activity, running work, failures, and review counts.
-  - `Review Queue` for pending, processing, completed, and batch-level decisions. Preserve `Capture Inbox` as a source/filter label where useful instead of using it as the name for every kind of import review.
-  - `Connected Sources` for operational readback and controls for automated collection sources and enrichment services.
-  - `File Import` for preset and custom mapped file workflows.
-- Preserve deep links, browser history, active-tab state, keyboard/focus behavior, mobile layout, and consistent fixed-header behavior across every area.
+**Navigation direction:** Import and Review navigation moved to roadmap 3.40.0. Further intake health and source scheduling remain in this backlog.
 
 **Overview and import health**
 - Show items awaiting review, jobs running, recent successful and failed activity, and bounded counts for created, matched, updated, unchanged, skipped, rejected, and conflicted rows.
@@ -711,9 +703,7 @@ These are product-level capability gaps discovered from the current shape of the
 - Claiming complete rollback of canonical imports when later edits, provider syncs, audit retention, or immutable observations make that untrue.
 
 **Acceptance Criteria**
-- Import opens on an Overview tab and every top-level area shares one stable, left-aligned, route-aware page shell with a visible path among Overview, Review Queue, Connected Sources, and File Import.
-- Capture/Blu-ray batches and other supported intake decisions remain reachable through Review Queue without losing existing row/batch behavior or making pending rows disappear after partial apply.
-- Connected Sources explains whether configured integrations are healthy, stale, paused, failing, or never run and links each state to safe evidence and an appropriate action.
+- Intake decisions remain reachable through Import → Needs review. Integration-specific status and follow-up actions belong with their connection in Settings.
 - Plex, BookOrbit, OPDS-backed connections, and enrichment providers are presented according to their actual roles and automation capabilities rather than as equivalent import buttons.
 - Generic CSV, Calibre, and Delicious Library remain supported through one preset-based File Import flow.
 - A custom file can be staged, mapped, normalized, matched, edited, filtered, and previewed without changing canonical collection data.

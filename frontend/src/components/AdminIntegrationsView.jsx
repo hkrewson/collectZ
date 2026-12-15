@@ -1787,6 +1787,20 @@ export default function AdminIntegrationsView({
     }
   };
 
+  const runMetronSync = async () => {
+    setTestLoading('metron-sync');
+    try {
+      const { job } = await apiCall('post', '/media/import-comics?async=true', {});
+      if (!job?.id) throw new Error('Missing sync receipt.');
+      onQueueJob?.({ ...job, provider: 'metron' });
+      setTestMsg(`Metron sync queued (job #${job.id})`);
+    } catch (error) {
+      setTestMsg(error?.response?.data?.error || 'Metron sync could not be started.');
+    } finally {
+      setTestLoading('');
+    }
+  };
+
   const activeSectionStatus = getSectionStatus(section);
   const activeSectionSource = integrationScope?.sections?.[section] || null;
   const sectionFeature = SETTINGS_SECTION_FEATURES[section] ? featureFlagMap.get(SETTINGS_SECTION_FEATURES[section]) : null;
@@ -3282,6 +3296,8 @@ export default function AdminIntegrationsView({
                 apiCall={apiCall}
                 endpointBase={endpointBase}
                 activeLibraryId={activeLibraryId}
+                onQueueJob={onQueueJob}
+                allowImports={allowImports}
                 onToast={onToast}
                 Spinner={Spinner}
               />
@@ -3367,12 +3383,33 @@ export default function AdminIntegrationsView({
                     {testLoading === 'plex-now-playing' ? <Spinner size={14} /> : 'Active Sessions'}
                   </button>
                 )}
+                {allowImports && section === 'comics' && form.comicsProvider === 'metron' && (
+                  <button type="button" className="btn-secondary btn-sm" onClick={runMetronSync} disabled={testLoading === 'metron-sync'}>
+                    {testLoading === 'metron-sync' ? <Spinner size={14} /> : 'Sync now'}
+                  </button>
+                )}
                 {allowImports && section === 'kavita' && (
                   <button onClick={runKavitaImport} disabled={importingKavita} className="btn-secondary btn-sm">
-                    {importingKavita ? <Spinner size={14} /> : 'Import from Kavita'}
+                    {importingKavita ? <Spinner size={14} /> : 'Sync now'}
                   </button>
                 )}
               </div>
+            )}
+            {allowImports && (section === 'kavita' || (section === 'comics' && form.comicsProvider === 'metron')) && (
+              <DurableJobStatusPanel
+                apiCall={apiCall}
+                endpointBase={endpointBase}
+                provider={section === 'kavita' ? 'kavita' : 'metron'}
+                jobType={section === 'kavita' ? 'media_import' : 'import'}
+                onToast={onToast}
+                Spinner={Spinner}
+                title={section === 'kavita' ? 'Kavita sync activity' : 'Metron sync activity'}
+              />
+            )}
+            {allowImports && ['bookorbit', 'plex', 'kavita', 'comics'].includes(section) && (
+              <a href="/library/import/activity" className="text-sm text-accent hover:underline">
+                View import activity
+              </a>
             )}
             {testMsg && (
               <p aria-live="polite" className="text-xs text-dim font-mono bg-raised/70 rounded-lg px-3 py-2">

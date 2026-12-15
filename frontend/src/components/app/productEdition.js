@@ -82,8 +82,7 @@ export function getLocalRuntimeAllowedTabs({ userRole, showCollectibles = true, 
     'library-loans',
     'library-import',
     'library-import-review',
-    'library-import-sources',
-    'library-import-files'
+    'library-import-activity'
   ]);
 
   if (showCollectibles) {

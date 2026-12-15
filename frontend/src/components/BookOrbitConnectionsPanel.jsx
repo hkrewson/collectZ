@@ -30,7 +30,7 @@ function formFromConnection(connection) {
   };
 }
 
-export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, activeLibraryId, onToast, Spinner }) {
+export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, activeLibraryId, onToast, Spinner, onQueueJob, allowImports }) {
   const [connections, setConnections] = useState([]);
   const [editingId, setEditingId] = useState('');
   const [form, setForm] = useState(() => ({ ...EMPTY_FORM }));
@@ -207,6 +207,21 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, activ
       const detail = error?.response?.data?.detail || error?.response?.data?.error || 'BookOrbit connection could not be saved.';
       setMessage(detail);
       onToast(detail, 'error');
+    } finally {
+      setWorking('');
+    }
+  };
+
+  const syncConnection = async () => {
+    setWorking('sync');
+    setMessage('');
+    try {
+      const { job } = await apiCall('post', '/media/import-bookorbit?async=true', { connectionId: editingId });
+      if (!job?.id) throw new Error('Missing sync receipt.');
+      onQueueJob?.({ ...job, provider: 'bookorbit' });
+      setMessage('BookOrbit sync queued.');
+    } catch (error) {
+      setMessage(error?.response?.data?.error || 'BookOrbit sync could not be started.');
     } finally {
       setWorking('');
     }
@@ -485,6 +500,11 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, activ
                 >
                   {working === 'test' ? <Spinner size={14} /> : null}Test connection
                 </button>
+                {allowImports && selected?.status === 'active' && selected.credentialsConfigured && (
+                  <button type="button" className="btn-secondary btn-sm" onClick={syncConnection} disabled={Boolean(working)}>
+                    {working === 'sync' ? 'Queuing…' : 'Sync now'}
+                  </button>
+                )}
                 {selected?.status === 'active' ? (
                   <button
                     type="button"

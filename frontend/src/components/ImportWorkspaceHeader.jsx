@@ -4,10 +4,9 @@ import { SectionTabs, UtilityPageHeader } from './app/AppPrimitives';
 let pendingFocusSection = null;
 
 export const IMPORT_WORKSPACE_SECTIONS = [
-  { id: 'overview', label: 'Overview', tab: 'library-import' },
-  { id: 'review', label: 'Review Queue', tab: 'library-import-review' },
-  { id: 'sources', label: 'Connected Sources', tab: 'library-import-sources' },
-  { id: 'files', label: 'File Import', tab: 'library-import-files' }
+  { id: 'files', label: 'File import', tab: 'library-import' },
+  { id: 'review', label: 'Needs review', tab: 'library-import-review' },
+  { id: 'activity', label: 'Activity', tab: 'library-import-activity' }
 ];
 
 export function importWorkspaceTab(section) {

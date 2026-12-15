@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.40.0",
+      "version": "3.40.0",
+      "date": "2026-12-15",
+      "status": null,
+      "summary": "Import opens on File import. Needs review separates captures, collection batches, and staged files. Activity shows run and file history. Connection controls live with their provider in Settings → Integrations.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Dashboard Review links to intake decisions, consolidation, and metadata proposals. The bell shows one review notification and recent import runs.",
+            "Library titles show actionable findings in their drawers. A metadata proposal opens its exact BookOrbit observation.",
+            "Legacy Import and Review bookmarks keep working."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.39.6",
       "version": "3.39.6",
       "date": "2026-12-14",
@@ -147,23 +164,6 @@
             "Open Search library from the desktop sidebar, mobile header, or Command/Ctrl+K.",
             "Search titles and supported stored identifiers across movies, TV, books, audio, games, and comics in the active library.",
             "Results show media type and release year when available."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.37.6",
-      "version": "3.37.6",
-      "date": "2026-12-13",
-      "status": null,
-      "summary": "File Import links reviewed evidence to the existing copy's original Edition. Undo returns the copy and its evidence to the original Edition view.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Grouped Owned Copy choices identify their original Edition in File Import review.",
-            "Apply checks current Work, Edition, and copy membership inside the transaction.",
-            "A changed grouping requires a refreshed review before Apply. A completed Apply can be replayed after Undo without creating another copy."
           ]
         }
       ]

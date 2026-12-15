@@ -103,6 +103,7 @@ export default function SidebarNav({
   onSelect,
   onLogout,
   onLibrarySearch,
+  attentionControl,
   collapsed,
   pinnedExpanded,
   onToggle,
@@ -152,7 +153,6 @@ export default function SidebarNav({
   const isTabAllowed = (tabId) => !allowedTabs || allowedTabs.has(tabId);
   const canOpenSpaceSurface = Boolean(activeMembershipRole) || canManageActiveSpace;
   const showWorkspaceSettingsLink = !localRuntime && canOpenSpaceSurface && isTabAllowed('space-manage');
-  const showWorkspaceMergeReviewLink = (canOpenSpaceSurface || (localRuntime && isAdmin)) && isTabAllowed('admin-merges');
   const showLocalAdminSettingsLink = coreNavigationOnly && isAdmin && isTabAllowed('admin-settings');
   const showLocalAdminIntegrationsLink = coreNavigationOnly && isAdmin && isTabAllowed('admin-integrations');
   const showWorkspaceNavigation = true;
@@ -260,6 +260,7 @@ export default function SidebarNav({
               </div>
             )}
           </div>
+          {!collapsed && attentionControl && <div className="hidden shrink-0 lg:block">{attentionControl}</div>}
           {mobileOpen && (
             <button
               type="button"
@@ -272,6 +273,7 @@ export default function SidebarNav({
             </button>
           )}
         </div>
+        {collapsed && attentionControl && <div className="relative z-20 hidden justify-center py-2 lg:flex">{attentionControl}</div>}
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto no-scrollbar">
           {onLibrarySearch ? (
             <div className="hidden lg:block">
@@ -321,7 +323,6 @@ export default function SidebarNav({
                   <NavLink id="library-tv" icon={null} label="TV" sub {...navLinkProps} />
                   <div className="my-1 border-t border-edge/70" />
                   <NavLink id="library-loans" icon={null} label="Loans" sub {...navLinkProps} />
-                  {showWorkspaceMergeReviewLink && <NavLink id="admin-merges" icon={null} label="Review" sub {...navLinkProps} />}
                   <NavLink id="library-saved-views" icon={null} label="Saved Views" sub {...navLinkProps} />
                   <NavLink id="library-wishlist" icon={null} label="Wishlist" sub {...navLinkProps} />
                 </div>
@@ -333,7 +334,7 @@ export default function SidebarNav({
               id="library-import"
               icon={<Icons.Upload />}
               label="Import"
-              activeWhen={['library-capture', 'library-import-review', 'library-import-sources', 'library-import-files']}
+              activeWhen={['library-capture', 'library-import-review', 'library-import-activity']}
               {...navLinkProps}
             />
           )}

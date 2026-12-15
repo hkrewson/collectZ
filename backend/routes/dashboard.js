@@ -5,8 +5,11 @@ const { authenticateToken } = require('../middleware/auth');
 const { enforceScopeAccess } = require('../middleware/scopeAccess');
 const { createRequireWorkspaceContentManageForMutation } = require('../middleware/workspacePermission');
 const { validate, dashboardReviewDecisionSchema } = require('../middleware/validate');
-const { resolveScopeContext, appendScopeSql } = require('../db/scopeContext');
+const { resolveScopeContext, appendScopeSql, extractScopeHints } = require('../db/scopeContext');
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
+const { requireSessionAuth } = require('../middleware/auth');
+const { listProviderObservationProposals } = require('../services/providerSourceObservations');
+const { hasPermission, PERMISSIONS } = require('../services/authorizationPolicy');
 const { logActivity } = require('../services/audit');
 const {
   buildMissingIdentifierReviewClues,
@@ -350,6 +353,86 @@ router.delete('/dashboard/review-decisions/:id', asyncHandler(async (req, res) =
     ok: true,
     decision: shapeReviewDecisionRow(row)
   });
+}));
+
+router.get('/dashboard/attention', requireSessionAuth, asyncHandler(async (req, res) => {
+  const scope = resolveScopeContext(req);
+  if (!scope.spaceId || !scope.libraryId || extractScopeHints(req).hasHints) {
+    return res.status(403).json({ error: 'Scope access denied' });
+  }
+  const mediaIds = req.query.media_ids === undefined ? null : String(req.query.media_ids).split(',').map(Number);
+  if (mediaIds && (mediaIds.length > 100 || mediaIds.some((id) => !Number.isInteger(id) || id <= 0 || id > 2147483647))) {
+    return res.status(400).json({ error: 'Invalid media IDs' });
+  }
+  const canReviewProposals = req.user.role === 'admin';
+  const result = await withAuthorizedScopeTransaction(pool, scope, req.user.id, async (client) => {
+    const params = [scope.spaceId, scope.libraryId];
+    const proposals = canReviewProposals
+      ? (await listProviderObservationProposals(client, { ...scope, mediaIds })).items.filter((item) => item.status === 'pending')
+      : [];
+    if (mediaIds) {
+      const { rows } = await client.query(
+        `SELECT m.id, ${MISSING_COVER_ACTIVE_SQL} AS missing_cover,
+                ${MISSING_IDENTIFIER_ACTIVE_SQL} AS missing_identifiers,
+                ${SPARSE_METADATA_ACTIVE_SQL} AS sparse_metadata
+           FROM media m WHERE m.space_id = $1 AND m.library_id = $2 AND m.id = ANY($3::int[])`,
+        [...params, mediaIds]
+      );
+      const byMedia = new Map();
+      for (const item of proposals) {
+        if (!byMedia.has(item.mediaId)) byMedia.set(item.mediaId, []);
+        byMedia.get(item.mediaId).push({ id: item.id, observationId: item.observationId, fieldLabel: item.fieldLabel });
+      }
+      return { records: rows.map((row) => ({
+        id: row.id,
+        findings: [
+          ...(row.missing_cover ? ['missing-covers'] : []),
+          ...(row.missing_identifiers ? ['missing-identifiers'] : []),
+          ...(row.sparse_metadata ? ['sparse-metadata'] : [])
+        ],
+        proposals: byMedia.get(row.id) || []
+      })) };
+    }
+
+    const { rows: [counts] } = await client.query(
+      `SELECT
+         (SELECT role FROM space_memberships WHERE space_id = $1 AND user_id = $3 AND suspended_at IS NULL LIMIT 1) AS membership_role,
+         (SELECT COUNT(*)::int FROM capture_items
+          WHERE space_id = $1 AND library_id = $2 AND capture_batch_id IS NULL AND status IN ('new', 'reviewed')) AS captures,
+         (SELECT COUNT(*)::int FROM capture_batches b WHERE b.space_id = $1 AND b.library_id = $2
+          AND b.status IN ('ready', 'paused', 'completed_with_errors') AND EXISTS (SELECT 1 FROM capture_items ci WHERE ci.space_id = b.space_id
+            AND ci.library_id = b.library_id AND ci.capture_batch_id = b.id AND ci.status IN ('new', 'reviewed'))) AS batches,
+         (SELECT COUNT(*)::int FROM import_staging_batches WHERE space_id = $1 AND library_id = $2
+          AND status = 'ready' AND expires_at > NOW()) AS files,
+         (SELECT COUNT(*)::int FROM plex_reconciliation_reviews WHERE space_id = $1 AND library_id = $2
+          AND status = 'open') AS conflicts`,
+      [...params, req.user.id]
+    );
+    const canManageContent = hasPermission({
+      userRole: req.user.role,
+      membershipRole: counts.membership_role,
+      permission: PERMISSIONS.WORKSPACE_CONTENT_MANAGE
+    });
+    const { rows: jobs } = await client.query(
+      `SELECT id, provider, status, updated_at FROM sync_jobs
+        WHERE COALESCE(space_id::text, scope->>'spaceId', scope->>'space_id') = $1::text
+          AND COALESCE(library_id::text, scope->>'libraryId', scope->>'library_id') = $2::text
+          AND status IN ('succeeded', 'failed')
+          AND provider IN ('bookorbit', 'plex', 'kavita', 'cwa', 'cwa_opds', 'metron', 'csv_generic', 'csv_calibre', 'csv_delicious')
+        ORDER BY updated_at DESC, id DESC LIMIT 5`,
+      params
+    );
+    return {
+      captures: canManageContent ? counts.captures : 0,
+      batches: canManageContent ? counts.batches : 0,
+      files: canManageContent ? counts.files : 0,
+      conflicts: req.user.role === 'admin' ? counts.conflicts : 0,
+      proposals: proposals.length,
+      jobs
+    };
+  });
+  res.set('Cache-Control', 'no-store');
+  res.json(result);
 }));
 
 router.get('/dashboard/summary', asyncHandler(async (req, res) => {

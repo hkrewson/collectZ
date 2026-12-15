@@ -2,6 +2,7 @@ import React from 'react';
 import SidebarNav from '../SidebarNav';
 import CollectzMark from '../CollectzMark';
 import DashboardContent from './DashboardContent';
+import AttentionMenu, { useAttentionSummary } from './AttentionMenu';
 import LibrarySearchDialog from './LibrarySearchDialog';
 import { DEFAULT_INTEGRATION_SECTION } from './dashboardRouting';
 import { ImportStatusDock, Toast, Icons, Spinner, cx } from './AppPrimitives';
@@ -33,8 +34,7 @@ const MOBILE_HEADER_TITLES = {
   'library-events': 'Events',
   'library-import': 'Import',
   'library-import-review': 'Import',
-  'library-import-sources': 'Import',
-  'library-import-files': 'Import',
+  'library-import-activity': 'Import',
   profile: 'Profile',
   'space-manage': 'Workspace',
   'admin-merge-review': 'Merge Review',
@@ -61,8 +61,7 @@ const MOBILE_HEADER_ICONS = {
   'library-events': Icons.Calendar,
   'library-import': Icons.Upload,
   'library-import-review': Icons.Upload,
-  'library-import-sources': Icons.Upload,
-  'library-import-files': Icons.Upload,
+  'library-import-activity': Icons.Upload,
   help: Icons.Library,
   profile: Icons.Profile,
   'space-manage': Icons.Users,
@@ -146,6 +145,7 @@ export default function DashboardShell({
     title: ''
   });
   const canSearchLibrary = Boolean(activeLibraryId) && user?.role !== SUPPORT_STAFF_ROLE;
+  const attention = useAttentionSummary(apiCall, scopeKey, canSearchLibrary, importJobs);
   const searchOpen = canSearchLibrary && searchScope === scopeKey;
 
   React.useEffect(() => {
@@ -164,6 +164,7 @@ export default function DashboardShell({
       <SidebarNav
         user={user}
         activeTab={activeTab}
+        attentionControl={canSearchLibrary ? <AttentionMenu result={attention} desktop /> : null}
         onLibrarySearch={canSearchLibrary ? () => setSearchScope(scopeKey) : null}
         onSelect={async (nextTab) => {
           if (nextTab === 'space-manage' && !supportStaffInEdition && !canManageActiveSpace) {
@@ -222,6 +223,7 @@ export default function DashboardShell({
               <Icons.Search />
             </button>
           ) : null}
+          {canSearchLibrary && <AttentionMenu result={attention} />}
           <p className="sr-only" data-testid="mobile-app-title">
             {mobileHeaderTitle}
           </p>
@@ -230,6 +232,7 @@ export default function DashboardShell({
         <div className="min-h-0 flex-1 overflow-hidden">
           <DashboardContent
             activeTab={activeTab}
+            attention={attention}
             setActiveTab={setActiveTab}
             user={user}
             onUserUpdate={onUserUpdate}

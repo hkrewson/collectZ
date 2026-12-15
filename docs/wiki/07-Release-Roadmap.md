@@ -6,6 +6,16 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.40.0 — Import and Review navigation
+
+- Open Import on File import. Move unfinished intake into separate searchable views, show import history in Activity, and keep manual sync and connection health in Settings → Integrations.
+- Use Dashboard → Review and the notification bell to surface action. Keep exact proposal evidence, consolidation and file/batch decisions in their existing workflows.
+- Verify route aliases, scoped notification readback, exact observation links, partial batch Apply, and mobile and keyboard navigation.
+
+The local Core browser suite recorded 92 first-pass successes, one success on retry, and three Platform-only skips. Migration-built Core and Platform scratch databases verified that a human approval clears the MCP proposal count and that a sibling library's proposal stays hidden. The canonical stack passed RBAC, OpenAPI, migration authority, and Help → Releases readback. The local release gate and all 11 observability checks passed. No schema migration is required. Hosted certification remains pending.
+
+References include `docs/wiki/08-Backlog.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, `docs/wiki/55-CollectZ-MCP-Server.md`, and `docs/releases/v3.40.0.md`.
+
 ## 3.39.6 — Review BookOrbit Book Proposals and Restore Core Review Navigation
 
 - Expose the existing Review route in Core for administrators using the local library context.
