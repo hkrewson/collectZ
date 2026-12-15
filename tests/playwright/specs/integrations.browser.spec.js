@@ -568,6 +568,7 @@ test.describe('integrations browser regressions', () => {
         'Audio',
         'Books',
         'Browser Companion',
+        'MCP',
         'Games',
         'Movies & TV',
         'Estimated Value',
