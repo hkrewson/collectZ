@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icons, mediaTypeLabel } from './AppPrimitives';
 
 const COLLECTION_LABELS = { art: 'Art', collectible: 'Collectible', event: 'Event' };
+const PROVIDER_LABELS = { bookorbit: 'BookOrbit', bluray: 'Blu-ray.com' };
 
 export default function LibrarySearchDialog({ apiCall, libraryId, onClose, onSelect }) {
   const dialogRef = useRef(null);
@@ -125,6 +126,7 @@ export default function LibrarySearchDialog({ apiCall, libraryId, onClose, onSel
                       {COLLECTION_LABELS[item.entity_type] ||
                         (item.media_type === 'tv_episode' ? 'TV Episode' : mediaTypeLabel(item.media_type))}
                       {item.year ? ` · ${item.year}` : ''}
+                      {item.provider_id_matches?.map((provider) => ` · ${PROVIDER_LABELS[provider]} ID match`)}
                     </span>
                   </span>
                   <span aria-hidden="true" className="shrink-0 text-dim">

@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.39.3",
+      "version": "3.39.3",
+      "date": "2026-12-14",
+      "status": null,
+      "summary": "Paste a BookOrbit book ID or Blu-ray.com product ID into Search. Exact provider matches appear first and identify their source. To search only one provider, use a prefix such as `bookorbit:1264` or `bluray:63965`.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Search resolves saved provider IDs in the current library and opens the linked collection record.",
+            "Calibre staging and Blu-ray review browser tests wait for the library session and control when the test server responds."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.39.2",
       "version": "3.39.2",
       "date": "2026-12-14",
@@ -149,23 +165,6 @@
           "bullets": [
             "Edition readback, Blu-ray.com replay, Plex, and BookOrbit fixtures reuse the CSRF cookie issued by the server.",
             "The 3.37.2 print comic Apply, Undo, and BookOrbit re-sync coverage stays in the hosted sequence."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.37.2",
-      "version": "3.37.2",
-      "date": "2026-12-13",
-      "status": null,
-      "summary": "Group two reviewed records for the same print comic release under one visible Edition. Each legitimate copy retains its own record.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "The Comics detail drawer shows reviewed Editions and offers Consolidate Editions.",
-            "Apply requires a reviewed paper format, the same full release barcode with its five-digit supplement, and explicit confirmation.",
-            "The BookOrbit regression covers a distinct cover Edition and repeated re-sync before and after Undo."
           ]
         }
       ]

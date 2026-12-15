@@ -818,7 +818,7 @@ These are product-level capability gaps discovered from the current shape of the
 ### Backlog Item: Universal Search
 **Type:** Deferred milestone
 **Tags:** `product`, `search`, `navigation`, `identifiers`
-**Status:** The media search dialog moved to 3.38.0, accessible libraries in the active workspace to 3.38.1, and Art, Collectibles, and Events to 3.39.0. People, vendors as records, operational records, and a measured search projection remain unscheduled.
+**Status:** The shared search dialog covers media, Art, Collectibles, and Events and uses the current library as of 3.39.2. BookOrbit book IDs and Blu-ray.com product IDs moved to 3.39.3. Other providers, people, vendors as records, operational records, and a measured search projection remain unscheduled.
 
 **Goal:** Search across media, books, comics, games, art, collectibles, events, people, vendors, identifiers, and provider IDs.
 
@@ -845,7 +845,7 @@ These are product-level capability gaps discovered from the current shape of the
 - Define a shared search result shape with object type, title, subtitle, source, destination, and match reason.
 - Add a backend global-search endpoint that fans out to existing scoped object queries.
 - Compare fan-out against a unified PostgreSQL search projection using realistic mixed-domain fixtures; adopt the projection only when it improves interface consistency or measured query behavior.
-- Add identifier-first matching for ISBN/UPC/provider IDs before title search.
+- Evaluate ranking for ISBN, UPC, and provider identifiers beyond the first two providers.
 - Extend the search dialog to include direct destinations for the additional object domains.
 - Later: include review queue findings, activity entries, people/places, and provider sync records.
 

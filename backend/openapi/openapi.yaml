@@ -9825,7 +9825,7 @@
       "get": {
         "tags": ["Media"],
         "summary": "Search accessible library records in the active workspace",
-        "description": "Returns up to 12 typed summaries. The collection option includes Art, Collectibles, and Events when their workspace features are enabled. Leaves the active library unchanged.",
+        "description": "Returns up to 12 typed summaries. The collection option includes Art, Collectibles, and Events when their workspace features are enabled. With scope=current, exact numeric BookOrbit and Blu-ray.com ID matches rank before text matches. Use bookorbit:1264 or bluray:63965 to restrict the query to a single provider. Leaves the active library unchanged.",
         "security": [{ "cookieSession": [] }],
         "parameters": [
           {
@@ -9868,7 +9868,11 @@
                           "media_type": { "type": ["string", "null"] },
                           "year": { "type": ["integer", "null"] },
                           "library_id": { "type": "integer" },
-                          "library_name": { "type": "string" }
+                          "library_name": { "type": "string" },
+                          "provider_id_matches": {
+                            "type": ["array", "null"],
+                            "items": { "type": "string", "enum": ["bookorbit", "bluray"] }
+                          }
                         }
                       }
                     },

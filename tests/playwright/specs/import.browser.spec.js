@@ -352,26 +352,29 @@ test.describe('import browser regressions', () => {
   test('file preset keeps one staging action and reports a rejected file without canonical mutation', async ({ page }) => {
     const credentials = await createFreshUserCredentials({ noCache: true });
     await signInThroughUi(page, credentials);
+    const navigation = page.getByRole('navigation');
+    await expect(navigation.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
     let requestedPath = '';
+    const stagingResponse = Promise.withResolvers();
     await page.route('**/api/media/import-staging', async (route) => {
       requestedPath = new URL(route.request().url()).pathname;
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      await stagingResponse.promise;
       await route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ error: 'Calibre file rejected' }) });
     });
 
-    await page.goto('/library/import/files');
+    await navigation.getByRole('button', { name: 'Import', exact: true }).click();
+    await page.getByRole('tab', { name: 'File Import' }).click();
     const calibrePreset = page.getByRole('radio', { name: /^Calibre / });
-    await expect(async () => {
-      if (!(await calibrePreset.isChecked())) await page.getByText('Calibre', { exact: true }).click();
-      await expect(calibrePreset).toBeChecked({ timeout: 1500 });
+    try {
+      await page.getByText('Calibre', { exact: true }).click();
+      await expect(calibrePreset).toBeChecked();
       await page
         .getByLabel('Calibre file', { exact: true })
-        .setInputFiles(
-          { name: 'calibre-export.csv', mimeType: 'text/csv', buffer: Buffer.from('title,authors\nExample,Author') },
-          { timeout: 1500 }
-        );
-    }).toPass({ timeout: 10000 });
-    await expect(page.getByRole('button', { name: 'Staging Calibre…', exact: true })).toBeDisabled();
+        .setInputFiles({ name: 'calibre-export.csv', mimeType: 'text/csv', buffer: Buffer.from('title,authors\nExample,Author') });
+      await expect(page.getByRole('button', { name: 'Staging Calibre…', exact: true })).toBeDisabled();
+    } finally {
+      stagingResponse.resolve();
+    }
     await expect(page.locator('pre[aria-live="polite"]')).toHaveText('Calibre file rejected');
     expect(requestedPath).toBe('/api/media/import-staging');
     await expect(page.getByRole('button', { name: 'Choose Calibre CSV file', exact: true })).toBeEnabled();
@@ -440,7 +443,10 @@ test.describe('import browser regressions', () => {
       });
     });
 
-    await page.goto('/library/import/review');
+    const navigation = page.getByRole('navigation');
+    await expect(navigation.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
+    await navigation.getByRole('button', { name: 'Import', exact: true }).click();
+    await page.getByRole('tab', { name: 'Review Queue' }).click();
     await page.getByRole('button', { name: /Blu-ray collection/ }).click();
     const batchDrawer = page.getByTestId('capture-batch-review-drawer');
     await expect(batchDrawer.getByRole('list', { name: 'Edition results' }).getByText(/Multiple Work matches/)).toBeVisible();

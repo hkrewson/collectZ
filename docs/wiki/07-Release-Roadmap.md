@@ -6,6 +6,17 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.39.3 — Find Records by BookOrbit and Blu-ray.com IDs
+
+- Match exact numeric BookOrbit book IDs and Blu-ray.com product IDs in the current library. Rank those matches before text matches and show the provider in each result.
+- Accept `bookorbit:1264` and `bluray:63965` to restrict a lookup to one provider. Open the linked record in its existing drawer.
+- Verify scope isolation, same-title records, desktop and mobile navigation, and rejection of partial provider IDs. Use the existing identity and Edition tables.
+- Stabilize the Calibre staging rejection and Blu-ray comparison browser checks by starting actions after the library scope is ready and holding the staging response until the pending state is verified.
+
+All three focused browser scenarios passed three consecutive runs. The Core browser suite had 86 first-pass successes, one provider-history case that passed on retry, and six edition-specific skips. Backend unit, OpenAPI, RBAC, migration authority through schema 167, and Core and Platform runtime checks passed in the canonical development containers. Dependency audits and all 11 observability checks passed, and Help > Releases served 3.39.3. Hosted certification remains pending.
+
+References include `docs/wiki/08-Backlog.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.39.3.md`.
+
 ## 3.39.2 — Simplify Search for One Library
 
 - Rename Search Library to Search in the sidebar, mobile launcher, and dialog. Preserve the keyboard shortcut, identifier matching, and direct record drawers.
@@ -15,6 +26,8 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 Local verification covered direct record opening and library isolation, the backend and frontend suites, RBAC, migration authority through migration 167, Core and Platform runtime contracts, and all 11 observability checks. The Core browser suite passed with 84 first-run passes, two Import tests passing on retry, and six skips on the Platform development stack. The two Import cases also timed out in a focused run and need monitoring in hosted CI. The running Help releases feed serves 3.39.2. Hosted certification still needs the production-style secure-cookie Compose smoke, hosted browser and runtime jobs, secret scan, and image/SBOM scan.
 
 References include `docs/wiki/08-Backlog.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.39.2.md`.
+
+Hosted release certification and Docker Hub mirroring passed in [49445248256](https://github.com/hkrewson/collectZ/actions/runs/49445248256). Hosted CodeQL passed in [49445248111](https://github.com/hkrewson/collectZ/actions/runs/49445248111).
 
 ## 3.39.1 — Group Integrations by Purpose
 

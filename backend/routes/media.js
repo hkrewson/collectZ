@@ -18592,6 +18592,13 @@ router.post('/:id/edition-consolidation/apply', requireSessionAuth, requireRole(
 router.post('/:id/edition-consolidation/undo', requireSessionAuth, requireRole('admin', 'support_admin'), requireRecentReauthentication,
   asyncHandler((req, res) => handleEditionConsolidation(req, res, 'undo')));
 
+function parseLibraryProviderSearch(search) {
+  const match = /^(?:(bookorbit|bluray|blu-ray(?:\.com)?):\s*)?(\d+)$/i.exec(search);
+  if (!match) return null;
+  const provider = match[1]?.toLowerCase();
+  return { id: match[2], provider: provider ? (provider === 'bookorbit' ? provider : 'bluray') : null };
+}
+
 router.get('/search/libraries', requireSessionAuth, asyncHandler(async (req, res) => {
   if (extractScopeHints(req).hasHints) return res.status(403).json({ error: 'Scope access denied' });
   const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
@@ -18610,7 +18617,8 @@ router.get('/search/libraries', requireSessionAuth, asyncHandler(async (req, res
   const supportWorkspace = Number(req.user.supportSpaceId) === Number(spaceId);
   const staff = ['admin', 'support_admin'].includes(req.user.role);
   const onlyCurrentLibrary = scope === 'current' || (staff && !supportWorkspace);
-  const [collectiblesEnabled, eventsEnabled] = include === 'collection'
+  const providerSearch = scope === 'current' ? parseLibraryProviderSearch(search) : null;
+  const [collectiblesEnabled, eventsEnabled] = include === 'collection' && !providerSearch?.provider
     ? await Promise.all([
       isFeatureEnabledForSpace(spaceId, 'collectibles_enabled', false),
       isFeatureEnabledForSpace(spaceId, 'events_enabled', false)
@@ -18621,8 +18629,32 @@ router.get('/search/libraries', requireSessionAuth, asyncHandler(async (req, res
     collectiblesEnabled, eventsEnabled, `%${search}%`
   ];
   const searchSql = appendMediaSearchSql(params, search);
-  const { rows } = await pool.query(
-    `WITH accessible_libraries AS (
+  // Identity tables require the scope broker. Keep numeric provider search confined to the active library.
+  const providerMatchesSql = providerSearch
+    ? `SELECT emi.media_id, 'bookorbit' AS provider
+         FROM external_media_identities emi
+         JOIN provider_connections pc ON pc.id = emi.provider_connection_id AND pc.space_id = emi.space_id
+         JOIN media m ON m.id = emi.media_id AND m.space_id = emi.space_id
+        WHERE emi.space_id = $1 AND m.library_id = $4 AND pc.provider_type = 'bookorbit'
+          AND emi.identity_kind = 'book' AND emi.active
+          AND emi.external_id_normalized = 'urn:bookorbit:book:' || $11::text
+          AND ($12::text IS NULL OR $12 = 'bookorbit')
+       UNION ALL
+       SELECT w.media_id, 'bluray'
+         FROM collection_object_identifiers i
+         JOIN collection_editions e ON e.id = i.edition_id AND e.space_id = i.space_id AND e.library_id = i.library_id
+         JOIN collection_works w ON w.id = e.work_id AND w.space_id = e.space_id AND w.library_id = e.library_id
+        WHERE i.space_id = $1 AND i.library_id = $4 AND i.target_kind = 'edition'
+          AND i.identifier_scheme = 'bluray.product' AND i.identifier_value_normalized = $11
+          AND ($12::text IS NULL OR $12 = 'bluray')`
+    : 'SELECT NULL::integer AS media_id, NULL::text AS provider WHERE FALSE';
+  if (providerSearch) params.push(providerSearch.id, providerSearch.provider);
+  const query = (db) => db.query(
+    `WITH provider_matches AS (
+       SELECT media_id, array_agg(DISTINCT provider ORDER BY provider) AS provider_id_matches
+       FROM (${providerMatchesSql}) hits
+       GROUP BY media_id
+     ), accessible_libraries AS (
        SELECT l.id, l.space_id, l.name
        FROM libraries l
        JOIN spaces s ON s.id = l.space_id
@@ -18638,35 +18670,40 @@ router.get('/search/libraries', requireSessionAuth, asyncHandler(async (req, res
          ))
      ), matches AS (
        SELECT media.id, media.title, media.media_type, media.year, l.id AS library_id, l.name AS library_name,
-              'media' AS entity_type
+              'media' AS entity_type, pm.provider_id_matches
        FROM media
        JOIN accessible_libraries l ON l.id = media.library_id AND l.space_id = media.space_id
-       WHERE TRUE ${searchSql}
+       LEFT JOIN provider_matches pm ON pm.media_id = media.id
+       WHERE pm.media_id IS NOT NULL
+          OR ((${providerSearch ? '$12::text IS NULL' : 'TRUE'}) ${searchSql})
        UNION ALL
-       SELECT COALESCE(a.source_collectible_id, a.id), a.title, NULL, NULL, l.id, l.name, 'art'
+       SELECT COALESCE(a.source_collectible_id, a.id), a.title, NULL, NULL, l.id, l.name, 'art', NULL
        FROM art_items a
        JOIN accessible_libraries l ON l.id = a.library_id AND l.space_id = a.space_id
        WHERE $6::boolean AND a.archived_at IS NULL
          AND (a.title ILIKE $8 OR a.artist ILIKE $8 OR a.series ILIKE $8 OR a.vendor ILIKE $8)
        UNION ALL
-       SELECT c.id, c.title, NULL, NULL, l.id, l.name, 'collectible'
+       SELECT c.id, c.title, NULL, NULL, l.id, l.name, 'collectible', NULL
        FROM collectibles c
        JOIN accessible_libraries l ON l.id = c.library_id AND l.space_id = c.space_id
        WHERE $6::boolean AND c.archived_at IS NULL
          AND COALESCE(c.subtype, c.item_type, 'collectible') <> 'art'
          AND (c.title ILIKE $8 OR c.series ILIKE $8 OR c.franchise ILIKE $8 OR c.vendor ILIKE $8)
        UNION ALL
-       SELECT e.id, e.title, NULL, EXTRACT(YEAR FROM e.date_start)::integer, l.id, l.name, 'event'
+       SELECT e.id, e.title, NULL, EXTRACT(YEAR FROM e.date_start)::integer, l.id, l.name, 'event', NULL
        FROM events e
        JOIN accessible_libraries l ON l.id = e.library_id AND l.space_id = e.space_id
        WHERE $7::boolean AND e.archived_at IS NULL
          AND (e.title ILIKE $8 OR e.location ILIKE $8 OR e.host ILIKE $8)
      )
      SELECT * FROM matches
-     ORDER BY lower(title), lower(library_name), entity_type, id
+     ORDER BY (provider_id_matches IS NOT NULL) DESC, lower(title), lower(library_name), entity_type, id
      LIMIT $5`,
     params
   );
+  const { rows } = providerSearch
+    ? await withAuthorizedScopeTransaction(pool, { spaceId, libraryId }, req.user.id, query)
+    : await query(pool);
   res.json({
     active_library_id: libraryId,
     items: rows.slice(0, limit),

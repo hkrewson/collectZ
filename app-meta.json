@@ -1,8 +1,8 @@
 {
   "app": "collectZ",
-  "version": "3.39.2",
-  "frontend": "3.39.2",
-  "backend": "3.39.2",
-  "userAgent": "collectZ/3.39.2 (+https://github.com/hkrewson/collectz)",
-  "build": "v3.39.2"
+  "version": "3.39.3",
+  "frontend": "3.39.3",
+  "backend": "3.39.3",
+  "userAgent": "collectZ/3.39.3 (+https://github.com/hkrewson/collectz)",
+  "build": "v3.39.3"
 }

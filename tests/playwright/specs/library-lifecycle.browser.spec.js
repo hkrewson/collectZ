@@ -9,7 +9,7 @@ const {
   postWithCsrf,
   requestWithCsrf
 } = require('../helpers/auth');
-const { createLibraryInActiveScope } = require('../helpers/support');
+const { createLibraryInActiveScope, runBackendNodeScript } = require('../helpers/support');
 const { getFeatureFlags, updateFeatureFlag } = require('../helpers/integrations');
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -167,6 +167,124 @@ test.describe('library lifecycle browser regressions', () => {
       ]) {
         if (item) await requestWithCsrf(context, 'DELETE', `/api/media/${item.id}`, undefined, [200, 404]);
         await context.dispose();
+      }
+    }
+  });
+
+  test('provider ID search opens the right records and stays in the current library', async ({ page }) => {
+    const owner = await createAuthenticatedRequestContext(await createFreshUserCredentials({ noCache: true }));
+    const other = await createAuthenticatedRequestContext(await createFreshUserCredentials({ noCache: true }));
+    const providerId = String(Date.now());
+    const title = 'Provider Search ' + providerId;
+    const records = [];
+    const seed = async (context, mediaType, year, name = title) => {
+      const response = await postWithCsrf(context, '/api/media', { title: name, media_type: mediaType, year }, 201);
+      const record = await response.json();
+      records.push({ context, id: record.id });
+      return record.id;
+    };
+    const search = async (context, query) => {
+      const response = await context.get('/api/media/search/libraries', {
+        params: { search: query, scope: 'current', include: 'collection' }
+      });
+      expect(response.status(), await response.text()).toBe(200);
+      return (await response.json()).items;
+    };
+
+    let connection;
+    try {
+      const book = await seed(owner, 'book', 2002);
+      const movie = await seed(owner, 'movie', 2007);
+      const unrelated = await seed(owner, 'book', 2021, 'A title with ' + providerId);
+      const foreign = await seed(other, 'movie', 2005);
+      connection = JSON.parse(
+        runBackendNodeScript(
+          `
+          const pool = require('./db/pool');
+          const { withAuthorizedScopeTransaction } = require('./db/scopeBroker');
+          const { seedReviewedEdition } = require('./scripts/work-consolidation-smoke');
+          const [book, movie, foreign, product] = process.argv.slice(1);
+          async function scoped(id, work) {
+            const { rows: [m] } = await pool.query('SELECT space_id, library_id, added_by FROM media WHERE id = $1', [id]);
+            const scope = { spaceId: m.space_id, libraryId: m.library_id };
+            return withAuthorizedScopeTransaction(pool, scope, m.added_by, db => work(db, scope, m.added_by));
+          }
+          (async () => {
+            for (const id of [movie, foreign]) {
+              await scoped(id, async (db, scope, actorId) => {
+                const { identifierId } = await seedReviewedEdition(db, scope, actorId, id, {
+                  label: 'Blu-ray fixture', format: 'bluray', provider: 'blu-ray.com'
+                });
+                await db.query("UPDATE collection_object_identifiers SET identifier_scheme = 'bluray.product', identifier_value_raw = $2, identifier_value_normalized = $2 WHERE id = $1", [identifierId, product]);
+              });
+            }
+            const connection = await scoped(book, async (db, scope, actorId) => {
+              const { rows: [row] } = await db.query("INSERT INTO provider_connections (space_id, provider_type, display_name) VALUES ($1, 'bookorbit', 'Search fixture') RETURNING id", [scope.spaceId]);
+              await db.query("INSERT INTO external_media_identities (space_id, provider_connection_id, identity_kind, external_id_raw, external_id_normalized, media_id) VALUES ($1, $2, 'book', $3, $3, $4)", [scope.spaceId, row.id, 'urn:bookorbit:book:' + product, book]);
+              return { scope, actorId, id: row.id };
+            });
+            console.log(JSON.stringify(connection));
+          })().catch(error => { console.error(error.message); process.exitCode = 1; }).finally(() => pool.end());
+          `,
+          [String(book), String(movie), String(foreign), providerId]
+        )
+      );
+
+      const raw = await search(owner, providerId);
+      expect(
+        raw
+          .slice(0, 2)
+          .map(({ id }) => id)
+          .sort()
+      ).toEqual([book, movie].sort());
+      expect(raw[2].id).toBe(unrelated);
+      expect((await search(owner, 'BookOrbit:' + providerId)).map(({ id }) => id)).toEqual([book]);
+      expect((await search(owner, 'blu-ray.com:' + providerId)).map(({ id }) => id)).toEqual([movie]);
+      expect((await search(other, 'bluray:' + providerId)).map(({ id }) => id)).toEqual([foreign]);
+      expect(await search(other, 'bookorbit:' + providerId)).toEqual([]);
+      expect(await search(owner, 'bluray:' + providerId.slice(1))).toEqual([]);
+
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.context().addCookies((await owner.storageState()).cookies);
+      await page.goto('/help');
+      const dialog = page.getByRole('dialog', { name: 'Search' });
+      const desktop = page.getByRole('navigation').getByRole('button', { name: 'Search', exact: true });
+      await desktop.click();
+      await dialog.getByRole('searchbox').fill(providerId);
+      await dialog.getByRole('button', { name: /BookOrbit ID match/ }).click();
+      const drawer = page.getByTestId('media-detail-drawer');
+      await expect(drawer.getByRole('heading', { name: title, exact: true })).toBeVisible();
+      await expect(drawer.getByText('2002', { exact: true }).first()).toBeVisible();
+      await expect(page).toHaveURL(/\/library$/);
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/help');
+      await page.getByTestId('mobile-app-header').getByRole('button', { name: 'Search', exact: true }).click();
+      await dialog.getByRole('searchbox').fill('bluray:' + providerId);
+      await dialog.getByRole('button', { name: /Blu-ray\.com ID match/ }).click();
+      await expect(page).toHaveURL(/\/library$/);
+      await expect(drawer.getByRole('heading', { name: title, exact: true })).toBeVisible();
+      await expect(drawer.getByText('2007', { exact: true }).first()).toBeVisible();
+    } finally {
+      try {
+        if (connection) {
+          runBackendNodeScript(
+            `
+            const pool = require('./db/pool');
+            const { withAuthorizedScopeTransaction } = require('./db/scopeBroker');
+            const { scope, actorId, id } = JSON.parse(process.argv[1]);
+            withAuthorizedScopeTransaction(pool, scope, actorId, async db => {
+              await db.query('DELETE FROM external_media_identities WHERE provider_connection_id = $1 AND space_id = $2', [id, scope.spaceId]);
+              await db.query('DELETE FROM provider_connections WHERE id = $1 AND space_id = $2', [id, scope.spaceId]);
+            }).catch(error => { console.error(error.message); process.exitCode = 1; }).finally(() => pool.end());
+            `,
+            [JSON.stringify(connection)]
+          );
+        }
+        for (const { context, id } of records) await requestWithCsrf(context, 'DELETE', `/api/media/${id}`, undefined, [200, 404]);
+      } finally {
+        await owner.dispose();
+        await other.dispose();
       }
     }
   });
