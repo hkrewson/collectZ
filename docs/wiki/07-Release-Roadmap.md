@@ -12,7 +12,7 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 - Link to Dashboard Review and the existing personal token form. Default the MCP shortcut to read access and make proposal access an explicit choice.
 - Verify that the shortcut keeps the regular Profile token form available and that the existing MCP tool contract stays scoped.
 
-The Integrations browser suite passed 10 checks and skipped two local-edition-only scenarios on Platform. The live stack served the MCP discovery document with both scopes, denied unauthenticated tool listing, and reported migration 168. Help → Releases served 3.40.1. Local preflight still needs observability evidence generated against 3.40.1, and hosted certification is pending.
+The Integrations browser suite passed 10 checks and skipped two local-edition-only scenarios on Platform. The live stack served the MCP discovery document with both scopes, denied unauthenticated tool listing, and reported migration 168. Help → Releases served 3.40.1. All 11 observability checks and local release preflight passed for 3.40.1. Hosted certification is pending.
 
 References include `docs/wiki/55-CollectZ-MCP-Server.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.40.1.md`.
 
