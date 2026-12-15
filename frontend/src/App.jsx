@@ -252,32 +252,6 @@ function CollectZApp() {
     [activeSpaceId, apiCall, applyScopePayload, clearImportJobs, setMediaItems, showToast]
   );
 
-  const handleLibrarySelect = useCallback(
-    async (libraryIdRaw) => {
-      const libraryId = Number(libraryIdRaw || 0);
-      if (!Number.isFinite(libraryId) || libraryId <= 0 || libraryId === Number(activeLibraryId || 0)) return;
-      try {
-        const payload = await apiCall('post', '/libraries/select', { library_id: libraryId });
-        const nextActiveSpaceId = Number(payload?.active_space_id || 0) || null;
-        const nextActiveLibraryId = Number(payload?.active_library_id || 0) || null;
-        setActiveSpaceId(nextActiveSpaceId);
-        setActiveLibraryId(nextActiveLibraryId);
-        setMediaItems([]);
-        clearImportJobs();
-        setUser((prev) => (prev ? { ...prev, active_space_id: nextActiveSpaceId, active_library_id: nextActiveLibraryId } : prev));
-        if (nextActiveSpaceId !== Number(activeSpaceId || 0)) {
-          await loadAuthScope({ silent: true });
-        }
-        showToast('Active library updated');
-        return { libraryId: nextActiveLibraryId, spaceId: nextActiveSpaceId };
-      } catch (error) {
-        showToast(error.response?.data?.error || 'Failed to switch libraries', 'error');
-        return null;
-      }
-    },
-    [activeLibraryId, activeSpaceId, apiCall, clearImportJobs, loadAuthScope, setMediaItems, setUser, showToast]
-  );
-
   useEffect(() => {
     if (!(route === 'dashboard' && authChecked && user)) return;
     apiCall('get', '/settings/general')
@@ -503,7 +477,6 @@ function CollectZApp() {
         appVersion={APP_VERSION}
         libraries={libraries}
         activeLibraryId={activeLibraryId}
-        handleLibrarySelect={handleLibrarySelect}
         activeMembershipRole={activeMembershipRole}
         activeSpace={activeSpace}
         activeLibrary={activeLibrary}

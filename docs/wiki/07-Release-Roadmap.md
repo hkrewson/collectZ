@@ -6,6 +6,16 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.39.2 — Simplify Search for One Library
+
+- Rename Search Library to Search in the sidebar, mobile launcher, and dialog. Preserve the keyboard shortcut, identifier matching, and direct record drawers.
+- Remove the Search scope selector, its library labels, and the sidebar library switcher. Search and open records in the library returned by the current session.
+- Verify isolation between users, absence of the switcher even for older data with multiple memberships, and desktop and mobile navigation. Keep the existing data model and library APIs available for compatibility.
+
+Local verification covered direct record opening and library isolation, the backend and frontend suites, RBAC, migration authority through migration 167, Core and Platform runtime contracts, and all 11 observability checks. The Core browser suite passed with 84 first-run passes, two Import tests passing on retry, and six skips on the Platform development stack. The two Import cases also timed out in a focused run and need monitoring in hosted CI. The running Help releases feed serves 3.39.2. Hosted certification still needs the production-style secure-cookie Compose smoke, hosted browser and runtime jobs, secret scan, and image/SBOM scan.
+
+References include `docs/wiki/08-Backlog.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.39.2.md`.
+
 ## 3.39.1 — Group Integrations by Purpose
 
 - Make Books a single category with BookOrbit, Google Books, OPDS, Kavita, and Comics provider tabs. Put Plex and TMDB under Movies & TV and PriceCharting and eBay Browse under Estimated Value.
@@ -13,7 +23,7 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 - Use the existing settings tabs and mobile selector. Preserve provider forms, saved settings, scoped test results, edition-specific visibility, and existing provider links.
 - Simplify BookOrbit setup for the single-library experience. Use the current library for new schedules and retain the stored destination when editing. Use provider display names in Save buttons.
 
-The focused browser suite verified grouped navigation, provider-specific feedback, BookOrbit schedule setup and retry, and the Save labels. The final browser suite had 85 first-pass successes, six edition-specific skips, and one valuation display test that passed on retry. RBAC, Core and Platform runtime, migration authority through schema 167, dependency audits, all 11 observability checks, and Help > Releases readback passed locally. Hosted CI remains pending for secure-cookie Compose smoke, local-edition browser checks, gitleaks, and image scanning and SBOM generation.
+The focused browser suite verified grouped navigation, provider-specific feedback, BookOrbit schedule setup and retry, and the Save labels. The final browser suite had 85 first-pass successes, six edition-specific skips, and one valuation display test that passed on retry. RBAC, Core and Platform runtime, migration authority through schema 167, dependency audits, all 11 observability checks, and Help > Releases readback passed locally. Hosted release certification and Docker Hub mirroring passed in [49340212899](https://github.com/hkrewson/collectZ/actions/runs/49340212899). Hosted CodeQL passed in [49340212848](https://github.com/hkrewson/collectZ/actions/runs/49340212848).
 
 References include `docs/wiki/08-Backlog.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.39.1.md`.
 

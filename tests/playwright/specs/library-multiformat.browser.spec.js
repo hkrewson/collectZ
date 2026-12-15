@@ -354,10 +354,6 @@ test.describe('library multi-format browser regressions', () => {
       await page.context().addCookies((await context.storageState()).cookies);
       const openReview = async (format) => {
         await page.goto('/library/movies');
-        await page
-          .getByRole('combobox')
-          .filter({ has: page.getByRole('option', { name: library.name, exact: true }) })
-          .selectOption({ label: library.name });
         await page.locator('article').getByText(format, { exact: true }).click({ timeout: 10000 });
         await page.getByRole('button', { name: 'Find possible duplicates' }).click();
       };
@@ -632,10 +628,6 @@ test.describe('library multi-format browser regressions', () => {
       }
       await page.context().addCookies((await context.storageState()).cookies);
       await page.goto('/library/movies');
-      await page
-        .getByRole('combobox')
-        .filter({ has: page.getByRole('option', { name: library.name, exact: true }) })
-        .selectOption({ label: library.name });
       await openDrawer();
       const drawer = page.getByRole('dialog', { name: 'Library Consolidation' });
       const history = drawer.getByRole('region', { name: 'Consolidation history' });
@@ -815,10 +807,6 @@ test.describe('library multi-format browser regressions', () => {
 
       await page.context().addCookies((await context.storageState()).cookies);
       await page.goto('/library/movies');
-      await page
-        .getByRole('combobox')
-        .filter({ has: page.getByRole('option', { name: library.name, exact: true }) })
-        .selectOption({ label: library.name });
       const movieCard = page.locator('article').getByText('300', { exact: true }).last();
       await expect(movieCard).toBeVisible();
       await movieCard.click();
@@ -2189,14 +2177,15 @@ test.describe('library multi-format browser regressions', () => {
 
       await expect(page.getByRole('heading', { name: /add to library/i })).toBeVisible();
       await expect(page.locator('[aria-label="Search panel"]')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Search', exact: true })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Lookup', exact: true })).toHaveCount(0);
+      const editor = page.getByRole('tabpanel', { name: /Core Details/ });
+      await expect(editor.getByRole('button', { name: 'Search', exact: true })).toHaveCount(0);
+      await expect(editor.getByRole('button', { name: 'Lookup', exact: true })).toHaveCount(0);
 
       await page.getByRole('button', { name: 'Book', exact: true }).click();
       await expect(page.getByPlaceholder('055357275X, 9780553572755, or 012345678901')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Search', exact: true })).toHaveCount(0);
+      await expect(editor.getByRole('button', { name: 'Search', exact: true })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Scan', exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Lookup', exact: true })).toHaveCount(0);
+      await expect(editor.getByRole('button', { name: 'Lookup', exact: true })).toHaveCount(0);
     } finally {
       await deleteMediaByExactTitle(requestContext, title).catch(() => {});
       await requestContext.dispose();
@@ -2243,10 +2232,11 @@ test.describe('library multi-format browser regressions', () => {
 
       await expect(page.getByRole('heading', { name: /edit media/i })).toBeVisible();
       await expect(page.locator('[aria-label="Search summary"]')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Search', exact: true })).toHaveCount(0);
-      await page.getByRole('button', { name: 'Search again', exact: true }).click();
+      const editor = page.getByRole('tabpanel', { name: /Core Details/ });
+      await expect(editor.getByRole('button', { name: 'Search', exact: true })).toHaveCount(0);
+      await editor.getByRole('button', { name: 'Search again', exact: true }).click();
       await expect(page.locator('[aria-label="Search panel"]')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Search', exact: true })).toHaveCount(0);
+      await expect(editor.getByRole('button', { name: 'Search', exact: true })).toHaveCount(0);
       await expect(page.getByPlaceholder('Movie title')).toHaveValue(title);
       await expect(page.getByPlaceholder('012345678901')).toHaveValue('4006381333931');
     } finally {
@@ -2568,8 +2558,9 @@ test.describe('library multi-format browser regressions', () => {
       await expect(page.getByPlaceholder('Action, Drama…')).toHaveValue('Sci-Fi');
       await expect(page.locator('[aria-label="Search summary"]')).toBeVisible();
       await expect(page.locator('[aria-label="Search summary"]')).toContainText(alternateTitle);
-      await expect(page.getByRole('button', { name: 'Search', exact: true })).toHaveCount(0);
-      await page.getByRole('button', { name: 'Search again', exact: true }).click();
+      const editor = page.getByRole('tabpanel', { name: /Core Details/ });
+      await expect(editor.getByRole('button', { name: 'Search', exact: true })).toHaveCount(0);
+      await editor.getByRole('button', { name: 'Search again', exact: true }).click();
       await expect(page.locator('[aria-label="Search panel"]')).toBeVisible();
       await expect(page.getByPlaceholder('Movie title')).toHaveValue(alternateTitle);
       await expect(page.getByText(alternateTitle, { exact: true })).toBeVisible();

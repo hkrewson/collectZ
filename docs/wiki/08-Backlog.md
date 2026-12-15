@@ -330,25 +330,6 @@ Legacy movie adoption moved to roadmap 3.36.3. Adoption for other media families
 
 This section tracks interface refinements. Keep new work versionless until it moves into the roadmap.
 
-### Backlog Item: Simplify Search for One Library
-**Type:** UI/UX refinement
-**Tags:** `ui`, `ux`, `search`, `navigation`, `libraries`
-**Status:** Product direction confirmed. Each user has exactly one library.
-
-**Goal:** Make Search a single app action for the user's library.
-
-**Current state:** The launcher and dialog say Search library. The dialog shows the library name and offers This library and All accessible libraries. Each user has access to one library.
-
-**Scope**
-- Rename Search library to Search in the sidebar, mobile launcher, dialog title, and accessible names. Preserve the keyboard shortcut and direct links to record drawers.
-- Remove the scope selector and repeated library names from the dialog and results. Search the user's one library.
-- Retire user-facing multi-library search and switching. Inventory any compatibility paths and existing stored references before removing underlying API or data structures. Preserve existing records and server-side access checks.
-
-**Acceptance criteria**
-- Desktop and mobile use one Search flow with no library picker, scope selector, or redundant library label.
-- Search still opens the authorized record directly. Verify that independent users cannot see each other's records through search or direct navigation.
-- Any data or API cleanup accounts for existing records and saved links.
-
 ### Backlog Item: Header and Search Surface Refinement
 **Type:** UI/UX refinement
 **Tags:** `ui`, `ux`, `mobile`, `headers`, `search`, `filters`, `density`

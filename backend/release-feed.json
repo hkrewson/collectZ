@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.39.2",
+      "version": "3.39.2",
+      "date": "2026-12-14",
+      "status": null,
+      "summary": "Open Search from the sidebar, mobile header, or Command/Ctrl+K and jump directly to a result.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Search Library is now Search. The dialog searches your library and displays results without library labels or a scope selector.",
+            "The sidebar library switcher has been retired."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.39.1",
       "version": "3.39.1",
       "date": "2026-12-14",
@@ -150,23 +166,6 @@
             "The Comics detail drawer shows reviewed Editions and offers Consolidate Editions.",
             "Apply requires a reviewed paper format, the same full release barcode with its five-digit supplement, and explicit confirmation.",
             "The BookOrbit regression covers a distinct cover Edition and repeated re-sync before and after Undo."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.37.1",
-      "version": "3.37.1",
-      "date": "2026-12-13",
-      "status": null,
-      "summary": "Group two records of the same book release and retain each legitimate Owned Copy. Undo restores the original Edition views.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "The Books detail drawer shows reviewed Editions, copy counts, and the Edition Consolidation action.",
-            "Book Edition Apply requires the same reviewed print format and a matching valid ISBN on every Edition. Equivalent ISBN-10 and ISBN-13 values match.",
-            "BookOrbit re-sync keeps the catalog identity attached to the Work while Edition groups change."
           ]
         }
       ]

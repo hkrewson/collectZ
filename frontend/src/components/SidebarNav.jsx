@@ -108,9 +108,6 @@ export default function SidebarNav({
   onToggle,
   mobileOpen,
   onMobileClose,
-  libraries = [],
-  activeLibraryId = null,
-  onLibrarySelect,
   canManageActiveSpace = false,
   activeMembershipRole = null,
   showCollectibles = true,
@@ -153,7 +150,6 @@ export default function SidebarNav({
     'admin-merges'
   ].includes(activeTab);
   const isTabAllowed = (tabId) => !allowedTabs || allowedTabs.has(tabId);
-  const showLibrarySwitcher = canUseLibraryShell && libraries.length > 1;
   const canOpenSpaceSurface = Boolean(activeMembershipRole) || canManageActiveSpace;
   const showWorkspaceSettingsLink = !localRuntime && canOpenSpaceSurface && isTabAllowed('space-manage');
   const showWorkspaceMergeReviewLink = canOpenSpaceSurface && isTabAllowed('admin-merges');
@@ -279,27 +275,11 @@ export default function SidebarNav({
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto no-scrollbar">
           {onLibrarySearch ? (
             <div className="hidden lg:block">
-              <NavLink id="library-search" icon={<Icons.Search />} label="Search library" {...navLinkProps} onSelect={onLibrarySearch} />
+              <NavLink id="library-search" icon={<Icons.Search />} label="Search" {...navLinkProps} onSelect={onLibrarySearch} />
             </div>
           ) : null}
           {showWorkspaceNavigation && canUseLibraryShell && isTabAllowed('dashboard') && (
             <NavLink id="dashboard" icon={<Icons.Gauge />} label="Dashboard" {...navLinkProps} />
-          )}
-
-          {showWorkspaceNavigation && !collapsed && user && showLibrarySwitcher && (
-            <div className="mb-3 space-y-1">
-              <div className="flex items-center justify-between gap-2 px-1">
-                <span className="text-xs text-ghost">Library</span>
-                {activeMembershipRole ? <span className="text-xs text-ghost capitalize">{activeMembershipRole}</span> : null}
-              </div>
-              <select className="select w-full" value={activeLibraryId || ''} onChange={(e) => onLibrarySelect?.(e.target.value)}>
-                {libraries.map((library) => (
-                  <option key={library.id} value={library.id}>
-                    {library.name}
-                  </option>
-                ))}
-              </select>
-            </div>
           )}
 
           {showWorkspaceNavigation && canUseLibraryShell && (

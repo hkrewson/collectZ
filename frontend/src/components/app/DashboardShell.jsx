@@ -105,7 +105,6 @@ export default function DashboardShell({
   appVersion,
   libraries,
   activeLibraryId,
-  handleLibrarySelect,
   activeMembershipRole,
   activeSpace,
   activeLibrary,
@@ -195,9 +194,6 @@ export default function DashboardShell({
         appVersion={appVersion}
         spaces={spaces}
         activeSpaceId={activeSpaceId}
-        libraries={libraries}
-        activeLibraryId={activeLibraryId}
-        onLibrarySelect={handleLibrarySelect}
         canManageActiveSpace={canManageActiveSpace}
         activeMembershipRole={activeMembershipRole}
         showCollectibles={featureFlags.collectibles_enabled}
@@ -222,12 +218,7 @@ export default function DashboardShell({
           </button>
           <div id="mobile-shell-toolbar-slot" className="min-w-0 flex-1" />
           {canSearchLibrary ? (
-            <button
-              type="button"
-              className="btn-icon h-10 w-10 shrink-0"
-              aria-label="Search library"
-              onClick={() => setSearchScope(scopeKey)}
-            >
+            <button type="button" className="btn-icon h-10 w-10 shrink-0" aria-label="Search" onClick={() => setSearchScope(scopeKey)}>
               <Icons.Search />
             </button>
           ) : null}
@@ -290,24 +281,17 @@ export default function DashboardShell({
         <LibrarySearchDialog
           apiCall={apiCall}
           libraryId={activeLibraryId}
-          libraryName={activeLibrary?.name}
           onClose={() => setSearchScope(null)}
-          onSelect={async (item) => {
+          onSelect={(item) => {
             setSearchScope(null);
             const tab = SEARCH_DESTINATIONS[item.entity_type];
-            if (!tab) return;
-            let destinationScope = scopeKey;
-            if (Number(item.library_id) !== Number(activeLibraryId)) {
-              const destination = await handleLibrarySelect(item.library_id);
-              if (!destination || Number(destination.libraryId) !== Number(item.library_id)) return;
-              destinationScope = `${destination.spaceId || 'none'}:${destination.libraryId}`;
-            }
+            if (!tab || Number(item.library_id) !== Number(activeLibraryId)) return;
             setLibraryReviewFilter?.(null);
             setNavigationFocus({
               entityType: item.entity_type,
               entityId: item.id,
               title: item.title,
-              scopeKey: destinationScope,
+              scopeKey,
               createdAt: Date.now()
             });
             setActiveTab(tab);
