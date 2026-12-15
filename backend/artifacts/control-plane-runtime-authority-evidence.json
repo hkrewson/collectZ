@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-15T04:45:47.937Z",
+  "generatedAt": "2026-12-15T05:14:33.766Z",
   "status": "passed",
   "certificationMode": "migration_built_control_plane_runtime_authority",
   "authority": {
-    "generatedAt": "2026-12-15T04:45:49.023Z",
+    "generatedAt": "2026-12-15T05:14:34.696Z",
     "status": "passed",
     "certificationMode": "migration_built_runtime_authority",
     "authority": {
@@ -93,6 +93,10 @@
     },
     {
       "id": "platform_boundary_smoke_passed",
+      "pass": true
+    },
+    {
+      "id": "book_and_comic_mcp_proposals",
       "pass": true
     }
   ]

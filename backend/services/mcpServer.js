@@ -223,8 +223,8 @@ function createCollectzMcpServer(authInfo) {
 
   if (canPropose) {
     registerTool(server, authInfo, 'collectz_submit_metadata_proposal', {
-      title: 'Submit a BookOrbit comic metadata proposal',
-      description: 'Send one observed comic field change to CollectZ for human review. Start with collectz_plan_metadata_update. The tool creates a proposal receipt and cannot approve or apply metadata.',
+      title: 'Submit a BookOrbit book or comic metadata proposal',
+      description: 'Send one observed field change on a BookOrbit-linked book or comic to CollectZ for human review. Start with collectz_plan_metadata_update. The tool creates a proposal receipt and cannot approve or apply metadata.',
       inputSchema: z.strictObject({
         id: z.string().trim().min(1).max(64).describe('Canonical UUID or numeric media id returned by search.'),
         observation_id: z.string().uuid(),

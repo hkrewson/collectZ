@@ -6,15 +6,27 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.39.6 — Review BookOrbit Book Proposals and Restore Core Review Navigation
+
+- Expose the existing Review route in Core for administrators using the local library context.
+- Accept one observed bibliographic field on a BookOrbit-linked book and open the exact Books drawer observation from Review. Preserve comic routing, proposal replay, and human Apply.
+- Verify book and comic scenarios on the Core browser path and with scoped MCP protocol checks.
+
+The canonical development stack passed Core Browser Regression with 92 passes and three Platform-only skips. The focused drawer scenarios passed three times each. Migration-built Core and Platform databases passed the MCP SDK workflow for exact lookup, replay, Pending → Stale → Decided, and session-only review and Apply. The book fixture applied an Author change and kept its title. Hosted certification remains pending.
+
+References include `docs/wiki/08-Backlog.md`, `docs/wiki/55-CollectZ-MCP-Server.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.39.6.md`.
+
 ## 3.39.5 — Review MCP Proposals from the Review Page
 
 - List active-library MCP receipts in Review and show Pending, Stale, or Decided from current provider evidence and human field decisions.
 - Open the exact BookOrbit comic observation through the existing Library drawer. Preserve the existing human review and Apply workflow.
 - Verify the live proposal lifecycle and exact-observation navigation.
 
-The MCP fixture verified Pending, Stale after an intervening edit, and Decided after a matching human approval in migration-built Core and Platform scratch databases. The browser opened the exact observation three consecutive times. Both existing Merge Review exercises passed. The full Core browser suite had 87 first-pass successes, one valuation case that passed on retry, and six edition-specific skips. Hosted certification remains pending.
+The MCP fixture verified Pending, Stale after an intervening edit, and Decided after a matching human approval in migration-built Core and Platform scratch databases. The browser opened the exact observation three consecutive times with the development stack in Platform mode. Both existing Merge Review exercises passed. The Core browser spec set against that Platform stack had 87 first-pass successes, one valuation case that passed on retry, and six edition-specific skips.
 
 References include `docs/wiki/08-Backlog.md`, `docs/wiki/55-CollectZ-MCP-Server.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.39.5.md`.
+
+Hosted CodeQL passed in [49466587377](https://github.com/hkrewson/collectZ/actions/runs/49466587377). The [hosted release workflow](https://github.com/hkrewson/collectZ/actions/runs/49466587526) stopped at Core Browser Regression because Review was missing from the local administrator sidebar. The fix moved to 3.39.6.
 
 ## 3.39.4 — Submit BookOrbit Comic Metadata Proposals through MCP
 

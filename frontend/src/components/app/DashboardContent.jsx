@@ -514,7 +514,7 @@ export default function DashboardContent({
               observationId: proposal.observationId,
               fieldLabel: proposal.fieldLabel
             });
-            setActiveTab('library-comics');
+            setActiveTab(savedViewLibraryTabByMediaType[proposal.mediaType]);
           }}
         />
       );

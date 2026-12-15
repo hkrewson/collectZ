@@ -152,7 +152,7 @@ export default function SidebarNav({
   const isTabAllowed = (tabId) => !allowedTabs || allowedTabs.has(tabId);
   const canOpenSpaceSurface = Boolean(activeMembershipRole) || canManageActiveSpace;
   const showWorkspaceSettingsLink = !localRuntime && canOpenSpaceSurface && isTabAllowed('space-manage');
-  const showWorkspaceMergeReviewLink = canOpenSpaceSurface && isTabAllowed('admin-merges');
+  const showWorkspaceMergeReviewLink = (canOpenSpaceSurface || (localRuntime && isAdmin)) && isTabAllowed('admin-merges');
   const showLocalAdminSettingsLink = coreNavigationOnly && isAdmin && isTabAllowed('admin-settings');
   const showLocalAdminIntegrationsLink = coreNavigationOnly && isAdmin && isTabAllowed('admin-integrations');
   const showWorkspaceNavigation = true;

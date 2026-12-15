@@ -955,12 +955,14 @@ async function listProviderObservationProposals(client, { spaceId, libraryId, pa
       const submittedValue = canonicalValueFingerprint(row.field_path, row.comparison.currentValue);
       const decided = row.observation_fingerprint === row.content_hash && row.canonical_value_fingerprint === submittedValue
         && (row.decision !== 'deferred' || (row.deferred_until && new Date(row.deferred_until).getTime() > now));
-      const canOpen = row.observation_linked === true && row.media_type === 'comic_book';
-      const stale = !canOpen || !row.identity_active || row.locked
+      const canOpen = row.observation_linked === true && ['book', 'comic_book'].includes(row.media_type);
+      const submittedMediaType = row.comparison.mediaType ?? 'comic_book';
+      const stale = !canOpen || submittedMediaType !== row.media_type || !row.identity_active || row.locked
         || canonicalValueFingerprint(row.field_path, currentValue) !== submittedValue;
       return {
         id: row.id,
         mediaId: row.media_id,
+        mediaType: row.media_type,
         title: row.title,
         observationId: row.provider_observation_id,
         fieldLabel: row.comparison.label,

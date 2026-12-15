@@ -4960,7 +4960,7 @@
       "post": {
         "tags": ["MCP"],
         "summary": "Call the CollectZ MCP server",
-        "description": "Stateless Streamable HTTP MCP endpoint. Requires a personal access token or service-account key carrying mcp:read. The additional explicit mcp:propose scope enables submission of observed BookOrbit comic metadata for human review. Collection tools use the credential owner's exact active workspace and library. Browser session cookies and mobile tokens cannot connect.",
+        "description": "Stateless Streamable HTTP MCP endpoint. Requires a personal access token or service-account key carrying mcp:read. The additional explicit mcp:propose scope enables submission of observed BookOrbit book and comic metadata for human review. Collection tools use the credential owner's exact active workspace and library. Browser session cookies and mobile tokens cannot connect.",
         "security": [{ "bearerAuth": [] }],
         "requestBody": {
           "required": true,
@@ -13217,6 +13217,7 @@
                         "properties": {
                           "id": { "type": "string", "format": "uuid" },
                           "mediaId": { "type": "integer" },
+                          "mediaType": { "type": "string" },
                           "title": { "type": "string" },
                           "observationId": { "type": "string", "format": "uuid" },
                           "fieldLabel": { "type": "string" },

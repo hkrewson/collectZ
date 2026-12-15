@@ -289,83 +289,93 @@ test.describe('library lifecycle browser regressions', () => {
     }
   });
 
-  test('Review opens the exact BookOrbit comic observation from an MCP proposal', async ({ page }) => {
-    const context = await createAuthenticatedRequestContext(await createFreshUserCredentials({ role: 'admin', noCache: true }));
-    const title = `BookOrbit Review Comic ${Date.now()}`;
-    const { randomUUID } = require('node:crypto');
-    const targetId = randomUUID();
-    let comic;
-    try {
-      comic = await (await postWithCsrf(context, '/api/media', { title, media_type: 'comic_book' }, 201)).json();
-      const pending = {
-        id: randomUUID(),
-        mediaId: comic.id,
-        title,
-        observationId: targetId,
-        fieldLabel: 'Title',
-        proposedValue: 'Proposed comic title',
-        bookOrbitId: '1264',
-        submitterName: 'Catalog Reviewer',
-        status: 'pending',
-        canOpen: true
-      };
-      await page.route('**/api/media/provider-observation-proposals?page=1', (route) =>
-        route.fulfill({
-          json: {
-            items: [
-              pending,
-              { ...pending, id: randomUUID(), status: 'stale', canOpen: false },
-              { ...pending, id: randomUUID(), status: 'decided', decision: 'approved' }
-            ],
-            pagination: { page: 1, hasMore: false }
-          }
-        })
-      );
-      await page.route(`**/api/media/${comic.id}/provider-observations?*`, (route) => {
-        const exact = new URL(route.request().url()).searchParams.get('observation_id') === targetId;
-        return route.fulfill({
-          json: {
-            observations: [
-              {
-                id: exact ? targetId : randomUUID(),
-                sourceKind: 'bookorbit_native',
-                providerConnection: { providerType: 'bookorbit', displayName: exact ? 'BookOrbit exact observation' : 'Other observation' },
-                identity: { kind: 'book', active: true },
-                comparison: {
-                  status: 'differs',
-                  differenceCount: 1,
-                  fields: [{ fieldPath: 'media.title', label: 'Title', currentValue: title, observedValue: 'Proposed comic title' }]
+  for (const [label, mediaType, libraryPath] of [
+    ['comic', 'comic_book', 'comics'],
+    ['book', 'book', 'books']
+  ]) {
+    test(`Review opens the exact BookOrbit ${label} observation from an MCP proposal`, async ({ page }) => {
+      const context = await createAuthenticatedRequestContext(await createFreshUserCredentials({ role: 'admin', noCache: true }));
+      const title = `BookOrbit Review ${label} ${Date.now()}`;
+      const { randomUUID } = require('node:crypto');
+      const targetId = randomUUID();
+      let item;
+      try {
+        item = await (await postWithCsrf(context, '/api/media', { title, media_type: mediaType }, 201)).json();
+        const pending = {
+          id: randomUUID(),
+          mediaId: item.id,
+          mediaType,
+          title,
+          observationId: targetId,
+          fieldLabel: 'Title',
+          proposedValue: 'Proposed title',
+          bookOrbitId: '1264',
+          submitterName: 'Catalog Reviewer',
+          status: 'pending',
+          canOpen: true
+        };
+        await page.route('**/api/media/provider-observation-proposals?page=1', (route) =>
+          route.fulfill({
+            json: {
+              items: [
+                pending,
+                { ...pending, id: randomUUID(), status: 'stale', canOpen: false },
+                { ...pending, id: randomUUID(), status: 'decided', decision: 'approved' }
+              ],
+              pagination: { page: 1, hasMore: false }
+            }
+          })
+        );
+        await page.route(`**/api/media/${item.id}/provider-observations?*`, (route) => {
+          const exact = new URL(route.request().url()).searchParams.get('observation_id') === targetId;
+          return route.fulfill({
+            json: {
+              observations: [
+                {
+                  id: exact ? targetId : randomUUID(),
+                  sourceKind: 'bookorbit_native',
+                  providerConnection: {
+                    providerType: 'bookorbit',
+                    displayName: exact ? 'BookOrbit exact observation' : 'Other observation'
+                  },
+                  identity: { kind: 'book', active: true },
+                  comparison: {
+                    status: 'differs',
+                    differenceCount: 1,
+                    fields: [{ fieldPath: 'media.title', label: 'Title', currentValue: title, observedValue: 'Proposed title' }]
+                  }
                 }
-              }
-            ],
-            pagination: { total: 1 }
-          }
+              ],
+              pagination: { total: 1 }
+            }
+          });
         });
-      });
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.context().addCookies((await context.storageState()).cookies);
-      await page.goto('/help');
-      const navigation = page.getByRole('navigation');
-      await expect(navigation.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
-      await navigation.getByRole('button', { name: 'Review', exact: true }).click();
-      await page.getByRole('tab', { name: 'MCP proposals' }).click();
-      const queue = page.getByRole('region', { name: 'MCP proposals' });
-      await expect(queue.getByText('Stale', { exact: true })).toBeVisible();
-      await expect(queue.getByText('Decided · approved')).toBeVisible();
-      const pendingRow = queue.getByRole('listitem').filter({ has: page.getByText('Pending', { exact: true }) });
-      await expect(pendingRow.getByText('BookOrbit #1264 · Catalog Reviewer')).toBeVisible();
-      await pendingRow.getByRole('button', { name: 'Open observation' }).click();
-      const observation = page.getByRole('region', { name: 'Provider observation for Title' });
-      await expect(observation).toBeFocused();
-      await expect(observation.getByText('BookOrbit exact observation')).toBeVisible();
-      await expect(observation.getByText('Observed: Proposed comic title')).toBeVisible();
-      await expect(observation.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
-      await expect(page.getByText('Other observation', { exact: true })).toHaveCount(0);
-    } finally {
-      if (comic) await requestWithCsrf(context, 'DELETE', `/api/media/${comic.id}`, undefined, [200, 404]);
-      await context.dispose();
-    }
-  });
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.context().addCookies((await context.storageState()).cookies);
+        await page.goto('/help');
+        const navigation = page.getByRole('navigation');
+        await expect(navigation.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
+        await navigation.getByRole('button', { name: 'Review', exact: true }).click();
+        await page.getByRole('tab', { name: 'MCP proposals' }).click();
+        const queue = page.getByRole('region', { name: 'MCP proposals' });
+        await expect(queue.getByText('Stale', { exact: true })).toBeVisible();
+        await expect(queue.getByText('Decided · approved')).toBeVisible();
+        const pendingRow = queue.getByRole('listitem').filter({ has: page.getByText('Pending', { exact: true }) });
+        await expect(pendingRow.getByText('BookOrbit #1264 · Catalog Reviewer')).toBeVisible();
+        await pendingRow.getByRole('button', { name: 'Open observation' }).click();
+        await expect(page).toHaveURL(new RegExp(`/library/${libraryPath}$`));
+        const observation = page.getByRole('region', { name: 'Provider observation for Title' });
+        await expect(observation).toBeFocused();
+        await expect(observation.getByText('BookOrbit exact observation')).toBeVisible();
+        await expect(observation.getByText('Observed: Proposed title')).toBeVisible();
+        await expect(observation.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
+        await expect(page.getByText('Other observation', { exact: true })).toHaveCount(0);
+      } finally {
+        if (item) await requestWithCsrf(context, 'DELETE', `/api/media/${item.id}`, undefined, [200, 404]);
+        await context.dispose();
+      }
+    });
+  }
 
   test('search opens art, collectibles, and events alongside media', async ({ page }) => {
     const admin = await createAuthenticatedRequestContext(await ensureSavedAdminCredentials());

@@ -90,7 +90,7 @@ async function createEditionFixture({ userId, spaceId, libraryId, title, provide
   });
 }
 
-async function createObservationFixture({ userId, spaceId, libraryId, item, suffix, title, bookOrbitId }) {
+async function createObservationFixture({ userId, spaceId, libraryId, item, suffix, title, bookOrbitId, mediaType = bookOrbitId ? 'comic_book' : 'movie' }) {
   return withAuthorizedScopeTransaction(pool, { spaceId, libraryId }, userId, async (client) => {
     const provider = bookOrbitId ? 'bookorbit' : 'mcp_contract';
     const identityKind = bookOrbitId ? 'book' : 'movie';
@@ -121,7 +121,8 @@ async function createObservationFixture({ userId, spaceId, libraryId, item, suff
         identity: { kind: identityKind, externalId },
         bibliographic: {
           title: `${title} Remastered`,
-          mediaType: bookOrbitId ? 'comic_book' : 'movie',
+          mediaType,
+          ...(mediaType === 'book' ? { author: 'BookOrbit Contract Author' } : {}),
           year: 2027,
           format: '4K Ultra HD'
         }
@@ -192,22 +193,27 @@ async function readProtocolResponse(response) {
   return JSON.parse(text);
 }
 
-async function verifyProposals({ userId, activeScope, siblingScope, readClient, sessionToken, csrfToken, suffix }) {
-  async function comic(scope, title) {
+async function verifyProposals({ userId, activeScope, siblingScope, readClient, sessionToken, csrfToken, suffix, mediaType }) {
+  async function createMedia(scope, title) {
     const { rows: [media] } = await pool.query(
       `INSERT INTO media (space_id,library_id,added_by,title,media_type)
-       VALUES ($1,$2,$3,$4,'comic_book') RETURNING id,public_id`,
-      [scope.spaceId, scope.libraryId, userId, title]
+       VALUES ($1,$2,$3,$4,$5) RETURNING id,public_id`,
+      [scope.spaceId, scope.libraryId, userId, title, mediaType]
     );
     return { mediaId: media.id, canonicalId: media.public_id };
   }
-  const title = `MCP Comic ${suffix}`;
-  const item = await comic(activeScope, title);
-  const foreign = await comic(siblingScope, title);
+  const title = `MCP ${mediaType} ${suffix}`;
+  const item = await createMedia(activeScope, title);
+  const foreign = await createMedia(siblingScope, title);
   const bookOrbitId = String(Date.now());
-  const observation = await createObservationFixture({ userId, ...activeScope, item, suffix: `comic-${suffix}`, title, bookOrbitId });
+  const observation = await createObservationFixture({ userId, ...activeScope, item, suffix: `${mediaType}-${suffix}`, title, bookOrbitId, mediaType });
   const credential = await createPersonalAccessToken({ userId, name: 'MCP proposal smoke', scopes: ['mcp:read', 'mcp:propose'] });
   const client = await connectClient(credential.token, 'collectz-mcp-proposals');
+  const isBook = mediaType === 'book';
+  const fieldPath = isBook ? 'type_details.author' : 'media.title';
+  const label = isBook ? 'Author' : 'Title';
+  const currentValue = isBook ? null : title;
+  const proposedValue = isBook ? 'BookOrbit Contract Author' : `${title} Remastered`;
   const name = 'collectz_submit_metadata_proposal';
   try {
     const tools = (await client.listTools()).tools;
@@ -222,9 +228,9 @@ async function verifyProposals({ userId, activeScope, siblingScope, readClient, 
     const args = {
       id: item.canonicalId,
       observation_id: observation.id,
-      field_path: 'media.title',
+      field_path: fieldPath,
       proposal_fingerprint: planned.structuredContent.plan.proposal_fingerprint,
-      rationale: 'Review the observed title.',
+      rationale: 'Review the observed field.',
       idempotency_key: crypto.randomUUID()
     };
     const submit = (input) => client.callTool({ name, arguments: input });
@@ -234,13 +240,16 @@ async function verifyProposals({ userId, activeScope, siblingScope, readClient, 
     });
     assert.strictEqual((await submit({ ...args, id: foreign.canonicalId })).structuredContent.error.code, 'MCP_ITEM_NOT_FOUND');
     assert.strictEqual((await submit({ ...args, proposal_fingerprint: '0'.repeat(64) })).structuredContent.error.code, 'MCP_PROPOSAL_STALE');
+    const unsupportedField = isBook ? 'type_details.issue_number' : 'type_details.author';
+    assert.strictEqual((await submit({ ...args, field_path: unsupportedField })).structuredContent.error.code, 'MCP_PROPOSAL_FIELD_UNAVAILABLE');
     const [first, second] = await Promise.all([submit(args), submit(args)]);
     assert.strictEqual(first.structuredContent.proposal_id, second.structuredContent.proposal_id);
     assert.deepStrictEqual([first.structuredContent.replayed, second.structuredContent.replayed].sort(), [false, true]);
     assert.strictEqual((await submit({ ...args, rationale: 'Different rationale for the same key.' })).structuredContent.error.code, 'MCP_PROPOSAL_KEY_CONFLICT');
-    const { rows: [pending] } = await pool.query('SELECT title FROM media WHERE id = $1', [item.mediaId]);
+    const { rows: [pending] } = await pool.query('SELECT title, type_details FROM media WHERE id = $1', [item.mediaId]);
     assert.strictEqual(pending.title, title);
-    const survivor = await comic(activeScope, title);
+    if (isBook) assert.strictEqual(pending.type_details?.author ?? null, null);
+    const survivor = await createMedia(activeScope, title);
     await withAuthorizedScopeTransaction(pool, activeScope, userId, async (db) => {
       const pair = await loadWorkPair(db, activeScope, survivor.mediaId, item.mediaId);
       const consolidation = await reviewWorkConsolidation(db, activeScope, ...pair);
@@ -264,7 +273,7 @@ async function verifyProposals({ userId, activeScope, siblingScope, readClient, 
     const bearerReview = await fetch(`${BASE_URL}${historyPath}/${observation.id}/reviews`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${credential.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fieldPath: 'media.title', decision: 'approved' })
+      body: JSON.stringify({ fieldPath, decision: 'approved' })
     });
     assert.strictEqual(bearerReview.status, 403);
     const history = await request(historyPath);
@@ -274,21 +283,31 @@ async function verifyProposals({ userId, activeScope, siblingScope, readClient, 
     assert.strictEqual(evidence.proposals.length, 1);
     const [proposal] = evidence.proposals;
     assert.strictEqual(proposal.submitterName, 'MCP read contract');
-    assert.deepStrictEqual(proposal.comparison, { label: 'Title', bookOrbitId, currentValue: title, proposedValue: `${title} Remastered` });
-    assert.strictEqual(evidence.comparison.fields.find((field) => field.fieldPath === 'media.title').review, null);
+    assert.deepStrictEqual(proposal.comparison, { label, bookOrbitId, currentValue, proposedValue, mediaType });
+    assert.strictEqual(evidence.comparison.fields.find((field) => field.fieldPath === fieldPath).review, null);
     const queued = await queue(proposal.id);
     assert.strictEqual(queued.status, 'pending');
     assert.strictEqual(queued.observationId, observation.id);
     assert.strictEqual(queued.bookOrbitId, bookOrbitId);
+    assert.strictEqual(queued.mediaType, mediaType);
+    assert.strictEqual(queued.canOpen, true);
     const directlyOpened = await request(`${historyPath}?observation_id=${queued.observationId}`);
     assert.deepStrictEqual((await directlyOpened.json()).observations.map(({ id }) => id), [observation.id]);
     const missingObservation = await request(`${historyPath}?observation_id=${crypto.randomUUID()}`);
     assert.deepStrictEqual((await missingObservation.json()).observations, []);
-    await pool.query('UPDATE media SET title = $2 WHERE id = $1', [item.mediaId, 'Changed after submission']);
+    if (isBook) {
+      await pool.query("UPDATE media SET type_details = '{\"author\":\"Edited after submission\"}' WHERE id = $1", [item.mediaId]);
+    } else {
+      await pool.query('UPDATE media SET title = $2 WHERE id = $1', [item.mediaId, 'Changed after submission']);
+    }
     assert.strictEqual((await queue(proposal.id)).status, 'stale');
-    await pool.query('UPDATE media SET title = $2 WHERE id = $1', [item.mediaId, title]);
+    if (isBook) {
+      await pool.query("UPDATE media SET type_details = '{}' WHERE id = $1", [item.mediaId]);
+    } else {
+      await pool.query('UPDATE media SET title = $2 WHERE id = $1', [item.mediaId, title]);
+    }
     assert.strictEqual((await queue(proposal.id)).status, 'pending');
-    const review = await request(`${historyPath}/${observation.id}/reviews`, { fieldPath: 'media.title', decision: 'approved' });
+    const review = await request(`${historyPath}/${observation.id}/reviews`, { fieldPath, decision: 'approved' });
     assert.strictEqual(review.status, 201, await review.text());
     assert.deepStrictEqual(await queue(proposal.id), { ...queued, status: 'decided', decision: 'approved' });
     const preview = await request(`${historyPath}/${observation.id}/apply-preview`);
@@ -296,8 +315,9 @@ async function verifyProposals({ userId, activeScope, siblingScope, readClient, 
     const { planFingerprint } = await preview.json();
     const apply = await request(`${historyPath}/${observation.id}/apply`, { planFingerprint });
     assert.strictEqual(apply.status, 200, await apply.text());
-    const { rows: [applied] } = await pool.query('SELECT title FROM media WHERE id = $1', [item.mediaId]);
-    assert.strictEqual(applied.title, `${title} Remastered`);
+    const { rows: [applied] } = await pool.query('SELECT title, type_details FROM media WHERE id = $1', [item.mediaId]);
+    assert.strictEqual(applied.title, isBook ? title : proposedValue);
+    if (isBook) assert.strictEqual(applied.type_details.author, proposedValue);
     assert.strictEqual((await queue(proposal.id)).status, 'decided');
     const replay = await submit(args);
     assert.strictEqual(replay.structuredContent.replayed, true);
@@ -577,7 +597,9 @@ async function main() {
     assert.strictEqual(malformedItem.isError, true);
     assert.strictEqual(malformedItem.structuredContent.error.code, 'INVALID_MCP_ARGUMENT');
 
-    await verifyProposals({ userId, activeScope, siblingScope, readClient: client, sessionToken, csrfToken, suffix });
+    for (const mediaType of ['comic_book', 'book']) {
+      await verifyProposals({ userId, activeScope, siblingScope, readClient: client, sessionToken, csrfToken, suffix, mediaType });
+    }
 
     const audit = await pool.query(
       `SELECT COUNT(*)::int AS count FROM activity_log

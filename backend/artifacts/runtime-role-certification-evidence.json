@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T04:46:04.949Z",
+  "generated_at": "2026-12-15T05:15:26.816Z",
   "certification": "runtime-role",
   "latest_migration": 168,
   "legacy_baseline": 167,
@@ -96,7 +96,7 @@
     "brokerMappingCount": 1
   },
   "runtime_authority": {
-    "generatedAt": "2026-12-15T04:46:05.918Z",
+    "generatedAt": "2026-12-15T05:15:27.741Z",
     "status": "passed",
     "certificationMode": "migration_built_runtime_authority",
     "authority": {
@@ -111,7 +111,7 @@
       "role": "ephemeral_or_runtime_credential_redacted",
       "nonOwner": true,
       "migrationsMode": "external",
-      "edition": "platform"
+      "edition": "homelab"
     },
     "bootstrap": {
       "featureFlags": 8,

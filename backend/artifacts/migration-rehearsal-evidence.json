@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-15T04:45:55.731Z",
+  "generatedAt": "2026-12-15T05:15:18.700Z",
   "baselineVersion": 167,
   "latestVersion": 168,
   "status": "passed",
   "databases": {
-    "legacyDb": "collectz_rehearsal_legacy_mxo7xxfp",
-    "snapshotDb": "collectz_rehearsal_snapshot_mxo7xxfp",
-    "rollbackDb": "collectz_rehearsal_rollback_mxo7xxfp",
-    "restoredDb": "collectz_rehearsal_restored_mxo7xxfp"
+    "legacyDb": "collectz_rehearsal_legacy_mxo8zpr0",
+    "snapshotDb": "collectz_rehearsal_snapshot_mxo8zpr0",
+    "rollbackDb": "collectz_rehearsal_rollback_mxo8zpr0",
+    "restoredDb": "collectz_rehearsal_restored_mxo8zpr0"
   },
   "preUpgradeCounts": {
     "users": 1,
@@ -98,7 +98,7 @@
     "contains_secret_values": false
   },
   "restoreAuthority": {
-    "generatedAt": "2026-12-15T04:45:57.278Z",
+    "generatedAt": "2026-12-15T05:15:20.009Z",
     "status": "passed",
     "certificationMode": "restored_migration_built_runtime_authority",
     "authority": {
@@ -115,7 +115,7 @@
       "role": "ephemeral_or_runtime_credential_redacted",
       "nonOwner": true,
       "migrationsMode": "external",
-      "edition": "platform"
+      "edition": "homelab"
     },
     "bootstrap": {
       "featureFlags": 8,

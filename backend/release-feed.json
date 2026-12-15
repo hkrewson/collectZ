@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.39.6",
+      "version": "3.39.6",
+      "date": "2026-12-14",
+      "status": null,
+      "summary": "A scoped MCP client can submit one observed bibliographic change for a linked book. **Review → MCP proposals → Open observation** opens the exact BookOrbit evidence in Books or Comics.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Restored the **Review** sidebar link for local Core administrators.",
+            "Books support title, year, release date, author, publisher, series, and series index. The reviewer can approve and apply the change through Provider history.",
+            "The queue distinguishes Pending, Stale, and Decided for both media types."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.39.5",
       "version": "3.39.5",
       "date": "2026-12-14",
@@ -147,23 +164,6 @@
             "Grouped Owned Copy choices identify their original Edition in File Import review.",
             "Apply checks current Work, Edition, and copy membership inside the transaction.",
             "A changed grouping requires a refreshed review before Apply. A completed Apply can be replayed after Undo without creating another copy."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.37.5",
-      "version": "3.37.5",
-      "date": "2026-12-13",
-      "status": null,
-      "summary": "A shared ISBN can identify an existing Work while its EPUB and PDF Editions remain separate.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "File Import review shows the recorded format when a proposed EPUB or PDF cannot link to an existing Edition or Owned Copy.",
-            "Reviewers can select the matching Work to add a separate Edition.",
-            "The staged Apply transaction checks the selected Edition again before changing it."
           ]
         }
       ]

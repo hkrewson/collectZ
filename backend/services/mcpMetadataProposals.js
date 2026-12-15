@@ -6,17 +6,24 @@ const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const { exactScope, loadScopedMedia, proposalPlanFingerprint } = require('./mcpReadTools');
 const { loadProviderObservationApplyPreview } = require('./providerSourceObservations');
 
-const PROPOSABLE_FIELDS = [
+const COMMON_FIELDS = [
   'media.title',
   'media.year',
   'media.release_date',
   'type_details.publisher',
   'type_details.series',
-  'type_details.series_index',
-  'type_details.volume',
-  'type_details.issue_number',
-  'type_details.cover_date'
+  'type_details.series_index'
 ];
+const FIELDS_BY_MEDIA_TYPE = Object.freeze({
+  book: [...COMMON_FIELDS, 'type_details.author'],
+  comic_book: [
+    ...COMMON_FIELDS,
+    'type_details.volume',
+    'type_details.issue_number',
+    'type_details.cover_date'
+  ]
+});
+const PROPOSABLE_FIELDS = [...new Set(Object.values(FIELDS_BY_MEDIA_TYPE).flat())];
 
 function toolError(code, message) {
   return Object.assign(new Error(message), { code });
@@ -37,8 +44,11 @@ async function submitMetadataProposal(principal, args) {
   const scope = exactScope(principal);
   return withAuthorizedScopeTransaction(pool, scope, scope.actorId, async (client) => {
     const media = await loadScopedMedia(client, scope, args.id, { lock: true });
-    if (!media || media.media_type !== 'comic_book') {
-      throw toolError('MCP_ITEM_NOT_FOUND', 'No such comic exists in the active library.');
+    const fieldsForType = media && Object.hasOwn(FIELDS_BY_MEDIA_TYPE, media.media_type)
+      ? FIELDS_BY_MEDIA_TYPE[media.media_type]
+      : null;
+    if (!fieldsForType) {
+      throw toolError('MCP_ITEM_NOT_FOUND', 'No such book or comic exists in the active library.');
     }
     const key = [scope.spaceId, scope.libraryId, scope.actorId, args.idempotency_key];
     const fingerprint = createHash('sha256').update(JSON.stringify([
@@ -73,7 +83,7 @@ async function submitMetadataProposal(principal, args) {
       [scope.spaceId, args.observation_id, media.id]
     );
     if (!identity.rows[0]) {
-      throw toolError('MCP_ITEM_NOT_FOUND', 'No active BookOrbit observation matches this comic.');
+      throw toolError('MCP_ITEM_NOT_FOUND', 'No active BookOrbit observation matches this item.');
     }
     const preview = await loadProviderObservationApplyPreview(client, {
       spaceId: scope.spaceId,
@@ -85,14 +95,15 @@ async function submitMetadataProposal(principal, args) {
       throw toolError('MCP_PROPOSAL_STALE', 'The observation plan changed. Get a new plan before submitting.');
     }
     const field = preview.fields.find((entry) => entry.fieldPath === args.field_path);
-    if (!PROPOSABLE_FIELDS.includes(args.field_path) || !field || field.control?.locked) {
-      throw toolError('MCP_PROPOSAL_FIELD_UNAVAILABLE', 'Choose an unlocked comic metadata field with an observed change.');
+    if (!fieldsForType.includes(args.field_path) || !field || field.control?.locked) {
+      throw toolError('MCP_PROPOSAL_FIELD_UNAVAILABLE', 'Choose an unlocked metadata field for this media type with an observed change.');
     }
     const comparison = {
       label: field.label,
       currentValue: field.currentValue ?? null,
       proposedValue: field.proposedValue ?? null,
-      bookOrbitId: identity.rows[0].external_id_normalized.split(':').at(-1)
+      bookOrbitId: identity.rows[0].external_id_normalized.split(':').at(-1),
+      mediaType: media.media_type
     };
     const inserted = await client.query(
       `INSERT INTO provider_observation_proposals (

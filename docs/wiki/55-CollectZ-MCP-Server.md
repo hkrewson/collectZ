@@ -23,14 +23,14 @@ The six discovery and planning tools are read-only, idempotent, non-destructive,
 
 The Metadata Review Plan reuses CollectZ's existing Source Observation comparison, field controls, human review decisions, and reviewed Apply preview. `canonical_apply_available` means the current CollectZ browser workflow has at least one still-current human-approved field; it does not grant the MCP client Apply authority. MCP returns the observation fingerprint and a separate `proposal_fingerprint` so a proposal can be checked against the current evidence. The Apply fingerprint stays in the human review flow.
 
-## Submit a comic proposal
+## Submit a book or comic proposal
 
-1. Use `collectz_search_items` with `bookorbit:1264` to find a linked comic in your library.
+1. Use `collectz_search_items` with the BookOrbit ID (for example, `bookorbit:1264`) to find the linked book or comic in your library.
 2. Use `collectz_list_metadata_observations` and `collectz_plan_metadata_update` to select an observation and field.
 3. Call `collectz_submit_metadata_proposal` with the canonical item ID, observation ID, field path, `proposal_fingerprint`, a short rationale, and a UUID idempotency key. Reuse that key on retries. A stale plan or a key reused with different inputs returns an error.
-4. Open **Review → MCP proposals** in CollectZ. Pending proposals still match the submitted field. A changed field, lock, or missing link can make a proposal stale. Decided proposals show the matching human decision. **Open observation** takes you to the exact BookOrbit observation and its receipt in the comic’s **Provider history**. Confirm Apply only after checking the approved values in its preview.
+4. Open **Review → MCP proposals** in CollectZ. Pending proposals still match the submitted field. A changed field, lock, or missing link can make a proposal stale. Decided proposals show the matching human decision. **Open observation** takes you to the exact BookOrbit observation and its receipt in **Provider history** in Books or Comics. Confirm Apply after checking the approved values in its preview.
 
-Submission uses saved BookOrbit evidence. It accepts one supported bibliographic field per request and leaves approval and Apply to the existing CollectZ workflow.
+Books and comics support title, year, release date, publisher, series, and series index. Books also support author. Comics also support volume, issue number, and cover date. Each proposal covers one field from saved BookOrbit evidence.
 
 ## Create a credential
 
