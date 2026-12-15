@@ -754,6 +754,7 @@ export default function SpaceManagerView({
             allowImports
             visibleSections={[
               'companion',
+              'mcp',
               'audio',
               'barcode',
               'bookorbit',

@@ -2,7 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { CheckboxControl, posterUrl } from './app/AppPrimitives';
 
 export default function ProfileView({ user, apiCall, onToast, Spinner, onUserUpdate }) {
-  const [form, setForm] = useState({ name: user?.name || '', email: user?.email || '', image_path: user?.image_path || '', current_password: '', password: '' });
+  const [form, setForm] = useState({
+    name: user?.name || '',
+    email: user?.email || '',
+    image_path: user?.image_path || '',
+    current_password: '',
+    password: ''
+  });
   const [saving, setSaving] = useState(false);
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [patScopes, setPatScopes] = useState([]);
@@ -10,11 +16,17 @@ export default function ProfileView({ user, apiCall, onToast, Spinner, onUserUpd
   const [patLoading, setPatLoading] = useState(true);
   const [patBusy, setPatBusy] = useState(false);
   const [patName, setPatName] = useState('');
-  const [patSelectedScopes, setPatSelectedScopes] = useState(['media:read']);
+  const [mcpTokenMode] = useState(() => new URLSearchParams(window.location.search).get('setup') === 'mcp');
+  const [patSelectedScopes, setPatSelectedScopes] = useState(() => [mcpTokenMode ? 'mcp:read' : 'media:read']);
   const [patExpiresAt, setPatExpiresAt] = useState('');
   const [createdPatToken, setCreatedPatToken] = useState('');
   const [patStatusNow, setPatStatusNow] = useState(0);
   const avatarInputRef = useRef(null);
+  const tokenNameInput = useRef(null);
+
+  useEffect(() => {
+    if (mcpTokenMode) tokenNameInput.current?.focus();
+  }, [mcpTokenMode]);
 
   useEffect(() => {
     let active = true;
@@ -35,7 +47,9 @@ export default function ProfileView({ user, apiCall, onToast, Spinner, onUserUpd
       .finally(() => {
         if (active) setPatLoading(false);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [apiCall, onToast]);
 
   useEffect(() => {
@@ -82,11 +96,7 @@ export default function ProfileView({ user, apiCall, onToast, Spinner, onUserUpd
   };
 
   const togglePatScope = (scope) => {
-    setPatSelectedScopes((current) => (
-      current.includes(scope)
-        ? current.filter((item) => item !== scope)
-        : [...current, scope]
-    ));
+    setPatSelectedScopes((current) => (current.includes(scope) ? current.filter((item) => item !== scope) : [...current, scope]));
   };
 
   const createPat = async (e) => {
@@ -114,7 +124,7 @@ export default function ProfileView({ user, apiCall, onToast, Spinner, onUserUpd
       setPatTokens((current) => [data.record, ...current]);
       setPatStatusNow(new Date().getTime());
       setPatName('');
-      setPatSelectedScopes(['media:read']);
+      setPatSelectedScopes([mcpTokenMode ? 'mcp:read' : 'media:read']);
       setPatExpiresAt('');
       onToast('Personal access token created');
     } catch (err) {
@@ -179,9 +189,11 @@ export default function ProfileView({ user, apiCall, onToast, Spinner, onUserUpd
             <div className="rounded-lg border border-edge/70 bg-surface/40 p-4">
               <div className="flex items-center gap-4 xl:flex-col xl:items-start">
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gold/20 bg-gold/8 font-display text-2xl text-gold">
-                  {profileImage
-                    ? <img src={profileImage} alt={user?.name || 'Profile'} className="h-full w-full object-cover" />
-                    : (user?.name?.[0]?.toUpperCase() || '?')}
+                  {profileImage ? (
+                    <img src={profileImage} alt={user?.name || 'Profile'} className="h-full w-full object-cover" />
+                  ) : (
+                    user?.name?.[0]?.toUpperCase() || '?'
+                  )}
                 </div>
                 <div className="min-w-0 space-y-1">
                   <p className="truncate text-base font-medium text-ink">{user?.name || 'Unknown user'}</p>
@@ -202,17 +214,34 @@ export default function ProfileView({ user, apiCall, onToast, Spinner, onUserUpd
               <form onSubmit={save} className="space-y-5">
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="field">
-                    <label className="label" htmlFor="profile-name">Name</label>
-                    <input id="profile-name" className="input" value={form.name} onChange={(e) => setForm((current) => ({ ...current, name: e.target.value }))} />
+                    <label className="label" htmlFor="profile-name">
+                      Name
+                    </label>
+                    <input
+                      id="profile-name"
+                      className="input"
+                      value={form.name}
+                      onChange={(e) => setForm((current) => ({ ...current, name: e.target.value }))}
+                    />
                   </div>
                   <div className="field">
-                    <label className="label" htmlFor="profile-email">Email</label>
-                    <input id="profile-email" className="input" type="email" value={form.email} onChange={(e) => setForm((current) => ({ ...current, email: e.target.value }))} />
+                    <label className="label" htmlFor="profile-email">
+                      Email
+                    </label>
+                    <input
+                      id="profile-email"
+                      className="input"
+                      type="email"
+                      value={form.email}
+                      onChange={(e) => setForm((current) => ({ ...current, email: e.target.value }))}
+                    />
                   </div>
                 </div>
 
                 <div className="field">
-                  <label className="label" htmlFor="profile-image">Profile image</label>
+                  <label className="label" htmlFor="profile-image">
+                    Profile image
+                  </label>
                   <input
                     id="profile-image"
                     ref={avatarInputRef}
@@ -230,13 +259,17 @@ export default function ProfileView({ user, apiCall, onToast, Spinner, onUserUpd
                     <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-edge/70 bg-surface/60 font-display text-3xl text-gold">
                       {avatarUploading ? (
                         <Spinner size={18} />
-                      ) : profileImage
-                        ? <img src={profileImage} alt={user?.name || 'Profile'} className="h-full w-full object-cover" />
-                        : (user?.name?.[0]?.toUpperCase() || '?')}
+                      ) : profileImage ? (
+                        <img src={profileImage} alt={user?.name || 'Profile'} className="h-full w-full object-cover" />
+                      ) : (
+                        user?.name?.[0]?.toUpperCase() || '?'
+                      )}
                     </div>
                     <div className="min-w-0 space-y-1">
                       <p className="text-sm font-medium text-ink">{avatarUploading ? 'Uploading image…' : 'Upload profile image'}</p>
-                      <p className="text-sm text-dim">Click to choose a file. The avatar updates in the sidebar account menu and on this page.</p>
+                      <p className="text-sm text-dim">
+                        Click to choose a file. The avatar updates in the sidebar account menu and on this page.
+                      </p>
                       <p className="text-xs text-ghost">PNG, JPG, WEBP, or GIF</p>
                     </div>
                   </button>
@@ -244,13 +277,29 @@ export default function ProfileView({ user, apiCall, onToast, Spinner, onUserUpd
 
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="field">
-                    <label className="label" htmlFor="profile-current-password">Current password</label>
-                    <input id="profile-current-password" className="input" type="password" value={form.current_password} onChange={(e) => setForm((current) => ({ ...current, current_password: e.target.value }))} />
+                    <label className="label" htmlFor="profile-current-password">
+                      Current password
+                    </label>
+                    <input
+                      id="profile-current-password"
+                      className="input"
+                      type="password"
+                      value={form.current_password}
+                      onChange={(e) => setForm((current) => ({ ...current, current_password: e.target.value }))}
+                    />
                     <p className="text-xs text-ghost">Required only when changing your password.</p>
                   </div>
                   <div className="field">
-                    <label className="label" htmlFor="profile-new-password">New password</label>
-                    <input id="profile-new-password" className="input" type="password" value={form.password} onChange={(e) => setForm((current) => ({ ...current, password: e.target.value }))} />
+                    <label className="label" htmlFor="profile-new-password">
+                      New password
+                    </label>
+                    <input
+                      id="profile-new-password"
+                      className="input"
+                      type="password"
+                      value={form.password}
+                      onChange={(e) => setForm((current) => ({ ...current, password: e.target.value }))}
+                    />
                     <p className="text-xs text-ghost">Leave blank to keep your current password.</p>
                   </div>
                 </div>
@@ -289,12 +338,29 @@ export default function ProfileView({ user, apiCall, onToast, Spinner, onUserUpd
               <form onSubmit={createPat} className="space-y-5">
                 <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
                   <div className="field">
-                    <label className="label" htmlFor="pat-name">Token name</label>
-                    <input id="pat-name" className="input" value={patName} onChange={(e) => setPatName(e.target.value)} placeholder="Automation token" />
+                    <label className="label" htmlFor="pat-name">
+                      Token name
+                    </label>
+                    <input
+                      ref={tokenNameInput}
+                      id="pat-name"
+                      className="input"
+                      value={patName}
+                      onChange={(e) => setPatName(e.target.value)}
+                      placeholder="Automation token"
+                    />
                   </div>
                   <div className="field">
-                    <label className="label" htmlFor="pat-expires-at">Expires at</label>
-                    <input id="pat-expires-at" className="input" type="datetime-local" value={patExpiresAt} onChange={(e) => setPatExpiresAt(e.target.value)} />
+                    <label className="label" htmlFor="pat-expires-at">
+                      Expires at
+                    </label>
+                    <input
+                      id="pat-expires-at"
+                      className="input"
+                      type="datetime-local"
+                      value={patExpiresAt}
+                      onChange={(e) => setPatExpiresAt(e.target.value)}
+                    />
                   </div>
                 </div>
 
@@ -304,13 +370,14 @@ export default function ProfileView({ user, apiCall, onToast, Spinner, onUserUpd
                     <span className="text-xs text-ghost">{patSelectedScopes.length} selected</span>
                   </div>
                   <div className="mt-2 grid gap-2 md:grid-cols-2">
-                    {patScopes.map((scope) => {
+                    {(mcpTokenMode ? patScopes.filter((scope) => ['mcp:read', 'mcp:propose'].includes(scope)) : patScopes).map((scope) => {
                       const active = patSelectedScopes.includes(scope);
                       return (
                         <CheckboxControl
                           key={scope}
                           id={`pat-scope-${scope.replace(/[^a-z0-9_-]/gi, '-')}`}
                           checked={active}
+                          disabled={mcpTokenMode && scope === 'mcp:read'}
                           labelClassName="px-3 py-2"
                           onChange={() => togglePatScope(scope)}
                         >
@@ -323,7 +390,7 @@ export default function ProfileView({ user, apiCall, onToast, Spinner, onUserUpd
 
                 <div className="border-t border-edge/70 pt-4">
                   <button type="submit" disabled={patBusy || patLoading} className="btn-primary">
-                    {patBusy ? <Spinner size={16} /> : 'Create token'}
+                    {patBusy ? <Spinner size={16} /> : mcpTokenMode ? 'Create MCP token' : 'Create token'}
                   </button>
                 </div>
               </form>
@@ -346,7 +413,7 @@ export default function ProfileView({ user, apiCall, onToast, Spinner, onUserUpd
                     {patTokens.map((token) => {
                       const isRevoked = Boolean(token.revoked_at);
                       const isExpired = Boolean(token.expires_at) && new Date(token.expires_at).getTime() <= patStatusNow;
-                      const status = isRevoked ? 'Revoked' : (isExpired ? 'Expired' : 'Active');
+                      const status = isRevoked ? 'Revoked' : isExpired ? 'Expired' : 'Active';
                       return (
                         <div key={token.id} className="space-y-3 px-4 py-4">
                           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -363,7 +430,9 @@ export default function ProfileView({ user, apiCall, onToast, Spinner, onUserUpd
                           </p>
                           <div className="flex flex-wrap gap-2">
                             {(Array.isArray(token.scopes) ? token.scopes : []).map((scope) => (
-                              <span key={`${token.id}-${scope}`} className="badge badge-dim">{scope}</span>
+                              <span key={`${token.id}-${scope}`} className="badge badge-dim">
+                                {scope}
+                              </span>
                             ))}
                           </div>
                           {!isRevoked ? (

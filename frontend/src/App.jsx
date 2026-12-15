@@ -124,7 +124,8 @@ function CollectZApp() {
       'dashboard-review-file': ['file'],
       'dashboard-review-intake': ['kind', 'batch'],
       'library-import-activity': ['job', 'view'],
-      'admin-merges': ['section']
+      'admin-merges': ['section'],
+      profile: ['setup']
     };
     const params = new URLSearchParams();
     if (currentTab === activeTab) {

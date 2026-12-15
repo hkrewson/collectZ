@@ -35,6 +35,7 @@ async function expectPlatformRuntime(page) {
   await expect(page.getByRole('heading', { name: 'Integrations' })).toBeVisible();
   await expect(page.getByRole('tablist', { name: 'Integration sections' }).getByRole('tab')).toHaveText([
     'Browser Companion',
+    'MCP',
     'External Logs',
     'Metrics'
   ]);
@@ -156,6 +157,33 @@ test.describe('integrations browser regressions', () => {
     await category.selectOption('capture');
     await page.getByRole('tablist', { name: 'Capture providers' }).getByRole('tab', { name: 'OCR', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Save OCR', exact: true })).toBeVisible();
+  });
+
+  test('MCP setup copies the endpoint and opens a read-only token draft', async ({ page, context }) => {
+    await signInThroughUi(page, await ensureSavedAdminCredentials());
+    await page.goto('/workspace/settings');
+    await page.getByRole('button', { name: 'Integrations', exact: true }).click();
+    await openIntegrationsSection(page, 'MCP');
+    const endpoint = new URL('/api/mcp', page.url()).href;
+    await expect(page.getByRole('textbox', { name: 'Server URL', exact: true })).toHaveValue(endpoint);
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.getByRole('button', { name: 'Copy server URL' }).click();
+    await expect(page.getByText('Server URL copied')).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(endpoint);
+    await expect(page.getByText(/remote Streamable HTTP/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Dashboard Review' })).toHaveAttribute('href', '/dashboard?section=review');
+    await page.getByRole('link', { name: 'Create MCP token' }).click();
+    await expect(page).toHaveURL(/\/profile\?setup=mcp$/);
+    await expect(page.getByLabel('Token name')).toBeFocused();
+    await expect(page.getByRole('checkbox', { name: 'mcp:read', exact: true })).toBeChecked();
+    const propose = page.getByRole('checkbox', { name: 'mcp:propose', exact: true });
+    await expect(propose).not.toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'media:read', exact: true })).toHaveCount(0);
+    await propose.check();
+    await expect(page.getByText('2 selected')).toBeVisible();
+    await page.goto('/profile');
+    await expect(page.getByRole('checkbox', { name: 'media:read', exact: true })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'mcp:read', exact: true })).not.toBeChecked();
   });
 
   test('BookOrbit Sync now runs from its selected connection in Settings', async ({ page }) => {

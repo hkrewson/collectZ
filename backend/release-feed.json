@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.40.1",
+      "version": "3.40.1",
+      "date": "2026-12-15",
+      "status": null,
+      "summary": "The MCP panel shows the server URL, Streamable HTTP connection steps, and links to token creation and Dashboard Review.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Copy the server URL from Settings → Integrations → MCP.",
+            "Start a new personal access token with `mcp:read` selected. Select `mcp:propose` to let the client submit BookOrbit metadata proposals.",
+            "Open Dashboard Review to check proposals and approve metadata changes."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.40.0",
       "version": "3.40.0",
       "date": "2026-12-15",
@@ -149,23 +166,6 @@
             "Search opens with This library selected. Choose All accessible libraries to include sibling libraries in the current workspace.",
             "Cross-library results include the library name. Opening a result checks access again and opens the existing Library drawer.",
             "The search API checks live memberships and excludes archived libraries and workspaces."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.38.0",
-      "version": "3.38.0",
-      "date": "2026-12-13",
-      "status": null,
-      "summary": "Search for a record from any signed-in page and open it in the Library drawer.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Open Search library from the desktop sidebar, mobile header, or Command/Ctrl+K.",
-            "Search titles and supported stored identifiers across movies, TV, books, audio, games, and comics in the active library.",
-            "Results show media type and release year when available."
           ]
         }
       ]

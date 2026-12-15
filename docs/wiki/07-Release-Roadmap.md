@@ -6,6 +6,16 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.40.1 — MCP setup in Integrations
+
+- Show the copyable server URL and Streamable HTTP connection steps in Settings → Integrations → MCP.
+- Link to Dashboard Review and the existing personal token form. Default the MCP shortcut to read access and make proposal access an explicit choice.
+- Verify that the shortcut keeps the regular Profile token form available and that the existing MCP tool contract stays scoped.
+
+The Integrations browser suite passed 10 checks and skipped two local-edition-only scenarios on Platform. The live stack served the MCP discovery document with both scopes, denied unauthenticated tool listing, and reported migration 168. Help → Releases served 3.40.1. Local preflight still needs observability evidence generated against 3.40.1, and hosted certification is pending.
+
+References include `docs/wiki/55-CollectZ-MCP-Server.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.40.1.md`.
+
 ## 3.40.0 — Import and Review navigation
 
 - Open Import on File import. Keep import history, compact run filters, and copyable run JSON in Activity. Keep manual sync and connection health in Settings → Integrations.

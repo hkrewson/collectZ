@@ -3,6 +3,7 @@ import { CheckboxControl, FixedPageShell, SectionTabPanel, SectionTabs, UtilityP
 import BookOrbitConnectionsPanel from './BookOrbitConnectionsPanel';
 import DurableJobStatusPanel from './DurableJobStatusPanel';
 import BrowserCompanionPanel from './BrowserCompanionPanel';
+import McpIntegrationPanel from './McpIntegrationPanel';
 
 const BARCODE_PRESETS = {
   upcitemdb: { barcodePreset: 'upcitemdb', barcodeProvider: 'upcitemdb', barcodeApiUrl: 'https://api.upcitemdb.com/prod/trial/lookup' },
@@ -83,6 +84,7 @@ const INTEGRATION_GROUPS = [
     ]
   },
   { id: 'companion', label: 'Browser Companion', providers: [{ id: 'companion', label: 'Browser Companion' }] },
+  { id: 'mcp', label: 'MCP', providers: [{ id: 'mcp', label: 'MCP' }] },
   { id: 'games', label: 'Games', providers: [{ id: 'games', label: 'Games' }] },
   {
     id: 'movies-tv',
@@ -1889,13 +1891,14 @@ export default function AdminIntegrationsView({
 
         <IntegrationSectionPanel group={activeGroup} providerId={section} onProviderChange={setSectionWithSync}>
           <div className="space-y-4 min-w-0">
-            <div className={section === 'companion' ? 'hidden' : 'flex items-center justify-end gap-3 pb-1'}>
+            <div className={['companion', 'mcp'].includes(section) ? 'hidden' : 'flex items-center justify-end gap-3 pb-1'}>
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                 <IntegrationSourceBadge source={activeSectionSource} cx={cx} />
                 <StatusBadge status={activeSectionStatus} cx={cx} />
               </div>
             </div>
             {section === 'companion' && <BrowserCompanionPanel apiCall={apiCall} onToast={onToast} />}
+            {section === 'mcp' && <McpIntegrationPanel />}
             {section === 'barcode' && (
               <>
                 <LabeledField label="Preset" cx={cx}>
@@ -3354,7 +3357,7 @@ export default function AdminIntegrationsView({
               </>
             )}
 
-            {!['bookorbit', 'companion', 'metrics'].includes(section) && (
+            {!['bookorbit', 'companion', 'mcp', 'metrics'].includes(section) && (
               <div className="flex gap-3 pt-2 border-t border-edge">
                 {section !== 'logs' && (
                   <button onClick={() => test(section)} disabled={testLoading === section} className="btn-secondary btn-sm">

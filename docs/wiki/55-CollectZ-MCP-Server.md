@@ -35,8 +35,8 @@ Books and comics support title, year, release date, publisher, series, and serie
 ## Create a credential
 
 1. Sign in to CollectZ normally.
-2. Open **Profile → Personal Access Tokens**.
-3. Create a token with `mcp:read`. Grant `mcp:propose` explicitly if it should submit proposals.
+2. Open **Settings → Integrations → MCP** and choose **Create MCP token**. You can also open **Profile → Personal access tokens** directly.
+3. The shortcut selects `mcp:read`. Select `mcp:propose` if the client should submit proposals, then create the token.
 4. Copy the token when CollectZ displays it. It cannot be shown again.
 5. Store it in the MCP client's credential/secret manager, not in workflow JSON, source control, screenshots, or chat history.
 

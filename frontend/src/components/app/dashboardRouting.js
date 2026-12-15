@@ -38,6 +38,7 @@ export const VALID_INTEGRATION_SECTIONS = new Set([
   'games',
   'kavita',
   'logs',
+  'mcp',
   'metrics',
   'plex',
   'pricecharting',

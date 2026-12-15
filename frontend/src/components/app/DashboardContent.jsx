@@ -432,6 +432,7 @@ export default function DashboardContent({
             coreRuntime
               ? [
                   'companion',
+                  'mcp',
                   'audio',
                   'barcode',
                   'bookorbit',
@@ -446,7 +447,7 @@ export default function DashboardContent({
                   'tmdb',
                   'vision'
                 ]
-              : ['companion', 'logs', 'metrics']
+              : ['companion', 'mcp', 'logs', 'metrics']
           }
         />
       );

@@ -4547,7 +4547,7 @@ results.push(run('kavita workspace-owned administration implementation is wired 
   assert.ok(adminIntegrationsViewSource.includes('integrationScope?.sections?.[section]'));
   ['audio', 'barcode', 'bookorbit', 'books', 'cwa', 'comics', 'ebay', 'games', 'kavita', 'plex', 'pricecharting', 'tmdb', 'vision']
     .forEach((section) => assert.ok(dashboardContentSource.includes(`'${section}'`)));
-  assert.ok(dashboardContentSource.includes("['companion', 'logs', 'metrics']"));
+  assert.ok(dashboardContentSource.includes("['companion', 'mcp', 'logs', 'metrics']"));
   assert.ok(spaceManagerViewSource.includes('title=""'));
   assert.ok(!spaceManagerViewSource.includes('title="Workspace Integrations"'));
   assert.ok(!spaceManagerViewSource.includes('Readable activity entries scoped to the active workspace'));
