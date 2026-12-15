@@ -78,10 +78,10 @@ export function getLocalRuntimeAllowedTabs({ userRole, showCollectibles = true, 
     'library-comics',
     'library-saved-views',
     'library-wishlist',
-    'library-capture',
     'library-loans',
     'library-import',
-    'library-import-review',
+    'dashboard-review-intake',
+    'dashboard-review-file',
     'library-import-activity'
   ]);
 

@@ -121,8 +121,8 @@ function CollectZApp() {
     const currentTab = readDashboardStateFromUrl().tab;
     const viewParameters = {
       dashboard: ['section', 'finding', 'record'],
-      'library-import': ['file'],
-      'library-import-review': ['kind', 'batch'],
+      'dashboard-review-file': ['file'],
+      'dashboard-review-intake': ['kind', 'batch'],
       'library-import-activity': ['job', 'view'],
       'admin-merges': ['section']
     };

@@ -20,7 +20,8 @@ describe('dashboard integration routing', () => {
 describe('import workspace routing', () => {
   it.each([
     ['/library/import', 'library-import'],
-    ['/library/import/review', 'library-import-review'],
+    ['/library/import/review', 'dashboard-review-intake'],
+    ['/dashboard/review/intake', 'dashboard-review-intake'],
     ['/library/import/sources', 'library-import-activity'],
     ['/library/import/activity', 'library-import-activity'],
     ['/library/import/files', 'library-import']
@@ -31,16 +32,23 @@ describe('import workspace routing', () => {
     });
   });
 
-  it.each(['/library/capture', '/library/import-review'])('routes legacy review entry %s into Review Queue', (path) => {
+  it.each(['/library/capture', '/library/import-review'])('routes legacy review entry %s into Dashboard Review', (path) => {
     expect(readDashboardStateFromLocation(path)).toEqual({
-      tab: 'library-import-review',
+      tab: 'dashboard-review-intake',
       integrationSection: 'audio'
     });
   });
 
-  it('routes the legacy capture query into Review Queue', () => {
+  it.each(['/library/import', '/library/import/files', '/dashboard/review/file'])('opens staged file links from %s under Dashboard Review', (pathname) => {
+    expect(readDashboardStateFromLocation(pathname, '?file=stage-id')).toEqual({
+      tab: 'dashboard-review-file',
+      integrationSection: 'audio'
+    });
+  });
+
+  it('routes the legacy capture query into Dashboard Review', () => {
     expect(readDashboardStateFromLocation('/dashboard', '?tab=library-capture')).toEqual({
-      tab: 'library-import-review',
+      tab: 'dashboard-review-intake',
       integrationSection: 'audio'
     });
   });

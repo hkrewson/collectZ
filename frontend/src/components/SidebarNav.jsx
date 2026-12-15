@@ -281,7 +281,7 @@ export default function SidebarNav({
             </div>
           ) : null}
           {showWorkspaceNavigation && canUseLibraryShell && isTabAllowed('dashboard') && (
-            <NavLink id="dashboard" icon={<Icons.Gauge />} label="Dashboard" {...navLinkProps} />
+            <NavLink id="dashboard" icon={<Icons.Gauge />} label="Dashboard" activeWhen={['dashboard-review-intake', 'dashboard-review-file']} {...navLinkProps} />
           )}
 
           {showWorkspaceNavigation && canUseLibraryShell && (
@@ -334,7 +334,7 @@ export default function SidebarNav({
               id="library-import"
               icon={<Icons.Upload />}
               label="Import"
-              activeWhen={['library-capture', 'library-import-review', 'library-import-activity']}
+              activeWhen={['library-import-activity']}
               {...navLinkProps}
             />
           )}

@@ -9,7 +9,7 @@ const { signInThroughUi } = require('../helpers/session');
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe('import browser regressions', () => {
-  test('Import opens on file upload and keeps intake and activity in their own views', async ({ page }) => {
+  test('Import opens on file upload and Dashboard is the home for review', async ({ page }) => {
     await signInThroughUi(page, await createFreshUserCredentials({ role: 'admin', noCache: true }));
     await page.route('**/api/media/sync-jobs?limit=50', (route) =>
       route.fulfill({ json: [{ id: 999998, provider: 'plex', status: 'failed', updated_at: '2026-11-29T19:02:00.000Z' }] })
@@ -20,19 +20,25 @@ test.describe('import browser regressions', () => {
     await page.getByRole('navigation').getByRole('button', { name: 'Import', exact: true }).click();
     const tabs = page.getByRole('tablist', { name: 'Import workspace' });
     await expect(tabs.getByRole('tab', { name: 'File import' })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('button', { name: 'Needs review', exact: true })).toBeVisible();
+    await expect(tabs.getByRole('tab')).toHaveText(['File import', 'Activity']);
     await tabs.getByRole('tab', { name: 'File import' }).focus();
     await page.keyboard.press('ArrowRight');
-    await expect(tabs.getByRole('tab', { name: 'Needs review' })).toBeFocused();
-    await page.getByRole('tab', { name: 'Staged files' }).click();
-    await expect(page.getByRole('textbox', { name: 'Search staged files' })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Search review queue' })).toHaveCount(0);
-    await tabs.getByRole('tab', { name: 'Activity' }).click();
+    await expect(tabs.getByRole('tab', { name: 'Activity' })).toBeFocused();
     await page.getByRole('combobox', { name: 'Run status' }).selectOption('failed');
     await page.getByRole('button', { name: /plex.*999998/i }).click();
     await expect(page.getByTestId('sync-job-detail-drawer')).toContainText('Connection unavailable');
     await page.goBack();
+    await expect(tabs.getByRole('tab', { name: 'File import' })).toHaveAttribute('aria-selected', 'true');
+
+    await page.getByRole('navigation').getByRole('button', { name: 'Dashboard', exact: true }).click();
+    await page.getByRole('tab', { name: 'Review', exact: true }).click();
+    await page.getByRole('link', { name: /^Staged files/ }).click();
+    await expect(page).toHaveURL(/\/dashboard\/review\/intake\?kind=files$/);
     await expect(page.getByRole('tab', { name: 'Staged files' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('textbox', { name: 'Search staged files' })).toBeVisible();
+    await expect(tabs).toHaveCount(0);
+    await page.getByRole('link', { name: 'Back to Review', exact: true }).click();
+    await expect(page.getByRole('tab', { name: 'Review', exact: true })).toHaveAttribute('aria-selected', 'true');
     await page.goto('/library/import/sources');
     await expect(page).toHaveURL(/\/library\/import\/activity$/);
     await expect(page.getByRole('button', { name: 'Manage integrations' })).toBeVisible();
@@ -52,7 +58,7 @@ test.describe('import browser regressions', () => {
     await page.goto('/library/import/activity');
     await expect(page.getByRole('alert')).toContainText('Could not load import runs.');
     await page.getByRole('tab', { name: 'Files', exact: true }).click();
-    await expect(page.getByRole('link', { name: /Library export.csv/ })).toHaveAttribute('href', '/library/import?file=file-fixture');
+    await expect(page.getByRole('link', { name: /Library export.csv/ })).toHaveAttribute('href', '/dashboard/review/file?file=file-fixture');
     available = true;
     await page.getByRole('button', { name: 'Refresh' }).click();
     await page.getByRole('tab', { name: 'Runs', exact: true }).click();
@@ -170,9 +176,8 @@ test.describe('import browser regressions', () => {
 
     const navigation = page.getByRole('navigation');
     await expect(navigation.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
-    await navigation.getByRole('button', { name: 'Import', exact: true }).click();
-    await page.getByRole('tab', { name: 'Needs review' }).click();
-    await page.getByRole('tab', { name: 'Collection batches' }).click();
+    await navigation.getByRole('button', { name: 'Dashboard', exact: true }).click();
+    await page.getByRole('link', { name: /^Collection batches/ }).click();
     await page.getByRole('button', { name: /Blu-ray collection/ }).click();
     const batchDrawer = page.getByTestId('capture-batch-review-drawer');
     await expect(batchDrawer.getByRole('list', { name: 'Edition results' }).getByText(/Multiple Work matches/)).toBeVisible();
@@ -195,7 +200,7 @@ test.describe('import browser regressions', () => {
     await expect(batchDrawer.getByRole('button', { name: 'Compare in Library' })).toHaveCount(0);
     await expect(batchDrawer.getByRole('button', { name: 'Apply included items' })).toBeDisabled();
     expect(batchWrites).toBe(0);
-    await expect(page).toHaveURL(/\/library\/import\/review(?:\?.*)?$/);
+    await expect(page).toHaveURL(/\/dashboard\/review\/intake\?kind=batches$/);
   });
 
   test('Blu-ray batch Apply leaves unreviewed editions in the list', async ({ page }) => {
@@ -239,8 +244,8 @@ test.describe('import browser regressions', () => {
       batch.applied_item_count = included.length;
       return route.fulfill({ json: { ok: true, results: included.map(({ id }) => ({ id, ok: true })) } });
     });
-    await page.goto('/library/import/review');
-    await page.getByRole('tab', { name: 'Collection batches' }).click();
+    await page.goto('/library/import/review?kind=batches');
+    await expect(page).toHaveURL(/\/dashboard\/review\/intake\?kind=batches$/);
     await page.getByRole('button', { name: /Blu-ray collection/ }).click();
     const drawer = page.getByTestId('capture-batch-review-drawer');
     const list = drawer.getByRole('list', { name: 'Edition results' });

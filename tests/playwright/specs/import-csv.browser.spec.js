@@ -166,8 +166,7 @@ test.describe('csv import browser regressions', () => {
       await page.goto('/library/import/files');
       await expect(page.getByText('Bring collection records into this library and review what needs a decision.')).toHaveCount(0);
       await expect(page.getByText('Editable review plan')).toHaveCount(0);
-      await page.getByRole('tab', { name: 'Needs review' }).click();
-      await page.getByRole('tab', { name: 'Staged files' }).click();
+      await page.goto('/dashboard/review/intake?kind=files');
       await page.getByRole('link', { name: new RegExp(filename) }).click();
       await page.getByRole('button', { name: existingTitle, exact: true }).click();
       const drawer = page.getByTestId('staged-row-review-drawer');
@@ -247,6 +246,8 @@ test.describe('csv import browser regressions', () => {
       expect(importResponse.status()).toBe(201);
       const importPayload = await importResponse.json();
       expect(importPayload?.batch?.id).toBeTruthy();
+      await expect(page).toHaveURL(new RegExp(`/dashboard/review/file\\?file=${importPayload.batch.id}$`));
+      await expect(page.getByRole('tablist', { name: 'Import workspace' })).toHaveCount(0);
       expect(importPayload?.originalUploadRetained).toBe(false);
       const evidenceDir = path.resolve(__dirname, '..', '..', '..', 'artifacts', 'ui-evidence', 'file-import-review-v3.33.9');
       await fs.mkdir(evidenceDir, { recursive: true });
@@ -365,14 +366,15 @@ test.describe('csv import browser regressions', () => {
           response.request().method() === 'PATCH'
       );
       await page.getByRole('button', { name: 'Save row review' }).click();
-      expect((await rowSaveResponse).status()).toBe(200);
+      const savedRowResponse = await rowSaveResponse;
+      expect(savedRowResponse.status(), savedRowResponse.ok() ? undefined : (await savedRowResponse.json()).reason).toBe(200);
       await expect(page.getByRole('button', { name: notesTitle, exact: true })).toBeVisible();
 
       await previewHeading.scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(evidenceDir, 'staged-preview-desktop-1440x900.png') });
       await page.setViewportSize({ width: 390, height: 844 });
-      await expect(page).toHaveURL(new RegExp(`file=${importPayload.batch.id}`));
-      await page.reload();
+      await page.goto(`/library/import?file=${importPayload.batch.id}`);
+      await expect(page).toHaveURL(new RegExp(`/dashboard/review/file\\?file=${importPayload.batch.id}$`));
       const mobilePreviewHeading = page.getByRole('heading', { name: path.basename(csvPath) });
       await expect(mobilePreviewHeading).toBeVisible();
       await page.getByRole('button', { name: new RegExp(`^${notesTitle}`) }).click();
@@ -477,9 +479,7 @@ test.describe('csv import browser regressions', () => {
       await pdf.review(blocked.ownedCopies[0].candidateKey, 409);
 
       await page.context().addCookies((await requestContext.storageState()).cookies);
-      await page.goto('/library/import/files');
-      await page.getByRole('tab', { name: 'Needs review' }).click();
-      await page.getByRole('tab', { name: 'Staged files' }).click();
+      await page.goto('/dashboard/review/intake?kind=files');
       await page.getByRole('link', { name: new RegExp(pdf.batch.filename) }).click();
       await page.getByRole('button', { name: title, exact: true }).click();
       const drawer = page.getByTestId('staged-row-review-drawer');
@@ -575,9 +575,7 @@ test.describe('csv import browser regressions', () => {
       });
 
       await page.context().addCookies((await requestContext.storageState()).cookies);
-      await page.goto('/library/import/files');
-      await page.getByRole('tab', { name: 'Needs review' }).click();
-      await page.getByRole('tab', { name: 'Staged files' }).click();
+      await page.goto('/dashboard/review/intake?kind=files');
       await page.getByRole('link', { name: evidence.batch.filename, exact: false }).click();
       await page.getByRole('button', { name: title, exact: true }).click();
       const drawer = page.getByTestId('staged-row-review-drawer');

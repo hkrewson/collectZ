@@ -3831,7 +3831,7 @@ results.push(run('repo includes 2.9.4 Playwright browser regression foundation h
   assert.ok(importBrowserSpecSource.includes("page.goto('/library/import/sources')"));
   assert.ok(importBrowserSpecSource.includes("getByRole('tablist', { name: 'Import workspace' })"));
   assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'File import' })"));
-  assert.ok(importBrowserSpecSource.includes("getByRole('button', { name: 'Needs review', exact: true })"));
+  assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'Review', exact: true })"));
   assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'Activity' })"));
   assert.ok(importBrowserSpecSource.includes("getByRole('tab', { name: 'File import' })"));
   assert.ok(importCsvBrowserSpecSource.includes('Delicious staging normalizes source types'));
@@ -10125,13 +10125,12 @@ results.push(run('mobile capture inbox foundation is scoped, routed, and reviewa
   assert.ok(openApiSource.includes('"/api/capture-items/{id}/convert-wishlist"'));
   assert.ok(openApiSource.includes('"CaptureItem"'));
   assert.ok(dashboardRoutingSource.includes("'library-capture'"));
-  assert.ok(productEditionFrontendSource.includes("'library-capture'"));
-  assert.ok(importWorkspaceHeaderSource.includes("{ id: 'review', label: 'Needs review', tab: 'library-import-review' }"));
+  assert.ok(productEditionFrontendSource.includes("'dashboard-review-intake'"));
+  assert.ok(!importWorkspaceHeaderSource.includes("label: 'Needs review'"));
   assert.ok(importWorkspaceHeaderSource.includes('ariaLabel="Import workspace"'));
-  assert.ok(sidebarNavSource.includes("'library-import-review', 'library-import-activity'"));
-  assert.ok(dashboardContentSource.includes("case 'library-capture'"));
-  assert.ok(dashboardContentSource.includes("case 'library-import-review'"));
-  assert.ok(dashboardContentSource.includes('importWorkspace'));
+  assert.ok(sidebarNavSource.includes("'dashboard-review-intake', 'dashboard-review-file'"));
+  assert.ok(dashboardContentSource.includes("case 'dashboard-review-intake'"));
+  assert.ok(dashboardContentSource.includes("case 'dashboard-review-file'"));
   assert.ok(dashboardContentSource.includes('CaptureInboxView'));
   assert.ok(captureInboxViewSource.includes("apiCall('get', `/capture-items?${params.toString()}`)"));
   assert.ok(captureInboxViewSource.includes('const REVIEW_TABS'));
@@ -10205,7 +10204,7 @@ results.push(run('mobile capture inbox foundation is scoped, routed, and reviewa
   assert.ok(captureInboxViewSource.includes('scrollIntoView'));
   assert.ok(captureInboxViewSource.includes('posterUrl(item.image_path)'));
   assert.ok(captureInboxViewSource.includes("apiCall('post', `/capture-items/${item.id}/convert-wishlist`, {})"));
-  assert.ok(captureInboxViewSource.includes('Capture Inbox'));
+  assert.ok(captureInboxViewSource.includes('Back to Review'));
   assert.ok(activityFeedViewSource.includes("action.startsWith('capture.')"));
   assert.ok(activityFeedViewSource.includes('Capture added to Wishlist'));
   assert.ok(adminShellBrowserSpecSource.includes('/dashboard?tab=library-capture'));

@@ -5,7 +5,7 @@
       "version": "3.40.0",
       "date": "2026-12-15",
       "status": null,
-      "summary": "Import opens on File import. Needs review separates captures, collection batches, and staged files. Activity shows run and file history. Connection controls live with their provider in Settings → Integrations.",
+      "summary": "Import opens on File import, and Activity shows run and file history. Dashboard → Review is the entry point for captures, collection batches, staged files, and other pending decisions. Uploading a file opens its staged review there. Connection controls live with their provider in Settings → Integrations.",
       "details": [
         {
           "heading": "Highlights",

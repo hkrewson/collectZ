@@ -703,7 +703,7 @@ These are product-level capability gaps discovered from the current shape of the
 - Claiming complete rollback of canonical imports when later edits, provider syncs, audit retention, or immutable observations make that untrue.
 
 **Acceptance Criteria**
-- Intake decisions remain reachable through Import → Needs review. Integration-specific status and follow-up actions belong with their connection in Settings.
+- Intake decisions are available from Dashboard → Review. Integration-specific status and follow-up actions belong with their connection in Settings.
 - Plex, BookOrbit, OPDS-backed connections, and enrichment providers are presented according to their actual roles and automation capabilities rather than as equivalent import buttons.
 - Generic CSV, Calibre, and Delicious Library remain supported through one preset-based File Import flow.
 - A custom file can be staged, mapped, normalized, matched, edited, filtered, and previewed without changing canonical collection data.

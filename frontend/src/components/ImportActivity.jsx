@@ -1,3 +1,4 @@
+import { stagedFileReviewUrl } from './app/dashboardRouting';
 import { useEffect, useState } from 'react';
 import { FixedPageShell, SectionTabs } from './app/AppPrimitives';
 import ImportWorkspaceHeader from './ImportWorkspaceHeader';
@@ -137,7 +138,7 @@ export default function ImportActivity({ apiCall, onNavigate, canManageIntegrati
               <li key={batch.id}>
                 <a
                   className="flex flex-wrap items-center gap-3 py-3 hover:bg-panel"
-                  href={`/library/import?file=${encodeURIComponent(batch.id)}`}
+                  href={stagedFileReviewUrl(batch.id)}
                 >
                   <span className="min-w-0 flex-1 break-words font-medium text-ink">{batch.filename}</span>
                   <span className="text-sm text-dim">

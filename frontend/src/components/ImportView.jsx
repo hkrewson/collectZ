@@ -1,6 +1,6 @@
 import { notifyAttentionChanged } from './app/AttentionMenu';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FixedPageShell } from './app/AppPrimitives';
+import { FixedPageShell, UtilityPageHeader } from './app/AppPrimitives';
 import { COLLECTZ_CSV_TEMPLATES, FILE_IMPORT_PRESETS, collectzCsvTemplateById, fileImportPresetById } from './fileImportPresets';
 import ImportWorkspaceHeader from './ImportWorkspaceHeader';
 import StagedImportReviewWorkspace from './StagedImportReviewWorkspace';
@@ -29,9 +29,10 @@ export default function ImportView({
   Spinner,
   activeLibrary = null,
   onNavigate,
+  reviewingFile = false,
+  onOpenStagedFile,
   canManageContent = true
 }) {
-  const section = 'files';
   const [busy, setBusy] = useState('');
   const [result, setResult] = useState('');
   const [filePresetId, setFilePresetId] = useState('collectz');
@@ -89,9 +90,7 @@ export default function ImportView({
       });
       if (!res?.batch?.id) throw new Error('Missing staged import receipt');
       adoptStagedBatch(res.batch);
-      const url = new URL(window.location.href);
-      url.searchParams.set('file', res.batch.id);
-      window.history.replaceState(window.history.state, '', url);
+      onOpenStagedFile(res.batch.id);
       notifyAttentionChanged();
       setResult(`${selectedPreset.label} staged for review. No library records were changed.`);
       onToast(`${selectedPreset.label} staged for review`);
@@ -306,17 +305,14 @@ export default function ImportView({
   const handleBodyScroll = useCallback((event) => {
     setHeaderCompact(event.currentTarget.scrollTop > 24);
   }, []);
-  const header = (
-    <ImportWorkspaceHeader
-      activeSection={section}
+  const header = reviewingFile ? (
+    <UtilityPageHeader
+      title="Review"
       compact={headerCompact}
-      onNavigate={onNavigate}
-      actions={
-        <button type="button" className="btn-secondary btn-sm" onClick={() => onNavigate?.('library-import-review')}>
-          Needs review
-        </button>
-      }
+      actions={<a className="btn-secondary btn-sm" href="/dashboard/review/intake?kind=files">Back to staged files</a>}
     />
+  ) : (
+    <ImportWorkspaceHeader activeSection="files" compact={headerCompact} onNavigate={onNavigate} />
   );
 
   return (
@@ -329,143 +325,146 @@ export default function ImportView({
       bodyTestId="import-page-body"
     >
       <div
-        id={`import-workspace-tabs-panel-${section}`}
-        role="tabpanel"
-        aria-labelledby={`import-workspace-tabs-tab-${section}`}
+        id={reviewingFile ? undefined : 'import-workspace-tabs-panel-files'}
+        role={reviewingFile ? undefined : 'tabpanel'}
+        aria-labelledby={reviewingFile ? undefined : 'import-workspace-tabs-tab-files'}
         className="max-w-4xl space-y-6"
       >
-        {section === 'files' ? (
-          <div className="space-y-7">
-            {initialBatchRequest ? <p role="status">Loading staged file…</p> : null}
-            <section className="space-y-2" aria-labelledby="file-import-heading">
-              <h2 id="file-import-heading" className="text-base font-semibold text-ink">
-                New file import
-              </h2>
-              <p className="max-w-2xl text-sm text-dim">
-                Choose the export format before selecting a file. CollectZ detects the schema and stores a review-only preview in the active
-                library; no collection records change during this step.
-              </p>
-            </section>
+        <div className="space-y-7">
+          {!reviewingFile && (
+            <div className="space-y-7">
+              <section className="space-y-2" aria-labelledby="file-import-heading">
+                <h2 id="file-import-heading" className="text-base font-semibold text-ink">
+                  New file import
+                </h2>
+                <p className="max-w-2xl text-sm text-dim">
+                  Choose the export format before selecting a file. CollectZ detects the schema and stores a review-only preview in the active
+                  library; no collection records change during this step.
+                </p>
+              </section>
 
-            <fieldset>
-              <legend className="text-sm font-semibold text-ink">Import preset</legend>
-              <p className="mt-1 text-xs text-ghost">Select the application or template that produced the CSV.</p>
-              <div className="mt-3 grid border-y border-edge/70 sm:grid-cols-3" aria-label="File import presets">
-                {FILE_IMPORT_PRESETS.map((preset, index) => {
-                  const selected = preset.id === selectedFilePreset.id;
-                  return (
-                    <label
-                      key={preset.id}
-                      className={`relative cursor-pointer px-3 py-4 transition-colors focus-within:outline-none focus-within:ring-2 focus-within:ring-accent/70 focus-within:ring-inset ${
-                        index > 0 ? 'border-t border-edge/70 sm:border-t-0 sm:border-l' : ''
-                      } ${selected ? 'bg-panel text-ink ring-1 ring-inset ring-ink' : 'text-dim hover:bg-panel/40'}`}
-                    >
-                      <input
-                        type="radio"
-                        name="file-import-preset"
-                        value={preset.id}
-                        checked={selected}
-                        onChange={() => setFilePresetId(preset.id)}
-                        className="sr-only"
-                      />
-                      <span className="flex items-center justify-between gap-3">
-                        <span className="text-sm font-medium">{preset.label}</span>
-                        <span className={`text-[11px] font-medium ${selected ? 'text-accent' : 'text-ghost'}`} aria-hidden="true">
-                          {selected ? 'Selected' : 'Choose'}
+              <fieldset>
+                <legend className="text-sm font-semibold text-ink">Import preset</legend>
+                <p className="mt-1 text-xs text-ghost">Select the application or template that produced the CSV.</p>
+                <div className="mt-3 grid border-y border-edge/70 sm:grid-cols-3" aria-label="File import presets">
+                  {FILE_IMPORT_PRESETS.map((preset, index) => {
+                    const selected = preset.id === selectedFilePreset.id;
+                    return (
+                      <label
+                        key={preset.id}
+                        className={`relative cursor-pointer px-3 py-4 transition-colors focus-within:outline-none focus-within:ring-2 focus-within:ring-accent/70 focus-within:ring-inset ${
+                          index > 0 ? 'border-t border-edge/70 sm:border-t-0 sm:border-l' : ''
+                        } ${selected ? 'bg-panel text-ink ring-1 ring-inset ring-ink' : 'text-dim hover:bg-panel/40'}`}
+                      >
+                        <input
+                          type="radio"
+                          name="file-import-preset"
+                          value={preset.id}
+                          checked={selected}
+                          onChange={() => setFilePresetId(preset.id)}
+                          className="sr-only"
+                        />
+                        <span className="flex items-center justify-between gap-3">
+                          <span className="text-sm font-medium">{preset.label}</span>
+                          <span className={`text-[11px] font-medium ${selected ? 'text-accent' : 'text-ghost'}`} aria-hidden="true">
+                            {selected ? 'Selected' : 'Choose'}
+                          </span>
                         </span>
-                      </span>
-                      <span className="mt-1 block text-xs text-ghost">{preset.sourceLabel}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-
-            <section className="border-y border-edge/70 py-5" aria-labelledby="selected-file-preset-heading">
-              <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start">
-                <div className="min-w-0">
-                  <p className="text-xs font-medium uppercase tracking-wide text-ghost">Selected preset</p>
-                  <h3 id="selected-file-preset-heading" className="mt-1 text-lg font-semibold text-ink">
-                    {selectedFilePreset.label}
-                  </h3>
-                  <p className="mt-2 max-w-2xl text-sm text-dim">{selectedFilePreset.description}</p>
-                  <dl className="mt-4 grid gap-3 text-xs sm:grid-cols-3">
-                    <div>
-                      <dt className="text-ghost">Accepted source</dt>
-                      <dd className="mt-1 text-dim">{selectedFilePreset.sourceLabel}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-ghost">Destination</dt>
-                      <dd className="mt-1 text-dim">{selectedFilePreset.destination}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-ghost">Matching</dt>
-                      <dd className="mt-1 text-dim">{selectedFilePreset.matching}</dd>
-                    </div>
-                  </dl>
-                </div>
-
-                <div className="space-y-3 lg:border-l lg:border-edge/70 lg:pl-5">
-                  <div>
-                    <p className="text-xs text-ghost">Import into</p>
-                    <p className="mt-1 text-sm font-medium text-ink">{activeLibrary?.name || 'No active library selected'}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="btn-primary w-full"
-                    disabled={Boolean(busy) || !hasActiveLibrary || !canManageContent}
-                  >
-                    {busy === 'staging' ? <Spinner size={14} /> : <Icons.Upload />}
-                    {busy === 'staging' ? `Staging ${selectedFilePreset.label}…` : selectedFilePreset.chooseLabel}
-                  </button>
-                  {selectedFilePreset.templatePath ? (
-                    <div className="space-y-2">
-                      <label htmlFor="collectz-csv-template" className="block text-xs text-ghost">
-                        Starter template
+                        <span className="mt-1 block text-xs text-ghost">{preset.sourceLabel}</span>
                       </label>
-                      <select
-                        id="collectz-csv-template"
-                        value={selectedCollectzTemplate.id}
-                        onChange={(event) => setCollectzTemplateId(event.target.value)}
-                        className="input w-full"
-                      >
-                        {COLLECTZ_CSV_TEMPLATES.map((template) => (
-                          <option key={template.id} value={template.id}>
-                            {template.label}
-                          </option>
-                        ))}
-                      </select>
-                      <a
-                        href={`${apiUrl}${selectedFilePreset.templatePath}?template=${encodeURIComponent(selectedCollectzTemplate.id)}`}
-                        className="btn-secondary w-full justify-center"
-                        download
-                      >
-                        <Icons.Download /> Download {selectedCollectzTemplate.label} template
-                      </a>
-                    </div>
-                  ) : null}
-                  {!hasActiveLibrary ? <p className="text-xs text-warn">Choose a library before selecting an import file.</p> : null}
-                  {!canManageContent ? (
-                    <p className="text-xs text-ghost">Viewer access is read-only. Import controls are unavailable.</p>
-                  ) : null}
+                    );
+                  })}
                 </div>
-              </div>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".csv,text/csv"
-                className="hidden"
-                aria-label={`${selectedFilePreset.label} file`}
-                onChange={async (event) => {
-                  const file = event.target.files?.[0];
-                  await runCsvImport(file, selectedFilePreset);
-                  event.target.value = '';
-                }}
-              />
-            </section>
+              </fieldset>
 
-            {activeStagedBatch && canManageContent ? (
+              <section className="border-y border-edge/70 py-5" aria-labelledby="selected-file-preset-heading">
+                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium uppercase tracking-wide text-ghost">Selected preset</p>
+                    <h3 id="selected-file-preset-heading" className="mt-1 text-lg font-semibold text-ink">
+                      {selectedFilePreset.label}
+                    </h3>
+                    <p className="mt-2 max-w-2xl text-sm text-dim">{selectedFilePreset.description}</p>
+                    <dl className="mt-4 grid gap-3 text-xs sm:grid-cols-3">
+                      <div>
+                        <dt className="text-ghost">Accepted source</dt>
+                        <dd className="mt-1 text-dim">{selectedFilePreset.sourceLabel}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-ghost">Destination</dt>
+                        <dd className="mt-1 text-dim">{selectedFilePreset.destination}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-ghost">Matching</dt>
+                        <dd className="mt-1 text-dim">{selectedFilePreset.matching}</dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  <div className="space-y-3 lg:border-l lg:border-edge/70 lg:pl-5">
+                    <div>
+                      <p className="text-xs text-ghost">Import into</p>
+                      <p className="mt-1 text-sm font-medium text-ink">{activeLibrary?.name || 'No active library selected'}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="btn-primary w-full"
+                      disabled={Boolean(busy) || !hasActiveLibrary || !canManageContent}
+                    >
+                      {busy === 'staging' ? <Spinner size={14} /> : <Icons.Upload />}
+                      {busy === 'staging' ? `Staging ${selectedFilePreset.label}…` : selectedFilePreset.chooseLabel}
+                    </button>
+                    {selectedFilePreset.templatePath ? (
+                      <div className="space-y-2">
+                        <label htmlFor="collectz-csv-template" className="block text-xs text-ghost">
+                          Starter template
+                        </label>
+                        <select
+                          id="collectz-csv-template"
+                          value={selectedCollectzTemplate.id}
+                          onChange={(event) => setCollectzTemplateId(event.target.value)}
+                          className="input w-full"
+                        >
+                          {COLLECTZ_CSV_TEMPLATES.map((template) => (
+                            <option key={template.id} value={template.id}>
+                              {template.label}
+                            </option>
+                          ))}
+                        </select>
+                        <a
+                          href={`${apiUrl}${selectedFilePreset.templatePath}?template=${encodeURIComponent(selectedCollectzTemplate.id)}`}
+                          className="btn-secondary w-full justify-center"
+                          download
+                        >
+                          <Icons.Download /> Download {selectedCollectzTemplate.label} template
+                        </a>
+                      </div>
+                    ) : null}
+                    {!hasActiveLibrary ? <p className="text-xs text-warn">Choose a library before selecting an import file.</p> : null}
+                    {!canManageContent ? (
+                      <p className="text-xs text-ghost">Viewer access is read-only. Import controls are unavailable.</p>
+                    ) : null}
+                  </div>
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="hidden"
+                  aria-label={`${selectedFilePreset.label} file`}
+                  onChange={async (event) => {
+                    const file = event.target.files?.[0];
+                    await runCsvImport(file, selectedFilePreset);
+                    event.target.value = '';
+                  }}
+                />
+              </section>
+            </div>
+          )}
+
+          {reviewingFile && initialBatchRequest && <p role="status">Loading staged file…</p>}
+          {reviewingFile && (activeStagedBatch && canManageContent ? (
               <StagedImportReviewWorkspace
                 key={activeStagedBatch.id}
                 batch={activeStagedBatch}
@@ -492,9 +491,8 @@ export default function ImportView({
                   Viewer access can inspect staged history but cannot change mappings, review decisions, or Apply records.
                 </p>
               </section>
-            ) : null}
-          </div>
-        ) : null}
+            ) : null)}
+        </div>
 
         {result && (
           <pre aria-live="polite" className="border-t border-edge/60 pt-4 text-xs text-dim whitespace-pre-wrap">

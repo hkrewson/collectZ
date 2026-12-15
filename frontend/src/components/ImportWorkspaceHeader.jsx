@@ -5,7 +5,6 @@ let pendingFocusSection = null;
 
 export const IMPORT_WORKSPACE_SECTIONS = [
   { id: 'files', label: 'File import', tab: 'library-import' },
-  { id: 'review', label: 'Needs review', tab: 'library-import-review' },
   { id: 'activity', label: 'Activity', tab: 'library-import-activity' }
 ];
 

@@ -1314,39 +1314,28 @@ export default function DashboardCommandCenterView({
     }
   }, [summary]);
 
-  const actionGroups = [
-    { count: attentionSummary?.captures, label: 'Captures', href: '/library/import/review?kind=captures' },
-    { count: attentionSummary?.batches, label: 'Collection batches', href: '/library/import/review?kind=batches' },
-    { count: attentionSummary?.files, label: 'Staged files', href: '/library/import/review?kind=files' },
-    { count: attentionSummary?.proposals, label: 'Metadata proposals', href: '/workspace/review?section=mcp-proposals' }
-  ].filter(({ count }) => count > 0);
+  const intakeLinks = [
+    { count: attentionSummary?.captures, label: 'Captures', href: '/dashboard/review/intake?kind=captures' },
+    { count: attentionSummary?.batches, label: 'Collection batches', href: '/dashboard/review/intake?kind=batches' },
+    { count: attentionSummary?.files, label: 'Staged files', href: '/dashboard/review/intake?kind=files' }
+  ];
   const attentionPanel = (
     <Panel title="Review">
       <div className="space-y-3">
-        {(actionGroups.length > 0 || attentionSummary?.conflicts > 0) && (
-          <section aria-label="Needs attention" className="border-b border-edge pb-3">
-            <h3 className="text-sm font-semibold text-ink">Needs attention</h3>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {actionGroups.map(({ count, label, href }) => (
-                <a key={href} className="btn-secondary btn-sm" href={href}>
-                  {label} · {count}
-                </a>
-              ))}
-              {attentionSummary?.conflicts > 0 && (
-                <button type="button" className="btn-secondary btn-sm" onClick={() => go('admin-integrations', 'plex')}>
-                  Plex conflicts · {attentionSummary.conflicts}
-                </button>
-              )}
-            </div>
-          </section>
-        )}
+        <div className="flex flex-wrap gap-2 border-b border-edge pb-3">
+          {intakeLinks.map(({ count, label, href }) => (
+            <a key={href} className="btn-secondary btn-sm" href={href}>
+              {label}{count > 0 ? ` · ${count}` : ''}
+            </a>
+          ))}
+        </div>
         {canOpenLibraryReview && (
           <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
             <a className="text-accent hover:underline" href="/workspace/review">
               Consolidation
             </a>
             <a className="text-accent hover:underline" href="/workspace/review?section=mcp-proposals">
-              Metadata proposals
+              Metadata proposals{attentionSummary?.proposals > 0 ? ` · ${attentionSummary.proposals}` : ''}
             </a>
           </div>
         )}

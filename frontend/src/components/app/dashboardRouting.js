@@ -11,13 +11,13 @@ export const VALID_DASHBOARD_TABS = new Set([
   'library-comics',
   'library-saved-views',
   'library-wishlist',
-  'library-capture',
   'library-loans',
   'library-collectibles',
   'library-events',
   'library-other',
   'library-import',
-  'library-import-review',
+  'dashboard-review-intake',
+  'dashboard-review-file',
   'library-import-activity',
   'space-manage',
   'profile',
@@ -52,7 +52,7 @@ function normalizeDashboardTab(tab) {
   if (tab === 'library-other') return 'library-comics';
   if (tab === 'library-import-files') return 'library-import';
   if (tab === 'library-import-sources') return 'library-import-activity';
-  if (tab === 'library-capture') return 'library-import-review';
+  if (tab === 'library-capture' || tab === 'library-import-review') return 'dashboard-review-intake';
   if (tab === 'admin-feature-flags') return 'admin-flags';
   return tab;
 }
@@ -70,12 +70,12 @@ const CANONICAL_TAB_ROUTES = {
   'library-comics': '/library/comics',
   'library-saved-views': '/library/saved-views',
   'library-wishlist': '/library/wishlist',
-  'library-capture': '/library/capture',
   'library-loans': '/library/loans',
   'library-collectibles': '/library/collectibles',
   'library-events': '/library/events',
   'library-import': '/library/import',
-  'library-import-review': '/library/import/review',
+  'dashboard-review-intake': '/dashboard/review/intake',
+  'dashboard-review-file': '/dashboard/review/file',
   'library-import-activity': '/library/import/activity',
   profile: '/profile',
   'space-manage': '/workspace/settings',
@@ -93,6 +93,8 @@ const LOCAL_ADMIN_TAB_ROUTES = {
 const DIRECT_TAB_ROUTES = new Map(
   Object.entries({
     '/dashboard': 'dashboard',
+    '/dashboard/review/intake': 'dashboard-review-intake',
+    '/dashboard/review/file': 'dashboard-review-file',
     '/help': 'help',
     '/library': 'library',
     '/profile': 'profile',
@@ -141,6 +143,10 @@ export function readDashboardStateFromLocation(pathname, search = '') {
   const path = normalizePathname(pathname);
   const params = new URLSearchParams(search);
   const hasLegacyDashboardState = path === '/dashboard' && (params.has('tab') || params.has('integration'));
+  if (params.has('file') && (path === '/library/import' || path === '/library/import/files' ||
+      (path === '/dashboard' && ['library-import', 'library-import-files'].includes(params.get('tab'))))) {
+    return { tab: 'dashboard-review-file', integrationSection: DEFAULT_INTEGRATION_SECTION };
+  }
   const directTab = DIRECT_TAB_ROUTES.get(path);
   if (directTab && !hasLegacyDashboardState) {
     return {
@@ -166,9 +172,9 @@ export function readDashboardStateFromLocation(pathname, search = '') {
         slug === 'import'
           ? 'library-import'
           : slug === 'import-review'
-            ? 'library-import-review'
+            ? 'dashboard-review-intake'
             : slug === 'capture'
-              ? 'library-import-review'
+              ? 'dashboard-review-intake'
               : slug === 'other'
                 ? 'library-comics'
                 : `library-${slug}`,
@@ -200,6 +206,10 @@ export function readDashboardStateFromLocation(pathname, search = '') {
     tab: VALID_DASHBOARD_TABS.has(normalizedTab) ? normalizedTab : DEFAULT_TAB,
     integrationSection: VALID_INTEGRATION_SECTIONS.has(integration) ? integration : DEFAULT_INTEGRATION_SECTION
   };
+}
+
+export function stagedFileReviewUrl(batchId) {
+  return `/dashboard/review/file?file=${encodeURIComponent(batchId)}`;
 }
 
 export function readDashboardStateFromUrl() {

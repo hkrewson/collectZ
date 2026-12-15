@@ -1,3 +1,4 @@
+import { stagedFileReviewUrl } from './app/dashboardRouting';
 import { notifyAttentionChanged } from './app/AttentionMenu';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -15,7 +16,6 @@ import {
 } from './app/AppPrimitives';
 import { batchEditionEvidence, canIncludeBatchEdition } from '../lib/batchEditionEvidence';
 import { captureBatchSummary } from '../lib/captureBatchSummary';
-import ImportWorkspaceHeader from './ImportWorkspaceHeader';
 import LibraryConsolidationDrawer from './LibraryConsolidationDrawer';
 
 const BATCH_REVIEW_TABS = ['Overview', 'Editions', 'Technical', 'Source', 'Provenance'];
@@ -1304,8 +1304,6 @@ export default function CaptureInboxView({
   onToast,
   Icons,
   Spinner,
-  importWorkspace = false,
-  onNavigate,
   canCompareLibrary = false,
   canManageContent = true
 }) {
@@ -1493,10 +1491,10 @@ export default function CaptureInboxView({
   }, [loadCaptures]);
 
   useEffect(() => {
-    if (importWorkspace && intake === 'captures') return;
+    if (intake === 'captures') return;
     const request = window.setTimeout(loadCaptureBatches, 180);
     return () => window.clearTimeout(request);
-  }, [importWorkspace, intake, loadCaptureBatches]);
+  }, [intake, loadCaptureBatches]);
 
   useEffect(() => {
     if (initialBatchId && /^[0-9a-f-]{36}$/i.test(initialBatchId)) openCaptureBatch(initialBatchId);
@@ -2101,35 +2099,34 @@ export default function CaptureInboxView({
     </div>
   );
 
-  const header = importWorkspace ? (
-    <ImportWorkspaceHeader
-      activeSection="review"
-      compact={headerCompact}
-      onNavigate={onNavigate}
-      actions={intake === 'captures' && canManageContent ? headerActions : undefined}
-    >
-      <SectionTabs tabs={INTAKE_TABS} activeId={intake} onChange={goToIntake} ariaLabel="Intake type" idBase="import-intake" />
-      {intake === 'captures' ? (
-        captureControls
-      ) : (
-        <input
-          className="input w-full"
-          aria-label={intake === 'files' ? 'Search staged files' : 'Search collection batches'}
-          value={batchSearch}
-          onChange={(event) => {
-            setBatchSearch(event.target.value);
-            setIntakePage(1);
-          }}
-        />
-      )}
-    </ImportWorkspaceHeader>
-  ) : (
+  const header = (
     <UtilityPageHeader
-      title="Capture Inbox"
+      title="Review"
       compact={headerCompact}
-      titleClassName="whitespace-nowrap max-sm:sr-only"
-      actions={headerActions}
-      controls={captureControls}
+      actions={
+        <>
+          <a className="btn-secondary btn-sm" href="/dashboard?section=review">Back to Review</a>
+          {intake === 'captures' && canManageContent ? headerActions : null}
+        </>
+      }
+      controls={
+        <div className="space-y-2">
+          <SectionTabs tabs={INTAKE_TABS} activeId={intake} onChange={goToIntake} ariaLabel="Intake type" idBase="review-intake" />
+          {intake === 'captures' ? (
+            captureControls
+          ) : (
+            <input
+              className="input w-full"
+              aria-label={intake === 'files' ? 'Search staged files' : 'Search collection batches'}
+              value={batchSearch}
+              onChange={(event) => {
+                setBatchSearch(event.target.value);
+                setIntakePage(1);
+              }}
+            />
+          )}
+        </div>
+      }
     />
   );
 
@@ -2181,12 +2178,12 @@ export default function CaptureInboxView({
     return (
       <div
         key={item.id}
-        className={importWorkspace ? 'grid gap-3 py-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start' : 'grid gap-3 py-3 md:grid-cols-[auto_1fr_auto] md:items-center'}
+        className="grid gap-3 py-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start"
       >
         {item.image_path ? (
           <img src={posterUrl(item.image_path)} alt="" className="h-16 w-12 rounded-md border border-edge object-cover" loading="lazy" />
         ) : (
-          <div className={importWorkspace ? 'hidden w-12 sm:block' : 'hidden h-16 w-12 md:block'} aria-hidden="true" />
+          <div className="hidden w-12 sm:block" aria-hidden="true" />
         )}
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -2315,7 +2312,7 @@ export default function CaptureInboxView({
           ) : null}
           {item.notes ? <div className="mt-1 line-clamp-2 text-xs text-dim">{item.notes}</div> : null}
         </div>
-        <div className={canManageContent ? `flex flex-wrap gap-2 ${importWorkspace ? 'sm:col-start-2' : 'md:justify-end'}` : 'hidden'}>
+        <div className={canManageContent ? 'flex flex-wrap gap-2 sm:col-start-2' : 'hidden'}>
           {canImportTitleCapture ? (
             <>
               <select
@@ -2394,18 +2391,16 @@ export default function CaptureInboxView({
   return (
     <FixedPageShell
       header={header}
-      headerInnerClassName={importWorkspace ? 'w-full max-w-7xl' : 'mx-auto w-full max-w-7xl'}
-      bodyInnerClassName={
-        importWorkspace ? 'w-full max-w-7xl space-y-4 px-4 pb-6 pt-4 sm:px-6' : 'mx-auto w-full max-w-7xl space-y-4 px-4 pb-6 pt-4 sm:px-6'
-      }
+      headerInnerClassName="w-full max-w-7xl"
+      bodyInnerClassName="w-full max-w-7xl space-y-4 px-4 pb-6 pt-4 sm:px-6"
       onBodyScroll={handleBodyScroll}
       headerTestId="capture-page-header"
       bodyTestId="capture-page-body"
-      bodyInnerId={importWorkspace ? 'import-workspace-tabs-panel-review' : undefined}
-      bodyInnerRole={importWorkspace ? 'tabpanel' : undefined}
-      bodyInnerAriaLabelledBy={importWorkspace ? 'import-workspace-tabs-tab-review' : undefined}
+      bodyInnerId={`review-intake-panel-${intake}`}
+      bodyInnerRole="tabpanel"
+      bodyInnerAriaLabelledBy={`review-intake-tab-${intake}`}
     >
-      {(!importWorkspace || intake === 'batches') && captureBatches.length ? (
+      {intake === 'batches' && captureBatches.length ? (
         <section aria-labelledby="collection-batches-heading" className="border-y border-edge">
           <div className="flex items-center justify-between gap-3 py-3">
             <div>
@@ -2439,7 +2434,7 @@ export default function CaptureInboxView({
           </div>
         </section>
       ) : null}
-      {importWorkspace && intake !== 'captures' && (
+      {intake !== 'captures' && (
         <>
           {intakePending && (
             <p role="status" className="text-sm text-dim">
@@ -2458,7 +2453,7 @@ export default function CaptureInboxView({
             <ul className="divide-y divide-edge border-y border-edge">
               {stagedFiles.map((file) => (
                 <li key={file.id}>
-                  <a className="flex flex-wrap gap-3 py-3 hover:bg-panel" href={`/library/import?file=${encodeURIComponent(file.id)}`}>
+                  <a className="flex flex-wrap gap-3 py-3 hover:bg-panel" href={stagedFileReviewUrl(file.id)}>
                     <span className="min-w-0 flex-1 break-words text-sm font-medium text-ink">{file.filename}</span>
                     <span className="text-xs text-dim">{file.rowCount} rows</span>
                   </a>
@@ -2479,7 +2474,7 @@ export default function CaptureInboxView({
           />
         </>
       )}
-      {(!importWorkspace || intake === 'captures') && (
+      {intake === 'captures' && (
         <>
           {lastBatchSummary ? (
             <div className="border-y border-edge py-3" aria-label="Batch scan summary">
@@ -2638,7 +2633,7 @@ export default function CaptureInboxView({
             <div className="border-b border-edge/70 py-6 text-sm text-ghost">{emptyReviewMessage(reviewFilter)}</div>
           ) : (
             <div className="divide-y divide-edge/70 border-b border-edge/70">
-              {items.map((item) => renderCapture(item, !importWorkspace))}
+              {items.map((item) => renderCapture(item, false))}
             </div>
           )}
 
@@ -2656,7 +2651,7 @@ export default function CaptureInboxView({
           />
         </>
       )}
-      {importWorkspace && selectedCapture && (
+      {selectedCapture && (
         <DetailDrawerShell onClose={() => setSelectedCaptureId(null)} panelClassName="max-w-3xl" testId="capture-review-drawer">
           <div className="flex items-center justify-between border-b border-edge px-5 py-4">
             <h2 className="text-lg font-semibold text-ink">Review capture</h2>

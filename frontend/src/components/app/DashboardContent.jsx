@@ -1,3 +1,4 @@
+import { stagedFileReviewUrl } from './dashboardRouting';
 import React from 'react';
 import ImportViewComponent from '../ImportView';
 import ImportActivity from '../ImportActivity';
@@ -267,7 +268,6 @@ export default function DashboardContent({
   const navigateImportTab = (tab) => {
     const paths = {
       'library-import': '/library/import',
-      'library-import-review': '/library/import/review',
       'library-import-activity': '/library/import/activity'
     };
     if (paths[tab] && tab !== activeTab) window.history.pushState({}, '', paths[tab]);
@@ -423,6 +423,7 @@ export default function DashboardContent({
       );
     }
     case 'library-import':
+    case 'dashboard-review-file':
       return (
         <ImportViewComponent
           key={`import:${scopeKey}`}
@@ -435,20 +436,22 @@ export default function DashboardContent({
           cx={cx}
           activeLibrary={activeLibrary}
           onNavigate={navigateImportTab}
+          reviewingFile={activeTab === 'dashboard-review-file'}
+          onOpenStagedFile={(id) => {
+            window.history.pushState({}, '', stagedFileReviewUrl(id));
+            setActiveTab(() => 'dashboard-review-file');
+          }}
           canManageContent={canManageContent}
         />
       );
-    case 'library-capture':
-    case 'library-import-review':
+    case 'dashboard-review-intake':
       return (
         <CaptureInboxView
-          key={`import:${scopeKey}:review`}
+          key={`review-intake:${scopeKey}`}
           apiCall={apiCall}
           onToast={showToast}
           Icons={Icons}
           Spinner={Spinner}
-          importWorkspace
-          onNavigate={navigateImportTab}
           canCompareLibrary={['admin', 'support_admin'].includes(user?.role)}
           canManageContent={canManageContent}
         />
