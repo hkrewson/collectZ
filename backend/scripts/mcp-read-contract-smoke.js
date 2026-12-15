@@ -256,6 +256,11 @@ async function verifyProposals({ userId, activeScope, siblingScope, readClient, 
       body: body ? JSON.stringify(body) : undefined
     });
     const historyPath = `/api/media/${item.mediaId}/provider-observations`;
+    const queue = async (id) => {
+      const response = await request('/api/media/provider-observation-proposals');
+      assert.strictEqual(response.status, 200);
+      return (await response.json()).items.find((entry) => entry.id === id);
+    };
     const bearerReview = await fetch(`${BASE_URL}${historyPath}/${observation.id}/reviews`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${credential.token}`, 'Content-Type': 'application/json' },
@@ -271,8 +276,21 @@ async function verifyProposals({ userId, activeScope, siblingScope, readClient, 
     assert.strictEqual(proposal.submitterName, 'MCP read contract');
     assert.deepStrictEqual(proposal.comparison, { label: 'Title', bookOrbitId, currentValue: title, proposedValue: `${title} Remastered` });
     assert.strictEqual(evidence.comparison.fields.find((field) => field.fieldPath === 'media.title').review, null);
+    const queued = await queue(proposal.id);
+    assert.strictEqual(queued.status, 'pending');
+    assert.strictEqual(queued.observationId, observation.id);
+    assert.strictEqual(queued.bookOrbitId, bookOrbitId);
+    const directlyOpened = await request(`${historyPath}?observation_id=${queued.observationId}`);
+    assert.deepStrictEqual((await directlyOpened.json()).observations.map(({ id }) => id), [observation.id]);
+    const missingObservation = await request(`${historyPath}?observation_id=${crypto.randomUUID()}`);
+    assert.deepStrictEqual((await missingObservation.json()).observations, []);
+    await pool.query('UPDATE media SET title = $2 WHERE id = $1', [item.mediaId, 'Changed after submission']);
+    assert.strictEqual((await queue(proposal.id)).status, 'stale');
+    await pool.query('UPDATE media SET title = $2 WHERE id = $1', [item.mediaId, title]);
+    assert.strictEqual((await queue(proposal.id)).status, 'pending');
     const review = await request(`${historyPath}/${observation.id}/reviews`, { fieldPath: 'media.title', decision: 'approved' });
     assert.strictEqual(review.status, 201, await review.text());
+    assert.deepStrictEqual(await queue(proposal.id), { ...queued, status: 'decided', decision: 'approved' });
     const preview = await request(`${historyPath}/${observation.id}/apply-preview`);
     assert.strictEqual(preview.status, 200);
     const { planFingerprint } = await preview.json();
@@ -280,6 +298,7 @@ async function verifyProposals({ userId, activeScope, siblingScope, readClient, 
     assert.strictEqual(apply.status, 200, await apply.text());
     const { rows: [applied] } = await pool.query('SELECT title FROM media WHERE id = $1', [item.mediaId]);
     assert.strictEqual(applied.title, `${title} Remastered`);
+    assert.strictEqual((await queue(proposal.id)).status, 'decided');
     const replay = await submit(args);
     assert.strictEqual(replay.structuredContent.replayed, true);
     assert.strictEqual(replay.structuredContent.proposal_id, proposal.id);

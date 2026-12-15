@@ -1125,7 +1125,7 @@ These are product-level capability gaps discovered from the current shape of the
 ### Backlog Item: CollectZ MCP Server and Reviewed Agent Tools
 **Type:** Platform capability and external-agent integration
 **Tags:** `mcp`, `agents`, `api`, `openapi`, `automation`, `auth`, `workspaces`, `review`, `audit`
-**Status:** Read-only tools and provider-observation planning shipped in `3.33.0` and `3.33.1`. Proposal submission for existing BookOrbit comic observations moved to `3.39.4`. Broader proposal types, MCP Apply, and operational automation remain unscheduled.
+**Status:** Read-only tools and provider-observation planning shipped in `3.33.0` and `3.33.1`. BookOrbit comic submission moved to `3.39.4` and proposal readback in Review moved to `3.39.5`. Broader proposal types, MCP Apply, and operational automation remain unscheduled.
 
 **Goal:** Let approved MCP clients such as Claude, ChatGPT, n8n, and local agent tools inspect CollectZ safely and submit reviewable, idempotent changes without direct database access or cross-workspace leakage.
 

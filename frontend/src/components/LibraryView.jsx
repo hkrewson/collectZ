@@ -1152,6 +1152,7 @@ function MediaDetail({
   onMetadataApplied,
   onToast,
   onFindPossibleDuplicates,
+  observationFocus = null,
   canConsolidateEditions = false,
   canWritePlex = false
 }) {
@@ -1167,6 +1168,9 @@ function MediaDetail({
   const [providerObservations, setProviderObservations] = useState([]);
   const [providerObservationTotal, setProviderObservationTotal] = useState(0);
   const [providerObservationsLoading, setProviderObservationsLoading] = useState(false);
+  const focusedObservationRef = useRef(null);
+  const observationId = observationFocus?.observationId;
+  const providerHistoryQuery = observationId ? `observation_id=${encodeURIComponent(observationId)}` : 'limit=10';
   const [providerReviewSaving, setProviderReviewSaving] = useState({});
   const [providerApplyPreviews, setProviderApplyPreviews] = useState({});
   const [providerApplyPreviewLoading, setProviderApplyPreviewLoading] = useState({});
@@ -1446,7 +1450,7 @@ function MediaDetail({
       });
       setProviderApplyConfirming((current) => ({ ...current, [observationId]: false }));
       await onMetadataApplied?.(item.id);
-      const history = await apiCall('get', `/media/${item.id}/provider-observations?limit=10`);
+      const history = await apiCall('get', `/media/${item.id}/provider-observations?${providerHistoryQuery}`);
       setProviderObservations(Array.isArray(history?.observations) ? history.observations : []);
       setProviderObservationTotal(Number(history?.pagination?.total || 0));
       onToast?.(`${payload.applyEvent.fieldCount} approved ${payload.applyEvent.fieldCount === 1 ? 'field' : 'fields'} applied`);
@@ -2265,7 +2269,7 @@ function MediaDetail({
     }
     let active = true;
     setProviderObservationsLoading(true);
-    apiCall('get', `/media/${item.id}/provider-observations?limit=10`)
+    apiCall('get', `/media/${item.id}/provider-observations?${providerHistoryQuery}`)
       .then((payload) => {
         if (!active) return;
         setProviderObservations(Array.isArray(payload?.observations) ? payload.observations : []);
@@ -2282,7 +2286,13 @@ function MediaDetail({
     return () => {
       active = false;
     };
-  }, [apiCall, item?.id]);
+  }, [apiCall, item?.id, providerHistoryQuery]);
+
+  useEffect(() => {
+    if (!observationId || providerObservationsLoading || !focusedObservationRef.current) return;
+    focusedObservationRef.current.focus({ preventScroll: true });
+    focusedObservationRef.current.scrollIntoView({ block: 'start' });
+  }, [observationId, providerObservationsLoading]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -2787,7 +2797,7 @@ function MediaDetail({
               </div>
             )}
 
-            {(providerObservationsLoading || providerObservations.length > 0) && (
+            {(observationId || providerObservationsLoading || providerObservations.length > 0) && (
               <div>
                 <div className="mb-2 flex items-center justify-between gap-3">
                   <p className="label">Provider history</p>
@@ -2801,10 +2811,23 @@ function MediaDetail({
                   <div className="flex items-center gap-2 text-sm text-ghost">
                     <Spinner size={14} /> Loading provider history…
                   </div>
+                ) : observationId && providerObservations.length === 0 ? (
+                  <p role="status" className="text-sm text-dim">
+                    This provider observation is unavailable.
+                  </p>
                 ) : (
                   <div className="space-y-2">
                     {providerObservations.map((observation) => (
-                      <div key={observation.id} className="rounded-lg border border-edge/70 bg-panel px-3 py-3">
+                      <div
+                        key={observation.id}
+                        ref={observation.id === observationId ? focusedObservationRef : null}
+                        tabIndex={observation.id === observationId ? -1 : undefined}
+                        role={observation.id === observationId ? 'region' : undefined}
+                        aria-label={
+                          observation.id === observationId ? `Provider observation for ${observationFocus.fieldLabel}` : undefined
+                        }
+                        className="rounded-lg border border-edge/70 bg-panel px-3 py-3"
+                      >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
                             <p className="text-sm font-medium text-ink">
@@ -6002,6 +6025,11 @@ export default function LibraryView({
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(null);
   const [detail, setDetail] = useState(null);
+  const [detailObservationFocus, setDetailObservationFocus] = useState(null);
+  const openDetail = (item, observationFocus = null) => {
+    setDetailObservationFocus(observationFocus);
+    setDetail(item);
+  };
   const [consolidation, setConsolidation] = useState(null);
   const [collectionMode, setCollectionMode] = useState('all');
   const [collectionRows, setCollectionRows] = useState([]);
@@ -6620,9 +6648,20 @@ export default function LibraryView({
     (async () => {
       try {
         const fresh = await apiCall('get', `/media/${focusTarget.entityId}`);
-        if (active) setDetail(fresh);
+        if (active)
+          openDetail(
+            fresh,
+            focusTarget.observationId
+              ? {
+                  observationId: focusTarget.observationId,
+                  fieldLabel: focusTarget.fieldLabel
+                }
+              : null
+          );
       } catch (_) {
-        if (active && focusTarget.title) {
+        if (active && focusTarget.observationId) {
+          onToast?.('This comic is unavailable.', 'error');
+        } else if (active && focusTarget.title) {
           setSearchInput(String(focusTarget.title));
           setFilters((prev) => ({ ...prev, search: String(focusTarget.title) }));
           setPage(1);
@@ -6632,7 +6671,16 @@ export default function LibraryView({
     return () => {
       active = false;
     };
-  }, [apiCall, focusTarget?.createdAt, focusTarget?.entityId, focusTarget?.entityType, focusTarget?.title]);
+  }, [
+    apiCall,
+    focusTarget?.createdAt,
+    focusTarget?.entityId,
+    focusTarget?.entityType,
+    focusTarget?.fieldLabel,
+    focusTarget?.observationId,
+    focusTarget?.title,
+    onToast
+  ]);
 
   const filtersPending = useMemo(() => {
     const normalizedSearchInput = searchInput.trim();
@@ -7533,7 +7581,7 @@ export default function LibraryView({
                       <MediaCard
                         key={entry.id}
                         item={entry.item}
-                        onOpen={() => setDetail(entry.item)}
+                        onOpen={() => openDetail(entry.item)}
                         onEdit={canManageContent ? () => setEditing(entry.item) : null}
                         onDelete={
                           canManageContent
@@ -7560,7 +7608,7 @@ export default function LibraryView({
                   <MediaListRow
                     key={item.id}
                     item={item}
-                    onOpen={() => setDetail(item)}
+                    onOpen={() => openDetail(item)}
                     onEdit={canManageContent ? () => setEditing(item) : null}
                     onDelete={
                       canManageContent
@@ -7674,6 +7722,7 @@ export default function LibraryView({
       {detail && (
         <MediaDetail
           item={detail}
+          observationFocus={detailObservationFocus}
           onClose={() => setDetail(null)}
           onEdit={
             canManageContent

@@ -6345,7 +6345,7 @@ results.push(run('provider source observations are immutable, sanitized, and mig
   assert.ok(mediaRoutesSource.includes("const client = await pool.connect();"));
   assert.ok(mediaRoutesSource.includes("client.query('SELECT pg_advisory_unlock(hashtext($1))'"));
   assert.ok(openApiSource.includes('"/api/media/{id}/provider-observations"'));
-  assert.ok(libraryViewSource.includes("`/media/${item.id}/provider-observations?limit=10`"));
+  assert.ok(libraryViewSource.includes("`/media/${item.id}/provider-observations?${providerHistoryQuery}`"));
   assert.ok(libraryViewSource.includes('Provider history'));
   assert.ok(libraryViewSource.includes('Defer 7 days'));
   assert.ok(libraryViewSource.includes('Preview approved changes'));
@@ -8254,7 +8254,10 @@ results.push(run('dashboard shell exposes merge review as workspace-scoped opera
   assert.ok(sidebarNavSource.includes('{showWorkspaceMergeReviewLink && <NavLink id="admin-merges"'));
   assert.ok(!sidebarNavSource.includes('{showPlatformNavigation && showPlatformGroup && ('));
   assert.ok(dashboardContentSource.includes("case 'admin-merges'"));
-  assert.ok(dashboardContentSource.includes('AdminMergeReviewView'));
+  assert.ok(dashboardContentSource.includes('LibraryReviewWorkspace'));
+  const workspaceSource = readFrontendSource(path.join('components', 'LibraryReviewWorkspace'));
+  assert.ok(workspaceSource.includes('AdminMergeReviewView'));
+  assert.ok(workspaceSource.includes('McpProposalReview'));
   assert.ok(productEditionFrontendSource.includes("allowed.add('admin-merges')"));
 }));
 

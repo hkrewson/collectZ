@@ -921,11 +921,68 @@ async function applyProviderObservationPreview(client, {
   });
 }
 
+async function listProviderObservationProposals(client, { spaceId, libraryId, page, limit }) {
+  const { rows } = await client.query(
+    `SELECT p.id, p.media_id, p.provider_observation_id, p.field_path, p.comparison, p.created_at,
+            m.title, m.media_type, m.year, m.release_date, m.type_details, u.name AS submitter_name,
+            pso.content_hash, emi.media_id = m.id AS observation_linked, emi.active AS identity_active,
+            controls.locked, r.decision, r.observation_fingerprint, r.canonical_value_fingerprint, r.deferred_until
+       FROM provider_observation_proposals p
+       JOIN media m ON m.id = p.media_id AND m.space_id = p.space_id AND m.library_id = p.library_id
+       JOIN provider_source_observations pso ON pso.id = p.provider_observation_id AND pso.space_id = p.space_id
+       JOIN external_media_identities emi ON emi.id = pso.external_identity_id AND emi.space_id = pso.space_id
+         AND emi.provider_connection_id = pso.provider_connection_id
+       LEFT JOIN users u ON u.id = p.submitted_by
+       LEFT JOIN canonical_media_field_controls controls ON controls.space_id = p.space_id
+         AND controls.media_id = p.media_id AND controls.field_path = p.field_path
+       LEFT JOIN LATERAL (
+         SELECT decision, observation_fingerprint, canonical_value_fingerprint, deferred_until
+           FROM provider_observation_field_reviews
+          WHERE space_id = p.space_id AND library_id = p.library_id AND media_id = p.media_id
+            AND provider_observation_id = p.provider_observation_id AND field_path = p.field_path
+            AND created_at >= p.created_at
+          ORDER BY created_at DESC, id DESC LIMIT 1
+       ) r ON TRUE
+      WHERE p.space_id = $1 AND p.library_id = $2
+      ORDER BY p.created_at DESC, p.id DESC LIMIT $3 OFFSET $4`,
+    [spaceId, libraryId, limit + 1, (page - 1) * limit]
+  );
+  const now = Date.now();
+  return {
+    items: rows.slice(0, limit).map((row) => {
+      const [storage, key] = row.field_path.split('.');
+      const currentValue = storage === 'media' ? row[key] : row.type_details?.[key];
+      const submittedValue = canonicalValueFingerprint(row.field_path, row.comparison.currentValue);
+      const decided = row.observation_fingerprint === row.content_hash && row.canonical_value_fingerprint === submittedValue
+        && (row.decision !== 'deferred' || (row.deferred_until && new Date(row.deferred_until).getTime() > now));
+      const canOpen = row.observation_linked === true && row.media_type === 'comic_book';
+      const stale = !canOpen || !row.identity_active || row.locked
+        || canonicalValueFingerprint(row.field_path, currentValue) !== submittedValue;
+      return {
+        id: row.id,
+        mediaId: row.media_id,
+        title: row.title,
+        observationId: row.provider_observation_id,
+        fieldLabel: row.comparison.label,
+        proposedValue: row.comparison.proposedValue,
+        bookOrbitId: row.comparison.bookOrbitId,
+        submitterName: row.submitter_name,
+        createdAt: row.created_at,
+        status: decided ? 'decided' : stale ? 'stale' : 'pending',
+        decision: decided ? row.decision : null,
+        canOpen
+      };
+    }),
+    pagination: { page, hasMore: rows.length > limit }
+  };
+}
+
 async function listProviderSourceObservations(client, {
   spaceId: spaceIdValue,
   mediaId: mediaIdValue,
   canonicalMedia = null,
   proposalsLibraryId = null,
+  observationId = null,
   page: pageValue = 1,
   limit: limitValue = 25
 } = {}) {
@@ -949,8 +1006,8 @@ async function listProviderSourceObservations(client, {
           AND emi.provider_connection_id = pso.provider_connection_id
           AND emi.id = pso.external_identity_id
         WHERE pso.space_id = $1
-          AND emi.media_id = $2`,
-      [spaceId, mediaId]
+          AND emi.media_id = $2 AND ($3::uuid IS NULL OR pso.id = $3)`,
+      [spaceId, mediaId, observationId]
     ),
     client.query(
       `SELECT pso.id,
@@ -975,14 +1032,14 @@ async function listProviderSourceObservations(client, {
            ON pc.space_id = pso.space_id
           AND pc.id = pso.provider_connection_id
         WHERE pso.space_id = $1
-          AND emi.media_id = $2
+          AND emi.media_id = $2 AND ($6::uuid IS NULL OR pso.id = $6)
         ORDER BY EXISTS (
           SELECT 1 FROM provider_observation_proposals proposal
            WHERE proposal.space_id = pso.space_id AND proposal.library_id = $5
              AND proposal.media_id = emi.media_id AND proposal.provider_observation_id = pso.id
         ) DESC, pso.observed_at DESC, pso.id DESC
         LIMIT $3 OFFSET $4`,
-      [spaceId, mediaId, limit, offset, proposalsLibraryId]
+      [spaceId, mediaId, limit, offset, proposalsLibraryId, observationId]
     ),
     canonicalMedia
       ? client.query(
@@ -1411,6 +1468,7 @@ module.exports = {
   buildBookOrbitSourceObservation,
   buildKavitaSourceObservation,
   listProviderSourceObservations,
+  listProviderObservationProposals,
   loadBookOrbitIdentityRematchPreview,
   loadProviderObservationApplyPreview,
   normalizeFacts,

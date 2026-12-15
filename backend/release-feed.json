@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.39.5",
+      "version": "3.39.5",
+      "date": "2026-12-14",
+      "status": null,
+      "summary": "Open **Review → MCP proposals** to see submitted BookOrbit comic changes. Each proposal shows its status, source, submitter, and proposed value. **Open observation** takes you directly to the evidence in the comic drawer.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Pending proposals still match the submitted field snapshot. Stale proposals need fresh evidence or have lost their link to the comic. Decided proposals show a matching human decision.",
+            "Existing field review and Apply controls handle updates to the comic."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.39.4",
       "version": "3.39.4",
       "date": "2026-12-14",
@@ -148,23 +164,6 @@
             "File Import review shows the recorded format when a proposed EPUB or PDF cannot link to an existing Edition or Owned Copy.",
             "Reviewers can select the matching Work to add a separate Edition.",
             "The staged Apply transaction checks the selected Edition again before changing it."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.37.4",
-      "version": "3.37.4",
-      "date": "2026-12-13",
-      "status": null,
-      "summary": "Group duplicate records for a digital book release while retaining each Owned Copy. Undo restores the original Edition views.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Books Edition Apply accepts a shared valid ISBN when every reviewed record names the same EPUB or PDF format.",
-            "File Import review offers EPUB and PDF as explicit formats and retains Digital ownership.",
-            "BookOrbit regression covers matching EPUB copies and separate Editions through Apply, Undo, and repeated re-sync."
           ]
         }
       ]

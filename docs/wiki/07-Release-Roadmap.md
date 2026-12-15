@@ -6,6 +6,16 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.39.5 — Review MCP Proposals from the Review Page
+
+- List active-library MCP receipts in Review and show Pending, Stale, or Decided from current provider evidence and human field decisions.
+- Open the exact BookOrbit comic observation through the existing Library drawer. Preserve the existing human review and Apply workflow.
+- Verify the live proposal lifecycle and exact-observation navigation.
+
+The MCP fixture verified Pending, Stale after an intervening edit, and Decided after a matching human approval in migration-built Core and Platform scratch databases. The browser opened the exact observation three consecutive times. Both existing Merge Review exercises passed. The full Core browser suite had 87 first-pass successes, one valuation case that passed on retry, and six edition-specific skips. Hosted certification remains pending.
+
+References include `docs/wiki/08-Backlog.md`, `docs/wiki/55-CollectZ-MCP-Server.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.39.5.md`.
+
 ## 3.39.4 — Submit BookOrbit Comic Metadata Proposals through MCP
 
 - Find a comic by its exact BookOrbit ID, preview a stored provider observation, and submit one field for review with an explicit proposal scope, a plan fingerprint, and an idempotency key.
@@ -15,6 +25,8 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 Migration 168 and the reviewed ownership inventory passed in the canonical stack. The MCP SDK smoke passed against migration-built Core and Platform scratch databases, including concurrent replay and human review and Apply. The final Platform smoke also confirmed a proposal blocks consolidation that would discard its receipt. The Core browser suite had 85 first-pass successes, two cases that passed on retry, and six edition-specific skips locally. The provider-history and consolidation browser cases then passed three focused runs. RBAC, unit, OpenAPI, local preflight, observability, and Help > Releases readback passed. Hosted certification remains pending.
 
 References include `docs/wiki/08-Backlog.md`, `docs/wiki/55-CollectZ-MCP-Server.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.39.4.md`.
+
+Hosted release certification and Docker Hub mirroring passed in [49462843148](https://github.com/hkrewson/collectZ/actions/runs/49462843148). Hosted CodeQL passed in [49462843062](https://github.com/hkrewson/collectZ/actions/runs/49462843062).
 
 ## 3.39.3 — Find Records by BookOrbit and Blu-ray.com IDs
 

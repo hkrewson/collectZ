@@ -1,7 +1,7 @@
 import React from 'react';
 import ImportViewComponent from '../ImportView';
 import ProfileViewComponent from '../ProfileView';
-import AdminMergeReviewView from '../AdminMergeReviewView';
+import LibraryReviewWorkspace from '../LibraryReviewWorkspace';
 import AdminSettingsView from '../AdminSettingsView';
 import AdminIntegrationsView from '../AdminIntegrationsView';
 import DashboardCommandCenterView from '../DashboardCommandCenterView';
@@ -497,7 +497,8 @@ export default function DashboardContent({
       );
     case 'admin-merges':
       return (
-        <AdminMergeReviewView
+        <LibraryReviewWorkspace
+          key={`review:${scopeKey}`}
           apiCall={apiCall}
           onToast={showToast}
           Spinner={Spinner}
@@ -505,6 +506,16 @@ export default function DashboardContent({
           activeLibrary={activeLibrary}
           seededDiscovery={mergeReviewSeed}
           onDiscoverySeedConsumed={() => setMergeReviewSeed(null)}
+          onOpenProposal={(proposal) => {
+            setLibraryReviewFilter?.(null);
+            onNavigationFocus({
+              entityType: 'media',
+              entityId: proposal.mediaId,
+              observationId: proposal.observationId,
+              fieldLabel: proposal.fieldLabel
+            });
+            setActiveTab('library-comics');
+          }}
         />
       );
     case 'admin-settings':

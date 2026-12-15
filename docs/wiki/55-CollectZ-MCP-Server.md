@@ -28,7 +28,7 @@ The Metadata Review Plan reuses CollectZ's existing Source Observation compariso
 1. Use `collectz_search_items` with `bookorbit:1264` to find a linked comic in your library.
 2. Use `collectz_list_metadata_observations` and `collectz_plan_metadata_update` to select an observation and field.
 3. Call `collectz_submit_metadata_proposal` with the canonical item ID, observation ID, field path, `proposal_fingerprint`, a short rationale, and a UUID idempotency key. Reuse that key on retries. A stale plan or a key reused with different inputs returns an error.
-4. Open the comic in CollectZ and find **MCP proposals** under **Provider history**. The card shows the submitted values, BookOrbit ID, rationale, and submitter. Review the live observation using the existing controls. Confirm Apply only after checking the approved values in its preview.
+4. Open **Review → MCP proposals** in CollectZ. Pending proposals still match the submitted field. A changed field, lock, or missing link can make a proposal stale. Decided proposals show the matching human decision. **Open observation** takes you to the exact BookOrbit observation and its receipt in the comic’s **Provider history**. Confirm Apply only after checking the approved values in its preview.
 
 Submission uses saved BookOrbit evidence. It accepts one supported bibliographic field per request and leaves approval and Apply to the existing CollectZ workflow.
 

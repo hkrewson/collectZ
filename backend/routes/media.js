@@ -200,6 +200,7 @@ const {
   applyProviderObservationPreview,
   appendProviderObservationFieldReview,
   listProviderSourceObservations,
+  listProviderObservationProposals,
   loadBookOrbitIdentityRematchPreview,
   loadProviderObservationApplyPreview
 } = require('../services/providerSourceObservations');
@@ -11400,6 +11401,19 @@ router.get('/:id', asyncHandler(async (req, res, next) => {
   res.json(media);
 }));
 
+router.get('/provider-observation-proposals', requireSessionAuth, asyncHandler(async (req, res) => {
+  const scope = resolveScopeContext(req);
+  if (!scope.spaceId || !scope.libraryId || extractScopeHints(req).hasHints) {
+    return res.status(403).json({ error: 'Scope access denied' });
+  }
+  const page = Math.max(1, Math.min(10000, Number.parseInt(String(req.query.page || '1'), 10) || 1));
+  const result = await withAuthorizedScopeTransaction(pool, scope, req.user.id, (client) =>
+    listProviderObservationProposals(client, { ...scope, page, limit: 20 })
+  );
+  res.set('Cache-Control', 'no-store');
+  return res.json(result);
+}));
+
 router.get('/:id/provider-observations', asyncHandler(async (req, res) => {
   const scopeContext = resolveScopeContext(req);
   const mediaId = Number(req.params.id);
@@ -11408,6 +11422,11 @@ router.get('/:id/provider-observations', asyncHandler(async (req, res) => {
   }
   const page = Math.max(1, Number.parseInt(String(req.query?.page || '1'), 10) || 1);
   const limit = Math.max(1, Math.min(100, Number.parseInt(String(req.query?.limit || '25'), 10) || 25));
+  const observationId = req.query.observation_id;
+  if (observationId !== undefined &&
+      (typeof observationId !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(observationId))) {
+    return res.status(400).json({ error: 'Invalid observation id' });
+  }
   const result = await withAuthorizedScopeTransaction(
     pool,
     { spaceId: scopeContext.spaceId, libraryId: scopeContext.libraryId || null },
@@ -11420,6 +11439,7 @@ router.get('/:id/provider-observations', asyncHandler(async (req, res) => {
         mediaId,
         canonicalMedia: media,
         proposalsLibraryId: req.authContext?.type === 'session' ? media.library_id : null,
+        observationId,
         page,
         limit
       });
