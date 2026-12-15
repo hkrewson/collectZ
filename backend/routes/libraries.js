@@ -38,7 +38,7 @@ const requireWorkspaceContentManageForMutation = createRequireWorkspaceContentMa
 
 function normalizeSavedViewMediaType(value) {
   const normalized = String(value || '').trim();
-  return ['movie', 'tv', 'tv_series', 'book', 'audio', 'game', 'comic_book'].includes(normalized)
+  return ['movie', 'tv', 'tv_series', 'book', 'audio', 'game', 'comic_book', 'search'].includes(normalized)
     ? normalized
     : 'movie';
 }
@@ -46,6 +46,10 @@ function normalizeSavedViewMediaType(value) {
 function normalizeSavedViewSnapshot(snapshot, mediaType) {
   const source = snapshot && typeof snapshot === 'object' ? snapshot : {};
   const filters = source.filters && typeof source.filters === 'object' ? source.filters : {};
+  if (mediaType === 'search') {
+    const search = typeof filters.search === 'string' ? filters.search.trim() : '';
+    return { filters: { media_type: mediaType, search } };
+  }
   return {
     ...source,
     filters: {
@@ -53,6 +57,10 @@ function normalizeSavedViewSnapshot(snapshot, mediaType) {
       media_type: normalizeSavedViewMediaType(filters.media_type || mediaType)
     }
   };
+}
+
+function hasInvalidSavedSearch(mediaType, snapshot) {
+  return mediaType === 'search' && (snapshot.filters.search.length < 2 || snapshot.filters.search.length > 160);
 }
 
 function savedViewResponse(row) {
@@ -204,6 +212,9 @@ router.post('/libraries/saved-views', validate(savedLibraryViewCreateSchema), as
   const scope = resolveScopeContext(req);
   const mediaType = normalizeSavedViewMediaType(req.body.media_type);
   const snapshot = normalizeSavedViewSnapshot(req.body.snapshot, mediaType);
+  if (hasInvalidSavedSearch(mediaType, snapshot)) {
+    return res.status(400).json({ error: 'Saved searches must have between 2 and 160 characters' });
+  }
   const result = await withSavedViewTransaction(pool, scope, req.user.id, client => client.query(
     `INSERT INTO saved_library_views
        (name, object_type, media_type, snapshot, visibility, owner_user_id, space_id, library_id)
@@ -225,11 +236,13 @@ router.put('/libraries/saved-views/:id', validate(savedLibraryViewUpdateSchema),
     if (!existing.rows[0]) return null;
     const current = existing.rows[0];
     const mediaType = normalizeSavedViewMediaType(req.body.media_type || current.media_type);
-    const snapshot = req.body.snapshot ? normalizeSavedViewSnapshot(req.body.snapshot, mediaType) : normalizeSavedViewSnapshot(current.snapshot, mediaType);
+    const snapshot = normalizeSavedViewSnapshot(req.body.snapshot || current.snapshot, mediaType);
+    if (hasInvalidSavedSearch(mediaType, snapshot)) return { invalidSearch: true };
     return client.query(`UPDATE saved_library_views SET name=$1, media_type=$2, snapshot=$3::jsonb, updated_at=CURRENT_TIMESTAMP
       WHERE id=$4 RETURNING *`, [req.body.name ? req.body.name.trim() : current.name, mediaType, JSON.stringify(snapshot), viewId]);
   });
   if (!result) return res.status(404).json({ error: 'Saved view not found' });
+  if (result.invalidSearch) return res.status(400).json({ error: 'Saved searches must have between 2 and 160 characters' });
   const view = savedViewResponse(result.rows[0]);
   await logActivity(req, 'library.saved_view.update', 'saved_library_view', view.id, { name: view.name, media_type: view.media_type });
   res.json({ view });

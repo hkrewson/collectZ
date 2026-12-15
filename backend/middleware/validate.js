@@ -639,7 +639,7 @@ const savedLibraryViewSnapshotSchema = z.object({
 
 const savedLibraryViewCreateSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(80, 'Name is too long'),
-  media_type: z.enum(['movie', 'tv', 'tv_series', 'book', 'audio', 'game', 'comic_book']),
+  media_type: z.enum(['movie', 'tv', 'tv_series', 'book', 'audio', 'game', 'comic_book', 'search']),
   snapshot: savedLibraryViewSnapshotSchema
 });
 

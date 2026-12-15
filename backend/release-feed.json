@@ -12,6 +12,8 @@
           "bullets": [
             "Dashboard Review links to intake decisions, consolidation, and metadata proposals. The bell shows one review notification and recent import runs.",
             "Library titles show actionable findings in their drawers. A metadata proposal opens its exact BookOrbit observation.",
+            "Import Activity puts source and status filters side by side and can copy a run’s JSON.",
+            "Save named searches from Search and reopen them in the Library filter alongside saved views. Old Saved Views links open the Library.",
             "Legacy Import and Review bookmarks keep working."
           ]
         }

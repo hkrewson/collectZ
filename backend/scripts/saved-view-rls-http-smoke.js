@@ -150,8 +150,25 @@ async function main() {
     const denied=await owner.request('/api/libraries/saved-views',{method:'POST',csrf:true,body:{name:'spoof',media_type:'movie',snapshot:{},space_id:scopes[1].spaceId,library_id:scopes[1].libraryId}});
     assert([400,403].includes(denied.status),'Scope spoof was not rejected');
     await owner.request(`/api/libraries/saved-views/${id}`,{method:'DELETE',csrf:true,expected:204});
+
+    const searchPath = '/api/libraries/saved-views?media_type=search';
+    const search = await owner.request('/api/libraries/saved-views', {
+      method: 'POST', csrf: true, expected: 201,
+      body: { name: 'RLS saved search', media_type: 'search', snapshot: { filters: { search: '  BookOrbit  ' } } }
+    });
+    const searchId = search.data.view.id;
+    const searchList = await owner.request(searchPath, { expected: 200 });
+    assert(searchList.data.views.find(view => view.id === searchId)?.snapshot.filters.search === 'BookOrbit', 'Saved search query did not round-trip');
+    for (const client of [peer, outsider]) {
+      const foreign = await client.request(searchPath, { expected: 200 });
+      assert(!foreign.data.views.some(view => view.id === searchId), 'Private saved search leaked');
+    }
+    await owner.request(`/api/libraries/saved-views/${searchId}`, {
+      method: 'PUT', csrf: true, expected: 400, body: { snapshot: { filters: { search: ' ' } } }
+    });
+    await owner.request(`/api/libraries/saved-views/${searchId}`, { method: 'DELETE', csrf: true, expected: 204 });
     assert((await pool.query('SELECT * FROM saved_library_views')).rowCount===0,'Unscoped runtime read was allowed');
-    console.log('PASS: saved-view HTTP CRUD, authentication, actor/workspace isolation and spoof denial');
+    console.log('PASS: saved-view and saved-search HTTP CRUD, authentication, actor/workspace isolation and spoof denial');
   } finally {
     for(let i=0;i<fixtures.length;i++) {
       const f=fixtures[i], scope=scopes[i===2?1:0];

@@ -6024,8 +6024,8 @@ export default function LibraryView({
   reviewFilter = null,
   onClearReviewFilter = null,
   focusTarget = null,
-  initialSavedViewId = '',
-  onSavedViewApplied = null,
+  savedSearchRevision = 0,
+  onOpenSavedSearch = null,
   onFindPossibleDuplicates = null,
   canPreviewConsolidation = false,
   canWritePlex = false,
@@ -6059,6 +6059,7 @@ export default function LibraryView({
     const saved = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
     return saved === 'list' ? 'list' : 'cards';
   });
+  const [savedSearches, setSavedSearches] = useState([]);
   const [savedLibraryViews, setSavedLibraryViews] = useState(() => readSavedLibraryViews(savedViewScope));
   const [activeSavedViewId, setActiveSavedViewId] = useState('');
   const [savedViewsStorageMode, setSavedViewsStorageMode] = useState('local');
@@ -6196,7 +6197,7 @@ export default function LibraryView({
           : 'All filters';
   const activeSavedLibraryView = savedLibraryViews.find((view) => view.id === activeSavedViewId) || null;
   const canSaveCurrentLibraryView = Boolean(activeSavedViewId || searchInput.trim() || libraryFilterActiveCount > 0);
-  const hasSavedViewFilterControls = savedLibraryViews.length > 0 || canSaveCurrentLibraryView;
+  const hasSavedViewFilterControls = savedLibraryViews.length > 0 || savedSearches.length > 0 || canSaveCurrentLibraryView;
   const savedViewFilterSummary = activeSavedLibraryView?.name || libraryFilterSummary;
   const savedViewFilterActiveCount = libraryFilterActiveCount || (activeSavedLibraryView ? 1 : 0);
   const shouldShowLibraryFilterMenu = Boolean(quickFilterConfig || filters.review_filter || hasSavedViewFilterControls);
@@ -6414,14 +6415,19 @@ export default function LibraryView({
   }, [apiCall, savedViewScope]);
 
   useEffect(() => {
-    if (!initialSavedViewId) return;
-    const selected = savedLibraryViews.find((view) => String(view.id) === String(initialSavedViewId));
-    if (!selected) return;
-    // Initial route state can apply a persisted view once the saved-view source is loaded.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    applySavedLibraryView(selected);
-    onSavedViewApplied?.(selected);
-  }, [applySavedLibraryView, initialSavedViewId, onSavedViewApplied, savedLibraryViews]);
+    if (!apiCall || !onOpenSavedSearch) return undefined;
+    let active = true;
+    apiCall('get', '/libraries/saved-views?media_type=search')
+      .then((payload) => {
+        if (active) setSavedSearches(Array.isArray(payload?.views) ? payload.views : []);
+      })
+      .catch(() => {
+        if (active) setSavedSearches([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [apiCall, onOpenSavedSearch, savedSearchRevision]);
 
   useEffect(() => {
     if (!activeSavedViewId) return;
@@ -7300,9 +7306,18 @@ export default function LibraryView({
                         );
                       })}
                     </div>
-                  ) : (
-                    <p className="px-1 text-xs text-ghost">No saved views for this library type.</p>
-                  )}
+                  ) : null}
+                  {savedSearches.map((view) => (
+                    <button
+                      key={view.id}
+                      type="button"
+                      className="flex w-full items-center gap-2 rounded px-2.5 py-2 text-left text-sm text-dim hover:bg-raised hover:text-ink"
+                      onClick={() => onOpenSavedSearch(view)}
+                    >
+                      <Icons.Search />
+                      <span className="min-w-0 flex-1 truncate">{view.name}</span>
+                    </button>
+                  ))}
                   {canSaveCurrentLibraryView || activeSavedViewId ? (
                     <div className="space-y-1 border-t border-edge pt-2">
                       <button

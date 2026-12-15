@@ -25,7 +25,6 @@ const MOBILE_HEADER_TITLES = {
   'library-audio': 'Audio',
   'library-games': 'Games',
   'library-comics': 'Comics',
-  'library-saved-views': 'Saved Views',
   'library-wishlist': 'Wishlist',
   'library-loans': 'Loans',
   'library-art': 'Art',
@@ -52,7 +51,6 @@ const MOBILE_HEADER_ICONS = {
   'library-audio': Icons.MusicNote,
   'library-games': Icons.Gamepad,
   'library-comics': Icons.Speech,
-  'library-saved-views': Icons.Star,
   'library-wishlist': Icons.Star,
   'library-loans': Icons.Handoff,
   'library-art': Icons.Palette,
@@ -132,9 +130,10 @@ export default function DashboardShell({
   toast,
   setToast
 }) {
-  const [searchScope, setSearchScope] = React.useState(null);
+  const [searchSession, setSearchSession] = React.useState(null);
+  const [savedSearchRevision, setSavedSearchRevision] = React.useState(0);
   const [navigationFocus, setNavigationFocus] = React.useState(null);
-  if (searchScope !== null && searchScope !== scopeKey) setSearchScope(null);
+  if (searchSession && searchSession.scopeKey !== scopeKey) setSearchSession(null);
   if (navigationFocus && navigationFocus.scopeKey !== scopeKey) setNavigationFocus(null);
   const desktopNavExpanded = !collapsed;
   const supportHelpEnabled = isSupportHelpEnabled(productEdition);
@@ -146,18 +145,24 @@ export default function DashboardShell({
   });
   const canSearchLibrary = Boolean(activeLibraryId) && user?.role !== SUPPORT_STAFF_ROLE;
   const attention = useAttentionSummary(apiCall, scopeKey, canSearchLibrary, importJobs);
-  const searchOpen = canSearchLibrary && searchScope === scopeKey;
+  const searchOpen = canSearchLibrary && searchSession?.scopeKey === scopeKey;
+  const openSearch = React.useCallback(
+    (savedSearch = null) => {
+      setSearchSession({ scopeKey, savedSearch });
+    },
+    [scopeKey]
+  );
 
   React.useEffect(() => {
     if (!canSearchLibrary) return undefined;
     const handleSearchShortcut = (event) => {
       if (event.isComposing || event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
       event.preventDefault();
-      setSearchScope(scopeKey);
+      openSearch();
     };
     window.addEventListener('keydown', handleSearchShortcut);
     return () => window.removeEventListener('keydown', handleSearchShortcut);
-  }, [canSearchLibrary, scopeKey]);
+  }, [canSearchLibrary, openSearch]);
 
   return (
     <div className="flex h-dvh overflow-hidden bg-void">
@@ -165,7 +170,7 @@ export default function DashboardShell({
         user={user}
         activeTab={activeTab}
         attentionControl={canSearchLibrary ? <AttentionMenu result={attention} desktop /> : null}
-        onLibrarySearch={canSearchLibrary ? () => setSearchScope(scopeKey) : null}
+        onLibrarySearch={canSearchLibrary ? () => openSearch() : null}
         onSelect={async (nextTab) => {
           if (nextTab === 'space-manage' && !supportStaffInEdition && !canManageActiveSpace) {
             const fallbackManageableSpace = spaces.find((space) => ['owner', 'admin'].includes(String(space?.membership_role || '')));
@@ -219,7 +224,7 @@ export default function DashboardShell({
           </button>
           <div id="mobile-shell-toolbar-slot" className="min-w-0 flex-1" />
           {canSearchLibrary ? (
-            <button type="button" className="btn-icon h-10 w-10 shrink-0" aria-label="Search" onClick={() => setSearchScope(scopeKey)}>
+            <button type="button" className="btn-icon h-10 w-10 shrink-0" aria-label="Search" onClick={() => openSearch()}>
               <Icons.Search />
             </button>
           ) : null}
@@ -231,6 +236,8 @@ export default function DashboardShell({
 
         <div className="min-h-0 flex-1 overflow-hidden">
           <DashboardContent
+            savedSearchRevision={savedSearchRevision}
+            onOpenSavedSearch={canSearchLibrary ? openSearch : null}
             activeTab={activeTab}
             attention={attention}
             setActiveTab={setActiveTab}
@@ -284,9 +291,11 @@ export default function DashboardShell({
         <LibrarySearchDialog
           apiCall={apiCall}
           libraryId={activeLibraryId}
-          onClose={() => setSearchScope(null)}
+          savedSearch={searchSession.savedSearch}
+          onSavedSearchChange={() => setSavedSearchRevision((revision) => revision + 1)}
+          onClose={() => setSearchSession(null)}
           onSelect={(item) => {
-            setSearchScope(null);
+            setSearchSession(null);
             const tab = SEARCH_DESTINATIONS[item.entity_type];
             if (!tab || Number(item.library_id) !== Number(activeLibraryId)) return;
             setLibraryReviewFilter?.(null);

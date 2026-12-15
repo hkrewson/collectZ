@@ -207,6 +207,16 @@ export default function SyncJobDetailDrawer({ apiCall, jobId, initialJob = null,
   const status = job?.status || initialJob?.status || 'unknown';
   const displayedStatus = statusLabel(job || initialJob);
   const partialCompletion = status === 'succeeded' && displayedStatus !== 'succeeded';
+  const jobJson = JSON.stringify(job || {}, null, 2);
+  const [copyResult, setCopyResult] = useState(null);
+  const copyJson = async () => {
+    try {
+      await navigator.clipboard.writeText(jobJson);
+      setCopyResult({ jobId, text: 'Copied JSON' });
+    } catch {
+      setCopyResult({ jobId, text: 'Could not copy JSON' });
+    }
+  };
   const failureText = job?.error || job?.summary?.error || job?.summary?.message || '';
 
   return (
@@ -290,9 +300,15 @@ export default function SyncJobDetailDrawer({ apiCall, jobId, initialJob = null,
             ) : null}
 
             <details className="rounded-lg border border-edge bg-panel p-3 text-xs text-ghost">
-              <summary className="cursor-pointer select-none text-dim">Technical payload</summary>
-              <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-md bg-abyss px-3 py-2 font-mono text-[11px] text-ghost/85">
-                {JSON.stringify(job || {}, null, 2)}
+              <summary className="cursor-pointer select-none text-dim">JSON</summary>
+              <div className="mt-2 flex items-center justify-end gap-2">
+                <span role="status">{copyResult?.jobId === jobId ? copyResult.text : ''}</span>
+                <button type="button" className="btn-icon btn-sm" aria-label="Copy JSON" title="Copy JSON" onClick={copyJson}>
+                  <Icons.Copy />
+                </button>
+              </div>
+              <pre className="mt-1 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-md bg-abyss px-3 py-2 font-mono text-[11px] text-ghost/85">
+                {jobJson}
               </pre>
             </details>
           </div>

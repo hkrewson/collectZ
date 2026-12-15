@@ -8,13 +8,16 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 
 ## 3.40.0 — Import and Review navigation
 
-- Open Import on File import. Keep import history in Activity, and keep manual sync and connection health in Settings → Integrations.
+- Open Import on File import. Keep import history, compact run filters, and copyable run JSON in Activity. Keep manual sync and connection health in Settings → Integrations.
 - Use Dashboard → Review as the single entry point for pending decisions. Place capture, collection-batch, and staged-file review there and route successful uploads directly to their staged editor. The bell links to Review.
+- Keep named searches and saved views in the Library filter. Redirect the old Saved Views page to the Library.
 - Verify route aliases, scoped notification readback, exact observation links, partial batch Apply, and mobile and keyboard navigation.
 
 The local Core browser suite recorded 92 first-pass successes, one success on retry, and three Platform-only skips. After moving intake into Dashboard Review, all 22 Import, CSV, and Library lifecycle browser checks passed, along with focused capture and collection consolidation checks. Migration-built Core and Platform scratch databases verified that a human approval clears the MCP proposal count and that a sibling library's proposal stays hidden. The canonical stack passed RBAC, OpenAPI, migration authority, and Help → Releases readback. The local release gate and all 11 observability checks passed. No schema migration is required. Hosted certification remains pending.
 
 References include `docs/wiki/08-Backlog.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, `docs/wiki/55-CollectZ-MCP-Server.md`, and `docs/releases/v3.40.0.md`.
+
+The Activity and Saved Views follow-up passed 16 browser checks covering side-by-side filters, copying JSON, and saving, reopening, renaming, and deleting a search. The saved-view HTTP smoke verified that the new search type uses the existing private ownership and scope rules.
 
 ## 3.39.6 — Review BookOrbit Book Proposals and Restore Core Review Navigation
 

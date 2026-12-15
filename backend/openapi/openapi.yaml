@@ -5363,7 +5363,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": ["movie", "tv", "tv_series", "book", "audio", "game", "comic_book"]
+              "enum": ["movie", "tv", "tv_series", "book", "audio", "game", "comic_book", "search"]
             }
           }
         ],
@@ -5389,7 +5389,8 @@
       },
       "post": {
         "tags": ["Library"],
-        "summary": "Create a private saved Library view",
+        "summary": "Create a private saved Library view or search",
+        "description": "For media_type search, pass the 2–160 character query in snapshot.filters.search.",
         "security": [
           { "cookieSession": [] },
           { "bearerAuth": [] }
@@ -5404,7 +5405,7 @@
                   "name": { "type": "string", "maxLength": 80 },
                   "media_type": {
                     "type": "string",
-                    "enum": ["movie", "tv", "tv_series", "book", "audio", "game", "comic_book"]
+                    "enum": ["movie", "tv", "tv_series", "book", "audio", "game", "comic_book", "search"]
                   },
                   "snapshot": { "type": "object", "additionalProperties": true }
                 },

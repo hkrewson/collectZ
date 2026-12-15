@@ -95,14 +95,14 @@ export default function ImportActivity({ apiCall, onNavigate, canManageIntegrati
       )}
       {section === 'runs' && (
         <div className="space-y-3" role="tabpanel" id="import-activity-panel-runs" aria-labelledby="import-activity-tab-runs">
-          <div className="flex flex-wrap gap-2">
-            <select className="select" aria-label="Run source" value={source} onChange={(event) => setSource(event.target.value)}>
+          <div className="grid grid-cols-2 gap-2 sm:max-w-md">
+            <select className="select min-w-0" aria-label="Run source" value={source} onChange={(event) => setSource(event.target.value)}>
               <option value="">All sources</option>
               {[...new Set(jobs.map((job) => job.provider))].sort().map((provider) => (
                 <option key={provider}>{provider}</option>
               ))}
             </select>
-            <select className="select" aria-label="Run status" value={status} onChange={(event) => setStatus(event.target.value)}>
+            <select className="select min-w-0" aria-label="Run status" value={status} onChange={(event) => setStatus(event.target.value)}>
               <option value="">All statuses</option>
               {['queued', 'running', 'succeeded', 'failed', 'cancelled'].map((value) => (
                 <option key={value}>{value}</option>
@@ -136,10 +136,7 @@ export default function ImportActivity({ apiCall, onNavigate, canManageIntegrati
           <ul className="divide-y divide-edge border-y border-edge">
             {batches.map((batch) => (
               <li key={batch.id}>
-                <a
-                  className="flex flex-wrap items-center gap-3 py-3 hover:bg-panel"
-                  href={stagedFileReviewUrl(batch.id)}
-                >
+                <a className="flex flex-wrap items-center gap-3 py-3 hover:bg-panel" href={stagedFileReviewUrl(batch.id)}>
                   <span className="min-w-0 flex-1 break-words font-medium text-ink">{batch.filename}</span>
                   <span className="text-sm text-dim">
                     {batch.rowCount} rows · {batch.status}

@@ -5421,18 +5421,13 @@ results.push(run('library saved views persist through scoped backend endpoints',
   assert.ok(libraryViewSource.includes("setSavedViewsStorageMode('local')"));
 }));
 
-results.push(run('library saved views have a dashboard navigation entry point', () => {
-  assert.ok(dashboardRoutingSource.includes("'library-saved-views'"));
-  assert.ok(productEditionFrontendSource.includes("'library-saved-views'"));
-  assert.ok(sidebarNavSource.includes('id="library-saved-views"'));
-  assert.ok(sidebarNavSource.includes('label="Saved Views"'));
-  assert.ok(dashboardShellSource.includes("'library-saved-views': 'Saved Views'"));
-  assert.ok(dashboardContentSource.includes('function SavedLibraryViewsView('));
-  assert.ok(dashboardContentSource.includes("apiCall('get', '/libraries/saved-views')"));
-  assert.ok(dashboardContentSource.includes('setPendingLibrarySavedViewId'));
-  assert.ok(dashboardContentSource.includes('initialSavedViewId={pendingLibrarySavedViewId}'));
-  assert.ok(libraryViewSource.includes('initialSavedViewId = \'\''));
-  assert.ok(libraryViewSource.includes('onSavedViewApplied?.(selected)'));
+results.push(run('Library filters list saved searches and legacy Saved Views routes return to Library', () => {
+  assert.ok(dashboardRoutingSource.includes("'/library/saved-views': 'library'"));
+  assert.ok(!sidebarNavSource.includes('id="library-saved-views"'));
+  assert.ok(dashboardShellSource.includes('onOpenSavedSearch={canSearchLibrary ? openSearch : null}'));
+  assert.ok(dashboardContentSource.includes('onOpenSavedSearch={onOpenSavedSearch}'));
+  assert.ok(libraryViewSource.includes("apiCall('get', '/libraries/saved-views?media_type=search')"));
+  assert.ok(libraryLifecycleBrowserSpecSource.includes('Search saved'));
 }));
 
 results.push(run('media drawer avoids redundant follow-up title lookups for enriched identifier results', () => {
@@ -9708,7 +9703,8 @@ results.push(run('dashboard command center frontend owns first-screen attention 
   assert.ok(dashboardCommandCenterViewSource.includes('SyncJobDetailDrawer'));
   assert.ok(dashboardCommandCenterViewSource.includes('setSelectedSyncJob'));
   assert.ok(syncJobDetailDrawerSource.includes("/media/sync-jobs/${jobId}/result"));
-  assert.ok(syncJobDetailDrawerSource.includes('Technical payload'));
+  assert.ok(syncJobDetailDrawerSource.includes('aria-label="Copy JSON"'));
+  assert.ok(syncJobDetailDrawerSource.includes('navigator.clipboard.writeText(jobJson)'));
   assert.ok(activityFeedViewSource.includes('Open failure'));
   assert.ok(activityFeedViewSource.includes('syncJobId'));
   assert.ok(activityFeedViewSource.includes('SyncJobDetailDrawer'));

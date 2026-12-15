@@ -90,8 +90,33 @@ test.describe('library lifecycle browser regressions', () => {
       await expect(dialog.getByRole('button', { name: new RegExp(movie) })).toContainText('Movie · 2008');
       await expect(dialog.getByRole('button', { name: new RegExp(book) })).toContainText('Book');
       await expect(dialog.getByText(outside, { exact: true })).toHaveCount(0);
+      await dialog.getByRole('button', { name: 'Save search', exact: true }).click();
+      await dialog.getByLabel('Search name').fill(`${prefix} saved`);
+      await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(dialog.getByText('Search saved', { exact: true })).toBeVisible();
       await search.press('Escape');
       await expect(dialog).toHaveCount(0);
+
+      await select(sibling);
+      expect((await (await requestContext.get('/api/libraries/saved-views?media_type=search')).json()).views).toEqual([]);
+      await select(active);
+      await page.goto('/library/saved-views');
+      await expect(page).toHaveURL(/\/library$/);
+      await expect(page.getByRole('navigation').getByText('Saved Views', { exact: true })).toHaveCount(0);
+      await page.goto('/library/movies');
+      await page.getByRole('button', { name: /^Filter Movies/ }).click();
+      await page.getByRole('button', { name: `${prefix} saved`, exact: true }).click();
+      await expect(search).toHaveValue(prefix);
+      await expect(dialog.getByRole('button', { name: new RegExp(book) })).toBeVisible();
+      await dialog.getByRole('button', { name: 'Update saved search' }).click();
+      await dialog.getByLabel('Search name').fill(`${prefix} renamed`);
+      await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(dialog.getByText('Search saved', { exact: true })).toBeVisible();
+      await dialog.getByRole('button', { name: 'Delete saved search' }).click();
+      await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+      await expect(dialog.getByText('Saved search deleted')).toBeVisible();
+      await search.press('Escape');
+      await expect(page.getByRole('button', { name: `${prefix} renamed`, exact: true })).toHaveCount(0);
 
       await page.keyboard.press('Control+k');
       await search.fill('978-0-14-032872-1');

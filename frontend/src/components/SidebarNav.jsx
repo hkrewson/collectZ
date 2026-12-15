@@ -143,7 +143,6 @@ export default function SidebarNav({
     'library-art',
     'library-games',
     'library-comics',
-    'library-saved-views',
     'library-wishlist',
     'library-loans',
     'library-collectibles',
@@ -281,7 +280,13 @@ export default function SidebarNav({
             </div>
           ) : null}
           {showWorkspaceNavigation && canUseLibraryShell && isTabAllowed('dashboard') && (
-            <NavLink id="dashboard" icon={<Icons.Gauge />} label="Dashboard" activeWhen={['dashboard-review-intake', 'dashboard-review-file']} {...navLinkProps} />
+            <NavLink
+              id="dashboard"
+              icon={<Icons.Gauge />}
+              label="Dashboard"
+              activeWhen={['dashboard-review-intake', 'dashboard-review-file']}
+              {...navLinkProps}
+            />
           )}
 
           {showWorkspaceNavigation && canUseLibraryShell && (
@@ -323,7 +328,6 @@ export default function SidebarNav({
                   <NavLink id="library-tv" icon={null} label="TV" sub {...navLinkProps} />
                   <div className="my-1 border-t border-edge/70" />
                   <NavLink id="library-loans" icon={null} label="Loans" sub {...navLinkProps} />
-                  <NavLink id="library-saved-views" icon={null} label="Saved Views" sub {...navLinkProps} />
                   <NavLink id="library-wishlist" icon={null} label="Wishlist" sub {...navLinkProps} />
                 </div>
               )}

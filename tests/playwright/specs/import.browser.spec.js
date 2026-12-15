@@ -24,9 +24,21 @@ test.describe('import browser regressions', () => {
     await tabs.getByRole('tab', { name: 'File import' }).focus();
     await page.keyboard.press('ArrowRight');
     await expect(tabs.getByRole('tab', { name: 'Activity' })).toBeFocused();
-    await page.getByRole('combobox', { name: 'Run status' }).selectOption('failed');
-    await page.getByRole('button', { name: /plex.*999998/i }).click();
-    await expect(page.getByTestId('sync-job-detail-drawer')).toContainText('Connection unavailable');
+    const sourceFilter = page.getByRole('combobox', { name: 'Run source' });
+    const statusFilter = page.getByRole('combobox', { name: 'Run status' });
+    await statusFilter.selectOption('failed');
+    const failedJob = page.getByRole('button', { name: /plex.*999998/i });
+    await expect(failedJob).toBeVisible();
+    const [sourceBox, statusBox] = await Promise.all([sourceFilter.boundingBox(), statusFilter.boundingBox()]);
+    expect(sourceBox.y).toBe(statusBox.y);
+    await failedJob.click();
+    const syncDetail = page.getByTestId('sync-job-detail-drawer');
+    await expect(syncDetail).toContainText('Connection unavailable');
+    await syncDetail.getByText('JSON', { exact: true }).click();
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await syncDetail.getByRole('button', { name: 'Copy JSON' }).click();
+    await expect(syncDetail.getByText('Copied JSON', { exact: true })).toBeVisible();
+    expect(JSON.parse(await page.evaluate(() => navigator.clipboard.readText()))).toMatchObject({ id: 999998, status: 'failed' });
     await page.goBack();
     await expect(tabs.getByRole('tab', { name: 'File import' })).toHaveAttribute('aria-selected', 'true');
 
@@ -58,7 +70,10 @@ test.describe('import browser regressions', () => {
     await page.goto('/library/import/activity');
     await expect(page.getByRole('alert')).toContainText('Could not load import runs.');
     await page.getByRole('tab', { name: 'Files', exact: true }).click();
-    await expect(page.getByRole('link', { name: /Library export.csv/ })).toHaveAttribute('href', '/dashboard/review/file?file=file-fixture');
+    await expect(page.getByRole('link', { name: /Library export.csv/ })).toHaveAttribute(
+      'href',
+      '/dashboard/review/file?file=file-fixture'
+    );
     available = true;
     await page.getByRole('button', { name: 'Refresh' }).click();
     await page.getByRole('tab', { name: 'Runs', exact: true }).click();

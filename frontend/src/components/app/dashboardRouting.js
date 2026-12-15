@@ -9,7 +9,6 @@ export const VALID_DASHBOARD_TABS = new Set([
   'library-art',
   'library-games',
   'library-comics',
-  'library-saved-views',
   'library-wishlist',
   'library-loans',
   'library-collectibles',
@@ -49,6 +48,7 @@ export const DEFAULT_TAB = 'dashboard';
 export const DEFAULT_INTEGRATION_SECTION = 'audio';
 
 function normalizeDashboardTab(tab) {
+  if (tab === 'library-saved-views') return 'library';
   if (tab === 'library-other') return 'library-comics';
   if (tab === 'library-import-files') return 'library-import';
   if (tab === 'library-import-sources') return 'library-import-activity';
@@ -68,7 +68,6 @@ const CANONICAL_TAB_ROUTES = {
   'library-art': '/library/art',
   'library-games': '/library/games',
   'library-comics': '/library/comics',
-  'library-saved-views': '/library/saved-views',
   'library-wishlist': '/library/wishlist',
   'library-loans': '/library/loans',
   'library-collectibles': '/library/collectibles',
@@ -97,6 +96,7 @@ const DIRECT_TAB_ROUTES = new Map(
     '/dashboard/review/file': 'dashboard-review-file',
     '/help': 'help',
     '/library': 'library',
+    '/library/saved-views': 'library',
     '/profile': 'profile',
     '/workspace': 'space-manage',
     '/workspace/settings': 'space-manage',
@@ -143,8 +143,12 @@ export function readDashboardStateFromLocation(pathname, search = '') {
   const path = normalizePathname(pathname);
   const params = new URLSearchParams(search);
   const hasLegacyDashboardState = path === '/dashboard' && (params.has('tab') || params.has('integration'));
-  if (params.has('file') && (path === '/library/import' || path === '/library/import/files' ||
-      (path === '/dashboard' && ['library-import', 'library-import-files'].includes(params.get('tab'))))) {
+  if (
+    params.has('file') &&
+    (path === '/library/import' ||
+      path === '/library/import/files' ||
+      (path === '/dashboard' && ['library-import', 'library-import-files'].includes(params.get('tab'))))
+  ) {
     return { tab: 'dashboard-review-file', integrationSection: DEFAULT_INTEGRATION_SECTION };
   }
   const directTab = DIRECT_TAB_ROUTES.get(path);
@@ -163,7 +167,7 @@ export function readDashboardStateFromLocation(pathname, search = '') {
   }
 
   const libMatch = path.match(
-    /^\/library\/(movies|tv|books|audio|art|games|comics|saved-views|wishlist|capture|loans|collectibles|events|other|import|import-review)$/
+    /^\/library\/(movies|tv|books|audio|art|games|comics|wishlist|capture|loans|collectibles|events|other|import|import-review)$/
   );
   if (libMatch) {
     const slug = libMatch[1];
@@ -222,9 +226,7 @@ export function isDashboardRoutePath(pathname) {
   if (RETIRED_PLATFORM_ROUTES.has(path)) return true;
   if (path.startsWith('/dashboard/')) return true;
   if (
-    /^\/library\/(movies|tv|books|audio|art|games|comics|saved-views|wishlist|capture|loans|collectibles|events|other|import|import-review)$/.test(
-      path
-    )
+    /^\/library\/(movies|tv|books|audio|art|games|comics|wishlist|capture|loans|collectibles|events|other|import|import-review)$/.test(path)
   )
     return true;
   if (/^\/library\/import\/(review|activity|sources|files)$/.test(path)) return true;

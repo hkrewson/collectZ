@@ -4,15 +4,55 @@ import { Icons, mediaTypeLabel } from './AppPrimitives';
 const COLLECTION_LABELS = { art: 'Art', collectible: 'Collectible', event: 'Event' };
 const PROVIDER_LABELS = { bookorbit: 'BookOrbit', bluray: 'Blu-ray.com' };
 
-export default function LibrarySearchDialog({ apiCall, libraryId, onClose, onSelect }) {
+export default function LibrarySearchDialog({ apiCall, libraryId, savedSearch, onSavedSearchChange, onClose, onSelect }) {
   const dialogRef = useRef(null);
   const inputRef = useRef(null);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(savedSearch?.snapshot?.filters?.search || '');
+  const [saved, setSaved] = useState(savedSearch || null);
+  const [action, setAction] = useState(null);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
   const [result, setResult] = useState(null);
   const query = input.trim();
   const current = result?.query === query ? result : null;
   const items = current?.items || [];
   const canSearch = query.length >= 2;
+
+  const saveSearch = async (event) => {
+    event.preventDefault();
+    if (!canSearch || !name.trim()) return;
+    setBusy(true);
+    try {
+      const payload = { name: name.trim(), media_type: 'search', snapshot: { filters: { search: query } } };
+      const response = saved
+        ? await apiCall('put', `/libraries/saved-views/${saved.id}`, payload)
+        : await apiCall('post', '/libraries/saved-views', payload);
+      setSaved(response.view);
+      setAction(null);
+      setMessage('Search saved');
+      onSavedSearchChange();
+    } catch {
+      setMessage('Could not save this search');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteSearch = async () => {
+    setBusy(true);
+    try {
+      await apiCall('delete', `/libraries/saved-views/${saved.id}`);
+      setSaved(null);
+      setAction(null);
+      setMessage('Saved search deleted');
+      onSavedSearchChange();
+    } catch {
+      setMessage('Could not delete this search');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const dismiss = () => {
     dialogRef.current.close();
@@ -100,6 +140,68 @@ export default function LibrarySearchDialog({ apiCall, libraryId, onClose, onSel
             }
           }}
         />
+        {(canSearch || saved) && (
+          <div className="mt-2 space-y-2">
+            {!action && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm"
+                  disabled={!canSearch}
+                  onClick={() => {
+                    setName(saved?.name || query.slice(0, 80));
+                    setMessage('');
+                    setAction('save');
+                  }}
+                >
+                  <Icons.Star /> {saved ? 'Update saved search' : 'Save search'}
+                </button>
+                {saved && (
+                  <button
+                    type="button"
+                    className="btn-ghost btn-sm"
+                    onClick={() => {
+                      setMessage('');
+                      setAction('delete');
+                    }}
+                  >
+                    Delete saved search
+                  </button>
+                )}
+              </div>
+            )}
+            {action === 'save' && (
+              <form className="flex flex-wrap items-end gap-2" onSubmit={saveSearch}>
+                <label className="min-w-40 flex-1 text-xs text-dim">
+                  Search name
+                  <input className="input mt-1 w-full" value={name} maxLength={80} onChange={(event) => setName(event.target.value)} />
+                </label>
+                <button type="submit" className="btn-primary btn-sm" disabled={busy || !canSearch || !name.trim()}>
+                  Save
+                </button>
+                <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => setAction(null)}>
+                  Cancel
+                </button>
+              </form>
+            )}
+            {action === 'delete' && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm">Delete {saved.name}?</span>
+                <button type="button" className="btn-ghost btn-sm text-err" disabled={busy} onClick={deleteSearch}>
+                  Delete
+                </button>
+                <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => setAction(null)}>
+                  Cancel
+                </button>
+              </div>
+            )}
+            {message && (
+              <p role="status" className="text-xs text-dim">
+                {message}
+              </p>
+            )}
+          </div>
+        )}
         {canSearch ? (
           <div role="status" className={items.length ? 'sr-only' : 'mt-3 text-sm text-dim'}>
             {!current
