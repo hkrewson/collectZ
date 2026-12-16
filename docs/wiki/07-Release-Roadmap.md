@@ -15,7 +15,7 @@ The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, 
 
 Production workspace 1, library 5 had no BookOrbit connection, target, jobs or observations. The repair preview found 37 local books with viable ISBNs, 238 Metron registry attachments with zero conflicts, 7 Kavita year repairs, 6 Kavita collection title repairs, and 31 Google Books cover URL repairs. It flagged 16 books with a format but an empty owned format list for inventory review. No repair writes were run in production.
 
-The canonical development stack passed 406 backend unit checks, OpenAPI validation, and Help → Releases readback at 3.40.2. A migration-built scratch database passed Platform authority, Metron and BookOrbit sync, the MCP protocol contract, and both repair Apply paths with empty repeat plans. Hosted release certification remains pending.
+The canonical development stack passed 406 backend unit checks, OpenAPI validation, and Help → Releases readback at 3.40.2. A migration-built scratch database passed Platform authority, Metron and BookOrbit sync, the MCP protocol contract, and both repair Apply paths with empty repeat plans. Local preflight passed with 11/11 observability checks. Hosted release certification remains pending.
 
 References include `docs/wiki/55-CollectZ-MCP-Server.md`, `docs/wiki/54-Work-Edition-Owned-Copy-Contract.md`, `docs/wiki/56-Library-Intake-Repair.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, `docs/wiki/17-Release-Go-No-Go-Checklist.md`, and `docs/releases/v3.40.2.md`.
 
