@@ -1,5 +1,7 @@
 'use strict';
 
+const { hasCredentialInput } = require('./credentialInput');
+
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const { normalizeTrustedConnectorHttpUrl } = require('./outboundUrlPolicy');
 const {
@@ -65,7 +67,8 @@ function publicConnection(row) {
     updatedAt: row.updated_at,
     disabledAt: row.disabled_at,
     archivedAt: row.archived_at,
-    credentialsConfigured: Boolean(row.credentials_configured)
+    credentialsConfigured: Boolean(row.credentials_configured),
+    ...(row.credential_fields ? { credentialFields: row.credential_fields } : {})
   };
 }
 
@@ -78,7 +81,20 @@ function createProviderConnectionService({ pool, adapterRegistry, encrypt, decry
 
   async function withCredentialState(client, row) {
     if (!row) return null;
-    if (row.credentials_configured !== undefined) return row;
+    if (row.credentials_configured !== undefined && row.credential_payload === undefined) return row;
+    if (Object.hasOwn(row, 'credential_payload')) {
+      if (row.provider_type !== 'bookorbit' || !row.credential_payload) return row;
+      try {
+        const value = JSON.parse(decryptValue(row.credential_payload, credentialContext(row.space_id, row.id, row.provider_type)));
+        return { ...row, credential_fields: {
+          username: hasCredentialInput(value.username),
+          password: hasCredentialInput(value.password),
+          apiKey: hasCredentialInput(value.apiKey)
+        } };
+      } catch {
+        return { ...row, credential_fields: { unavailable: true } };
+      }
+    }
     const result = await client.query(
       `SELECT EXISTS (
          SELECT 1 FROM provider_connection_credentials
@@ -145,7 +161,11 @@ function createProviderConnectionService({ pool, adapterRegistry, encrypt, decry
                 EXISTS (
                   SELECT 1 FROM provider_connection_credentials cc
                    WHERE cc.space_id = c.space_id AND cc.provider_connection_id = c.id
-                ) AS credentials_configured
+                ) AS credentials_configured,
+                CASE WHEN c.provider_type = 'bookorbit' THEN (
+                  SELECT cc.secret_payload_encrypted FROM provider_connection_credentials cc
+                   WHERE cc.space_id = c.space_id AND cc.provider_connection_id = c.id
+                ) END AS credential_payload
            FROM provider_connections c
           WHERE c.space_id = $1
             AND ($2::boolean OR c.status <> 'archived')
@@ -153,7 +173,7 @@ function createProviderConnectionService({ pool, adapterRegistry, encrypt, decry
           ORDER BY c.provider_type, c.display_name, c.id`,
         [spaceId, Boolean(includeArchived), normalizedProviderType]
       );
-      return result.rows.map(publicConnection);
+      return Promise.all(result.rows.map(async (row) => publicConnection(await withCredentialState(client, row))));
     });
   }
 
@@ -232,10 +252,17 @@ function createProviderConnectionService({ pool, adapterRegistry, encrypt, decry
       const providerType = current.rows[0].provider_type;
       let nextCredentials = credentials;
       if (providerType === 'bookorbit' && credentials && typeof credentials === 'object' && !Array.isArray(credentials)) {
-        const hasUsername = Object.hasOwn(credentials, 'username');
-        const hasPassword = Object.hasOwn(credentials, 'password');
-        const hasApiKey = Object.hasOwn(credentials, 'apiKey');
-        if (hasUsername !== hasPassword || (!hasUsername && !hasApiKey)) {
+        nextCredentials = Object.fromEntries(
+          ['username', 'password', 'apiKey'].filter((field) => hasCredentialInput(credentials[field]))
+            .map((field) => [field, credentials[field]])
+        );
+        const hasUsername = Object.hasOwn(nextCredentials, 'username');
+        const hasPassword = Object.hasOwn(nextCredentials, 'password');
+        const clearApiKey = credentials.clearApiKey === true;
+        if (clearApiKey) nextCredentials.apiKey = null;
+        const hasApiKey = Object.hasOwn(nextCredentials, 'apiKey');
+        if (!hasUsername && !hasPassword && !hasApiKey) return Boolean(current.rows[0].credentials_configured);
+        if (hasUsername !== hasPassword) {
           throw new TypeError('Supply the OPDS username and password together or enter a native API key');
         }
         if (current.rows[0].credentials_configured && (!hasUsername || !hasApiKey)) {
@@ -247,7 +274,7 @@ function createProviderConnectionService({ pool, adapterRegistry, encrypt, decry
           );
           try {
             const saved = JSON.parse(decryptValue(previous.secret_payload_encrypted, credentialContext(spaceId, id, providerType)));
-            nextCredentials = { ...saved, ...credentials };
+            nextCredentials = { ...saved, ...nextCredentials };
           } catch {
             const error = new Error('Saved BookOrbit credentials could not be read. Re-enter the full credential bundle.');
             error.code = 'PROVIDER_CONNECTION_RUNTIME_UNAVAILABLE';

@@ -1,3 +1,4 @@
+import StoredCredentialInput from './app/StoredCredentialInput';
 import { cloneElement, isValidElement, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { CheckboxControl, FixedPageShell, SectionTabPanel, SectionTabs, UtilityPageHeader } from './app/AppPrimitives';
 import BookOrbitConnectionsPanel from './BookOrbitConnectionsPanel';
@@ -619,6 +620,7 @@ export default function AdminIntegrationsView({
     gamesApiUrl: 'https://api.igdb.com/v4/games',
     gamesApiKey: '',
     gamesClientId: '',
+    clearGamesClientId: false,
     gamesClientSecret: '',
     clearGamesApiKey: false,
     clearGamesClientSecret: false,
@@ -627,6 +629,7 @@ export default function AdminIntegrationsView({
     comicsApiUrl: 'https://metron.cloud/api/issue/',
     comicsApiKey: '',
     comicsUsername: '',
+    clearComicsUsername: false,
     clearComicsApiKey: false,
     kavitaBaseUrl: '',
     kavitaApiKey: '',
@@ -647,11 +650,13 @@ export default function AdminIntegrationsView({
     eBayBrowseEnabled: false,
     eBayBrowseApiUrl: 'https://api.ebay.com/buy/browse/v1/item_summary/search',
     eBayBrowseClientId: '',
+    clearEBayBrowseClientId: false,
     eBayBrowseClientSecret: '',
     clearEBayBrowseClientSecret: false,
     eBayBrowseMarketplaceId: 'EBAY_US',
     cwaOpdsUrl: '',
     cwaUsername: '',
+    clearCwaUsername: false,
     cwaPassword: '',
     clearCwaPassword: false,
     logExportBackend: '',
@@ -663,31 +668,18 @@ export default function AdminIntegrationsView({
   });
   const [meta, setMeta] = useState({
     barcodeApiKeySet: false,
-    barcodeApiKeyMasked: '',
     tmdbApiKeySet: false,
-    tmdbApiKeyMasked: '',
     plexApiKeySet: false,
-    plexApiKeyMasked: '',
     booksApiKeySet: false,
-    booksApiKeyMasked: '',
     audioApiKeySet: false,
-    audioApiKeyMasked: '',
     gamesApiKeySet: false,
-    gamesApiKeyMasked: '',
     gamesClientSecretSet: false,
-    gamesClientSecretMasked: '',
     comicsApiKeySet: false,
-    comicsApiKeyMasked: '',
     visionApiKeySet: false,
-    visionApiKeyMasked: '',
     priceChartingApiKeySet: false,
-    priceChartingApiKeyMasked: '',
     eBayBrowseClientSecretSet: false,
-    eBayBrowseClientSecretMasked: '',
     cwaPasswordSet: false,
-    cwaPasswordMasked: '',
     kavitaApiKeySet: false,
-    kavitaApiKeyMasked: '',
     decryptHealth: { hasWarnings: false, warnings: [], remediation: '' }
   });
   const [status, setStatus] = useState({
@@ -826,11 +818,9 @@ export default function AdminIntegrationsView({
           gamesPreset: data.gamesPreset || 'igdb',
           gamesProvider: data.gamesProvider || 'igdb',
           gamesApiUrl: data.gamesApiUrl || 'https://api.igdb.com/v4/games',
-          gamesClientId: data.gamesClientId || '',
           comicsPreset: data.comicsPreset || 'metron',
           comicsProvider: data.comicsProvider || 'metron',
           comicsApiUrl: data.comicsApiUrl || 'https://metron.cloud/api/issue/',
-          comicsUsername: data.comicsUsername || '',
           visionEnabled: Boolean(data.visionEnabled),
           visionPreset: data.visionPreset || 'ocrspace',
           visionProvider: data.visionProvider || 'ocrspace',
@@ -841,10 +831,8 @@ export default function AdminIntegrationsView({
           priceChartingRateLimitMs: String(data.valuationProviders?.pricecharting?.rateLimitMs || '1100'),
           eBayBrowseEnabled: Boolean(data.valuationProviders?.ebayBrowse?.enabled),
           eBayBrowseApiUrl: data.valuationProviders?.ebayBrowse?.apiUrl || 'https://api.ebay.com/buy/browse/v1/item_summary/search',
-          eBayBrowseClientId: data.valuationProviders?.ebayBrowse?.clientId || '',
           eBayBrowseMarketplaceId: data.valuationProviders?.ebayBrowse?.marketplaceId || 'EBAY_US',
           cwaOpdsUrl: data.cwaOpdsUrl || '',
-          cwaUsername: data.cwaUsername || '',
           kavitaBaseUrl: data.kavitaBaseUrl || '',
           kavitaTimeoutMs: String(data.kavitaTimeoutMs || '20000'),
           logExportBackend: data.logExportControl?.stored?.backend || data.logExportControl?.effective?.backend || '',
@@ -855,32 +843,23 @@ export default function AdminIntegrationsView({
           logExportDebug: Boolean(data.logExportControl?.stored?.debugEnabled ?? data.logExportControl?.effective?.debugEnabled ?? false)
         }));
         setMeta({
+          gamesClientIdSet: Boolean(data.gamesClientIdSet ?? data.gamesClientId),
+          comicsUsernameSet: Boolean(data.comicsUsernameSet ?? data.comicsUsername),
+          cwaUsernameSet: Boolean(data.cwaUsernameSet ?? data.cwaUsername),
+          eBayBrowseClientIdSet: Boolean(data.valuationProviders?.ebayBrowse?.clientIdSet ?? data.valuationProviders?.ebayBrowse?.clientId),
           barcodeApiKeySet: Boolean(data.barcodeApiKeySet),
-          barcodeApiKeyMasked: data.barcodeApiKeyMasked || '',
           tmdbApiKeySet: Boolean(data.tmdbApiKeySet),
-          tmdbApiKeyMasked: data.tmdbApiKeyMasked || '',
           plexApiKeySet: Boolean(data.plexApiKeySet),
-          plexApiKeyMasked: data.plexApiKeyMasked || '',
           booksApiKeySet: Boolean(data.booksApiKeySet),
-          booksApiKeyMasked: data.booksApiKeyMasked || '',
           audioApiKeySet: Boolean(data.audioApiKeySet),
-          audioApiKeyMasked: data.audioApiKeyMasked || '',
           gamesApiKeySet: Boolean(data.gamesApiKeySet),
-          gamesApiKeyMasked: data.gamesApiKeyMasked || '',
           gamesClientSecretSet: Boolean(data.gamesClientSecretSet),
-          gamesClientSecretMasked: data.gamesClientSecretMasked || '',
           comicsApiKeySet: Boolean(data.comicsApiKeySet),
-          comicsApiKeyMasked: data.comicsApiKeyMasked || '',
           visionApiKeySet: Boolean(data.visionApiKeySet),
-          visionApiKeyMasked: data.visionApiKeyMasked || '',
           priceChartingApiKeySet: Boolean(data.valuationProviders?.pricecharting?.apiKeySet),
-          priceChartingApiKeyMasked: data.valuationProviders?.pricecharting?.apiKeyMasked || '',
           eBayBrowseClientSecretSet: Boolean(data.valuationProviders?.ebayBrowse?.clientSecretSet),
-          eBayBrowseClientSecretMasked: data.valuationProviders?.ebayBrowse?.clientSecretMasked || '',
           cwaPasswordSet: Boolean(data.cwaPasswordSet),
-          cwaPasswordMasked: data.cwaPasswordMasked || '',
           kavitaApiKeySet: Boolean(data.kavitaApiKeySet),
-          kavitaApiKeyMasked: data.kavitaApiKeyMasked || '',
           decryptHealth: data.decryptHealth || { hasWarnings: false, warnings: [], remediation: '' }
         });
         setObservabilityRuntime(data.observabilityRuntime || { logs: null, metrics: null });
@@ -906,7 +885,8 @@ export default function AdminIntegrationsView({
           plex: data.plexApiKeySet ? 'configured' : 'missing',
           books: data.booksApiKeySet ? 'configured' : 'missing',
           audio: data.audioApiKeySet ? 'configured' : 'missing',
-          games: data.gamesApiKeySet || (data.gamesClientId && data.gamesClientSecretSet) ? 'configured' : 'missing',
+          games:
+            data.gamesApiKeySet || ((data.gamesClientIdSet ?? data.gamesClientId) && data.gamesClientSecretSet) ? 'configured' : 'missing',
           comics: data.comicsApiKeySet ? 'configured' : 'missing',
           vision: data.visionEnabled ? 'configured' : 'missing',
           pricecharting:
@@ -914,7 +894,7 @@ export default function AdminIntegrationsView({
           ebay:
             data.valuationProviders?.ebayBrowse?.enabled &&
             data.valuationProviders?.ebayBrowse?.clientSecretSet &&
-            data.valuationProviders?.ebayBrowse?.clientId
+            (data.valuationProviders?.ebayBrowse?.clientIdSet ?? data.valuationProviders?.ebayBrowse?.clientId)
               ? 'configured'
               : 'missing',
           cwa: data.cwaOpdsUrl ? 'configured' : 'missing',
@@ -1123,7 +1103,8 @@ export default function AdminIntegrationsView({
         gamesPreset: form.gamesPreset,
         gamesProvider: form.gamesProvider,
         gamesApiUrl: form.gamesApiUrl,
-        gamesClientId: form.gamesClientId,
+        ...(form.gamesClientId.trim() ? { gamesClientId: form.gamesClientId.trim() } : {}),
+        clearGamesClientId: form.clearGamesClientId,
         clearGamesApiKey: form.clearGamesApiKey,
         clearGamesClientSecret: form.clearGamesClientSecret,
         ...(form.gamesApiKey && { gamesApiKey: form.gamesApiKey }),
@@ -1151,7 +1132,8 @@ export default function AdminIntegrationsView({
       Object.assign(payload, {
         eBayBrowseEnabled: form.eBayBrowseEnabled,
         eBayBrowseApiUrl: form.eBayBrowseApiUrl,
-        eBayBrowseClientId: form.eBayBrowseClientId,
+        ...(form.eBayBrowseClientId.trim() ? { eBayBrowseClientId: form.eBayBrowseClientId.trim() } : {}),
+        clearEBayBrowseClientId: form.clearEBayBrowseClientId,
         eBayBrowseMarketplaceId: form.eBayBrowseMarketplaceId,
         clearEBayBrowseClientSecret: form.clearEBayBrowseClientSecret,
         ...(form.eBayBrowseClientSecret && { eBayBrowseClientSecret: form.eBayBrowseClientSecret })
@@ -1161,14 +1143,16 @@ export default function AdminIntegrationsView({
         comicsPreset: form.comicsPreset,
         comicsProvider: form.comicsProvider,
         comicsApiUrl: form.comicsApiUrl,
-        comicsUsername: form.comicsUsername,
+        ...(form.comicsUsername.trim() ? { comicsUsername: form.comicsUsername.trim() } : {}),
+        clearComicsUsername: form.clearComicsUsername,
         clearComicsApiKey: form.clearComicsApiKey,
         ...(form.comicsApiKey && { comicsApiKey: form.comicsApiKey })
       });
     else if (sec === 'cwa')
       Object.assign(payload, {
         cwaOpdsUrl: form.cwaOpdsUrl,
-        cwaUsername: form.cwaUsername,
+        ...(form.cwaUsername.trim() ? { cwaUsername: form.cwaUsername.trim() } : {}),
+        clearCwaUsername: form.clearCwaUsername,
         clearCwaPassword: form.clearCwaPassword,
         ...(form.cwaPassword && { cwaPassword: form.cwaPassword })
       });
@@ -1191,32 +1175,25 @@ export default function AdminIntegrationsView({
     try {
       const updated = await apiCall('put', endpointBase, payload, sensitiveOperationConfig);
       setMeta({
+        gamesClientIdSet: Boolean(updated.gamesClientIdSet ?? updated.gamesClientId),
+        comicsUsernameSet: Boolean(updated.comicsUsernameSet ?? updated.comicsUsername),
+        cwaUsernameSet: Boolean(updated.cwaUsernameSet ?? updated.cwaUsername),
+        eBayBrowseClientIdSet: Boolean(
+          updated.valuationProviders?.ebayBrowse?.clientIdSet ?? updated.valuationProviders?.ebayBrowse?.clientId
+        ),
         barcodeApiKeySet: Boolean(updated.barcodeApiKeySet),
-        barcodeApiKeyMasked: updated.barcodeApiKeyMasked || '',
         tmdbApiKeySet: Boolean(updated.tmdbApiKeySet),
-        tmdbApiKeyMasked: updated.tmdbApiKeyMasked || '',
         plexApiKeySet: Boolean(updated.plexApiKeySet),
-        plexApiKeyMasked: updated.plexApiKeyMasked || '',
         booksApiKeySet: Boolean(updated.booksApiKeySet),
-        booksApiKeyMasked: updated.booksApiKeyMasked || '',
         audioApiKeySet: Boolean(updated.audioApiKeySet),
-        audioApiKeyMasked: updated.audioApiKeyMasked || '',
         gamesApiKeySet: Boolean(updated.gamesApiKeySet),
-        gamesApiKeyMasked: updated.gamesApiKeyMasked || '',
         gamesClientSecretSet: Boolean(updated.gamesClientSecretSet),
-        gamesClientSecretMasked: updated.gamesClientSecretMasked || '',
         comicsApiKeySet: Boolean(updated.comicsApiKeySet),
-        comicsApiKeyMasked: updated.comicsApiKeyMasked || '',
         visionApiKeySet: Boolean(updated.visionApiKeySet),
-        visionApiKeyMasked: updated.visionApiKeyMasked || '',
         priceChartingApiKeySet: Boolean(updated.valuationProviders?.pricecharting?.apiKeySet),
-        priceChartingApiKeyMasked: updated.valuationProviders?.pricecharting?.apiKeyMasked || '',
         eBayBrowseClientSecretSet: Boolean(updated.valuationProviders?.ebayBrowse?.clientSecretSet),
-        eBayBrowseClientSecretMasked: updated.valuationProviders?.ebayBrowse?.clientSecretMasked || '',
         cwaPasswordSet: Boolean(updated.cwaPasswordSet),
-        cwaPasswordMasked: updated.cwaPasswordMasked || '',
         kavitaApiKeySet: Boolean(updated.kavitaApiKeySet),
-        kavitaApiKeyMasked: updated.kavitaApiKeyMasked || '',
         decryptHealth: updated.decryptHealth || { hasWarnings: false, warnings: [], remediation: '' }
       });
       setObservabilityRuntime(updated.observabilityRuntime || { logs: null, metrics: null });
@@ -1251,7 +1228,7 @@ export default function AdminIntegrationsView({
         ...s,
         [sec]:
           sec === 'games'
-            ? updated.gamesApiKeySet || (updated.gamesClientId && updated.gamesClientSecretSet)
+            ? updated.gamesApiKeySet || ((updated.gamesClientIdSet ?? updated.gamesClientId) && updated.gamesClientSecretSet)
               ? 'configured'
               : 'missing'
             : sec === 'pricecharting'
@@ -1260,7 +1237,7 @@ export default function AdminIntegrationsView({
                 : 'missing'
               : sec === 'ebay'
                 ? updated.valuationProviders?.ebayBrowse?.enabled &&
-                  updated.valuationProviders?.ebayBrowse?.clientId &&
+                  (updated.valuationProviders?.ebayBrowse?.clientIdSet ?? updated.valuationProviders?.ebayBrowse?.clientId) &&
                   updated.valuationProviders?.ebayBrowse?.clientSecretSet
                   ? 'configured'
                   : 'missing'
@@ -1282,6 +1259,14 @@ export default function AdminIntegrationsView({
       }));
       setForm((f) => ({
         ...f,
+        gamesClientId: '',
+        clearGamesClientId: false,
+        comicsUsername: '',
+        clearComicsUsername: false,
+        cwaUsername: '',
+        clearCwaUsername: false,
+        eBayBrowseClientId: '',
+        clearEBayBrowseClientId: false,
         barcodeApiKey: '',
         tmdbApiKey: '',
         plexApiKey: '',
@@ -1324,7 +1309,6 @@ export default function AdminIntegrationsView({
           priceChartingRateLimitMs: String(updated.valuationProviders?.pricecharting?.rateLimitMs || f.priceChartingRateLimitMs || '1100'),
           eBayBrowseEnabled: Boolean(updated.valuationProviders?.ebayBrowse?.enabled),
           eBayBrowseApiUrl: updated.valuationProviders?.ebayBrowse?.apiUrl || f.eBayBrowseApiUrl,
-          eBayBrowseClientId: updated.valuationProviders?.ebayBrowse?.clientId || '',
           eBayBrowseMarketplaceId: updated.valuationProviders?.ebayBrowse?.marketplaceId || 'EBAY_US'
         }));
       }
@@ -1914,10 +1898,11 @@ export default function AdminIntegrationsView({
                     onChange={(e) => setForm((f) => ({ ...f, barcodeApiUrl: e.target.value }))}
                   />
                 </LabeledField>
-                <LabeledField label={`API Key ${meta.barcodeApiKeySet ? `(set: ${meta.barcodeApiKeyMasked})` : '(not set)'}`} cx={cx}>
-                  <input
+                <LabeledField label="API Key" cx={cx}>
+                  <StoredCredentialInput
                     className="input font-mono"
-                    type="password"
+                    saved={meta.barcodeApiKeySet}
+                    willClear={form.clearBarcodeApiKey}
                     placeholder="Enter new key to update"
                     value={form.barcodeApiKey}
                     onChange={(e) => setForm((f) => ({ ...f, barcodeApiKey: e.target.value }))}
@@ -2207,10 +2192,11 @@ export default function AdminIntegrationsView({
                     onChange={(e) => setForm((f) => ({ ...f, tmdbApiUrl: e.target.value }))}
                   />
                 </LabeledField>
-                <LabeledField label={`API Key ${meta.tmdbApiKeySet ? `(set: ${meta.tmdbApiKeyMasked})` : '(not set)'}`} cx={cx}>
-                  <input
+                <LabeledField label="API Key" cx={cx}>
+                  <StoredCredentialInput
                     className="input font-mono"
-                    type="password"
+                    saved={meta.tmdbApiKeySet}
+                    willClear={form.clearTmdbApiKey}
                     placeholder="Enter new key to update"
                     value={form.tmdbApiKey}
                     onChange={(e) => setForm((f) => ({ ...f, tmdbApiKey: e.target.value }))}
@@ -2279,10 +2265,11 @@ export default function AdminIntegrationsView({
                     </PlainSettingsSection>
                   )}
                   <PlainSettingsSection title="Credentials">
-                    <LabeledField label={`Plex API Key ${meta.plexApiKeySet ? `(set: ${meta.plexApiKeyMasked})` : '(not set)'}`} cx={cx}>
-                      <input
+                    <LabeledField label="Plex API Key" cx={cx}>
+                      <StoredCredentialInput
                         className="input font-mono"
-                        type="password"
+                        saved={meta.plexApiKeySet}
+                        willClear={form.clearPlexApiKey}
                         placeholder="Enter new key to update"
                         value={form.plexApiKey}
                         onChange={(e) => setForm((f) => ({ ...f, plexApiKey: e.target.value }))}
@@ -2678,12 +2665,7 @@ export default function AdminIntegrationsView({
                         onFocus={(event) => event.target.select()}
                       />
                     ) : plexWebhookReceiver.enabled && (plexWebhookReceiver.receiverUrlMasked || plexWebhookReceiver.receiverPathMasked) ? (
-                      <input
-                        className="input font-mono text-xs"
-                        readOnly
-                        value={plexWebhookReceiver.receiverUrlMasked || plexWebhookReceiver.receiverPathMasked}
-                        onFocus={(event) => event.target.select()}
-                      />
+                      <StoredCredentialInput aria-label="Saved Plex webhook receiver" saved value="" readOnly />
                     ) : (
                       <input
                         className="input font-mono text-xs"
@@ -2873,13 +2855,11 @@ export default function AdminIntegrationsView({
                     onChange={(e) => setForm((f) => ({ ...f, booksApiUrl: e.target.value }))}
                   />
                 </LabeledField>
-                <LabeledField
-                  label={`Google Books API Key ${meta.booksApiKeySet ? `(set: ${meta.booksApiKeyMasked})` : '(not set)'}`}
-                  cx={cx}
-                >
-                  <input
+                <LabeledField label="Google Books API Key" cx={cx}>
+                  <StoredCredentialInput
                     className="input font-mono"
-                    type="password"
+                    saved={meta.booksApiKeySet}
+                    willClear={form.clearBooksApiKey}
                     placeholder="Enter new key to update"
                     value={form.booksApiKey}
                     onChange={(e) => setForm((f) => ({ ...f, booksApiKey: e.target.value }))}
@@ -2904,10 +2884,11 @@ export default function AdminIntegrationsView({
                     onChange={(e) => setForm((f) => ({ ...f, audioApiUrl: e.target.value }))}
                   />
                 </LabeledField>
-                <LabeledField label={`Discogs Token ${meta.audioApiKeySet ? `(set: ${meta.audioApiKeyMasked})` : '(not set)'}`} cx={cx}>
-                  <input
+                <LabeledField label="Discogs Token" cx={cx}>
+                  <StoredCredentialInput
                     className="input font-mono"
-                    type="password"
+                    saved={meta.audioApiKeySet}
+                    willClear={form.clearAudioApiKey}
                     placeholder="Enter new key to update"
                     value={form.audioApiKey}
                     onChange={(e) => setForm((f) => ({ ...f, audioApiKey: e.target.value }))}
@@ -2933,29 +2914,31 @@ export default function AdminIntegrationsView({
                   />
                 </LabeledField>
                 <LabeledField label="Games Client ID (IGDB)" cx={cx}>
-                  <input
+                  <StoredCredentialInput
+                    saved={meta.gamesClientIdSet}
+                    willClear={form.clearGamesClientId}
+                    onClearChange={(checked) => setForm((current) => ({ ...current, clearGamesClientId: checked }))}
                     className="input"
                     value={form.gamesClientId}
                     onChange={(e) => setForm((f) => ({ ...f, gamesClientId: e.target.value }))}
                   />
                 </LabeledField>
                 <div className="grid gap-3 md:grid-cols-2">
-                  <LabeledField
-                    label={`Games Client Secret (IGDB) ${meta.gamesClientSecretSet ? `(set: ${meta.gamesClientSecretMasked})` : '(not set)'}`}
-                    cx={cx}
-                  >
-                    <input
+                  <LabeledField label="Games Client Secret (IGDB)" cx={cx}>
+                    <StoredCredentialInput
                       className="input font-mono"
-                      type="password"
+                      saved={meta.gamesClientSecretSet}
+                      willClear={form.clearGamesClientSecret}
                       placeholder="Enter client secret to update"
                       value={form.gamesClientSecret}
                       onChange={(e) => setForm((f) => ({ ...f, gamesClientSecret: e.target.value }))}
                     />
                   </LabeledField>
-                  <LabeledField label={`Games API Key ${meta.gamesApiKeySet ? `(set: ${meta.gamesApiKeyMasked})` : '(not set)'}`} cx={cx}>
-                    <input
+                  <LabeledField label="Games API Key" cx={cx}>
+                    <StoredCredentialInput
                       className="input font-mono"
-                      type="password"
+                      saved={meta.gamesApiKeySet}
+                      willClear={form.clearGamesApiKey}
                       placeholder="Enter new key to update"
                       value={form.gamesApiKey}
                       onChange={(e) => setForm((f) => ({ ...f, gamesApiKey: e.target.value }))}
@@ -3019,10 +3002,11 @@ export default function AdminIntegrationsView({
                     onChange={(e) => setForm((f) => ({ ...f, visionApiUrl: e.target.value }))}
                   />
                 </LabeledField>
-                <LabeledField label={`OCR API Key ${meta.visionApiKeySet ? `(set: ${meta.visionApiKeyMasked})` : '(not set)'}`} cx={cx}>
-                  <input
+                <LabeledField label="OCR API Key" cx={cx}>
+                  <StoredCredentialInput
                     className="input font-mono"
-                    type="password"
+                    saved={meta.visionApiKeySet}
+                    willClear={form.clearVisionApiKey}
                     placeholder="Enter new key to update"
                     value={form.visionApiKey}
                     onChange={(e) => setForm((f) => ({ ...f, visionApiKey: e.target.value }))}
@@ -3074,13 +3058,11 @@ export default function AdminIntegrationsView({
                   />
                 </LabeledField>
                 <div className="grid gap-3 md:grid-cols-2">
-                  <LabeledField
-                    label={`API Key ${meta.priceChartingApiKeySet ? `(set: ${meta.priceChartingApiKeyMasked})` : '(not set)'}`}
-                    cx={cx}
-                  >
-                    <input
+                  <LabeledField label="API Key" cx={cx}>
+                    <StoredCredentialInput
                       className="input font-mono"
-                      type="password"
+                      saved={meta.priceChartingApiKeySet}
+                      willClear={form.clearPriceChartingApiKey}
                       placeholder="Enter new key to update"
                       value={form.priceChartingApiKey}
                       onChange={(e) => setForm((f) => ({ ...f, priceChartingApiKey: e.target.value }))}
@@ -3146,7 +3128,10 @@ export default function AdminIntegrationsView({
                 </LabeledField>
                 <div className="grid gap-3 md:grid-cols-2">
                   <LabeledField label="Client ID" cx={cx}>
-                    <input
+                    <StoredCredentialInput
+                      saved={meta.eBayBrowseClientIdSet}
+                      willClear={form.clearEBayBrowseClientId}
+                      onClearChange={(checked) => setForm((current) => ({ ...current, clearEBayBrowseClientId: checked }))}
                       className="input"
                       value={form.eBayBrowseClientId}
                       onChange={(e) => setForm((f) => ({ ...f, eBayBrowseClientId: e.target.value }))}
@@ -3160,13 +3145,11 @@ export default function AdminIntegrationsView({
                     />
                   </LabeledField>
                 </div>
-                <LabeledField
-                  label={`Client Secret ${meta.eBayBrowseClientSecretSet ? `(set: ${meta.eBayBrowseClientSecretMasked})` : '(not set)'}`}
-                  cx={cx}
-                >
-                  <input
+                <LabeledField label="Client Secret" cx={cx}>
+                  <StoredCredentialInput
                     className="input font-mono"
-                    type="password"
+                    saved={meta.eBayBrowseClientSecretSet}
+                    willClear={form.clearEBayBrowseClientSecret}
                     placeholder="Enter new client secret to update"
                     value={form.eBayBrowseClientSecret}
                     onChange={(e) => setForm((f) => ({ ...f, eBayBrowseClientSecret: e.target.value }))}
@@ -3201,19 +3184,20 @@ export default function AdminIntegrationsView({
                 {form.comicsPreset === 'metron' ? (
                   <div className="grid grid-cols-2 gap-3">
                     <LabeledField label="Metron Username" cx={cx}>
-                      <input
+                      <StoredCredentialInput
+                        saved={meta.comicsUsernameSet}
+                        willClear={form.clearComicsUsername}
+                        onClearChange={(checked) => setForm((current) => ({ ...current, clearComicsUsername: checked }))}
                         className="input"
                         value={form.comicsUsername}
                         onChange={(e) => setForm((f) => ({ ...f, comicsUsername: e.target.value }))}
                       />
                     </LabeledField>
-                    <LabeledField
-                      label={`Metron Password ${meta.comicsApiKeySet ? `(set: ${meta.comicsApiKeyMasked})` : '(not set)'}`}
-                      cx={cx}
-                    >
-                      <input
+                    <LabeledField label="Metron Password" cx={cx}>
+                      <StoredCredentialInput
                         className="input font-mono"
-                        type="password"
+                        saved={meta.comicsApiKeySet}
+                        willClear={form.clearComicsApiKey}
                         placeholder="Enter Metron password"
                         value={form.comicsApiKey}
                         onChange={(e) => setForm((f) => ({ ...f, comicsApiKey: e.target.value }))}
@@ -3223,19 +3207,20 @@ export default function AdminIntegrationsView({
                 ) : (
                   <>
                     <LabeledField label="Username (optional)" cx={cx}>
-                      <input
+                      <StoredCredentialInput
+                        saved={meta.comicsUsernameSet}
+                        willClear={form.clearComicsUsername}
+                        onClearChange={(checked) => setForm((current) => ({ ...current, clearComicsUsername: checked }))}
                         className="input"
                         value={form.comicsUsername}
                         onChange={(e) => setForm((f) => ({ ...f, comicsUsername: e.target.value }))}
                       />
                     </LabeledField>
-                    <LabeledField
-                      label={`Comics API Key ${meta.comicsApiKeySet ? `(set: ${meta.comicsApiKeyMasked})` : '(not set)'}`}
-                      cx={cx}
-                    >
-                      <input
+                    <LabeledField label="Comics API Key" cx={cx}>
+                      <StoredCredentialInput
                         className="input font-mono"
-                        type="password"
+                        saved={meta.comicsApiKeySet}
+                        willClear={form.clearComicsApiKey}
                         placeholder="Enter new key to update"
                         value={form.comicsApiKey}
                         onChange={(e) => setForm((f) => ({ ...f, comicsApiKey: e.target.value }))}
@@ -3268,16 +3253,20 @@ export default function AdminIntegrationsView({
                 </p>
                 <div className="grid gap-3 md:grid-cols-2">
                   <LabeledField label="Username" cx={cx}>
-                    <input
+                    <StoredCredentialInput
+                      saved={meta.cwaUsernameSet}
+                      willClear={form.clearCwaUsername}
+                      onClearChange={(checked) => setForm((current) => ({ ...current, clearCwaUsername: checked }))}
                       className="input"
                       value={form.cwaUsername}
                       onChange={(e) => setForm((f) => ({ ...f, cwaUsername: e.target.value }))}
                     />
                   </LabeledField>
-                  <LabeledField label={`Password ${meta.cwaPasswordSet ? `(set: ${meta.cwaPasswordMasked})` : '(not set)'}`} cx={cx}>
-                    <input
+                  <LabeledField label="Password" cx={cx}>
+                    <StoredCredentialInput
                       className="input font-mono"
-                      type="password"
+                      saved={meta.cwaPasswordSet}
+                      willClear={form.clearCwaPassword}
                       placeholder="Enter password to update"
                       value={form.cwaPassword}
                       onChange={(e) => setForm((f) => ({ ...f, cwaPassword: e.target.value }))}
@@ -3317,10 +3306,11 @@ export default function AdminIntegrationsView({
                   />
                 </LabeledField>
                 <div className="grid gap-3 md:grid-cols-2">
-                  <LabeledField label={`API Key ${meta.kavitaApiKeySet ? `(set: ${meta.kavitaApiKeyMasked})` : '(not set)'}`} cx={cx}>
-                    <input
+                  <LabeledField label="API Key" cx={cx}>
+                    <StoredCredentialInput
                       className="input font-mono"
-                      type="password"
+                      saved={meta.kavitaApiKeySet}
+                      willClear={form.clearKavitaApiKey}
                       placeholder="Enter API key to update"
                       value={form.kavitaApiKey}
                       onChange={(e) => setForm((f) => ({ ...f, kavitaApiKey: e.target.value }))}

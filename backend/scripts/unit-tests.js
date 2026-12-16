@@ -3947,8 +3947,8 @@ results.push(run('integrations route source extends platform integrations with v
   assert.ok(integrationsRoutesSource.includes('log_export_backend = EXCLUDED.log_export_backend'));
   assert.ok(integrationsRoutesSource.includes('log_export_host = EXCLUDED.log_export_host'));
   assert.ok(integrationsRoutesSource.includes('const requestsBooksUpdate ='));
-  assert.ok(integrationsRoutesSource.includes('books_api_key_encrypted = EXCLUDED.books_api_key_encrypted'));
-  assert.ok(integrationsRoutesSource.includes('apiKeyUpdated: Boolean(req.body.booksApiKey)'));
+  assert.ok(integrationsRoutesSource.includes("'books_api_key_encrypted' THEN EXCLUDED.books_api_key_encrypted ELSE app_integrations.books_api_key_encrypted"));
+  assert.ok(integrationsRoutesSource.includes("apiKeyUpdated: credentialWriteIntent(req.body.booksApiKey, req.body.clearBooksApiKey) === 'replace'"));
   assert.ok(integrationsRoutesSource.includes('kavita_base_url = EXCLUDED.kavita_base_url'));
   assert.ok(integrationsRoutesSource.includes("sharedRouter.post('/admin/settings/integrations/test-kavita'"));
   assert.ok(integrationsRoutesSource.includes('Platform-only integration settings are not available in homelab edition'));
@@ -6938,6 +6938,18 @@ results.push(run('logExport.formatSyslogMessage builds RFC5424 line with structu
   assert.ok(line.endsWith('"_details":{"key":"events_enabled","previousEnabled":false,"nextEnabled":true}}'));
 }));
 
+results.push(run('credential input preserves omitted, empty, and masked values and clears only an explicit request', () => {
+  const { STORED_CREDENTIAL_MASK, resolveStoredCredential } = require('../services/credentialInput');
+  const stored = 'existing-ciphertext';
+  const apply = (value, clear) => resolveStoredCredential({ value, clear, stored, encrypt: (input) => `encrypted:${input}` });
+  for (const value of [undefined, null, '', '   ', STORED_CREDENTIAL_MASK]) {
+    assert.strictEqual(apply(value), stored);
+    assert.strictEqual(apply(value, 'false'), stored);
+  }
+  assert.strictEqual(apply('replacement'), 'encrypted:replacement');
+  assert.strictEqual(apply(undefined, true), null);
+}));
+
 results.push(run('integrations.buildIntegrationResponse masks secrets and exposes only set flags', () => {
   const response = buildIntegrationResponse({
     barcodePreset: 'upcitemdb',
@@ -7001,7 +7013,13 @@ results.push(run('integrations.buildIntegrationResponse masks secrets and expose
   assert.strictEqual(response.gamesClientSecretSet, true);
   assert.strictEqual(response.cwaPasswordSet, true);
   assert.strictEqual(response.kavitaApiKeySet, true);
-  assert.ok(response.barcodeApiKeyMasked);
+  assert.strictEqual(response.barcodeApiKeyMasked, '••••••••');
+  assert.strictEqual(response.gamesClientIdSet, true);
+  assert.strictEqual(response.comicsUsernameSet, true);
+  assert.strictEqual(response.cwaUsernameSet, true);
+  assert.strictEqual('gamesClientId' in response, false);
+  assert.strictEqual('comicsUsername' in response, false);
+  assert.strictEqual('cwaUsername' in response, false);
   assert.ok(response.gamesClientSecretMasked);
   assert.ok(response.cwaPasswordMasked);
   assert.ok(response.kavitaApiKeyMasked);

@@ -13,6 +13,7 @@ const {
   normalizePlexReadbackRefreshSettings,
   normalizePlexWritebackSettings
 } = require('../services/integrations');
+const { credentialWriteIntent, resolveStoredCredential } = require('../services/credentialInput');
 const { encryptSecret, maskSecret, appIntegrationSecretContext } = require('../services/crypto');
 const { buildObservabilityRuntimeDiagnostics } = require('../services/observabilityRuntime');
 const {
@@ -243,7 +244,7 @@ async function buildSharedIntegrationPayload(config, req = null) {
     gamesPreset: config?.gamesPreset || 'igdb',
     gamesProvider: config?.gamesProvider || resolveGamesPreset(config).provider,
     gamesApiUrl: config?.gamesApiUrl || '',
-    gamesClientId: config?.gamesClientId || '',
+    gamesClientIdSet: Boolean(config?.gamesClientId),
     gamesApiKeySet: Boolean(config?.gamesApiKey),
     gamesApiKeyMasked: maskSecret(config?.gamesApiKey || ''),
     gamesClientSecretSet: Boolean(config?.gamesClientSecret),
@@ -251,11 +252,11 @@ async function buildSharedIntegrationPayload(config, req = null) {
     comicsPreset: config?.comicsPreset || 'metron',
     comicsProvider: config?.comicsProvider || resolveComicsPreset(config).provider,
     comicsApiUrl: config?.comicsApiUrl || '',
-    comicsUsername: config?.comicsUsername || '',
+    comicsUsernameSet: Boolean(config?.comicsUsername),
     comicsApiKeySet: Boolean(config?.comicsApiKey),
     comicsApiKeyMasked: maskSecret(config?.comicsApiKey || ''),
     cwaOpdsUrl: config?.cwaOpdsUrl || '',
-    cwaUsername: config?.cwaUsername || '',
+    cwaUsernameSet: Boolean(config?.cwaUsername),
     cwaPasswordSet: Boolean(config?.cwaPassword),
     cwaPasswordMasked: maskSecret(config?.cwaPassword || ''),
     kavitaBaseUrl: config?.kavitaBaseUrl || '',
@@ -291,7 +292,7 @@ async function buildPlatformIntegrationPayload(config, req = null) {
       ebayBrowse: {
         enabled: Boolean(config?.eBayBrowseEnabled),
         apiUrl: config?.eBayBrowseApiUrl || DEFAULT_EBAY_BROWSE_API_URL,
-        clientId: config?.eBayBrowseClientId || '',
+        clientIdSet: Boolean(config?.eBayBrowseClientId),
         clientSecretSet: Boolean(config?.eBayBrowseClientSecret),
         clientSecretMasked: maskSecret(config?.eBayBrowseClientSecret || ''),
         marketplaceId: config?.eBayBrowseMarketplaceId || DEFAULT_EBAY_MARKETPLACE_ID,
@@ -325,17 +326,15 @@ function resolveNextAdminValuationState(body = {}, existing = null) {
   const pick = (incoming, existingValue, fallback) =>
     incoming !== undefined ? incoming : (existingValue ?? fallback);
 
-  const nextPriceChartingApiKey = body.clearPriceChartingApiKey
-    ? null
-    : (body.priceChartingApiKey
-      ? encryptSecret(body.priceChartingApiKey, appIntegrationSecretContext(existing?.space_id || 0, 'pricecharting', 'api_key'))
-      : existing?.pricecharting_api_key_encrypted || null);
+  const nextPriceChartingApiKey = resolveStoredCredential({
+    value: body.priceChartingApiKey, clear: body.clearPriceChartingApiKey, stored: existing?.pricecharting_api_key_encrypted,
+    encrypt: (value) => encryptSecret(value, appIntegrationSecretContext(existing?.space_id || 0, 'pricecharting', 'api_key'))
+  });
 
-  const nextEbayClientSecret = body.clearEBayBrowseClientSecret
-    ? null
-    : (body.eBayBrowseClientSecret
-      ? encryptSecret(body.eBayBrowseClientSecret, appIntegrationSecretContext(existing?.space_id || 0, 'ebay_browse', 'client_secret'))
-      : existing?.ebay_browse_client_secret_encrypted || null);
+  const nextEbayClientSecret = resolveStoredCredential({
+    value: body.eBayBrowseClientSecret, clear: body.clearEBayBrowseClientSecret, stored: existing?.ebay_browse_client_secret_encrypted,
+    encrypt: (value) => encryptSecret(value, appIntegrationSecretContext(existing?.space_id || 0, 'ebay_browse', 'client_secret'))
+  });
 
   return {
     pricecharting_enabled: pick(body.priceChartingEnabled, existing?.pricecharting_enabled, false),
@@ -350,7 +349,7 @@ function resolveNextAdminValuationState(body = {}, existing = null) {
     ),
     ebay_browse_enabled: pick(body.eBayBrowseEnabled, existing?.ebay_browse_enabled, false),
     ebay_browse_api_url: pick(body.eBayBrowseApiUrl, existing?.ebay_browse_api_url, DEFAULT_EBAY_BROWSE_API_URL),
-    ebay_browse_client_id: pick(body.eBayBrowseClientId, existing?.ebay_browse_client_id, ''),
+    ebay_browse_client_id: resolveStoredCredential({ value: body.eBayBrowseClientId, clear: body.clearEBayBrowseClientId, stored: existing?.ebay_browse_client_id }) ?? '',
     ebay_browse_client_secret_encrypted: nextEbayClientSecret,
     ebay_browse_marketplace_id: pick(body.eBayBrowseMarketplaceId, existing?.ebay_browse_marketplace_id, DEFAULT_EBAY_MARKETPLACE_ID)
   };
@@ -366,6 +365,7 @@ function hasPlatformOnlyIntegrationUpdate(body = {}) {
     || body.eBayBrowseEnabled !== undefined
     || body.eBayBrowseApiUrl !== undefined
     || body.eBayBrowseClientId !== undefined
+    || body.clearEBayBrowseClientId !== undefined
     || body.eBayBrowseClientSecret !== undefined
     || body.clearEBayBrowseClientSecret !== undefined
     || body.eBayBrowseMarketplaceId !== undefined
@@ -719,6 +719,7 @@ sharedRouter.put('/admin/settings/integrations', authenticateToken, requireSessi
     || req.body.eBayBrowseEnabled !== undefined
     || req.body.eBayBrowseApiUrl !== undefined
     || req.body.eBayBrowseClientId !== undefined
+    || req.body.clearEBayBrowseClientId !== undefined
     || req.body.eBayBrowseClientSecret !== undefined
     || req.body.clearEBayBrowseClientSecret !== undefined
     || req.body.eBayBrowseMarketplaceId !== undefined;
@@ -834,11 +835,10 @@ sharedRouter.put('/admin/settings/integrations', authenticateToken, requireSessi
     existing?.plex_api_url,
     ''
   );
-  const nextPlexApiKey = req.body.clearPlexApiKey
-    ? null
-    : (req.body.plexApiKey
-      ? encryptSecret(req.body.plexApiKey, appIntegrationSecretContext(existing?.space_id || 0, 'plex', 'api_key'))
-      : existing?.plex_api_key_encrypted || null);
+  const nextPlexApiKey = resolveStoredCredential({
+    value: req.body.plexApiKey, clear: req.body.clearPlexApiKey, stored: existing?.plex_api_key_encrypted,
+    encrypt: (value) => encryptSecret(value, appIntegrationSecretContext(existing?.space_id || 0, 'plex', 'api_key'))
+  });
   const nextPlexLibrarySections = req.body.plexLibrarySections !== undefined
     ? (Array.isArray(req.body.plexLibrarySections)
       ? req.body.plexLibrarySections.map((value) => String(value || '').trim()).filter(Boolean)
@@ -867,11 +867,10 @@ sharedRouter.put('/admin/settings/integrations', authenticateToken, requireSessi
     existing?.books_api_url,
     selectedBooksPreset.apiUrl || ''
   );
-  const nextBooksApiKey = req.body.clearBooksApiKey
-    ? null
-    : (req.body.booksApiKey
-      ? encryptSecret(req.body.booksApiKey, appIntegrationSecretContext(existing?.space_id || 0, 'books', 'api_key'))
-      : existing?.books_api_key_encrypted || null);
+  const nextBooksApiKey = resolveStoredCredential({
+    value: req.body.booksApiKey, clear: req.body.clearBooksApiKey, stored: existing?.books_api_key_encrypted,
+    encrypt: (value) => encryptSecret(value, appIntegrationSecretContext(existing?.space_id || 0, 'books', 'api_key'))
+  });
   const requestsKavitaUpdate =
     req.body.kavitaBaseUrl !== undefined
     || req.body.kavitaApiKey !== undefined
@@ -880,11 +879,10 @@ sharedRouter.put('/admin/settings/integrations', authenticateToken, requireSessi
   const nextKavitaBaseUrl = req.body.kavitaBaseUrl !== undefined
     ? normalizeKavitaBaseUrl(req.body.kavitaBaseUrl)
     : (existing?.kavita_base_url || '');
-  const nextKavitaApiKey = req.body.clearKavitaApiKey
-    ? null
-    : (req.body.kavitaApiKey
-      ? encryptSecret(req.body.kavitaApiKey, appIntegrationSecretContext(existing?.space_id || 0, 'kavita', 'api_key'))
-      : existing?.kavita_api_key_encrypted || null);
+  const nextKavitaApiKey = resolveStoredCredential({
+    value: req.body.kavitaApiKey, clear: req.body.clearKavitaApiKey, stored: existing?.kavita_api_key_encrypted,
+    encrypt: (value) => encryptSecret(value, appIntegrationSecretContext(existing?.space_id || 0, 'kavita', 'api_key'))
+  });
   const nextKavitaTimeoutMs = Math.max(
     1000,
     normalizePositiveInteger(
@@ -939,22 +937,22 @@ sharedRouter.put('/admin/settings/integrations', authenticateToken, requireSessi
      ON CONFLICT (id) DO UPDATE SET
        pricecharting_enabled = EXCLUDED.pricecharting_enabled,
        pricecharting_api_url = EXCLUDED.pricecharting_api_url,
-       pricecharting_api_key_encrypted = EXCLUDED.pricecharting_api_key_encrypted,
+       pricecharting_api_key_encrypted = CASE WHEN $39::jsonb ? 'pricecharting_api_key_encrypted' THEN EXCLUDED.pricecharting_api_key_encrypted ELSE app_integrations.pricecharting_api_key_encrypted END,
        pricecharting_rate_limit_ms = EXCLUDED.pricecharting_rate_limit_ms,
        ebay_browse_enabled = EXCLUDED.ebay_browse_enabled,
        ebay_browse_api_url = EXCLUDED.ebay_browse_api_url,
-       ebay_browse_client_id = EXCLUDED.ebay_browse_client_id,
-       ebay_browse_client_secret_encrypted = EXCLUDED.ebay_browse_client_secret_encrypted,
+       ebay_browse_client_id = CASE WHEN $39::jsonb ? 'ebay_browse_client_id' THEN EXCLUDED.ebay_browse_client_id ELSE app_integrations.ebay_browse_client_id END,
+       ebay_browse_client_secret_encrypted = CASE WHEN $39::jsonb ? 'ebay_browse_client_secret_encrypted' THEN EXCLUDED.ebay_browse_client_secret_encrypted ELSE app_integrations.ebay_browse_client_secret_encrypted END,
        ebay_browse_marketplace_id = EXCLUDED.ebay_browse_marketplace_id,
        plex_preset = EXCLUDED.plex_preset,
        plex_provider = EXCLUDED.plex_provider,
        plex_api_url = EXCLUDED.plex_api_url,
-       plex_api_key_encrypted = EXCLUDED.plex_api_key_encrypted,
+       plex_api_key_encrypted = CASE WHEN $39::jsonb ? 'plex_api_key_encrypted' THEN EXCLUDED.plex_api_key_encrypted ELSE app_integrations.plex_api_key_encrypted END,
        plex_library_sections = EXCLUDED.plex_library_sections,
        books_preset = EXCLUDED.books_preset,
        books_provider = EXCLUDED.books_provider,
        books_api_url = EXCLUDED.books_api_url,
-       books_api_key_encrypted = EXCLUDED.books_api_key_encrypted,
+       books_api_key_encrypted = CASE WHEN $39::jsonb ? 'books_api_key_encrypted' THEN EXCLUDED.books_api_key_encrypted ELSE app_integrations.books_api_key_encrypted END,
        books_api_key_header = EXCLUDED.books_api_key_header,
        books_api_key_query_param = EXCLUDED.books_api_key_query_param,
        plex_reconciliation_sync_enabled = EXCLUDED.plex_reconciliation_sync_enabled,
@@ -972,7 +970,7 @@ sharedRouter.put('/admin/settings/integrations', authenticateToken, requireSessi
        log_export_service = EXCLUDED.log_export_service,
        log_export_debug = EXCLUDED.log_export_debug,
        kavita_base_url = EXCLUDED.kavita_base_url,
-       kavita_api_key_encrypted = EXCLUDED.kavita_api_key_encrypted,
+       kavita_api_key_encrypted = CASE WHEN $39::jsonb ? 'kavita_api_key_encrypted' THEN EXCLUDED.kavita_api_key_encrypted ELSE app_integrations.kavita_api_key_encrypted END,
        kavita_timeout_ms = EXCLUDED.kavita_timeout_ms
      RETURNING *`,
     [
@@ -1013,7 +1011,15 @@ sharedRouter.put('/admin/settings/integrations', authenticateToken, requireSessi
       nextLogExportDebug,
       nextKavitaBaseUrl,
       nextKavitaApiKey,
-      nextKavitaTimeoutMs
+      nextKavitaTimeoutMs,
+      JSON.stringify({
+        ...(credentialWriteIntent(req.body.eBayBrowseClientId, req.body.clearEBayBrowseClientId) !== 'keep' ? { ebay_browse_client_id: true } : {}),
+        ...(credentialWriteIntent(req.body.priceChartingApiKey, req.body.clearPriceChartingApiKey) !== 'keep' ? { pricecharting_api_key_encrypted: true } : {}),
+        ...(credentialWriteIntent(req.body.eBayBrowseClientSecret, req.body.clearEBayBrowseClientSecret) !== 'keep' ? { ebay_browse_client_secret_encrypted: true } : {}),
+        ...(credentialWriteIntent(req.body.plexApiKey, req.body.clearPlexApiKey) !== 'keep' ? { plex_api_key_encrypted: true } : {}),
+        ...(credentialWriteIntent(req.body.booksApiKey, req.body.clearBooksApiKey) !== 'keep' ? { books_api_key_encrypted: true } : {}),
+        ...(credentialWriteIntent(req.body.kavitaApiKey, req.body.clearKavitaApiKey) !== 'keep' ? { kavita_api_key_encrypted: true } : {})
+      })
     ]
   );
 
@@ -1026,16 +1032,16 @@ sharedRouter.put('/admin/settings/integrations', authenticateToken, requireSessi
           enabled: valuationState.pricecharting_enabled,
           apiUrl: valuationState.pricecharting_api_url,
           rateLimitMs: valuationState.pricecharting_rate_limit_ms,
-          apiKeyUpdated: Boolean(req.body.priceChartingApiKey),
-          apiKeyCleared: Boolean(req.body.clearPriceChartingApiKey)
+          apiKeyUpdated: credentialWriteIntent(req.body.priceChartingApiKey, req.body.clearPriceChartingApiKey) === 'replace',
+          apiKeyCleared: req.body.clearPriceChartingApiKey === true
         },
         ebayBrowse: {
           enabled: valuationState.ebay_browse_enabled,
           apiUrl: valuationState.ebay_browse_api_url,
           clientId: valuationState.ebay_browse_client_id,
           marketplaceId: valuationState.ebay_browse_marketplace_id,
-          clientSecretUpdated: Boolean(req.body.eBayBrowseClientSecret),
-          clientSecretCleared: Boolean(req.body.clearEBayBrowseClientSecret)
+          clientSecretUpdated: credentialWriteIntent(req.body.eBayBrowseClientSecret, req.body.clearEBayBrowseClientSecret) === 'replace',
+          clientSecretCleared: req.body.clearEBayBrowseClientSecret === true
         }
       }
       : null,
@@ -1054,8 +1060,8 @@ sharedRouter.put('/admin/settings/integrations', authenticateToken, requireSessi
       ? {
         apiUrl: nextPlexApiUrl,
         librarySections: nextPlexLibrarySections,
-        apiKeyUpdated: Boolean(req.body.plexApiKey),
-        apiKeyCleared: Boolean(req.body.clearPlexApiKey),
+        apiKeyUpdated: credentialWriteIntent(req.body.plexApiKey, req.body.clearPlexApiKey) === 'replace',
+        apiKeyCleared: req.body.clearPlexApiKey === true,
         reconciliationSync: plexSyncSettings,
         writeback: plexWritebackSettings,
         readbackRefresh: plexReadbackRefreshSettings
@@ -1065,16 +1071,16 @@ sharedRouter.put('/admin/settings/integrations', authenticateToken, requireSessi
       ? {
         provider: nextBooksProvider,
         apiUrl: nextBooksApiUrl,
-        apiKeyUpdated: Boolean(req.body.booksApiKey),
-        apiKeyCleared: Boolean(req.body.clearBooksApiKey)
+        apiKeyUpdated: credentialWriteIntent(req.body.booksApiKey, req.body.clearBooksApiKey) === 'replace',
+        apiKeyCleared: req.body.clearBooksApiKey === true
       }
       : null,
     kavita: requestsKavitaUpdate
       ? {
         configured: Boolean(nextKavitaBaseUrl),
         timeoutMs: nextKavitaTimeoutMs,
-        apiKeyUpdated: Boolean(req.body.kavitaApiKey),
-        apiKeyCleared: Boolean(req.body.clearKavitaApiKey)
+        apiKeyUpdated: credentialWriteIntent(req.body.kavitaApiKey, req.body.clearKavitaApiKey) === 'replace',
+        apiKeyCleared: req.body.clearKavitaApiKey === true
       }
       : null
   });

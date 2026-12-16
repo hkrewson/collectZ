@@ -201,6 +201,19 @@ async function main() {
     await client.request(`/api/spaces/${spaceIds[0]}/integrations`, {
       method: 'PUT',
       withCsrf: true,
+      body: { tmdbApiKey: '  ', plexApiKey: null, visionApiKey: '', eBayBrowseClientSecret: '••••••••' }
+    });
+    const preserved = await loadScopedIntegrationConfig(spaceIds[0]);
+    const preservedValuation = await loadWorkspaceValuationIntegrationConfig(spaceIds[0]);
+    const preservedOcr = await loadWorkspaceOcrIntegrationConfig(spaceIds[0]);
+    assert(preserved.tmdbApiKey === secrets.tmdbA, 'Blank or masked settings must preserve the saved credential');
+    assert(preserved.plexApiKey === secrets.plexA, 'Blank or masked settings must preserve the saved credential');
+    assert(preservedValuation.eBayBrowseClientSecret === secrets.ebayA, 'Blank or masked settings must preserve the saved credential');
+    assert(preservedOcr.visionApiKey === secrets.visionA, 'Blank or masked settings must preserve the saved credential');
+
+    await client.request(`/api/spaces/${spaceIds[0]}/integrations`, {
+      method: 'PUT',
+      withCsrf: true,
       body: { tmdbApiKey: secrets.tmdbReplacementA }
     });
     await client.request(`/api/spaces/${spaceIds[0]}/integrations`, {

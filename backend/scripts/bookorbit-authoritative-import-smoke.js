@@ -365,6 +365,11 @@ async function main() {
     });
     assert.equal(retested.ok, true);
     assert.equal(retested.nativeMetadata.available, true, 'OPDS rotation must preserve the native API key');
+    const partial = await client.request(`/api/spaces/${spaceId}/integrations/bookorbit-connections`);
+    assert.deepEqual(partial.connections.find((connection) => connection.id === firstConnectionId).credentialFields,
+      { username: true, password: true, apiKey: true });
+    assert.equal(JSON.stringify(partial).includes(one.apiKey), false);
+
     one.apiKey = `bok_${crypto.randomBytes(24).toString('hex')}`;
     await client.request(`/api/spaces/${spaceId}/integrations/bookorbit-connections/${firstConnectionId}/credentials`, {
       method: 'PUT',

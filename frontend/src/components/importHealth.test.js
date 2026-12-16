@@ -93,7 +93,7 @@ describe('import health readback', () => {
         plexReconciliationSyncSettings: { enabled: true, intervalMinutes: 180 },
         tmdbApiKeySet: true,
         audioApiKeySet: false,
-        gamesClientId: 'configured-client',
+        gamesClientIdSet: true,
         gamesClientSecretSet: true,
         visionEnabled: true,
         visionApiKeySet: true,

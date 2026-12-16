@@ -198,7 +198,8 @@ test.describe('integrations browser regressions', () => {
               displayName: 'Library BookOrbit',
               endpointUrl: 'https://bookorbit.example',
               status: 'active',
-              credentialsConfigured: true
+              credentialsConfigured: true,
+              credentialFields: { username: true, password: true, apiKey: true }
             }
           ]
         }
@@ -213,6 +214,15 @@ test.describe('integrations browser regressions', () => {
     await page.getByRole('button', { name: 'Integrations', exact: true }).click();
     await openIntegrationsSection(page, 'BookOrbit');
     await page.getByRole('button', { name: /Library BookOrbit/ }).click();
+    for (const label of ['OPDS account username', 'OPDS account password', 'Native API key (optional)']) {
+      const field = page.getByLabel(label, { exact: true });
+      await expect(field).toHaveAttribute('placeholder', '••••••••');
+      await expect(field).toHaveValue('');
+    }
+    const clearNativeKey = page.getByRole('checkbox', { name: 'Clear saved value', exact: true });
+    await clearNativeKey.check();
+    await expect(page.getByLabel('Native API key (optional)')).toBeDisabled();
+    await clearNativeKey.uncheck();
     await page.getByRole('button', { name: 'Sync now', exact: true }).click();
     await expect(page.getByText('BookOrbit sync queued.', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'View import activity' })).toHaveAttribute('href', '/library/import/activity');

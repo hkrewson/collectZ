@@ -1,3 +1,4 @@
+const { credentialWriteIntent, resolveStoredCredential } = require('./credentialInput');
 const nodemailer = require('nodemailer');
 const pool = require('../db/pool');
 const { encryptSecret, decryptSecretWithStatus, SMTP_PASSWORD_CONTEXT } = require('./crypto');
@@ -116,7 +117,7 @@ async function getSmtpStatus() {
       host: config.source === 'app_settings' ? (config.host || '') : '',
       port: config.port || 587,
       secure: Boolean(config.secure),
-      user: config.source === 'app_settings' ? (config.user || '') : '',
+      hasUser: config.source === 'app_settings' ? Boolean(config.user) : false,
       from: config.source === 'app_settings' ? (config.from || '') : '',
       hasPassword: config.source === 'app_settings' ? Boolean(config.password) : false
     },
@@ -142,7 +143,9 @@ async function updateSmtpSettings({
   port,
   secure,
   user,
+  clearUser = false,
   password,
+  clearPassword = false,
   from
 }) {
   const normalizedMode = String(mode || 'env').trim().toLowerCase();
@@ -150,28 +153,17 @@ async function updateSmtpSettings({
     await pool.query(
       `UPDATE app_settings
           SET smtp_override_enabled = false,
-              smtp_host = NULL,
-              smtp_port = NULL,
-              smtp_secure = NULL,
-              smtp_user = NULL,
-              smtp_password_encrypted = NULL,
-              smtp_from = NULL,
               updated_at = CURRENT_TIMESTAMP
         WHERE id = 1`
     );
     return loadSmtpConfig();
   }
 
-  const existing = await pool.query(
-    `SELECT smtp_password_encrypted
-       FROM app_settings
-      WHERE id = 1
-      LIMIT 1`
-  );
-  const previousPassword = existing.rows[0]?.smtp_password_encrypted || null;
-  const nextPasswordEncrypted = password === '__KEEP_EXISTING__'
-    ? previousPassword
-    : (String(password || '').trim() ? encryptSecret(String(password || '').trim(), SMTP_PASSWORD_CONTEXT) : null);
+  const incomingPassword = password === '__KEEP_EXISTING__' ? undefined : password;
+  const nextPasswordEncrypted = resolveStoredCredential({
+    value: incomingPassword, clear: clearPassword,
+    encrypt: (value) => encryptSecret(value.trim(), SMTP_PASSWORD_CONTEXT)
+  });
 
   await pool.query(
     `INSERT INTO app_settings (
@@ -190,17 +182,19 @@ async function updateSmtpSettings({
            smtp_host = EXCLUDED.smtp_host,
            smtp_port = EXCLUDED.smtp_port,
            smtp_secure = EXCLUDED.smtp_secure,
-           smtp_user = EXCLUDED.smtp_user,
-           smtp_password_encrypted = EXCLUDED.smtp_password_encrypted,
+           smtp_user = CASE WHEN $8::boolean THEN EXCLUDED.smtp_user ELSE app_settings.smtp_user END,
+           smtp_password_encrypted = CASE WHEN $7::boolean THEN EXCLUDED.smtp_password_encrypted ELSE app_settings.smtp_password_encrypted END,
            smtp_from = EXCLUDED.smtp_from,
            updated_at = CURRENT_TIMESTAMP`,
     [
       String(host || '').trim(),
       parsePort(port, 587),
       Boolean(secure),
-      String(user || '').trim(),
+      resolveStoredCredential({ value: user, clear: clearUser })?.trim() || '',
       nextPasswordEncrypted,
-      String(from || '').trim()
+      String(from || '').trim(),
+      credentialWriteIntent(incomingPassword, clearPassword) !== 'keep',
+      credentialWriteIntent(user, clearUser) !== 'keep'
     ]
   );
   return loadSmtpConfig();

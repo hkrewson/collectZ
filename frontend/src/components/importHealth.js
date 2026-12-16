@@ -313,7 +313,8 @@ export function buildConnectedSourcesCatalog({
         id: 'games',
         label: 'Games metadata',
         configured: Boolean(
-          workspaceIntegrations.gamesApiKeySet || (workspaceIntegrations.gamesClientId && workspaceIntegrations.gamesClientSecretSet)
+          workspaceIntegrations.gamesApiKeySet ||
+          ((workspaceIntegrations.gamesClientIdSet ?? workspaceIntegrations.gamesClientId) && workspaceIntegrations.gamesClientSecretSet)
         ),
         description: 'Game title, platform, release, and artwork enrichment.',
         capability: 'Metadata enrichment'
@@ -340,7 +341,8 @@ export function buildConnectedSourcesCatalog({
         label: 'eBay Browse',
         configured: Boolean(
           workspaceIntegrations.valuationProviders?.ebayBrowse?.enabled &&
-          workspaceIntegrations.valuationProviders?.ebayBrowse?.clientId &&
+          (workspaceIntegrations.valuationProviders?.ebayBrowse?.clientIdSet ??
+            workspaceIntegrations.valuationProviders?.ebayBrowse?.clientId) &&
           workspaceIntegrations.valuationProviders?.ebayBrowse?.clientSecretSet
         ),
         description: 'Live listing samples used by the valuation fallback path.',

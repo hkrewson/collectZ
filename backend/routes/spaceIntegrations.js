@@ -28,6 +28,7 @@ const {
   hashNowPlayingDisplayToken,
   shapeNowPlayingDisplayTokenStatus
 } = require('../services/plexNowPlayingDisplay');
+const { hasCredentialInput, resolveStoredCredential } = require('../services/credentialInput');
 const { encryptSecret, maskSecret, appIntegrationSecretContext } = require('../services/crypto');
 const { buildIntegrationResponse } = require('../services/integrationResponse');
 const { resolveBarcodePreset } = require('../services/barcode');
@@ -325,7 +326,7 @@ function buildSpaceIntegrationPayload(config, {
       ebayBrowse: {
         enabled: Boolean(valuationConfig?.eBayBrowseEnabled),
         apiUrl: valuationConfig?.eBayBrowseApiUrl || DEFAULT_EBAY_BROWSE_API_URL,
-        clientId: valuationConfig?.eBayBrowseClientId || '',
+        clientIdSet: Boolean(valuationConfig?.eBayBrowseClientId),
         clientSecretSet: Boolean(valuationConfig?.eBayBrowseClientSecret),
         clientSecretMasked: maskSecret(valuationConfig?.eBayBrowseClientSecret || ''),
         marketplaceId: valuationConfig?.eBayBrowseMarketplaceId || DEFAULT_EBAY_MARKETPLACE_ID,
@@ -355,17 +356,17 @@ function resolveNextSpaceIntegrationState(body = {}, existing = null, spaceId = 
     booksApiKey, clearBooksApiKey,
     audioPreset, audioProvider, audioApiUrl,
     audioApiKey, clearAudioApiKey,
-    gamesPreset, gamesProvider, gamesApiUrl, gamesClientId,
+    gamesPreset, gamesProvider, gamesApiUrl, gamesClientId, clearGamesClientId,
     gamesApiKey, clearGamesApiKey, gamesClientSecret, clearGamesClientSecret,
-    comicsPreset, comicsProvider, comicsApiUrl, comicsUsername,
+    comicsPreset, comicsProvider, comicsApiUrl, comicsUsername, clearComicsUsername,
     comicsApiKey, clearComicsApiKey,
-    cwaOpdsUrl, cwaUsername, cwaPassword, clearCwaPassword,
+    cwaOpdsUrl, cwaUsername, clearCwaUsername, cwaPassword, clearCwaPassword,
     kavitaBaseUrl, kavitaApiKey, clearKavitaApiKey, kavitaTimeoutMs,
     visionEnabled, visionPreset, visionProvider, visionApiUrl,
     visionApiKey, clearVisionApiKey, visionApiKeyHeader,
     priceChartingEnabled, priceChartingApiUrl, priceChartingApiKey,
     clearPriceChartingApiKey, priceChartingRateLimitMs,
-    eBayBrowseEnabled, eBayBrowseApiUrl, eBayBrowseClientId,
+    eBayBrowseEnabled, eBayBrowseApiUrl, eBayBrowseClientId, clearEBayBrowseClientId,
     eBayBrowseClientSecret, clearEBayBrowseClientSecret, eBayBrowseMarketplaceId
   } = body;
 
@@ -382,45 +383,58 @@ function resolveNextSpaceIntegrationState(body = {}, existing = null, spaceId = 
   const selectedVisionPreset = normalizeVisionPreset(visionPreset || visionProvider || existing?.vision_preset || 'ocrspace');
 
   const encryptCredential = (value, provider, kind) => encryptSecret(value, appIntegrationSecretContext(spaceId, provider, kind));
-  const finalBarcodeApiKey = clearBarcodeApiKey
-    ? null
-    : (barcodeApiKey ? encryptCredential(barcodeApiKey, 'barcode', 'api_key') : existing?.barcode_api_key_encrypted || null);
-  const finalTmdbApiKey = clearTmdbApiKey
-    ? null
-    : (tmdbApiKey ? encryptCredential(tmdbApiKey, 'tmdb', 'api_key') : existing?.tmdb_api_key_encrypted || null);
-  const finalPlexApiKey = clearPlexApiKey
-    ? null
-    : (plexApiKey ? encryptCredential(plexApiKey, 'plex', 'api_key') : existing?.plex_api_key_encrypted || null);
-  const finalBooksApiKey = clearBooksApiKey
-    ? null
-    : (booksApiKey ? encryptCredential(booksApiKey, 'books', 'api_key') : existing?.books_api_key_encrypted || null);
-  const finalAudioApiKey = clearAudioApiKey
-    ? null
-    : (audioApiKey ? encryptCredential(audioApiKey, 'audio', 'api_key') : existing?.audio_api_key_encrypted || null);
-  const finalGamesApiKey = clearGamesApiKey
-    ? null
-    : (gamesApiKey ? encryptCredential(gamesApiKey, 'games', 'api_key') : existing?.games_api_key_encrypted || null);
-  const finalGamesClientSecret = clearGamesClientSecret
-    ? null
-    : (gamesClientSecret ? encryptCredential(gamesClientSecret, 'games', 'client_secret') : existing?.games_client_secret_encrypted || null);
-  const finalComicsApiKey = clearComicsApiKey
-    ? null
-    : (comicsApiKey ? encryptCredential(comicsApiKey, 'comics', 'api_key') : existing?.comics_api_key_encrypted || null);
-  const finalCwaPassword = clearCwaPassword
-    ? null
-    : (cwaPassword ? encryptCredential(cwaPassword, 'cwa', 'password') : existing?.cwa_password_encrypted || null);
-  const finalKavitaApiKey = clearKavitaApiKey
-    ? null
-    : (kavitaApiKey ? encryptCredential(kavitaApiKey, 'kavita', 'api_key') : existing?.kavita_api_key_encrypted || null);
-  const finalVisionApiKey = clearVisionApiKey
-    ? null
-    : (visionApiKey ? encryptCredential(visionApiKey, 'vision', 'api_key') : existing?.vision_api_key_encrypted || null);
-  const finalPriceChartingApiKey = clearPriceChartingApiKey
-    ? null
-    : (priceChartingApiKey ? encryptCredential(priceChartingApiKey, 'pricecharting', 'api_key') : existing?.pricecharting_api_key_encrypted || null);
-  const finalEbayBrowseClientSecret = clearEBayBrowseClientSecret
-    ? null
-    : (eBayBrowseClientSecret ? encryptCredential(eBayBrowseClientSecret, 'ebay_browse', 'client_secret') : existing?.ebay_browse_client_secret_encrypted || null);
+  const finalBarcodeApiKey = resolveStoredCredential({
+    value: barcodeApiKey, clear: clearBarcodeApiKey, stored: existing?.barcode_api_key_encrypted,
+    encrypt: (value) => encryptCredential(value, 'barcode', 'api_key')
+  });
+  const finalTmdbApiKey = resolveStoredCredential({
+    value: tmdbApiKey, clear: clearTmdbApiKey, stored: existing?.tmdb_api_key_encrypted,
+    encrypt: (value) => encryptCredential(value, 'tmdb', 'api_key')
+  });
+  const finalPlexApiKey = resolveStoredCredential({
+    value: plexApiKey, clear: clearPlexApiKey, stored: existing?.plex_api_key_encrypted,
+    encrypt: (value) => encryptCredential(value, 'plex', 'api_key')
+  });
+  const finalBooksApiKey = resolveStoredCredential({
+    value: booksApiKey, clear: clearBooksApiKey, stored: existing?.books_api_key_encrypted,
+    encrypt: (value) => encryptCredential(value, 'books', 'api_key')
+  });
+  const finalAudioApiKey = resolveStoredCredential({
+    value: audioApiKey, clear: clearAudioApiKey, stored: existing?.audio_api_key_encrypted,
+    encrypt: (value) => encryptCredential(value, 'audio', 'api_key')
+  });
+  const finalGamesApiKey = resolveStoredCredential({
+    value: gamesApiKey, clear: clearGamesApiKey, stored: existing?.games_api_key_encrypted,
+    encrypt: (value) => encryptCredential(value, 'games', 'api_key')
+  });
+  const finalGamesClientSecret = resolveStoredCredential({
+    value: gamesClientSecret, clear: clearGamesClientSecret, stored: existing?.games_client_secret_encrypted,
+    encrypt: (value) => encryptCredential(value, 'games', 'client_secret')
+  });
+  const finalComicsApiKey = resolveStoredCredential({
+    value: comicsApiKey, clear: clearComicsApiKey, stored: existing?.comics_api_key_encrypted,
+    encrypt: (value) => encryptCredential(value, 'comics', 'api_key')
+  });
+  const finalCwaPassword = resolveStoredCredential({
+    value: cwaPassword, clear: clearCwaPassword, stored: existing?.cwa_password_encrypted,
+    encrypt: (value) => encryptCredential(value, 'cwa', 'password')
+  });
+  const finalKavitaApiKey = resolveStoredCredential({
+    value: kavitaApiKey, clear: clearKavitaApiKey, stored: existing?.kavita_api_key_encrypted,
+    encrypt: (value) => encryptCredential(value, 'kavita', 'api_key')
+  });
+  const finalVisionApiKey = resolveStoredCredential({
+    value: visionApiKey, clear: clearVisionApiKey, stored: existing?.vision_api_key_encrypted,
+    encrypt: (value) => encryptCredential(value, 'vision', 'api_key')
+  });
+  const finalPriceChartingApiKey = resolveStoredCredential({
+    value: priceChartingApiKey, clear: clearPriceChartingApiKey, stored: existing?.pricecharting_api_key_encrypted,
+    encrypt: (value) => encryptCredential(value, 'pricecharting', 'api_key')
+  });
+  const finalEbayBrowseClientSecret = resolveStoredCredential({
+    value: eBayBrowseClientSecret, clear: clearEBayBrowseClientSecret, stored: existing?.ebay_browse_client_secret_encrypted,
+    encrypt: (value) => encryptCredential(value, 'ebay_browse', 'client_secret')
+  });
 
   const resolvedCwaOpdsUrl = pick(cwaOpdsUrl, existing?.cwa_opds_url, '');
   const resolvedCwaBaseUrl = deriveCwaBaseUrl(resolvedCwaOpdsUrl);
@@ -498,7 +512,7 @@ function resolveNextSpaceIntegrationState(body = {}, existing = null, spaceId = 
     games_api_key_encrypted: finalGamesApiKey,
     games_api_key_header: selectedGamesPreset.apiKeyHeader,
     games_api_key_query_param: selectedGamesPreset.apiKeyQueryParam,
-    games_client_id: pick(gamesClientId, existing?.games_client_id, ''),
+    games_client_id: resolveStoredCredential({ value: gamesClientId, clear: clearGamesClientId, stored: existing?.games_client_id }) ?? '',
     games_client_secret_encrypted: finalGamesClientSecret,
     comics_preset: pick(comicsPreset, existing?.comics_preset, 'metron'),
     comics_provider: pick(comicsProvider, existing?.comics_provider, selectedComicsPreset.provider),
@@ -506,10 +520,10 @@ function resolveNextSpaceIntegrationState(body = {}, existing = null, spaceId = 
     comics_api_key_encrypted: finalComicsApiKey,
     comics_api_key_header: selectedComicsPreset.apiKeyHeader,
     comics_api_key_query_param: selectedComicsPreset.apiKeyQueryParam,
-    comics_username: pick(comicsUsername, existing?.comics_username, ''),
+    comics_username: resolveStoredCredential({ value: comicsUsername, clear: clearComicsUsername, stored: existing?.comics_username }) ?? '',
     cwa_opds_url: resolvedCwaOpdsUrl,
     cwa_base_url: resolvedCwaBaseUrl,
-    cwa_username: pick(cwaUsername, existing?.cwa_username, ''),
+    cwa_username: resolveStoredCredential({ value: cwaUsername, clear: clearCwaUsername, stored: existing?.cwa_username }) ?? '',
     cwa_password_encrypted: finalCwaPassword,
     cwa_timeout_ms: 20000,
     kavita_base_url: resolvedKavitaBaseUrl,
@@ -530,38 +544,38 @@ function resolveNextSpaceIntegrationState(body = {}, existing = null, spaceId = 
     ),
     ebay_browse_enabled: Boolean(pick(eBayBrowseEnabled, existing?.ebay_browse_enabled, false)),
     ebay_browse_api_url: pick(eBayBrowseApiUrl, existing?.ebay_browse_api_url, DEFAULT_EBAY_BROWSE_API_URL),
-    ebay_browse_client_id: pick(eBayBrowseClientId, existing?.ebay_browse_client_id, ''),
+    ebay_browse_client_id: resolveStoredCredential({ value: eBayBrowseClientId, clear: clearEBayBrowseClientId, stored: existing?.ebay_browse_client_id }) ?? '',
     ebay_browse_client_secret_encrypted: finalEbayBrowseClientSecret,
     ebay_browse_marketplace_id: pick(eBayBrowseMarketplaceId, existing?.ebay_browse_marketplace_id, DEFAULT_EBAY_MARKETPLACE_ID),
     keyUpdates: {
-      barcode: Boolean(barcodeApiKey),
-      tmdb: Boolean(tmdbApiKey),
-      plex: Boolean(plexApiKey),
-      books: Boolean(booksApiKey),
-      audio: Boolean(audioApiKey),
-      games: Boolean(gamesApiKey),
-      gamesClientSecret: Boolean(gamesClientSecret),
-      comics: Boolean(comicsApiKey),
-      cwaPassword: Boolean(cwaPassword),
-      kavita: Boolean(kavitaApiKey),
-      vision: Boolean(visionApiKey),
-      pricecharting: Boolean(priceChartingApiKey),
-      ebayBrowseClientSecret: Boolean(eBayBrowseClientSecret)
+      barcode: hasCredentialInput(barcodeApiKey),
+      tmdb: hasCredentialInput(tmdbApiKey),
+      plex: hasCredentialInput(plexApiKey),
+      books: hasCredentialInput(booksApiKey),
+      audio: hasCredentialInput(audioApiKey),
+      games: hasCredentialInput(gamesApiKey),
+      gamesClientSecret: hasCredentialInput(gamesClientSecret),
+      comics: hasCredentialInput(comicsApiKey),
+      cwaPassword: hasCredentialInput(cwaPassword),
+      kavita: hasCredentialInput(kavitaApiKey),
+      vision: hasCredentialInput(visionApiKey),
+      pricecharting: hasCredentialInput(priceChartingApiKey),
+      ebayBrowseClientSecret: hasCredentialInput(eBayBrowseClientSecret)
     },
     keyClears: {
-      barcode: Boolean(clearBarcodeApiKey),
-      tmdb: Boolean(clearTmdbApiKey),
-      plex: Boolean(clearPlexApiKey),
-      books: Boolean(clearBooksApiKey),
-      audio: Boolean(clearAudioApiKey),
-      games: Boolean(clearGamesApiKey),
-      gamesClientSecret: Boolean(clearGamesClientSecret),
-      comics: Boolean(clearComicsApiKey),
-      cwaPassword: Boolean(clearCwaPassword),
-      kavita: Boolean(clearKavitaApiKey),
-      vision: Boolean(clearVisionApiKey),
-      pricecharting: Boolean(clearPriceChartingApiKey),
-      ebayBrowseClientSecret: Boolean(clearEBayBrowseClientSecret)
+      barcode: clearBarcodeApiKey === true,
+      tmdb: clearTmdbApiKey === true,
+      plex: clearPlexApiKey === true,
+      books: clearBooksApiKey === true,
+      audio: clearAudioApiKey === true,
+      games: clearGamesApiKey === true,
+      gamesClientSecret: clearGamesClientSecret === true,
+      comics: clearComicsApiKey === true,
+      cwaPassword: clearCwaPassword === true,
+      kavita: clearKavitaApiKey === true,
+      vision: clearVisionApiKey === true,
+      pricecharting: clearPriceChartingApiKey === true,
+      ebayBrowseClientSecret: clearEBayBrowseClientSecret === true
     }
   };
 }
@@ -1206,6 +1220,7 @@ router.put('/spaces/:spaceId/integrations', authenticateToken, requireSessionAut
       { spaceId },
       Number(req.user.id),
       async (scopedClient) => {
+        await scopedClient.query('SELECT pg_advisory_xact_lock($1::int, hashtext($2))', [spaceId, 'app_integrations']);
         const inheritedResult = await scopedClient.query(
           'SELECT * FROM app_integrations WHERE space_id = $1 LIMIT 1 FOR UPDATE',
           [spaceId]

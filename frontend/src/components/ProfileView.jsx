@@ -419,7 +419,7 @@ export default function ProfileView({ user, apiCall, onToast, Spinner, onUserUpd
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="min-w-0">
                               <p className="truncate text-sm font-medium text-ink">{token.name}</p>
-                              <p className="mt-1 font-mono text-xs text-ghost">••••{token.token_last_four}</p>
+                              <p className="mt-1 font-mono text-xs text-ghost">••••••••</p>
                             </div>
                             <span className="badge badge-dim">{status}</span>
                           </div>

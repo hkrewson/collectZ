@@ -1,3 +1,4 @@
+import StoredCredentialInput from './app/StoredCredentialInput';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CheckboxControl,
@@ -4538,8 +4539,9 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
               </div>
             ) : null}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
-              <input
-                className="input"
+              <StoredCredentialInput
+                aria-label="Personal Sched feed URL"
+                saved={Boolean(icsSource?.has_url)}
                 placeholder="https://.../my-schedule.ics"
                 value={form.icsUrl}
                 onChange={(e) => set({ icsUrl: e.target.value })}

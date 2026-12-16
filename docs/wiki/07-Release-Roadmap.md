@@ -6,6 +6,17 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.40.4 — Standardize credential editing and masking
+
+- Use shared keep, replace, and explicit-clear semantics for integration credential fields.
+- Preserve saved credentials during concurrent or unrelated saves, and show only fixed masks and saved state in edit fields.
+- Cover workspace providers, installation integrations, BookOrbit, stored SMTP settings, and personal feed and token readback. Keep account password changes and one-time token issuance on their dedicated paths.
+- Verify masked status, blank edits, explicit clearing, independent BookOrbit credential updates, and workspace isolation.
+
+The development checks included 407 backend unit tests, 37 frontend unit tests, OpenAPI validation, and the Chromium saved-field check. Scratch database tests verified the workspace and installation writes, SMTP mode changes, both BookOrbit credential updates, and the MCP contract. Hosted release certification remains pending.
+
+References include `docs/releases/v3.40.4.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, and `docs/wiki/17-Release-Go-No-Go-Checklist.md`.
+
 ## 3.40.3 — Preserve BookOrbit credential fields on save
 
 - Preserve the native API key when rotating the OPDS login. Accept native API key updates without requiring the OPDS login again.

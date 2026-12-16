@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.40.4",
+      "version": "3.40.4",
+      "date": "2026-12-16",
+      "status": null,
+      "summary": "Saved integration credentials display a fixed mask inside the field. An empty field keeps the saved value. A new value replaces it. Clearing requires an explicit action.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Use one write-intent primitive for integration secrets and credential identifiers, and preserve credentials across independent saves.",
+            "Serialize workspace integration writes and preserve untouched installation credentials at the database write.",
+            "Use saved-field states in BookOrbit, provider settings, and the personal calendar feed. Existing personal tokens and Plex webhook credentials remain masked. Newly issued tokens are delivered for setup.",
+            "Preserve the dormant SMTP override when switching to environment settings and keep its saved password when an update omits it."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.40.3",
       "version": "3.40.3",
       "date": "2026-12-16",
@@ -149,25 +167,6 @@
           "bullets": [
             "Search Library is now Search. The dialog searches your library and displays results without library labels or a scope selector.",
             "The sidebar library switcher has been retired."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.39.1",
-      "version": "3.39.1",
-      "date": "2026-12-14",
-      "status": null,
-      "summary": "Find related provider settings from a single category on desktop and mobile.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Books contains BookOrbit, Google Books, OPDS, Kavita, and Comics.",
-            "Estimated Value contains PriceCharting and eBay Browse. Movies & TV contains Plex and TMDB.",
-            "Capture contains Barcode and OCR. Provider actions and test results stay with their provider.",
-            "BookOrbit uses your current library when setting up automatic sync. Existing sync destinations carry forward when you edit a connection.",
-            "Save buttons use the provider's display name."
           ]
         }
       ]

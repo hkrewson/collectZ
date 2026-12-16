@@ -193,8 +193,7 @@ const defaultCrypto = createSecretCrypto();
 
 function maskSecret(secret) {
   if (!secret) return '';
-  const value = String(secret);
-  return value.length <= 4 ? '****' : `${'*'.repeat(Math.max(4, value.length - 4))}${value.slice(-4)}`;
+  return require('./credentialInput').STORED_CREDENTIAL_MASK;
 }
 
 module.exports = {

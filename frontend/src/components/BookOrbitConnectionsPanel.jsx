@@ -1,3 +1,4 @@
+import StoredCredentialInput from './app/StoredCredentialInput';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import DurableJobStatusPanel from './DurableJobStatusPanel';
 
@@ -11,7 +12,8 @@ const EMPTY_FORM = Object.freeze({
   syncIntervalMinutes: '360',
   username: '',
   password: '',
-  apiKey: ''
+  apiKey: '',
+  clearApiKey: false
 });
 
 const SENSITIVE_OPERATION = {
@@ -141,14 +143,15 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, activ
       if (editingId) {
         const response = await apiCall('patch', `${connectionEndpoint}/${editingId}`, details, SENSITIVE_OPERATION);
         saved = response?.connection;
-        if (hasUsername || hasApiKey) {
+        if (hasUsername || hasApiKey || form.clearApiKey) {
           await apiCall(
             'put',
             `${connectionEndpoint}/${editingId}/credentials`,
             {
               credentials: {
                 ...(hasUsername ? { username: form.username.trim(), password: form.password } : {}),
-                ...(hasApiKey ? { apiKey: form.apiKey.trim() } : {})
+                ...(hasApiKey ? { apiKey: form.apiKey.trim() } : {}),
+                ...(form.clearApiKey ? { clearApiKey: true } : {})
               }
             },
             SENSITIVE_OPERATION
@@ -399,10 +402,10 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, activ
               <label className="label" htmlFor="bookorbit-username">
                 OPDS account username
               </label>
-              <input
+              <StoredCredentialInput
                 id="bookorbit-username"
+                saved={Boolean(selected?.credentialFields?.username)}
                 className="input"
-                autoComplete="off"
                 value={form.username}
                 onChange={(event) => updateField('username', event.target.value)}
                 placeholder={editingId ? 'Enter to replace OPDS credentials' : 'OPDS account username'}
@@ -412,11 +415,10 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, activ
               <label className="label" htmlFor="bookorbit-password">
                 OPDS account password
               </label>
-              <input
+              <StoredCredentialInput
                 id="bookorbit-password"
+                saved={Boolean(selected?.credentialFields?.password)}
                 className="input font-mono"
-                type="password"
-                autoComplete="new-password"
                 value={form.password}
                 onChange={(event) => updateField('password', event.target.value)}
                 placeholder={editingId ? 'Enter to replace OPDS credentials' : 'OPDS account password'}
@@ -428,11 +430,12 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, activ
             <label className="label" htmlFor="bookorbit-api-key">
               Native API key (optional)
             </label>
-            <input
+            <StoredCredentialInput
               id="bookorbit-api-key"
+              saved={Boolean(selected?.credentialFields?.apiKey)}
+              willClear={form.clearApiKey}
+              onClearChange={(checked) => updateField('clearApiKey', checked)}
               className="input font-mono"
-              type="password"
-              autoComplete="new-password"
               value={form.apiKey}
               onChange={(event) => updateField('apiKey', event.target.value)}
               placeholder={editingId ? 'Enter to add or replace the API key' : 'BookOrbit API key'}
