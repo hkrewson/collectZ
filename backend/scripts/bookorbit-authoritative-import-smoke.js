@@ -354,7 +354,7 @@ async function main() {
     const rotated = await client.request(`/api/spaces/${spaceId}/integrations/bookorbit-connections/${firstConnectionId}/credentials`, {
       method: 'PUT',
       csrf: true,
-      body: JSON.stringify({ credentials: { username: one.username, password: rotatedPassword, apiKey: one.apiKey } })
+      body: JSON.stringify({ credentials: { username: one.username, password: rotatedPassword } })
     });
     assert.equal(rotated.credentialsConfigured, true);
     assert.equal(JSON.stringify(rotated).includes(rotatedPassword), false);
@@ -364,6 +364,19 @@ async function main() {
       csrf: true
     });
     assert.equal(retested.ok, true);
+    assert.equal(retested.nativeMetadata.available, true, 'OPDS rotation must preserve the native API key');
+    one.apiKey = `bok_${crypto.randomBytes(24).toString('hex')}`;
+    await client.request(`/api/spaces/${spaceId}/integrations/bookorbit-connections/${firstConnectionId}/credentials`, {
+      method: 'PUT',
+      csrf: true,
+      body: JSON.stringify({ credentials: { apiKey: one.apiKey } })
+    });
+    const afterKeyOnlyUpdate = await client.request(`/api/spaces/${spaceId}/integrations/bookorbit-connections/${firstConnectionId}/test`, {
+      method: 'POST',
+      csrf: true
+    });
+    assert.equal(afterKeyOnlyUpdate.ok, true, 'Updating the native API key must preserve the OPDS login');
+    assert.equal(afterKeyOnlyUpdate.nativeMetadata.available, true);
 
     const disabled = await client.request(`/api/spaces/${spaceId}/integrations/bookorbit-connections/${firstConnectionId}/status`, {
       method: 'PUT',

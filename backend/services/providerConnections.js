@@ -229,7 +229,34 @@ function createProviderConnectionService({ pool, adapterRegistry, encrypt, decry
         [spaceId, id]
       );
       if (!current.rows[0]) return false;
-      const validated = adapterRegistry.validateCredentials(current.rows[0].provider_type, credentials).credentials;
+      const providerType = current.rows[0].provider_type;
+      let nextCredentials = credentials;
+      if (providerType === 'bookorbit' && credentials && typeof credentials === 'object' && !Array.isArray(credentials)) {
+        const hasUsername = Object.hasOwn(credentials, 'username');
+        const hasPassword = Object.hasOwn(credentials, 'password');
+        const hasApiKey = Object.hasOwn(credentials, 'apiKey');
+        if (hasUsername !== hasPassword || (!hasUsername && !hasApiKey)) {
+          throw new TypeError('Supply the OPDS username and password together or enter a native API key');
+        }
+        if (current.rows[0].credentials_configured && (!hasUsername || !hasApiKey)) {
+          // Read the bundle after acquiring the connection lock so an earlier
+          // concurrent credential update is visible before we merge fields.
+          const { rows: [previous] } = await client.query(
+            'SELECT secret_payload_encrypted FROM provider_connection_credentials WHERE space_id=$1 AND provider_connection_id=$2',
+            [spaceId, id]
+          );
+          try {
+            const saved = JSON.parse(decryptValue(previous.secret_payload_encrypted, credentialContext(spaceId, id, providerType)));
+            nextCredentials = { ...saved, ...credentials };
+          } catch {
+            const error = new Error('Saved BookOrbit credentials could not be read. Re-enter the full credential bundle.');
+            error.code = 'PROVIDER_CONNECTION_RUNTIME_UNAVAILABLE';
+            error.status = 409;
+            throw error;
+          }
+        }
+      }
+      const validated = adapterRegistry.validateCredentials(providerType, nextCredentials).credentials;
       const encrypted = encryptValue(
         JSON.stringify(validated),
         credentialContext(spaceId, id, current.rows[0].provider_type)

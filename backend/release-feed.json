@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.40.3",
+      "version": "3.40.3",
+      "date": "2026-12-16",
+      "status": null,
+      "summary": "Saving a replacement BookOrbit OPDS login preserves the saved native API key. The settings form also supports saving a native API key by itself.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Credential updates merge the supplied fields with the saved bundle under the provider connection lock.",
+            "BookOrbit Settings accepts a key-only update. The OPDS username and password still travel together."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.40.2",
       "version": "3.40.2",
       "date": "2026-12-15",
@@ -152,23 +168,6 @@
             "Capture contains Barcode and OCR. Provider actions and test results stay with their provider.",
             "BookOrbit uses your current library when setting up automatic sync. Existing sync destinations carry forward when you edit a connection.",
             "Save buttons use the provider's display name."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.39.0",
-      "version": "3.39.0",
-      "date": "2026-12-14",
-      "status": null,
-      "summary": "Find more of your collection from the same search dialog and open the matching record in its library.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Search for media, artwork, collectibles, and events together. Results identify the record type and, for cross-library search, the library.",
-            "Open matches in the existing Art, Collectibles, and Events detail drawers.",
-            "Search honors workspace feature settings, library membership, and archive status."
           ]
         }
       ]

@@ -6,6 +6,16 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.40.3 — Preserve BookOrbit credential fields on save
+
+- Preserve the native API key when rotating the OPDS login. Accept native API key updates without requiring the OPDS login again.
+- Re-read the encrypted credential bundle under the provider connection lock. Verify both update paths with the BookOrbit HTTP smoke.
+- Existing connections whose key was cleared need that key re-entered once. No migration is required.
+
+The development stack passed 406 backend unit checks, OpenAPI validation, frontend quality checks, and Help → Releases readback. A migration-built scratch database passed the OPDS-only and native-key-only rotation checks and the MCP contract. Hosted release certification remains pending.
+
+References include `docs/releases/v3.40.3.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, and `docs/wiki/17-Release-Go-No-Go-Checklist.md`.
+
 ## 3.40.2 — Import identity and metadata repair
 
 - Verify BookOrbit configuration and linkage before changing the sync writer. Add an exact ISBN-barcode match for existing books and make generic `bookorbit:` search discover linked records in the active MCP library.

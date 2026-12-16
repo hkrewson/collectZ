@@ -110,8 +110,8 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, activ
     const hasUsername = Boolean(form.username.trim());
     const hasPassword = Boolean(form.password);
     const hasApiKey = Boolean(form.apiKey.trim());
-    if (hasUsername !== hasPassword || (editingId && hasApiKey && (!hasUsername || !hasPassword))) {
-      setMessage('Enter the OPDS username and password together when changing credentials or adding a native API key.');
+    if (hasUsername !== hasPassword) {
+      setMessage('Enter the OPDS username and password together.');
       return;
     }
     if (!editingId && (!hasUsername || !hasPassword)) {
@@ -141,14 +141,13 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, activ
       if (editingId) {
         const response = await apiCall('patch', `${connectionEndpoint}/${editingId}`, details, SENSITIVE_OPERATION);
         saved = response?.connection;
-        if (hasUsername && hasPassword) {
+        if (hasUsername || hasApiKey) {
           await apiCall(
             'put',
             `${connectionEndpoint}/${editingId}/credentials`,
             {
               credentials: {
-                username: form.username.trim(),
-                password: form.password,
+                ...(hasUsername ? { username: form.username.trim(), password: form.password } : {}),
                 ...(hasApiKey ? { apiKey: form.apiKey.trim() } : {})
               }
             },
@@ -436,11 +435,10 @@ export default function BookOrbitConnectionsPanel({ apiCall, endpointBase, activ
               autoComplete="new-password"
               value={form.apiKey}
               onChange={(event) => updateField('apiKey', event.target.value)}
-              placeholder={editingId ? 'Enter with OPDS credentials to enable or replace' : 'BookOrbit API key'}
+              placeholder={editingId ? 'Enter to add or replace the API key' : 'BookOrbit API key'}
             />
             <p className="text-xs text-ghost">
-              Enables richer series, comic credits, and upstream provider IDs. When replacing credentials, re-enter this key to keep native
-              enrichment enabled. OPDS remains the fallback if the native API is unavailable.
+              Enables richer series, comic credits, and upstream provider IDs. Leave blank to keep the saved key.
             </p>
           </div>
           <fieldset disabled={!syncTargetLoaded} className="space-y-3 rounded-lg border border-edge/70 bg-raised/40 p-3">
