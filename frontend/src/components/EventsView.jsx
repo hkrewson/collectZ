@@ -1,5 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckboxControl, CollectionPaginationFooter, CoverImagePicker, DetailDrawerShell, DrawerBackdrop, FilterMenu, Icons, ImageSourceControl, PageHeaderSearchToolbar, Spinner, SectionTabPanel, SectionTabs, cx, posterUrl } from './app/AppPrimitives';
+import {
+  CheckboxControl,
+  CollectionPaginationFooter,
+  CoverImagePicker,
+  DetailDrawerShell,
+  DrawerBackdrop,
+  FilterMenu,
+  Icons,
+  ImageSourceControl,
+  PageHeaderSearchToolbar,
+  Spinner,
+  SectionTabPanel,
+  SectionTabs,
+  cx,
+  posterUrl
+} from './app/AppPrimitives';
 import EventCard from './events/EventCard';
 import EventListRow from './events/EventListRow';
 import ScheduleNotificationRecipientOption from './events/ScheduleNotificationRecipientOption';
@@ -90,8 +105,9 @@ const SCHEDULE_PLAN_STATUS_OPTIONS = [
   { value: 'attended', label: 'Attended' }
 ];
 
-const QUICK_SCHEDULE_PLAN_STATUS_OPTIONS = SCHEDULE_PLAN_STATUS_OPTIONS
-  .filter((option) => ['planned', 'maybe', 'backup', 'skipped'].includes(option.value));
+const QUICK_SCHEDULE_PLAN_STATUS_OPTIONS = SCHEDULE_PLAN_STATUS_OPTIONS.filter((option) =>
+  ['planned', 'maybe', 'backup', 'skipped'].includes(option.value)
+);
 
 const CONFLICTING_SCHEDULE_PLAN_STATUSES = new Set(['planned', 'maybe', 'backup']);
 const ATTENDANCE_READBACK_STATUSES = ['planned', 'maybe', 'backup'];
@@ -109,7 +125,11 @@ const SCHEDULE_MESSAGE_TEMPLATE_OPTIONS = [
   { value: 'meet', label: 'Meet outside this room', body: (title) => `Meet outside this room for ${title}?` },
   { value: 'leave', label: "I'm dropping this session", body: (title) => `I'm dropping ${title}.` },
   { value: 'backup', label: 'Keeping this as backup', body: (title) => `I'm keeping ${title} as backup.` },
-  { value: 'status_update', label: 'Status update', body: (title, status) => `${title} is marked ${String(status || 'planned').replace(/_/g, ' ')}.` }
+  {
+    value: 'status_update',
+    label: 'Status update',
+    body: (title, status) => `${title} is marked ${String(status || 'planned').replace(/_/g, ' ')}.`
+  }
 ];
 
 const SCHEDULE_PLAN_VISIBILITY_OPTIONS = [
@@ -123,13 +143,14 @@ const SCHEDULE_CATALOG_STATUS_OPTIONS = [
   { value: 'hidden', label: 'Hidden' }
 ];
 
-const normalizeAttendeeName = (value = '') => String(value || '')
-  .normalize('NFKD')
-  .replace(/[\u0300-\u036f]/g, '')
-  .toLowerCase()
-  .replace(/[^a-z0-9]+/g, ' ')
-  .trim()
-  .replace(/\s+/g, ' ');
+const normalizeAttendeeName = (value = '') =>
+  String(value || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
 
 const compactAttendeeName = (value = '') => normalizeAttendeeName(value).replace(/\s+/g, '');
 
@@ -151,7 +172,11 @@ const findMatchingAttendeeByName = (name = '', attendees = []) => {
   const candidate = String(name || '').trim();
   if (!candidate) return null;
   const activeAttendees = Array.isArray(attendees) ? attendees.filter((attendee) => attendee?.status !== 'not_attending') : [];
-  return activeAttendees.find((attendee) => attendeeNamesAreVerySimilar(candidate, attendee?.display_name || attendee?.linked_user?.name || '')) || null;
+  return (
+    activeAttendees.find((attendee) =>
+      attendeeNamesAreVerySimilar(candidate, attendee?.display_name || attendee?.linked_user?.name || '')
+    ) || null
+  );
 };
 
 const attendeeDuplicateErrorMessage = (error = null, fallback = 'Failed to save social planning') => {
@@ -164,8 +189,9 @@ const attendeeDuplicateErrorMessage = (error = null, fallback = 'Failed to save 
 
 function buildScheduleMessageBody(title = 'this session', intent = 'status_update', status = 'planned') {
   const safeTitle = String(title || 'this session').trim() || 'this session';
-  const option = SCHEDULE_MESSAGE_TEMPLATE_OPTIONS.find((item) => item.value === intent)
-    || SCHEDULE_MESSAGE_TEMPLATE_OPTIONS.find((item) => item.value === 'status_update');
+  const option =
+    SCHEDULE_MESSAGE_TEMPLATE_OPTIONS.find((item) => item.value === intent) ||
+    SCHEDULE_MESSAGE_TEMPLATE_OPTIONS.find((item) => item.value === 'status_update');
   return option?.body?.(safeTitle, status) || `${safeTitle} is marked ${String(status || 'planned').replace(/_/g, ' ')}.`;
 }
 
@@ -242,7 +268,10 @@ const formatTimeOnly = (value) => {
   return parsed.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 };
 
-const stripMeridiem = (value) => String(value || '').replace(/\s?[AP]M$/i, '').trim();
+const stripMeridiem = (value) =>
+  String(value || '')
+    .replace(/\s?[AP]M$/i, '')
+    .trim();
 
 const getMeridiem = (value) => {
   const match = String(value || '').match(/([AP]M)$/i);
@@ -278,23 +307,28 @@ const getPlanDayKey = (value) => {
   return `${year}-${month}-${day}`;
 };
 
-const sortPlansForAgenda = (plans) => [...plans].sort((a, b) => {
-  const aTime = a?.start_at ? new Date(a.start_at).getTime() : Number.POSITIVE_INFINITY;
-  const bTime = b?.start_at ? new Date(b.start_at).getTime() : Number.POSITIVE_INFINITY;
-  if (Number.isNaN(aTime) && Number.isNaN(bTime)) return String(a?.title || '').localeCompare(String(b?.title || ''));
-  if (Number.isNaN(aTime)) return 1;
-  if (Number.isNaN(bTime)) return -1;
-  if (aTime !== bTime) return aTime - bTime;
-  return String(a?.title || '').localeCompare(String(b?.title || ''));
-});
+const sortPlansForAgenda = (plans) =>
+  [...plans].sort((a, b) => {
+    const aTime = a?.start_at ? new Date(a.start_at).getTime() : Number.POSITIVE_INFINITY;
+    const bTime = b?.start_at ? new Date(b.start_at).getTime() : Number.POSITIVE_INFINITY;
+    if (Number.isNaN(aTime) && Number.isNaN(bTime)) return String(a?.title || '').localeCompare(String(b?.title || ''));
+    if (Number.isNaN(aTime)) return 1;
+    if (Number.isNaN(bTime)) return -1;
+    if (aTime !== bTime) return aTime - bTime;
+    return String(a?.title || '').localeCompare(String(b?.title || ''));
+  });
 
 const findCurrentOrNextPlan = (plans, now = new Date()) => {
   const nowTime = now.getTime();
   const timedPlans = sortPlansForAgenda(Array.isArray(plans) ? plans : [])
-    .map((plan) => ({ plan, startTime: plan?.start_at ? new Date(plan.start_at).getTime() : NaN, endTime: plan?.end_at ? new Date(plan.end_at).getTime() : NaN }))
+    .map((plan) => ({
+      plan,
+      startTime: plan?.start_at ? new Date(plan.start_at).getTime() : NaN,
+      endTime: plan?.end_at ? new Date(plan.end_at).getTime() : NaN
+    }))
     .filter((entry) => Number.isFinite(entry.startTime));
   const current = timedPlans.find((entry) => {
-    const fallbackEnd = entry.startTime + (60 * 60 * 1000);
+    const fallbackEnd = entry.startTime + 60 * 60 * 1000;
     const endTime = Number.isFinite(entry.endTime) ? entry.endTime : fallbackEnd;
     return entry.startTime <= nowTime && nowTime <= endTime;
   });
@@ -315,7 +349,7 @@ const catalogSessionTimeWindow = (session, now = new Date()) => {
   const startTime = session?.start_at ? new Date(session.start_at).getTime() : NaN;
   if (!Number.isFinite(startTime)) return null;
   const explicitEndTime = session?.end_at ? new Date(session.end_at).getTime() : NaN;
-  const endTime = Number.isFinite(explicitEndTime) ? explicitEndTime : startTime + (60 * 60 * 1000);
+  const endTime = Number.isFinite(explicitEndTime) ? explicitEndTime : startTime + 60 * 60 * 1000;
   return {
     startTime,
     endTime,
@@ -330,9 +364,8 @@ const getCatalogNowNext = (sessions, plans = [], now = new Date()) => {
     .map((session) => ({ session, window: catalogSessionTimeWindow(session, now) }))
     .filter((entry) => entry.window);
   const catalogPlanByRef = buildCatalogPlanByRef(plans);
-  const current = activeSessions
-    .filter((entry) => entry.window.isNow)
-    .sort((a, b) => a.window.endTime - b.window.endTime)[0]?.session || null;
+  const current =
+    activeSessions.filter((entry) => entry.window.isNow).sort((a, b) => a.window.endTime - b.window.endTime)[0]?.session || null;
   const upcoming = activeSessions
     .filter((entry) => entry.window.isUpcoming)
     .sort((a, b) => a.window.startTime - b.window.startTime)
@@ -382,17 +415,16 @@ const buildCatalogPlanByRef = (plans = []) => {
 const catalogLinkedPlans = (session, plans = []) => {
   const sessionId = String(session?.id || '');
   if (!sessionId) return [];
-  return (Array.isArray(plans) ? plans : [])
-    .filter((plan) => planLinksCatalogSession(plan, session));
+  return (Array.isArray(plans) ? plans : []).filter((plan) => planLinksCatalogSession(plan, session));
 };
 
-const formatPlanStatusCounts = (plans = []) => ATTENDANCE_READBACK_STATUSES
-  .map((status) => {
+const formatPlanStatusCounts = (plans = []) =>
+  ATTENDANCE_READBACK_STATUSES.map((status) => {
     const count = plans.filter((plan) => (plan?.status || 'planned') === status).length;
     return count ? `${count} ${humanizeEventValue(status).toLowerCase()}` : '';
   })
-  .filter(Boolean)
-  .join(', ');
+    .filter(Boolean)
+    .join(', ');
 
 const scheduleAttendeeName = (attendee = {}) => attendee?.display_name || attendee?.linked_user?.name || attendee?.contact_label || '';
 const deriveSelfAttendeeName = (currentUser = null) => {
@@ -438,7 +470,12 @@ const scheduleSharedAudience = (sharedPlans = [], attendees = [], groups = []) =
     groups: groupNames,
     peopleCount: people.length,
     groupCount: groupNames.length,
-    countLabel: [people.length ? pluralizePeople(people.length) : '', groupNames.length ? `${groupNames.length} ${groupNames.length === 1 ? 'group' : 'groups'}` : ''].filter(Boolean).join(' · '),
+    countLabel: [
+      people.length ? pluralizePeople(people.length) : '',
+      groupNames.length ? `${groupNames.length} ${groupNames.length === 1 ? 'group' : 'groups'}` : ''
+    ]
+      .filter(Boolean)
+      .join(' · '),
     label: compactNames ? `Shared with ${compactNames}${remaining ? ` +${remaining}` : ''}` : ''
   };
 };
@@ -449,12 +486,10 @@ const buildScheduleAttendanceSummaryFromPlans = (linkedPlans = [], attendees = [
   const sharedPlans = activePlans.filter((plan) => SHARED_ATTENDANCE_VISIBILITIES.includes(plan?.visibility || 'private'));
   const audience = scheduleSharedAudience(sharedPlans, attendees, groups);
   const sharedLine = formatPlanStatusCounts(sharedPlans);
-  const visibilityLines = SHARED_ATTENDANCE_VISIBILITIES
-    .map((visibility) => {
-      const line = formatPlanStatusCounts(sharedPlans.filter((plan) => (plan?.visibility || 'private') === visibility));
-      return line ? `${eventVisibilityLabel(visibility)}: ${line}` : '';
-    })
-    .filter(Boolean);
+  const visibilityLines = SHARED_ATTENDANCE_VISIBILITIES.map((visibility) => {
+    const line = formatPlanStatusCounts(sharedPlans.filter((plan) => (plan?.visibility || 'private') === visibility));
+    return line ? `${eventVisibilityLabel(visibility)}: ${line}` : '';
+  }).filter(Boolean);
   return {
     own: ownPlans.length ? `Your plan: ${formatPlanStatusCounts(ownPlans)}` : '',
     audience,
@@ -479,7 +514,8 @@ function ScheduleAttendanceInline({ attendance = null, className = '' }) {
   if (!attendance?.hasShared) return null;
   const pills = [];
   if (attendance?.audience?.peopleCount) pills.push({ key: 'people', label: pluralizePeople(attendance.audience.peopleCount) });
-  if (attendance?.audience?.groupCount) pills.push({ key: 'groups', label: `${attendance.audience.groupCount} ${attendance.audience.groupCount === 1 ? 'group' : 'groups'}` });
+  if (attendance?.audience?.groupCount)
+    pills.push({ key: 'groups', label: `${attendance.audience.groupCount} ${attendance.audience.groupCount === 1 ? 'group' : 'groups'}` });
   if (attendance?.shared) pills.push({ key: 'shared', label: attendance.shared });
   const names = [
     ...(Array.isArray(attendance?.audience?.people) ? attendance.audience.people.slice(0, 2) : []),
@@ -539,7 +575,9 @@ function ScheduleAttendanceDetails({ attendance = null }) {
           </div>
         ) : null}
         {attendance.own ? <p>{attendance.own}</p> : null}
-        {attendance.visibilityLines.map((line) => <p key={line}>{line}</p>)}
+        {attendance.visibilityLines.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
       </div>
     </div>
   );
@@ -549,7 +587,7 @@ const getScheduleWindow = (item) => {
   const startTime = item?.start_at ? new Date(item.start_at).getTime() : NaN;
   if (!Number.isFinite(startTime)) return null;
   const explicitEndTime = item?.end_at ? new Date(item.end_at).getTime() : NaN;
-  const endTime = Number.isFinite(explicitEndTime) ? explicitEndTime : startTime + (60 * 60 * 1000);
+  const endTime = Number.isFinite(explicitEndTime) ? explicitEndTime : startTime + 60 * 60 * 1000;
   if (endTime <= startTime) return null;
   return { startTime, endTime };
 };
@@ -572,11 +610,10 @@ const buildScheduleConflictMap = (plans = []) => {
   const conflictMap = new Map();
   activePlans.forEach((entry, index) => {
     const conflicts = activePlans
-      .filter((other, otherIndex) => (
-        otherIndex !== index &&
-        !sameCatalogSourceRef(entry.plan, other.plan) &&
-        scheduleWindowsOverlap(entry.window, other.window)
-      ))
+      .filter(
+        (other, otherIndex) =>
+          otherIndex !== index && !sameCatalogSourceRef(entry.plan, other.plan) && scheduleWindowsOverlap(entry.window, other.window)
+      )
       .map((other) => other.plan);
     if (conflicts.length) {
       conflictMap.set(String(entry.plan.id), conflicts);
@@ -601,39 +638,42 @@ const findCatalogSessionConflicts = (session, plan, plans = []) => {
 };
 
 const formatConflictSummary = (conflicts = []) => {
-  const titles = (Array.isArray(conflicts) ? conflicts : [])
-    .map((plan) => String(plan?.title || '').trim())
-    .filter(Boolean);
+  const titles = (Array.isArray(conflicts) ? conflicts : []).map((plan) => String(plan?.title || '').trim()).filter(Boolean);
   if (!titles.length) return '';
   if (titles.length === 1) return `Conflicts with ${titles[0]}`;
   return `Conflicts with ${titles[0]} +${titles.length - 1}`;
 };
 
-const isPendingCatalogResolution = (pendingResolution, session, source = '') => (
+const isPendingCatalogResolution = (pendingResolution, session, source = '') =>
   Boolean(
     pendingResolution?.session?.id &&
     session?.id &&
     Number(pendingResolution.session.id) === Number(session.id) &&
     (!source || pendingResolution.source === source)
-  )
-);
+  );
 
 const nextTimedItem = (items, dateKey = 'start_at', now = new Date()) => {
   const nowTime = now.getTime();
-  return [...(Array.isArray(items) ? items : [])]
-    .map((item) => ({ item, time: item?.[dateKey] ? new Date(item[dateKey]).getTime() : NaN }))
-    .filter((entry) => Number.isFinite(entry.time) && entry.time >= nowTime)
-    .sort((a, b) => a.time - b.time)[0]?.item || null;
+  return (
+    [...(Array.isArray(items) ? items : [])]
+      .map((item) => ({ item, time: item?.[dateKey] ? new Date(item[dateKey]).getTime() : NaN }))
+      .filter((entry) => Number.isFinite(entry.time) && entry.time >= nowTime)
+      .sort((a, b) => a.time - b.time)[0]?.item || null
+  );
 };
 
 const plainTextPreview = (value, maxLength = 220) => {
-  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  const text = String(value || '')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!text) return '';
   return text.length > maxLength ? `${text.slice(0, maxLength - 1).trim()}...` : text;
 };
 
 const compactLocation = (value, maxLength = 52) => {
-  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  const text = String(value || '')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!text) return '';
   const roomFirst = text.split(',')[0]?.trim() || text;
   const normalized = roomFirst.length >= 4 ? roomFirst : text;
@@ -647,11 +687,8 @@ const vendorBoothLabel = (item = {}) => {
   return vendor || (booth ? `Booth ${booth}` : '');
 };
 
-const socialPlaceSummary = (item = {}) => [
-  compactLocation(item.location),
-  vendorBoothLabel(item),
-  plainTextPreview(item.location_notes, 64)
-].filter(Boolean).join(' · ');
+const socialPlaceSummary = (item = {}) =>
+  [compactLocation(item.location), vendorBoothLabel(item), plainTextPreview(item.location_notes, 64)].filter(Boolean).join(' · ');
 
 const scheduleSourceLabel = (plan) => {
   if (plan?.source_type === 'schedule_catalog') return 'Catalog';
@@ -660,16 +697,19 @@ const scheduleSourceLabel = (plan) => {
   return 'Manual';
 };
 
-const parseCategoryList = (value) => String(value || '')
-  .split(',')
-  .map((entry) => entry.trim())
-  .filter(Boolean)
-  .slice(0, 20);
+const parseCategoryList = (value) =>
+  String(value || '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .slice(0, 20);
 
 const formatCategoryInput = (categories) => (Array.isArray(categories) ? categories.filter(Boolean).join(', ') : '');
 
 const humanizeEventValue = (value) => {
-  const text = String(value || '').replace(/_/g, ' ').trim();
+  const text = String(value || '')
+    .replace(/_/g, ' ')
+    .trim();
   if (!text) return '';
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
@@ -700,17 +740,11 @@ const eventVisibilityRowClass = (value) => {
 function EventVisibilityText({ value, className = '' }) {
   const label = eventVisibilityLabel(value);
   if (!label) return null;
-  return (
-    <span className={cx('shrink-0 text-xs font-medium', eventVisibilityTextClass(value), className)}>
-      {label}
-    </span>
-  );
+  return <span className={cx('shrink-0 text-xs font-medium', eventVisibilityTextClass(value), className)}>{label}</span>;
 }
 
 const previewNames = (items, key, limit = 3) => {
-  const names = (Array.isArray(items) ? items : [])
-    .map((item) => String(item?.[key] || '').trim())
-    .filter(Boolean);
+  const names = (Array.isArray(items) ? items : []).map((item) => String(item?.[key] || '').trim()).filter(Boolean);
   if (!names.length) return '';
   const visible = names.slice(0, limit).join(', ');
   const remaining = names.length - limit;
@@ -729,10 +763,12 @@ const sortedTimedItems = (items = []) => {
 
 const nextUpcomingItem = (items = [], now = new Date()) => {
   const nowTs = now.getTime();
-  return sortedTimedItems(items).find((item) => {
-    const start = new Date(item?.start_at || 0).getTime();
-    return Number.isFinite(start) && start >= nowTs;
-  }) || null;
+  return (
+    sortedTimedItems(items).find((item) => {
+      const start = new Date(item?.start_at || 0).getTime();
+      return Number.isFinite(start) && start >= nowTs;
+    }) || null
+  );
 };
 
 const buildEventSocialReadback = ({ attendees = [], groups = [], meetups = [], plans = [] }) => {
@@ -761,7 +797,10 @@ const buildEventSocialReadback = ({ attendees = [], groups = [], meetups = [], p
       members,
       nextMeetup: null,
       meetups: [],
-      nextPlan: nextUpcomingItem(plans.filter((plan) => String(plan?.visibility || '').trim() === 'group'), now)
+      nextPlan: nextUpcomingItem(
+        plans.filter((plan) => String(plan?.visibility || '').trim() === 'group'),
+        now
+      )
     };
     groupContext.set(groupId, context);
     members.forEach((member) => {
@@ -773,7 +812,7 @@ const buildEventSocialReadback = ({ attendees = [], groups = [], meetups = [], p
 
   meetups.forEach((meetup) => {
     const groupId = Number(meetup?.group_id || 0);
-    const group = groupId > 0 ? (groupById.get(groupId) || null) : null;
+    const group = groupId > 0 ? groupById.get(groupId) || null : null;
     if (groupId > 0 && groupContext.has(groupId)) {
       const context = groupContext.get(groupId);
       context.meetups.push(meetup);
@@ -816,7 +855,7 @@ const getIcsFeedHealth = (source) => {
   const lastSuccessAt = source.last_success_at ? new Date(source.last_success_at) : null;
   const hasLastSuccess = lastSuccessAt && !Number.isNaN(lastSuccessAt.getTime());
   const staleAfterMs = 7 * 24 * 60 * 60 * 1000;
-  const isStale = hasLastSuccess && (Date.now() - lastSuccessAt.getTime()) > staleAfterMs;
+  const isStale = hasLastSuccess && Date.now() - lastSuccessAt.getTime() > staleAfterMs;
 
   if (status === 'failed') {
     return {
@@ -869,9 +908,7 @@ function MetaPill({ children, tone = 'default' }) {
     <span
       className={cx(
         'inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-medium tracking-wide',
-        tone === 'brand'
-          ? 'border-brand/30 bg-brand/10 text-brand'
-          : 'border-edge bg-surface text-dim'
+        tone === 'brand' ? 'border-brand/30 bg-brand/10 text-brand' : 'border-edge bg-surface text-dim'
       )}
     >
       {children}
@@ -1065,7 +1102,7 @@ function EventFieldKitPanel({ eventId, apiCall, onChanged, onToast, view = 'hunt
         payload.category_key = 'figures_statues';
       }
       const created = await apiCall('post', endpoint, payload);
-      const createdId = Number(isArt ? (created?.native_art_id || created?.id) : created?.id);
+      const createdId = Number(isArt ? created?.native_art_id || created?.id : created?.id);
       if (!createdId) throw new Error('Created item did not return an id.');
 
       if (haulForm.imageFile) {
@@ -1149,11 +1186,19 @@ function EventFieldKitPanel({ eventId, apiCall, onChanged, onToast, view = 'hunt
         <div className="flex-1" />
         {view !== 'haul' ? (
           <button className="btn-secondary btn-sm" type="button" onClick={() => openQuickHaul()}>
-          <Icons.Plus />Quick haul
+            <Icons.Plus />
+            Quick haul
           </button>
         ) : null}
         <button className="btn-ghost btn-sm" type="button" onClick={loadFieldKit} disabled={loading}>
-          {loading ? <><Spinner size={14} />Loading…</> : 'Refresh'}
+          {loading ? (
+            <>
+              <Spinner size={14} />
+              Loading…
+            </>
+          ) : (
+            'Refresh'
+          )}
         </button>
       </div>
       {error ? <p className="mt-3 text-xs text-err">{error}</p> : null}
@@ -1162,26 +1207,120 @@ function EventFieldKitPanel({ eventId, apiCall, onChanged, onToast, view = 'hunt
         <div className="border-b border-edge/60 pb-4">
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-medium text-ink">Quick haul capture</p>
-            <button className="btn-ghost btn-sm" type="button" onClick={closeQuickHaul}>{view === 'haul' ? 'Clear' : 'Cancel'}</button>
+            <button className="btn-ghost btn-sm" type="button" onClick={closeQuickHaul}>
+              {view === 'haul' ? 'Clear' : 'Cancel'}
+            </button>
           </div>
           <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-12">
-            <label className="field md:col-span-2"><span className="label">Type</span><select className="select" value={haulForm.itemType} onChange={(event) => setHaulForm((prev) => ({ ...prev, itemType: event.target.value }))}><option value="collectible">Collectible</option><option value="art">Art</option></select></label>
-            <label className="field md:col-span-5"><span className="label">Title</span><input className="input" value={haulForm.title} onChange={(event) => setHaulForm((prev) => ({ ...prev, title: event.target.value }))} /></label>
-            <label className="field md:col-span-3"><span className="label">Fandom / franchise</span><input className="input" value={haulForm.franchise} onChange={(event) => setHaulForm((prev) => ({ ...prev, franchise: event.target.value }))} /></label>
-            <label className="field md:col-span-2"><span className="label">Price</span><input className="input" inputMode="decimal" value={haulForm.price} onChange={(event) => setHaulForm((prev) => ({ ...prev, price: event.target.value }))} /></label>
-            <label className="field md:col-span-4"><span className="label">Series / edition</span><input className="input" value={haulForm.series} onChange={(event) => setHaulForm((prev) => ({ ...prev, series: event.target.value }))} /></label>
-            <label className="field md:col-span-3"><span className="label">Vendor</span><input className="input" value={haulForm.vendor} onChange={(event) => setHaulForm((prev) => ({ ...prev, vendor: event.target.value }))} /></label>
-            <label className="field md:col-span-2"><span className="label">Booth</span><input className="input" value={haulForm.booth} onChange={(event) => setHaulForm((prev) => ({ ...prev, booth: event.target.value }))} /></label>
-            <label className="field md:col-span-3"><span className="label">Image</span><input className="input" type="file" accept="image/*" onChange={(event) => setHaulForm((prev) => ({ ...prev, imageFile: event.target.files?.[0] || null }))} /></label>
-            <label className="field md:col-span-12"><span className="label">Notes</span><textarea className="textarea min-h-[68px]" value={haulForm.notes} onChange={(event) => setHaulForm((prev) => ({ ...prev, notes: event.target.value }))} /></label>
-            <label className="flex items-center gap-2 text-sm text-dim md:col-span-6"><input type="checkbox" checked={haulForm.exclusive} onChange={(event) => setHaulForm((prev) => ({ ...prev, exclusive: event.target.checked }))} />Exclusive</label>
+            <label className="field md:col-span-2">
+              <span className="label">Type</span>
+              <select
+                className="select"
+                value={haulForm.itemType}
+                onChange={(event) => setHaulForm((prev) => ({ ...prev, itemType: event.target.value }))}
+              >
+                <option value="collectible">Collectible</option>
+                <option value="art">Art</option>
+              </select>
+            </label>
+            <label className="field md:col-span-5">
+              <span className="label">Title</span>
+              <input
+                className="input"
+                value={haulForm.title}
+                onChange={(event) => setHaulForm((prev) => ({ ...prev, title: event.target.value }))}
+              />
+            </label>
+            <label className="field md:col-span-3">
+              <span className="label">Fandom / franchise</span>
+              <input
+                className="input"
+                value={haulForm.franchise}
+                onChange={(event) => setHaulForm((prev) => ({ ...prev, franchise: event.target.value }))}
+              />
+            </label>
+            <label className="field md:col-span-2">
+              <span className="label">Price</span>
+              <input
+                className="input"
+                inputMode="decimal"
+                value={haulForm.price}
+                onChange={(event) => setHaulForm((prev) => ({ ...prev, price: event.target.value }))}
+              />
+            </label>
+            <label className="field md:col-span-4">
+              <span className="label">Series / edition</span>
+              <input
+                className="input"
+                value={haulForm.series}
+                onChange={(event) => setHaulForm((prev) => ({ ...prev, series: event.target.value }))}
+              />
+            </label>
+            <label className="field md:col-span-3">
+              <span className="label">Vendor</span>
+              <input
+                className="input"
+                value={haulForm.vendor}
+                onChange={(event) => setHaulForm((prev) => ({ ...prev, vendor: event.target.value }))}
+              />
+            </label>
+            <label className="field md:col-span-2">
+              <span className="label">Booth</span>
+              <input
+                className="input"
+                value={haulForm.booth}
+                onChange={(event) => setHaulForm((prev) => ({ ...prev, booth: event.target.value }))}
+              />
+            </label>
+            <label className="field md:col-span-3">
+              <span className="label">Image</span>
+              <input
+                className="input"
+                type="file"
+                accept="image/*"
+                onChange={(event) => setHaulForm((prev) => ({ ...prev, imageFile: event.target.files?.[0] || null }))}
+              />
+            </label>
+            <label className="field md:col-span-12">
+              <span className="label">Notes</span>
+              <textarea
+                className="textarea min-h-[68px]"
+                value={haulForm.notes}
+                onChange={(event) => setHaulForm((prev) => ({ ...prev, notes: event.target.value }))}
+              />
+            </label>
+            <label className="flex items-center gap-2 text-sm text-dim md:col-span-6">
+              <input
+                type="checkbox"
+                checked={haulForm.exclusive}
+                onChange={(event) => setHaulForm((prev) => ({ ...prev, exclusive: event.target.checked }))}
+              />
+              Exclusive
+            </label>
             {haulForm.sourceWishlistId ? (
-              <label className="flex items-center gap-2 text-sm text-dim md:col-span-6"><input type="checkbox" checked={haulForm.markWishlistAcquired} onChange={(event) => setHaulForm((prev) => ({ ...prev, markWishlistAcquired: event.target.checked }))} />Mark source hunt item acquired</label>
+              <label className="flex items-center gap-2 text-sm text-dim md:col-span-6">
+                <input
+                  type="checkbox"
+                  checked={haulForm.markWishlistAcquired}
+                  onChange={(event) => setHaulForm((prev) => ({ ...prev, markWishlistAcquired: event.target.checked }))}
+                />
+                Mark source hunt item acquired
+              </label>
             ) : null}
           </div>
           <div className="mt-3 flex justify-end">
             <button className="btn-secondary" type="button" onClick={createQuickHaul} disabled={working === 'quick-haul'}>
-              {working === 'quick-haul' ? <><Spinner size={14} />Saving…</> : <><Icons.Check />Save haul</>}
+              {working === 'quick-haul' ? (
+                <>
+                  <Spinner size={14} />
+                  Saving…
+                </>
+              ) : (
+                <>
+                  <Icons.Check />
+                  Save haul
+                </>
+              )}
             </button>
           </div>
         </div>
@@ -1209,35 +1348,85 @@ function EventFieldKitPanel({ eventId, apiCall, onChanged, onToast, view = 'hunt
                         <span className="text-xs text-dim">{FIELD_KIT_PRIORITY_LABELS[item.priority] || item.priority}</span>
                       </div>
                       <p className="mt-1 text-xs text-dim">
-                        {[item.desired_format, item.desired_edition, formatFieldKitMoney(item.target_price), fieldKitVendorBooth(item)].filter(Boolean).join(' · ')}
+                        {[item.desired_format, item.desired_edition, formatFieldKitMoney(item.target_price), fieldKitVendorBooth(item)]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </p>
                       {readback.notesPreview ? <p className="mt-1 line-clamp-2 text-sm text-dim">{readback.notesPreview}</p> : null}
                       {readback.sourceUrl ? (
-                        <a className="mt-1 inline-flex text-sm text-dim transition-colors hover:text-ink" href={readback.sourceUrl} target="_blank" rel="noreferrer">
+                        <a
+                          className="mt-1 inline-flex text-sm text-dim transition-colors hover:text-ink"
+                          href={readback.sourceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
                           More info
                         </a>
                       ) : null}
                     </div>
-                    <button className="btn-secondary btn-sm" type="button" onClick={() => openQuickHaul(item)}>Haul</button>
+                    <button className="btn-secondary btn-sm" type="button" onClick={() => openQuickHaul(item)}>
+                      Haul
+                    </button>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {['ordered', 'acquired', 'dismissed'].map((status) => (
-                      <button key={status} className="btn-ghost btn-sm" type="button" disabled={working === `wishlist-${item.id}`} onClick={() => patchWishlist(item, { status }, `Marked ${status}`)}>
+                      <button
+                        key={status}
+                        className="btn-ghost btn-sm"
+                        type="button"
+                        disabled={working === `wishlist-${item.id}`}
+                        onClick={() => patchWishlist(item, { status }, `Marked ${status}`)}
+                      >
                         {status.charAt(0).toUpperCase() + status.slice(1)}
                       </button>
                     ))}
-                    <button className="btn-ghost btn-sm" type="button" onClick={() => beginWishlistEdit(item)}>Edit details</button>
+                    <button className="btn-ghost btn-sm" type="button" onClick={() => beginWishlistEdit(item)}>
+                      Edit details
+                    </button>
                   </div>
                   {editing ? (
                     <div className="mt-3 border-t border-edge/60 pt-3">
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                        <label className="field"><span className="label">Vendor</span><input className="input" value={wishlistDraft.vendor} onChange={(event) => setWishlistDraft((prev) => ({ ...prev, vendor: event.target.value }))} /></label>
-                        <label className="field"><span className="label">Booth</span><input className="input" value={wishlistDraft.booth} onChange={(event) => setWishlistDraft((prev) => ({ ...prev, booth: event.target.value }))} /></label>
-                        <label className="field md:col-span-2"><span className="label">Notes</span><textarea className="textarea min-h-[64px]" value={wishlistDraft.notes} onChange={(event) => setWishlistDraft((prev) => ({ ...prev, notes: event.target.value }))} /></label>
+                        <label className="field">
+                          <span className="label">Vendor</span>
+                          <input
+                            className="input"
+                            value={wishlistDraft.vendor}
+                            onChange={(event) => setWishlistDraft((prev) => ({ ...prev, vendor: event.target.value }))}
+                          />
+                        </label>
+                        <label className="field">
+                          <span className="label">Booth</span>
+                          <input
+                            className="input"
+                            value={wishlistDraft.booth}
+                            onChange={(event) => setWishlistDraft((prev) => ({ ...prev, booth: event.target.value }))}
+                          />
+                        </label>
+                        <label className="field md:col-span-2">
+                          <span className="label">Notes</span>
+                          <textarea
+                            className="textarea min-h-[64px]"
+                            value={wishlistDraft.notes}
+                            onChange={(event) => setWishlistDraft((prev) => ({ ...prev, notes: event.target.value }))}
+                          />
+                        </label>
                       </div>
                       <div className="mt-3 flex gap-2">
-                        <button className="btn-secondary btn-sm" type="button" onClick={() => { patchWishlist(item, wishlistDraft); setEditingWishlistId(null); }}><Icons.Check />Save</button>
-                        <button className="btn-ghost btn-sm" type="button" onClick={() => setEditingWishlistId(null)}>Cancel</button>
+                        <button
+                          className="btn-secondary btn-sm"
+                          type="button"
+                          onClick={() => {
+                            patchWishlist(item, wishlistDraft);
+                            setEditingWishlistId(null);
+                          }}
+                        >
+                          <Icons.Check />
+                          Save
+                        </button>
+                        <button className="btn-ghost btn-sm" type="button" onClick={() => setEditingWishlistId(null)}>
+                          Cancel
+                        </button>
                       </div>
                     </div>
                   ) : null}
@@ -1259,7 +1448,9 @@ function EventFieldKitPanel({ eventId, apiCall, onChanged, onToast, view = 'hunt
             <div className="py-2 pr-3">{acquiredWishlistItems.length} acquired hunt items</div>
             <div className="py-2 pl-3">{purchasedItems.length} linked purchases</div>
           </div>
-          {!loading && incompletePurchases.length === 0 ? <p className="mt-3 text-sm text-ghost">No cleanup gaps in linked purchases.</p> : null}
+          {!loading && incompletePurchases.length === 0 ? (
+            <p className="mt-3 text-sm text-ghost">No cleanup gaps in linked purchases.</p>
+          ) : null}
           <div className="mt-2 divide-y divide-edge/60">
             {incompletePurchases.slice(0, 6).map((item) => {
               const resolved = item.resolved_item || {};
@@ -1269,7 +1460,7 @@ function EventFieldKitPanel({ eventId, apiCall, onChanged, onToast, view = 'hunt
               const gaps = [
                 !(item.vendor_snapshot || resolved.vendor) ? 'vendor' : null,
                 !(item.booth_snapshot || resolved.booth) ? 'booth' : null,
-                (price === null || price === undefined || price === '') ? 'price' : null,
+                price === null || price === undefined || price === '' ? 'price' : null,
                 !resolved.image_path ? 'photo' : null
               ].filter(Boolean);
               return (
@@ -1279,17 +1470,58 @@ function EventFieldKitPanel({ eventId, apiCall, onChanged, onToast, view = 'hunt
                       <p className="truncate text-sm font-medium text-ink">{title}</p>
                       <p className="mt-1 text-xs text-dim">{gaps.length ? `Missing ${gaps.join(', ')}` : fieldKitVendorBooth(item)}</p>
                     </div>
-                    <button className="btn-ghost btn-sm" type="button" onClick={() => beginPurchaseEdit(item)}>Fix</button>
+                    <button className="btn-ghost btn-sm" type="button" onClick={() => beginPurchaseEdit(item)}>
+                      Fix
+                    </button>
                   </div>
                   {editing ? (
                     <div className="mt-3 grid grid-cols-1 gap-3 rounded-lg border border-edge bg-surface p-3 md:grid-cols-2">
-                      <label className="field md:col-span-2"><span className="label">Title</span><input className="input" value={purchaseDraft.title_snapshot} onChange={(event) => setPurchaseDraft((prev) => ({ ...prev, title_snapshot: event.target.value }))} /></label>
-                      <label className="field"><span className="label">Vendor</span><input className="input" value={purchaseDraft.vendor_snapshot} onChange={(event) => setPurchaseDraft((prev) => ({ ...prev, vendor_snapshot: event.target.value }))} /></label>
-                      <label className="field"><span className="label">Booth</span><input className="input" value={purchaseDraft.booth_snapshot} onChange={(event) => setPurchaseDraft((prev) => ({ ...prev, booth_snapshot: event.target.value }))} /></label>
-                      <label className="field"><span className="label">Price</span><input className="input" inputMode="decimal" value={purchaseDraft.price_snapshot} onChange={(event) => setPurchaseDraft((prev) => ({ ...prev, price_snapshot: event.target.value }))} /></label>
+                      <label className="field md:col-span-2">
+                        <span className="label">Title</span>
+                        <input
+                          className="input"
+                          value={purchaseDraft.title_snapshot}
+                          onChange={(event) => setPurchaseDraft((prev) => ({ ...prev, title_snapshot: event.target.value }))}
+                        />
+                      </label>
+                      <label className="field">
+                        <span className="label">Vendor</span>
+                        <input
+                          className="input"
+                          value={purchaseDraft.vendor_snapshot}
+                          onChange={(event) => setPurchaseDraft((prev) => ({ ...prev, vendor_snapshot: event.target.value }))}
+                        />
+                      </label>
+                      <label className="field">
+                        <span className="label">Booth</span>
+                        <input
+                          className="input"
+                          value={purchaseDraft.booth_snapshot}
+                          onChange={(event) => setPurchaseDraft((prev) => ({ ...prev, booth_snapshot: event.target.value }))}
+                        />
+                      </label>
+                      <label className="field">
+                        <span className="label">Price</span>
+                        <input
+                          className="input"
+                          inputMode="decimal"
+                          value={purchaseDraft.price_snapshot}
+                          onChange={(event) => setPurchaseDraft((prev) => ({ ...prev, price_snapshot: event.target.value }))}
+                        />
+                      </label>
                       <div className="flex items-end gap-2">
-                        <button className="btn-secondary btn-sm flex-1" type="button" onClick={() => savePurchaseEdit(item)} disabled={working === `purchase-${item.id}`}><Icons.Check />Save</button>
-                        <button className="btn-ghost btn-sm" type="button" onClick={() => setEditingPurchaseId(null)}>Cancel</button>
+                        <button
+                          className="btn-secondary btn-sm flex-1"
+                          type="button"
+                          onClick={() => savePurchaseEdit(item)}
+                          disabled={working === `purchase-${item.id}`}
+                        >
+                          <Icons.Check />
+                          Save
+                        </button>
+                        <button className="btn-ghost btn-sm" type="button" onClick={() => setEditingPurchaseId(null)}>
+                          Cancel
+                        </button>
                       </div>
                     </div>
                   ) : null}
@@ -1324,7 +1556,7 @@ function EventAutographSignatureLinker({ eventId, artifact, apiCall, onLinked })
   const eventSignature = artifact?.event_artifact_signature || artifact?.signature || null;
   const linkedSignature = artifact?.linked_signature || null;
 
-  const getCandidateId = (candidate) => Number(targetType === 'art' ? (candidate.native_art_id || candidate.id) : candidate.id);
+  const getCandidateId = (candidate) => Number(targetType === 'art' ? candidate.native_art_id || candidate.id : candidate.id);
 
   const formatCandidateMeta = (candidate) => {
     const parts = [targetType === 'art' ? 'Art' : 'Media'];
@@ -1404,8 +1636,14 @@ function EventAutographSignatureLinker({ eventId, artifact, apiCall, onLinked })
           <p className="text-xs font-medium text-ink">Event autograph</p>
           <p className="mt-1 text-xs text-dim">{formatSignatureLine(eventSignature) || artifact.title}</p>
           {eventSignature?.proof_path ? (
-            <a className="mt-2 inline-flex items-center gap-1 text-xs text-dim hover:text-ink" href={eventSignature.proof_path} target="_blank" rel="noreferrer">
-              <Icons.Link />Proof image
+            <a
+              className="mt-2 inline-flex items-center gap-1 text-xs text-dim hover:text-ink"
+              href={eventSignature.proof_path}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Icons.Link />
+              Proof image
             </a>
           ) : null}
         </div>
@@ -1413,7 +1651,8 @@ function EventAutographSignatureLinker({ eventId, artifact, apiCall, onLinked })
           <span className="badge badge-brand text-[10px]">Linked</span>
         ) : (
           <button className="btn-secondary btn-sm" onClick={() => setLinkOpen((open) => !open)}>
-            <Icons.Link />Link signature
+            <Icons.Link />
+            Link signature
           </button>
         )}
       </div>
@@ -1425,8 +1664,14 @@ function EventAutographSignatureLinker({ eventId, artifact, apiCall, onLinked })
             {formatSignatureLine(linkedSignature) ? ` · ${formatSignatureLine(linkedSignature)}` : ''}
           </p>
           {linkedSignature.proof_path ? (
-            <a className="mt-2 inline-flex items-center gap-1 text-xs text-dim hover:text-ink" href={linkedSignature.proof_path} target="_blank" rel="noreferrer">
-              <Icons.Link />Object proof
+            <a
+              className="mt-2 inline-flex items-center gap-1 text-xs text-dim hover:text-ink"
+              href={linkedSignature.proof_path}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Icons.Link />
+              Object proof
             </a>
           ) : null}
         </div>
@@ -1480,12 +1725,15 @@ function EventAutographSignatureLinker({ eventId, artifact, apiCall, onLinked })
                       <p className="text-sm font-medium text-ink truncate">{candidate.title}</p>
                       <p className="mt-1 text-xs text-dim">{formatCandidateMeta(candidate)}</p>
                     </div>
-                    <button
-                      className="btn-secondary btn-sm"
-                      disabled={linkingId === candidateId}
-                      onClick={() => linkTarget(candidate)}
-                    >
-                      {linkingId === candidateId ? <><Spinner size={14} />Linking…</> : 'Link'}
+                    <button className="btn-secondary btn-sm" disabled={linkingId === candidateId} onClick={() => linkTarget(candidate)}>
+                      {linkingId === candidateId ? (
+                        <>
+                          <Spinner size={14} />
+                          Linking…
+                        </>
+                      ) : (
+                        'Link'
+                      )}
                     </button>
                   </article>
                 );
@@ -1493,7 +1741,9 @@ function EventAutographSignatureLinker({ eventId, artifact, apiCall, onLinked })
             </div>
           ) : null}
           {!searching && searchResults.length === 0 ? (
-            <p className="mt-3 text-sm text-ghost">Search an owned Art or media record, then attach this autograph as its signature evidence.</p>
+            <p className="mt-3 text-sm text-ghost">
+              Search an owned Art or media record, then attach this autograph as its signature evidence.
+            </p>
           ) : null}
         </div>
       ) : null}
@@ -1534,7 +1784,9 @@ function EventArtifactsEditor({ eventId, apiCall, onSaved }) {
         }
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [loadArtifacts]);
 
   const clearArtifactForm = useCallback(() => {
@@ -1559,12 +1811,14 @@ function EventArtifactsEditor({ eventId, apiCall, onSaved }) {
         vendor: artifactForm.vendor || null,
         price: artifactForm.price === '' ? null : Number(artifactForm.price),
         image_path: artifactForm.image_path || null,
-        signer_name: artifactForm.artifact_type === 'autograph' ? (artifactForm.signer_name || null) : null,
-        signer_role: artifactForm.artifact_type === 'autograph' ? (artifactForm.signer_role || null) : null,
-        signed_on: artifactForm.artifact_type === 'autograph' ? (artifactForm.signed_on || null) : null,
-        signed_at: artifactForm.artifact_type === 'autograph' ? (artifactForm.signed_at || null) : null,
-        proof_path: artifactForm.artifact_type === 'autograph' ? (artifactForm.signature_proof_path || artifactForm.image_path || null) : null,
-        signature_notes: artifactForm.artifact_type === 'autograph' ? (artifactForm.signature_notes || artifactForm.description || null) : null
+        signer_name: artifactForm.artifact_type === 'autograph' ? artifactForm.signer_name || null : null,
+        signer_role: artifactForm.artifact_type === 'autograph' ? artifactForm.signer_role || null : null,
+        signed_on: artifactForm.artifact_type === 'autograph' ? artifactForm.signed_on || null : null,
+        signed_at: artifactForm.artifact_type === 'autograph' ? artifactForm.signed_at || null : null,
+        proof_path:
+          artifactForm.artifact_type === 'autograph' ? artifactForm.signature_proof_path || artifactForm.image_path || null : null,
+        signature_notes:
+          artifactForm.artifact_type === 'autograph' ? artifactForm.signature_notes || artifactForm.description || null : null
       };
       let artifactId = editingArtifactId;
       if (editingArtifactId) {
@@ -1679,7 +1933,12 @@ function EventArtifactsEditor({ eventId, apiCall, onSaved }) {
           {artifactEditorOpen ? 'Done' : 'Edit entries'}
         </button>
       </div>
-      {loading ? <div className="flex items-center gap-2 text-dim"><Spinner size={16} />Loading event entries…</div> : null}
+      {loading ? (
+        <div className="flex items-center gap-2 text-dim">
+          <Spinner size={16} />
+          Loading event entries…
+        </div>
+      ) : null}
       {artifactError ? <p className="text-xs text-err">{artifactError}</p> : null}
       {artifactNotice ? <p className="text-xs text-ok">{artifactNotice}</p> : null}
       <div className="border-t border-edge/60">
@@ -1687,9 +1946,7 @@ function EventArtifactsEditor({ eventId, apiCall, onSaved }) {
           <div key={artifact.id} className="flex items-start gap-3 border-b border-edge/60 py-3 last:border-b-0">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-ink">{artifact.title}</p>
-              {formatArtifactMeta(artifact) ? (
-                <p className="mt-1 text-xs text-dim">{formatArtifactMeta(artifact)}</p>
-              ) : null}
+              {formatArtifactMeta(artifact) ? <p className="mt-1 text-xs text-dim">{formatArtifactMeta(artifact)}</p> : null}
               {artifact.description ? <p className="mt-2 text-sm text-ghost">{artifact.description}</p> : null}
               {artifact.artifact_type === 'autograph' ? (
                 <EventAutographSignatureLinker
@@ -1712,31 +1969,39 @@ function EventArtifactsEditor({ eventId, apiCall, onSaved }) {
                 onClick={(e) => e.stopPropagation()}
                 aria-label={`Open image for ${artifact.title}`}
               >
-                <Icons.Link />Open image
+                <Icons.Link />
+                Open image
               </a>
             ) : null}
             {artifactEditorOpen && artifact.image_path && !(editingArtifactId === artifact.id && artifactFile) ? (
-              <button className="btn-ghost btn-sm" onClick={() => removeArtifactImage(artifact)} aria-label={`Remove image from ${artifact.title}`}>
-                <Icons.X />Remove image
+              <button
+                className="btn-ghost btn-sm"
+                onClick={() => removeArtifactImage(artifact)}
+                aria-label={`Remove image from ${artifact.title}`}
+              >
+                <Icons.X />
+                Remove image
               </button>
             ) : null}
             {artifactEditorOpen ? (
               <button className="btn-ghost btn-sm" onClick={() => editArtifact(artifact)} aria-label={`Edit ${artifact.title}`}>
-                <Icons.Edit />Edit
+                <Icons.Edit />
+                Edit
               </button>
             ) : null}
             {artifactEditorOpen ? (
-              <button className="btn-ghost btn-sm text-err hover:bg-err/10" onClick={() => removeArtifact(artifact.id)} aria-label={`Delete ${artifact.title}`}>
-                <Icons.Trash />Delete
+              <button
+                className="btn-ghost btn-sm text-err hover:bg-err/10"
+                onClick={() => removeArtifact(artifact.id)}
+                aria-label={`Delete ${artifact.title}`}
+              >
+                <Icons.Trash />
+                Delete
               </button>
             ) : null}
           </div>
         ))}
-        {!loading && artifacts.length === 0 ? (
-          <div className="py-4 text-sm text-dim">
-            No event entries yet.
-          </div>
-        ) : null}
+        {!loading && artifacts.length === 0 ? <div className="py-4 text-sm text-dim">No event entries yet.</div> : null}
       </div>
       {artifactEditorOpen ? (
         <div className="space-y-3 border-t border-edge/60 pt-4">
@@ -1744,7 +2009,11 @@ function EventArtifactsEditor({ eventId, apiCall, onSaved }) {
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <label className="field">
               <span className="label">Type</span>
-              <select className="select" value={artifactForm.artifact_type} onChange={(e) => setArtifactForm((prev) => ({ ...prev, artifact_type: e.target.value }))}>
+              <select
+                className="select"
+                value={artifactForm.artifact_type}
+                onChange={(e) => setArtifactForm((prev) => ({ ...prev, artifact_type: e.target.value }))}
+              >
                 <option value="note">Note</option>
                 <option value="session">Session</option>
                 <option value="person">Person</option>
@@ -1755,44 +2024,86 @@ function EventArtifactsEditor({ eventId, apiCall, onSaved }) {
             </label>
             <label className="field">
               <span className="label">Title</span>
-              <input className="input" value={artifactForm.title} onChange={(e) => setArtifactForm((prev) => ({ ...prev, title: e.target.value }))} />
+              <input
+                className="input"
+                value={artifactForm.title}
+                onChange={(e) => setArtifactForm((prev) => ({ ...prev, title: e.target.value }))}
+              />
             </label>
             {artifactForm.artifact_type === 'autograph' ? (
               <>
                 <label className="field">
                   <span className="label">Signer</span>
-                  <input className="input" value={artifactForm.signer_name} onChange={(e) => setArtifactForm((prev) => ({ ...prev, signer_name: e.target.value }))} />
+                  <input
+                    className="input"
+                    value={artifactForm.signer_name}
+                    onChange={(e) => setArtifactForm((prev) => ({ ...prev, signer_name: e.target.value }))}
+                  />
                 </label>
                 <label className="field">
                   <span className="label">Role</span>
-                  <input className="input" placeholder="Artist, actor, writer…" value={artifactForm.signer_role} onChange={(e) => setArtifactForm((prev) => ({ ...prev, signer_role: e.target.value }))} />
+                  <input
+                    className="input"
+                    placeholder="Artist, actor, writer…"
+                    value={artifactForm.signer_role}
+                    onChange={(e) => setArtifactForm((prev) => ({ ...prev, signer_role: e.target.value }))}
+                  />
                 </label>
                 <label className="field">
                   <span className="label">Signed date</span>
-                  <input type="date" className="input" value={artifactForm.signed_on} onChange={(e) => setArtifactForm((prev) => ({ ...prev, signed_on: e.target.value }))} />
+                  <input
+                    type="date"
+                    className="input"
+                    value={artifactForm.signed_on}
+                    onChange={(e) => setArtifactForm((prev) => ({ ...prev, signed_on: e.target.value }))}
+                  />
                 </label>
                 <label className="field">
                   <span className="label">Signed at</span>
-                  <input className="input" placeholder="Booth, table, room, or event spot" value={artifactForm.signed_at} onChange={(e) => setArtifactForm((prev) => ({ ...prev, signed_at: e.target.value }))} />
+                  <input
+                    className="input"
+                    placeholder="Booth, table, room, or event spot"
+                    value={artifactForm.signed_at}
+                    onChange={(e) => setArtifactForm((prev) => ({ ...prev, signed_at: e.target.value }))}
+                  />
                 </label>
               </>
             ) : null}
             <label className="field">
               <span className="label">Vendor</span>
-              <input className="input" value={artifactForm.vendor} onChange={(e) => setArtifactForm((prev) => ({ ...prev, vendor: e.target.value }))} />
+              <input
+                className="input"
+                value={artifactForm.vendor}
+                onChange={(e) => setArtifactForm((prev) => ({ ...prev, vendor: e.target.value }))}
+              />
             </label>
             <label className="field">
               <span className="label">Price</span>
-              <input className="input" inputMode="decimal" value={artifactForm.price} onChange={(e) => setArtifactForm((prev) => ({ ...prev, price: e.target.value }))} />
+              <input
+                className="input"
+                inputMode="decimal"
+                value={artifactForm.price}
+                onChange={(e) => setArtifactForm((prev) => ({ ...prev, price: e.target.value }))}
+              />
             </label>
             <label className="field md:col-span-2">
               <span className="label">Image URL</span>
-              <input className="input" placeholder="Optional" value={artifactForm.image_path} onChange={(e) => setArtifactForm((prev) => ({ ...prev, image_path: e.target.value }))} />
+              <input
+                className="input"
+                placeholder="Optional"
+                value={artifactForm.image_path}
+                onChange={(e) => setArtifactForm((prev) => ({ ...prev, image_path: e.target.value }))}
+              />
             </label>
             {artifactForm.artifact_type === 'autograph' ? (
               <label className="field md:col-span-2">
                 <span className="label">Proof image URL</span>
-                <input className="input" placeholder="Optional proof image for this signature" value={artifactForm.signature_proof_path} onChange={(e) => setArtifactForm((prev) => ({ ...prev, signature_proof_path: e.target.value }))} />
+                <input
+                  className="input"
+                  placeholder="Optional proof image for this signature"
+                  value={artifactForm.signature_proof_path}
+                  onChange={(e) => setArtifactForm((prev) => ({ ...prev, signature_proof_path: e.target.value }))}
+                />
               </label>
             ) : null}
             <ImageSourceControl
@@ -1807,21 +2118,46 @@ function EventArtifactsEditor({ eventId, apiCall, onSaved }) {
             />
             <label className="field md:col-span-2">
               <span className="label">Notes</span>
-              <textarea className="textarea min-h-[88px]" value={artifactForm.description} onChange={(e) => setArtifactForm((prev) => ({ ...prev, description: e.target.value }))} />
+              <textarea
+                className="textarea min-h-[88px]"
+                value={artifactForm.description}
+                onChange={(e) => setArtifactForm((prev) => ({ ...prev, description: e.target.value }))}
+              />
             </label>
             {artifactForm.artifact_type === 'autograph' ? (
               <label className="field md:col-span-2">
                 <span className="label">Signature notes</span>
-                <textarea className="textarea min-h-[72px]" value={artifactForm.signature_notes} onChange={(e) => setArtifactForm((prev) => ({ ...prev, signature_notes: e.target.value }))} />
+                <textarea
+                  className="textarea min-h-[72px]"
+                  value={artifactForm.signature_notes}
+                  onChange={(e) => setArtifactForm((prev) => ({ ...prev, signature_notes: e.target.value }))}
+                />
               </label>
             ) : null}
             <div className="md:col-span-2 flex gap-2">
               <button className="btn-secondary flex-1" onClick={saveArtifact} disabled={artifactSaving}>
-                {artifactSaving
-                  ? <><Spinner size={14} />Saving…</>
-                  : (editingArtifactId ? <><Icons.Check />Save Entry</> : <><Icons.Plus />Add Entry</>)}
+                {artifactSaving ? (
+                  <>
+                    <Spinner size={14} />
+                    Saving…
+                  </>
+                ) : editingArtifactId ? (
+                  <>
+                    <Icons.Check />
+                    Save Entry
+                  </>
+                ) : (
+                  <>
+                    <Icons.Plus />
+                    Add Entry
+                  </>
+                )}
               </button>
-              {editingArtifactId ? <button className="btn-ghost" onClick={clearArtifactForm}>Cancel</button> : null}
+              {editingArtifactId ? (
+                <button className="btn-ghost" onClick={clearArtifactForm}>
+                  Cancel
+                </button>
+              ) : null}
             </div>
           </div>
         </div>
@@ -1870,7 +2206,7 @@ function EventPurchasedItemsReadback({ eventId, apiCall }) {
 
   const linkedKeys = useMemo(() => new Set(items.map((item) => `${item.item_type}:${item.item_id}`)), [items]);
 
-  const getCandidateId = (candidate, type = searchType) => Number(type === 'art' ? (candidate.native_art_id || candidate.id) : candidate.id);
+  const getCandidateId = (candidate, type = searchType) => Number(type === 'art' ? candidate.native_art_id || candidate.id : candidate.id);
   const getCandidateKey = (candidate, type = searchType) => `${type}:${getCandidateId(candidate, type)}`;
 
   const formatMoney = (value) => {
@@ -2018,7 +2354,9 @@ function EventPurchasedItemsReadback({ eventId, apiCall }) {
       <div className="flex items-start gap-3 border-b border-edge/60 pb-3">
         <div>
           <p className="label">Tracked purchases</p>
-          <p className="text-sm text-dim">{items.length} linked item{items.length === 1 ? '' : 's'}</p>
+          <p className="text-sm text-dim">
+            {items.length} linked item{items.length === 1 ? '' : 's'}
+          </p>
         </div>
         <div className="flex-1" />
         <button
@@ -2029,10 +2367,18 @@ function EventPurchasedItemsReadback({ eventId, apiCall }) {
             setNotice('');
           }}
         >
-          <Icons.Plus />Link item
+          <Icons.Plus />
+          Link item
         </button>
         <button className="btn-ghost btn-sm" onClick={loadPurchasedItems} disabled={loading}>
-          {loading ? <><Spinner size={14} />Loading…</> : 'Refresh'}
+          {loading ? (
+            <>
+              <Spinner size={14} />
+              Loading…
+            </>
+          ) : (
+            'Refresh'
+          )}
         </button>
       </div>
       {error ? <p className="mt-3 text-xs text-err">{error}</p> : null}
@@ -2089,7 +2435,16 @@ function EventPurchasedItemsReadback({ eventId, apiCall }) {
                       disabled={alreadyLinked || linkingId === candidateId}
                       onClick={() => linkCandidate(candidate)}
                     >
-                      {alreadyLinked ? 'Linked' : (linkingId === candidateId ? <><Spinner size={14} />Linking…</> : 'Link')}
+                      {alreadyLinked ? (
+                        'Linked'
+                      ) : linkingId === candidateId ? (
+                        <>
+                          <Spinner size={14} />
+                          Linking…
+                        </>
+                      ) : (
+                        'Link'
+                      )}
                     </button>
                   </article>
                 );
@@ -2115,48 +2470,74 @@ function EventPurchasedItemsReadback({ eventId, apiCall }) {
             return (
               <article key={item.id} className="py-3">
                 <div className="flex items-start gap-3">
-                {resolved.image_path ? (
-                  <div className="h-14 w-10 shrink-0 overflow-hidden rounded-md border border-edge bg-raised">
-                    <img src={posterUrl(resolved.image_path)} alt="" className="h-full w-full object-cover" />
+                  {resolved.image_path ? (
+                    <div className="h-14 w-10 shrink-0 overflow-hidden rounded-md border border-edge bg-raised">
+                      <img src={posterUrl(resolved.image_path)} alt="" className="h-full w-full object-cover" />
+                    </div>
+                  ) : (
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-edge bg-raised text-ghost">
+                      <Icons.Activity />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-ink truncate">{title}</p>
+                    {formatPurchaseMeta(item) ? <p className="mt-1 text-xs text-dim">{formatPurchaseMeta(item)}</p> : null}
                   </div>
-                ) : (
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-edge bg-raised text-ghost">
-                    <Icons.Activity />
-                  </div>
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-ink truncate">{title}</p>
-                  {formatPurchaseMeta(item) ? <p className="mt-1 text-xs text-dim">{formatPurchaseMeta(item)}</p> : null}
-                </div>
-                <span className="badge badge-dim text-[10px]">{item.item_type}</span>
-                <button className="btn-ghost btn-sm" onClick={() => beginEdit(item)} aria-label={`Edit purchase details for ${title}`}>
-                  <Icons.Edit />
-                </button>
-                <button className="btn-ghost btn-sm text-err hover:bg-err/10" onClick={() => unlinkPurchasedItem(item)} aria-label={`Remove purchase link for ${title}`}>
-                  <Icons.Trash />
-                </button>
+                  <span className="badge badge-dim text-[10px]">{item.item_type}</span>
+                  <button className="btn-ghost btn-sm" onClick={() => beginEdit(item)} aria-label={`Edit purchase details for ${title}`}>
+                    <Icons.Edit />
+                  </button>
+                  <button
+                    className="btn-ghost btn-sm text-err hover:bg-err/10"
+                    onClick={() => unlinkPurchasedItem(item)}
+                    aria-label={`Remove purchase link for ${title}`}
+                  >
+                    <Icons.Trash />
+                  </button>
                 </div>
                 {isEditing ? (
                   <div className="mt-3 grid grid-cols-1 gap-3 border-t border-edge/60 pt-3 md:grid-cols-2">
                     <label className="field md:col-span-2">
                       <span className="label">Display title</span>
-                      <input className="input" value={editForm.title_snapshot} onChange={(event) => setEditForm((prev) => ({ ...prev, title_snapshot: event.target.value }))} />
+                      <input
+                        className="input"
+                        value={editForm.title_snapshot}
+                        onChange={(event) => setEditForm((prev) => ({ ...prev, title_snapshot: event.target.value }))}
+                      />
                     </label>
                     <label className="field">
                       <span className="label">Vendor</span>
-                      <input className="input" value={editForm.vendor_snapshot} onChange={(event) => setEditForm((prev) => ({ ...prev, vendor_snapshot: event.target.value }))} />
+                      <input
+                        className="input"
+                        value={editForm.vendor_snapshot}
+                        onChange={(event) => setEditForm((prev) => ({ ...prev, vendor_snapshot: event.target.value }))}
+                      />
                     </label>
                     <label className="field">
                       <span className="label">Booth</span>
-                      <input className="input" value={editForm.booth_snapshot} onChange={(event) => setEditForm((prev) => ({ ...prev, booth_snapshot: event.target.value }))} />
+                      <input
+                        className="input"
+                        value={editForm.booth_snapshot}
+                        onChange={(event) => setEditForm((prev) => ({ ...prev, booth_snapshot: event.target.value }))}
+                      />
                     </label>
                     <label className="field">
                       <span className="label">Price</span>
-                      <input className="input" inputMode="decimal" value={editForm.price_snapshot} onChange={(event) => setEditForm((prev) => ({ ...prev, price_snapshot: event.target.value }))} />
+                      <input
+                        className="input"
+                        inputMode="decimal"
+                        value={editForm.price_snapshot}
+                        onChange={(event) => setEditForm((prev) => ({ ...prev, price_snapshot: event.target.value }))}
+                      />
                     </label>
                     <div className="flex items-end gap-2">
-                      <button className="btn-secondary flex-1" onClick={() => savePurchaseSnapshot(item)}><Icons.Check />Save</button>
-                      <button className="btn-ghost" onClick={() => setEditingId(null)}>Cancel</button>
+                      <button className="btn-secondary flex-1" onClick={() => savePurchaseSnapshot(item)}>
+                        <Icons.Check />
+                        Save
+                      </button>
+                      <button className="btn-ghost" onClick={() => setEditingId(null)}>
+                        Cancel
+                      </button>
                     </div>
                   </div>
                 ) : null}
@@ -2181,8 +2562,12 @@ function createExclusiveBreakoutDraft(source = {}) {
 }
 
 function exclusiveBreakoutProviderKey(source = {}, title = '', index = 0) {
-  const base = String(source.provider_key || source.source_url || source.id || 'sdcc-source').trim().toLowerCase();
-  const slug = String(title || `item-${index + 1}`).trim().toLowerCase()
+  const base = String(source.provider_key || source.source_url || source.id || 'sdcc-source')
+    .trim()
+    .toLowerCase();
+  const slug = String(title || `item-${index + 1}`)
+    .trim()
+    .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 80);
@@ -2275,9 +2660,11 @@ function EventExclusiveSourcesWatch({ eventId, apiCall, onChanged }) {
     try {
       const payload = await apiCall('post', `/events/${eventId}/exclusive-sources/${item.id}/promote`, { target });
       await loadSources();
-      setNotice(target === 'collectible'
-        ? `${payload?.promoted?.title || item.source_title} created as a collectible.`
-        : `${payload?.promoted?.title || item.source_title} added to Wishlist.`);
+      setNotice(
+        target === 'collectible'
+          ? `${payload?.promoted?.title || item.source_title} created as a collectible.`
+          : `${payload?.promoted?.title || item.source_title} added to Wishlist.`
+      );
     } catch (err) {
       setError(err?.response?.data?.error || `Could not promote source to ${target}.`);
     } finally {
@@ -2371,11 +2758,15 @@ function EventExclusiveSourcesWatch({ eventId, apiCall, onChanged }) {
     }
   };
 
-  const statusCount = useMemo(() => items.reduce((acc, item) => {
-    const key = item.status || 'new';
-    acc[key] = (acc[key] || 0) + 1;
-    return acc;
-  }, {}), [items]);
+  const statusCount = useMemo(
+    () =>
+      items.reduce((acc, item) => {
+        const key = item.status || 'new';
+        acc[key] = (acc[key] || 0) + 1;
+        return acc;
+      }, {}),
+    [items]
+  );
 
   return (
     <section className="space-y-4">
@@ -2421,10 +2812,17 @@ function EventExclusiveSourcesWatch({ eventId, apiCall, onChanged }) {
                 <div className="flex flex-wrap items-start gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <a className="truncate text-sm font-medium text-ink hover:text-brand" href={item.source_url} target="_blank" rel="noreferrer">
+                      <a
+                        className="truncate text-sm font-medium text-ink hover:text-brand"
+                        href={item.source_url}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
                         {item.source_title}
                       </a>
-                      <span className={cx('badge text-[10px]', promoted ? 'badge-ok' : item.status === 'ignored' ? 'badge-dim' : 'badge-brand')}>
+                      <span
+                        className={cx('badge text-[10px]', promoted ? 'badge-ok' : item.status === 'ignored' ? 'badge-dim' : 'badge-brand')}
+                      >
                         {String(item.status || 'new').replaceAll('_', ' ')}
                       </span>
                     </div>
@@ -2436,7 +2834,8 @@ function EventExclusiveSourcesWatch({ eventId, apiCall, onChanged }) {
                     {!promoted ? (
                       <>
                         <button className="btn-secondary btn-sm" type="button" onClick={() => beginBreakout(item)} disabled={busy}>
-                          <Icons.Plus />Break out wants
+                          <Icons.Plus />
+                          Break out wants
                         </button>
                         <button className="btn-ghost btn-sm" type="button" onClick={() => promote(item, 'wishlist')} disabled={busy}>
                           {working === `wishlist-${item.id}` ? <Spinner size={14} /> : <Icons.Star />}Article want
@@ -2444,11 +2843,23 @@ function EventExclusiveSourcesWatch({ eventId, apiCall, onChanged }) {
                         <button className="btn-ghost btn-sm" type="button" onClick={() => promote(item, 'collectible')} disabled={busy}>
                           {working === `collectible-${item.id}` ? <Spinner size={14} /> : <Icons.BoxOpen />}Collectible
                         </button>
-                        <button className="btn-ghost btn-sm" type="button" onClick={() => updateStatus(item, 'reviewed')} disabled={busy || item.status === 'reviewed'}>
-                          <Icons.Check />Reviewed
+                        <button
+                          className="btn-ghost btn-sm"
+                          type="button"
+                          onClick={() => updateStatus(item, 'reviewed')}
+                          disabled={busy || item.status === 'reviewed'}
+                        >
+                          <Icons.Check />
+                          Reviewed
                         </button>
-                        <button className="btn-ghost btn-sm" type="button" onClick={() => updateStatus(item, 'ignored')} disabled={busy || item.status === 'ignored'}>
-                          <Icons.EyeOff />Ignore
+                        <button
+                          className="btn-ghost btn-sm"
+                          type="button"
+                          onClick={() => updateStatus(item, 'ignored')}
+                          disabled={busy || item.status === 'ignored'}
+                        >
+                          <Icons.EyeOff />
+                          Ignore
                         </button>
                       </>
                     ) : null}
@@ -2459,7 +2870,8 @@ function EventExclusiveSourcesWatch({ eventId, apiCall, onChanged }) {
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <p className="text-sm font-medium text-ink">Break out article wants</p>
                       <button className="btn-ghost btn-sm" type="button" onClick={() => addBreakoutDraft(item)}>
-                        <Icons.Plus />Add row
+                        <Icons.Plus />
+                        Add row
                       </button>
                     </div>
                     <div className="mt-3 divide-y divide-edge/60 border-y border-edge/60">
@@ -2467,30 +2879,60 @@ function EventExclusiveSourcesWatch({ eventId, apiCall, onChanged }) {
                         <div key={`${item.id}-${index}`} className="grid grid-cols-1 gap-3 py-3 md:grid-cols-12">
                           <label className="field md:col-span-6">
                             <span className="label">Exclusive title</span>
-                            <input className="input" value={draft.title} onChange={(event) => updateBreakoutDraft(item, index, { title: event.target.value })} />
+                            <input
+                              className="input"
+                              value={draft.title}
+                              onChange={(event) => updateBreakoutDraft(item, index, { title: event.target.value })}
+                            />
                           </label>
                           <label className="field md:col-span-3">
                             <span className="label">Edition / variant</span>
-                            <input className="input" value={draft.desired_edition} onChange={(event) => updateBreakoutDraft(item, index, { desired_edition: event.target.value })} />
+                            <input
+                              className="input"
+                              value={draft.desired_edition}
+                              onChange={(event) => updateBreakoutDraft(item, index, { desired_edition: event.target.value })}
+                            />
                           </label>
                           <label className="field md:col-span-3">
                             <span className="label">Target price</span>
-                            <input className="input" inputMode="decimal" value={draft.target_price} onChange={(event) => updateBreakoutDraft(item, index, { target_price: event.target.value })} />
+                            <input
+                              className="input"
+                              inputMode="decimal"
+                              value={draft.target_price}
+                              onChange={(event) => updateBreakoutDraft(item, index, { target_price: event.target.value })}
+                            />
                           </label>
                           <label className="field md:col-span-4">
                             <span className="label">Vendor</span>
-                            <input className="input" value={draft.vendor} onChange={(event) => updateBreakoutDraft(item, index, { vendor: event.target.value })} />
+                            <input
+                              className="input"
+                              value={draft.vendor}
+                              onChange={(event) => updateBreakoutDraft(item, index, { vendor: event.target.value })}
+                            />
                           </label>
                           <label className="field md:col-span-2">
                             <span className="label">Booth</span>
-                            <input className="input" value={draft.booth} onChange={(event) => updateBreakoutDraft(item, index, { booth: event.target.value })} />
+                            <input
+                              className="input"
+                              value={draft.booth}
+                              onChange={(event) => updateBreakoutDraft(item, index, { booth: event.target.value })}
+                            />
                           </label>
                           <label className="field md:col-span-5">
                             <span className="label">Notes</span>
-                            <input className="input" value={draft.notes} onChange={(event) => updateBreakoutDraft(item, index, { notes: event.target.value })} />
+                            <input
+                              className="input"
+                              value={draft.notes}
+                              onChange={(event) => updateBreakoutDraft(item, index, { notes: event.target.value })}
+                            />
                           </label>
                           <div className="flex items-end md:col-span-1">
-                            <button className="btn-ghost btn-sm text-err hover:bg-err/10" type="button" onClick={() => removeBreakoutDraft(item, index)} aria-label="Remove breakout row">
+                            <button
+                              className="btn-ghost btn-sm text-err hover:bg-err/10"
+                              type="button"
+                              onClick={() => removeBreakoutDraft(item, index)}
+                              aria-label="Remove breakout row"
+                            >
                               <Icons.Trash />
                             </button>
                           </div>
@@ -2498,8 +2940,15 @@ function EventExclusiveSourcesWatch({ eventId, apiCall, onChanged }) {
                       ))}
                     </div>
                     <div className="mt-3 flex flex-wrap justify-end gap-2">
-                      <button className="btn-ghost btn-sm" type="button" onClick={() => setBreakoutSourceId(null)}>Cancel</button>
-                      <button className="btn-secondary btn-sm" type="button" onClick={() => saveBreakout(item)} disabled={working === `breakout-${item.id}`}>
+                      <button className="btn-ghost btn-sm" type="button" onClick={() => setBreakoutSourceId(null)}>
+                        Cancel
+                      </button>
+                      <button
+                        className="btn-secondary btn-sm"
+                        type="button"
+                        onClick={() => saveBreakout(item)}
+                        disabled={working === `breakout-${item.id}`}
+                      >
                         {working === `breakout-${item.id}` ? <Spinner size={14} /> : <Icons.Check />}Add to Hunt
                       </button>
                     </div>
@@ -2524,12 +2973,15 @@ function EventFormDrawer({ initial, apiCall, onClose, onSave, onDelete, onClearI
   const [imageFile, setImageFile] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const eventTabs = useMemo(() => ([
-    { id: 'core', label: 'Core Details' },
-    { id: 'subevents', label: 'Schedule' },
-    { id: 'exclusives', label: 'Exclusives' },
-    { id: 'storage', label: 'Storage & Notes' }
-  ]), []);
+  const eventTabs = useMemo(
+    () => [
+      { id: 'core', label: 'Core Details' },
+      { id: 'subevents', label: 'Schedule' },
+      { id: 'exclusives', label: 'Exclusives' },
+      { id: 'storage', label: 'Storage & Notes' }
+    ],
+    []
+  );
   const [activeTab, setActiveTab] = useState('core');
 
   const set = (patch) => setForm((prev) => ({ ...prev, ...patch }));
@@ -2551,15 +3003,18 @@ function EventFormDrawer({ initial, apiCall, onClose, onSave, onDelete, onClearI
     setSaving(true);
     setError('');
     try {
-      await onSave({
-        ...form,
-        date_end: form.date_end || null,
-        host: form.host || null,
-        time_label: form.time_label || null,
-        room: form.room || null,
-        image_path: form.image_path || null,
-        notes: form.notes || null
-      }, imageFile);
+      await onSave(
+        {
+          ...form,
+          date_end: form.date_end || null,
+          host: form.host || null,
+          time_label: form.time_label || null,
+          room: form.room || null,
+          image_path: form.image_path || null,
+          notes: form.notes || null
+        },
+        imageFile
+      );
     } catch (err) {
       setError(err?.response?.data?.error || 'Failed to save event');
     } finally {
@@ -2574,7 +3029,9 @@ function EventFormDrawer({ initial, apiCall, onClose, onSave, onDelete, onClearI
         <div className="px-6 py-4 border-b border-edge flex items-center gap-3">
           <h2 className="section-title !text-xl">{initial?.id ? 'Edit Event' : 'Add Event'}</h2>
           <div className="flex-1" />
-          <button className="btn-icon" onClick={onClose}><Icons.X /></button>
+          <button className="btn-icon" onClick={onClose}>
+            <Icons.X />
+          </button>
         </div>
         <div className="p-6 overflow-y-auto space-y-4">
           {error && <p className="text-sm text-err">{error}</p>}
@@ -2588,7 +3045,6 @@ function EventFormDrawer({ initial, apiCall, onClose, onSave, onDelete, onClearI
             idBase="event-editor-steps"
           />
           <div className="space-y-4 border-t border-edge/60 pt-3">
-
             <SectionTabPanel activeId={activeTab} tabKey="core" idBase="event-editor-steps">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <CoverImagePicker
@@ -2601,54 +3057,98 @@ function EventFormDrawer({ initial, apiCall, onClose, onSave, onDelete, onClearI
                   onSelectFile={setImageFile}
                   onRemove={initial?.id ? onClearImage : undefined}
                 />
-                <label className="field md:col-span-2"><span className="label">Title *</span><input className="input" value={form.title || ''} onChange={(e) => set({ title: e.target.value })} /></label>
-                <label className="field md:col-span-2"><span className="label">URL *</span><input className="input" value={form.url || ''} onChange={(e) => set({ url: e.target.value })} /></label>
-                <label className="field"><span className="label">Location *</span><input className="input" value={form.location || ''} onChange={(e) => set({ location: e.target.value })} /></label>
-                <label className="field"><span className="label">Host</span><input className="input" value={form.host || ''} onChange={(e) => set({ host: e.target.value })} /></label>
-                <label className="field"><span className="label">Start Date *</span><input type="date" className="input" value={form.date_start || ''} onChange={(e) => set({ date_start: e.target.value })} /></label>
-                <label className="field"><span className="label">End Date</span><input type="date" className="input" value={form.date_end || ''} onChange={(e) => set({ date_end: e.target.value })} /></label>
-                <label className="field"><span className="label">Time</span><input className="input" value={form.time_label || ''} onChange={(e) => set({ time_label: e.target.value })} /></label>
-                <label className="field"><span className="label">Room</span><input className="input" value={form.room || ''} onChange={(e) => set({ room: e.target.value })} /></label>
+                <label className="field md:col-span-2">
+                  <span className="label">Title *</span>
+                  <input className="input" value={form.title || ''} onChange={(e) => set({ title: e.target.value })} />
+                </label>
+                <label className="field md:col-span-2">
+                  <span className="label">URL *</span>
+                  <input className="input" value={form.url || ''} onChange={(e) => set({ url: e.target.value })} />
+                </label>
+                <label className="field">
+                  <span className="label">Location *</span>
+                  <input className="input" value={form.location || ''} onChange={(e) => set({ location: e.target.value })} />
+                </label>
+                <label className="field">
+                  <span className="label">Host</span>
+                  <input className="input" value={form.host || ''} onChange={(e) => set({ host: e.target.value })} />
+                </label>
+                <label className="field">
+                  <span className="label">Start Date *</span>
+                  <input
+                    type="date"
+                    className="input"
+                    value={form.date_start || ''}
+                    onChange={(e) => set({ date_start: e.target.value })}
+                  />
+                </label>
+                <label className="field">
+                  <span className="label">End Date</span>
+                  <input type="date" className="input" value={form.date_end || ''} onChange={(e) => set({ date_end: e.target.value })} />
+                </label>
+                <label className="field">
+                  <span className="label">Time</span>
+                  <input className="input" value={form.time_label || ''} onChange={(e) => set({ time_label: e.target.value })} />
+                </label>
+                <label className="field">
+                  <span className="label">Room</span>
+                  <input className="input" value={form.room || ''} onChange={(e) => set({ room: e.target.value })} />
+                </label>
               </div>
             </SectionTabPanel>
 
             <SectionTabPanel activeId={activeTab} tabKey="subevents" idBase="event-editor-steps">
               {activeTab === 'subevents' ? (
-              initial?.id ? (
-                <EventArtifactsEditor eventId={initial.id} apiCall={apiCall} onSaved={() => {}} />
-              ) : (
-                <div className="rounded-md border border-dashed border-edge px-4 py-6 text-sm text-ghost">
-                  Save the event first, then come back here to add panels, parties, signings, purchases, and other sub-event history.
-                </div>
-              )
+                initial?.id ? (
+                  <EventArtifactsEditor eventId={initial.id} apiCall={apiCall} onSaved={() => {}} />
+                ) : (
+                  <div className="rounded-md border border-dashed border-edge px-4 py-6 text-sm text-ghost">
+                    Save the event first, then come back here to add panels, parties, signings, purchases, and other sub-event history.
+                  </div>
+                )
               ) : null}
             </SectionTabPanel>
 
             <SectionTabPanel activeId={activeTab} tabKey="exclusives" idBase="event-editor-steps">
               {activeTab === 'exclusives' ? (
-              initial?.id ? (
-                <EventExclusiveSourcesWatch eventId={initial.id} apiCall={apiCall} />
-              ) : (
-                <div className="rounded-md border border-dashed border-edge px-4 py-6 text-sm text-ghost">
-                  Save the event first, then come back here to track SDCC Blog exclusives for this convention.
-                </div>
-              )
+                initial?.id ? (
+                  <EventExclusiveSourcesWatch eventId={initial.id} apiCall={apiCall} />
+                ) : (
+                  <div className="rounded-md border border-dashed border-edge px-4 py-6 text-sm text-ghost">
+                    Save the event first, then come back here to track SDCC Blog exclusives for this convention.
+                  </div>
+                )
               ) : null}
             </SectionTabPanel>
 
             <SectionTabPanel activeId={activeTab} tabKey="storage" idBase="event-editor-steps">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <label className="field md:col-span-2"><span className="label">Image URL (optional)</span><input className="input" value={form.image_path || ''} onChange={(e) => set({ image_path: e.target.value })} /></label>
-                <label className="field md:col-span-2"><span className="label">Notes</span><textarea className="textarea min-h-[96px]" value={form.notes || ''} onChange={(e) => set({ notes: e.target.value })} /></label>
+                <label className="field md:col-span-2">
+                  <span className="label">Image URL (optional)</span>
+                  <input className="input" value={form.image_path || ''} onChange={(e) => set({ image_path: e.target.value })} />
+                </label>
+                <label className="field md:col-span-2">
+                  <span className="label">Notes</span>
+                  <textarea className="textarea min-h-[96px]" value={form.notes || ''} onChange={(e) => set({ notes: e.target.value })} />
+                </label>
               </div>
             </SectionTabPanel>
           </div>
         </div>
         <div className="shrink-0 border-t border-edge bg-abyss px-6 py-4 flex items-center gap-3">
-          <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
-          {initial?.id && <button type="button" onClick={onDelete} className="btn-danger"><Icons.Trash />Delete</button>}
+          <button type="button" onClick={onClose} className="btn-secondary">
+            Cancel
+          </button>
+          {initial?.id && (
+            <button type="button" onClick={onDelete} className="btn-danger">
+              <Icons.Trash />
+              Delete
+            </button>
+          )}
           <div className="flex-1" />
-          <button type="button" onClick={submit} disabled={saving} className="btn-primary min-w-[100px]">{saving ? <Spinner size={16} /> : 'Save'}</button>
+          <button type="button" onClick={submit} disabled={saving} className="btn-primary min-w-[100px]">
+            {saving ? <Spinner size={16} /> : 'Save'}
+          </button>
         </div>
       </div>
     </div>
@@ -2687,7 +3187,8 @@ function EventSocialMobileOverview({ attendees, groups, meetups, plans, onJump }
         <div className="min-w-0">
           <p className="text-sm font-medium text-ink">Day-of social plan</p>
           <p className="mt-1 truncate text-xs text-dim">
-            {pluralizePeople(attendees.length)} · {groups.length} group{groups.length === 1 ? '' : 's'} · {meetups.length} meetup{meetups.length === 1 ? '' : 's'} · {plans.length} plan{plans.length === 1 ? '' : 's'}
+            {pluralizePeople(attendees.length)} · {groups.length} group{groups.length === 1 ? '' : 's'} · {meetups.length} meetup
+            {meetups.length === 1 ? '' : 's'} · {plans.length} plan{plans.length === 1 ? '' : 's'}
           </p>
         </div>
         {focusPlan?.label ? <span className="shrink-0 text-xs text-ghost">{focusPlan.label}</span> : null}
@@ -2782,9 +3283,9 @@ function groupScheduleNotifications(items = []) {
   return (Array.isArray(items) ? items : []).reduce((acc, notification) => {
     const key = scheduleNotificationKey(notification);
     if (!key) return acc;
-    acc[key] = [...(acc[key] || []), notification].sort((a, b) => (
-      new Date(b.created_at || b.sent_at || 0).getTime() - new Date(a.created_at || a.sent_at || 0).getTime()
-    ));
+    acc[key] = [...(acc[key] || []), notification].sort(
+      (a, b) => new Date(b.created_at || b.sent_at || 0).getTime() - new Date(a.created_at || a.sent_at || 0).getTime()
+    );
     return acc;
   }, {});
 }
@@ -2793,9 +3294,11 @@ function groupScheduleDeliveryAttempts(items = []) {
   return (Array.isArray(items) ? items : []).reduce((acc, attempt) => {
     const key = Number(attempt?.notification_id || 0);
     if (!key) return acc;
-    acc[key] = [...(acc[key] || []), attempt].sort((a, b) => (
-      new Date(b.completed_at || b.attempted_at || b.created_at || 0).getTime() - new Date(a.completed_at || a.attempted_at || a.created_at || 0).getTime()
-    ));
+    acc[key] = [...(acc[key] || []), attempt].sort(
+      (a, b) =>
+        new Date(b.completed_at || b.attempted_at || b.created_at || 0).getTime() -
+        new Date(a.completed_at || a.attempted_at || a.created_at || 0).getTime()
+    );
     return acc;
   }, {});
 }
@@ -2845,11 +3348,17 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
   const [scheduleNotifications, setScheduleNotifications] = useState({});
   const [scheduleNotificationHistory, setScheduleNotificationHistory] = useState({});
   const [scheduleNotificationDeliveryAttempts, setScheduleNotificationDeliveryAttempts] = useState({});
-  const [scheduleNotificationInbox, setScheduleNotificationInbox] = useState({ counts: { total: 0, unread: 0, read: 0, acknowledged: 0 }, items: [] });
+  const [scheduleNotificationInbox, setScheduleNotificationInbox] = useState({
+    counts: { total: 0, unread: 0, read: 0, acknowledged: 0 },
+    items: []
+  });
   const [scheduleNotificationDeliveryBoundary, setScheduleNotificationDeliveryBoundary] = useState(null);
   const [scheduleNotificationInboxFilter, setScheduleNotificationInboxFilter] = useState('all');
   const icsHealth = getIcsFeedHealth(icsSource);
-  const socialReadback = useMemo(() => buildEventSocialReadback({ attendees, groups, meetups, plans }), [attendees, groups, meetups, plans]);
+  const socialReadback = useMemo(
+    () => buildEventSocialReadback({ attendees, groups, meetups, plans }),
+    [attendees, groups, meetups, plans]
+  );
   const selfAttendee = useMemo(() => attendees.find((attendee) => attendee?.current_user_attendee) || null, [attendees]);
   const selfAttendeeSuggestedName = useMemo(() => deriveSelfAttendeeName(currentUser), [currentUser]);
   const attendeeNameMatch = useMemo(() => {
@@ -2857,7 +3366,8 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
     if (!name) return null;
     const existingMatch = findMatchingAttendeeByName(name, attendees);
     if (existingMatch) {
-      const exact = normalizeAttendeeName(name) === normalizeAttendeeName(existingMatch.display_name || existingMatch.linked_user?.name || '');
+      const exact =
+        normalizeAttendeeName(name) === normalizeAttendeeName(existingMatch.display_name || existingMatch.linked_user?.name || '');
       return {
         kind: existingMatch.current_user_attendee ? 'existing-self' : 'existing',
         attendee: existingMatch,
@@ -2937,10 +3447,22 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
     setLoading(true);
     setError('');
     try {
-      const inboxPath = scheduleNotificationInboxFilter === 'mine'
-        ? `/events/${eventId}/schedule-notification-inbox?recipient=me`
-        : `/events/${eventId}/schedule-notification-inbox`;
-      const [attendeePayload, groupPayload, meetupPayload, planPayload, catalogPayload, notificationPayload, deliveryBoundaryPayload, deliveryAttemptPayload, inboxPayload, icsPayload] = await Promise.all([
+      const inboxPath =
+        scheduleNotificationInboxFilter === 'mine'
+          ? `/events/${eventId}/schedule-notification-inbox?recipient=me`
+          : `/events/${eventId}/schedule-notification-inbox`;
+      const [
+        attendeePayload,
+        groupPayload,
+        meetupPayload,
+        planPayload,
+        catalogPayload,
+        notificationPayload,
+        deliveryBoundaryPayload,
+        deliveryAttemptPayload,
+        inboxPayload,
+        icsPayload
+      ] = await Promise.all([
         apiCall('get', `/events/${eventId}/attendees`),
         apiCall('get', `/events/${eventId}/groups`),
         apiCall('get', `/events/${eventId}/meetups`),
@@ -2982,7 +3504,9 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
             notes: prev[id]?.notes ?? group.notes ?? '',
             attendee_ids: Array.isArray(prev[id]?.attendee_ids)
               ? prev[id].attendee_ids
-              : (Array.isArray(group.members) ? group.members.map((member) => Number(member.id)).filter(Boolean) : [])
+              : Array.isArray(group.members)
+                ? group.members.map((member) => Number(member.id)).filter(Boolean)
+                : []
           };
         });
         return next;
@@ -3084,10 +3608,12 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
     const hydrated = {
       ...attendee,
       current_user_attendee: true,
-      linked_user: currentUser?.id ? {
-        id: currentUser.id,
-        name: currentUser.name || null
-      } : (attendee.linked_user || null)
+      linked_user: currentUser?.id
+        ? {
+            id: currentUser.id,
+            name: currentUser.name || null
+          }
+        : attendee.linked_user || null
     };
     setAttendees((prev) => {
       const withoutDuplicate = (prev || []).filter((entry) => Number(entry?.id || 0) !== Number(hydrated.id));
@@ -3125,9 +3651,13 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
       if (kind === 'attendee') {
         if (attendeeNameMatch && !attendeeDuplicateAcknowledged) {
           if (attendeeNameMatch.kind === 'self-suggestion') {
-            setError(`This looks like you. Use Add me to this event to create your linked attendee, or choose Add anyway if this is a different person named ${form.attendeeName.trim()}.`);
+            setError(
+              `This looks like you. Use Add me to this event to create your linked attendee, or choose Add anyway if this is a different person named ${form.attendeeName.trim()}.`
+            );
           } else {
-            setError(`${attendeeNameMatch.attendee?.display_name || 'That attendee'} already exists for this event. Use the existing row, change the name, or choose Add anyway if this is a different person.`);
+            setError(
+              `${attendeeNameMatch.attendee?.display_name || 'That attendee'} already exists for this event. Use the existing row, change the name, or choose Add anyway if this is a different person.`
+            );
           }
           return;
         }
@@ -3165,7 +3695,15 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
           status: 'planned',
           visibility: form.meetupGroupId ? 'group' : 'private'
         });
-        set({ meetupTitle: '', meetupLocation: '', meetupVendor: '', meetupBooth: '', meetupLocationNotes: '', meetupStart: '', meetupGroupId: '' });
+        set({
+          meetupTitle: '',
+          meetupLocation: '',
+          meetupVendor: '',
+          meetupBooth: '',
+          meetupLocationNotes: '',
+          meetupStart: '',
+          meetupGroupId: ''
+        });
         setNotice(selfAttendeeResult.created ? 'You were added to this event and the meetup was created' : 'Meetup added');
       }
       if (kind === 'plan') {
@@ -3440,7 +3978,11 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
         schedule_plan_id: planId,
         requested_status: draft.status || plan.status || 'planned',
         requested_visibility: draft.visibility || plan.visibility || 'private',
-        message_intent: draft.message_intent || preview?.message_template?.intent || SCHEDULE_MESSAGE_INTENTS[draft.status || plan.status] || 'status_update',
+        message_intent:
+          draft.message_intent ||
+          preview?.message_template?.intent ||
+          SCHEDULE_MESSAGE_INTENTS[draft.status || plan.status] ||
+          'status_update',
         message_title: draft.message_title || preview?.message_template?.title || plan.title || 'Schedule update',
         message_body: draft.message_body || preview?.message_template?.body || null,
         status,
@@ -3712,22 +4254,23 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
           <div>
             <h3 className="text-sm font-semibold text-ink">Event plans</h3>
             <p className="mt-1 text-xs text-dim">
-              {pluralizePeople(attendees.length)} · {groups.length} group{groups.length === 1 ? '' : 's'} · {meetups.length} meetup{meetups.length === 1 ? '' : 's'} · {plans.length} plan{plans.length === 1 ? '' : 's'} · {catalogSessions.length} catalog
+              {pluralizePeople(attendees.length)} · {groups.length} group{groups.length === 1 ? '' : 's'} · {meetups.length} meetup
+              {meetups.length === 1 ? '' : 's'} · {plans.length} plan{plans.length === 1 ? '' : 's'} · {catalogSessions.length} catalog
             </p>
           </div>
-          {loading ? <Spinner size={16} /> : <button className="btn-ghost btn-sm" onClick={load}>Refresh</button>}
+          {loading ? (
+            <Spinner size={16} />
+          ) : (
+            <button className="btn-ghost btn-sm" onClick={load}>
+              Refresh
+            </button>
+          )}
         </div>
         {error ? <p className="mt-2 text-xs text-err">{error}</p> : null}
         {notice ? <p className="mt-2 text-xs text-ok">{notice}</p> : null}
       </div>
 
-      <EventSocialMobileOverview
-        attendees={attendees}
-        groups={groups}
-        meetups={meetups}
-        plans={plans}
-        onJump={jumpToSocialSection}
-      />
+      <EventSocialMobileOverview attendees={attendees} groups={groups} meetups={meetups} plans={plans} onJump={jumpToSocialSection} />
 
       <div className="divide-y divide-edge/60">
         <details className="group">
@@ -3765,36 +4308,92 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
               onRemove={(session) => archive(`/events/${eventId}/schedule-sessions/${session.id}`, 'Catalog session')}
             />
             <details className="border-t border-edge/60">
-              <summary className="cursor-pointer list-none py-2 text-sm font-medium text-ink">
-                Import catalog ICS
-              </summary>
+              <summary className="cursor-pointer list-none py-2 text-sm font-medium text-ink">Import catalog ICS</summary>
               <div className="space-y-3 border-t border-edge/60 py-3">
                 <p className="text-xs leading-5 text-dim">
                   Import a full event calendar into the catalog. This is a one-time import and does not replace your personal Sched feed.
                 </p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
-                  <input className="input" placeholder="Sched or calendar ICS URL" value={form.catalogImportUrl} onChange={(e) => set({ catalogImportUrl: e.target.value })} />
-                  <button className="btn-secondary" disabled={!form.catalogImportUrl.trim() || saving === 'catalog-import'} onClick={() => save('catalog-import')}>
+                  <input
+                    className="input"
+                    placeholder="Sched or calendar ICS URL"
+                    value={form.catalogImportUrl}
+                    onChange={(e) => set({ catalogImportUrl: e.target.value })}
+                  />
+                  <button
+                    className="btn-secondary"
+                    disabled={!form.catalogImportUrl.trim() || saving === 'catalog-import'}
+                    onClick={() => save('catalog-import')}
+                  >
                     {saving === 'catalog-import' ? <Spinner size={16} /> : 'Import catalog'}
                   </button>
                 </div>
               </div>
             </details>
             <details className="border-t border-edge/60">
-              <summary className="cursor-pointer list-none py-2 text-sm font-medium text-ink">
-                Add catalog session
-              </summary>
+              <summary className="cursor-pointer list-none py-2 text-sm font-medium text-ink">Add catalog session</summary>
               <div className="grid grid-cols-1 gap-2 border-t border-edge/60 py-3 sm:grid-cols-2">
-                <input className="input" placeholder="Session title" value={form.catalogTitle} onChange={(e) => set({ catalogTitle: e.target.value })} />
-                <input className="input" placeholder="Track" value={form.catalogTrack} onChange={(e) => set({ catalogTrack: e.target.value })} />
-                <input className="input" placeholder="Location" value={form.catalogLocation} onChange={(e) => set({ catalogLocation: e.target.value })} />
-                <input className="input" placeholder="Room" value={form.catalogRoom} onChange={(e) => set({ catalogRoom: e.target.value })} />
-                <input type="datetime-local" className="input" value={form.catalogStart} onChange={(e) => set({ catalogStart: e.target.value })} />
-                <input type="datetime-local" className="input" value={form.catalogEnd} onChange={(e) => set({ catalogEnd: e.target.value })} />
-                <input className="input" placeholder="Categories, comma separated" value={form.catalogCategories} onChange={(e) => set({ catalogCategories: e.target.value })} />
-                <input className="input" placeholder="Session URL" value={form.catalogSourceUrl} onChange={(e) => set({ catalogSourceUrl: e.target.value })} />
-                <textarea className="input min-h-[72px] sm:col-span-2" placeholder="Description" value={form.catalogDescription} onChange={(e) => set({ catalogDescription: e.target.value })} />
-                <button className="btn-secondary sm:col-span-2" disabled={!form.catalogTitle.trim() || saving === 'catalog'} onClick={() => save('catalog')}>{saving === 'catalog' ? <Spinner size={16} /> : 'Add catalog session'}</button>
+                <input
+                  className="input"
+                  placeholder="Session title"
+                  value={form.catalogTitle}
+                  onChange={(e) => set({ catalogTitle: e.target.value })}
+                />
+                <input
+                  className="input"
+                  placeholder="Track"
+                  value={form.catalogTrack}
+                  onChange={(e) => set({ catalogTrack: e.target.value })}
+                />
+                <input
+                  className="input"
+                  placeholder="Location"
+                  value={form.catalogLocation}
+                  onChange={(e) => set({ catalogLocation: e.target.value })}
+                />
+                <input
+                  className="input"
+                  placeholder="Room"
+                  value={form.catalogRoom}
+                  onChange={(e) => set({ catalogRoom: e.target.value })}
+                />
+                <input
+                  type="datetime-local"
+                  className="input"
+                  value={form.catalogStart}
+                  onChange={(e) => set({ catalogStart: e.target.value })}
+                />
+                <input
+                  type="datetime-local"
+                  className="input"
+                  value={form.catalogEnd}
+                  onChange={(e) => set({ catalogEnd: e.target.value })}
+                />
+                <input
+                  className="input"
+                  placeholder="Categories, comma separated"
+                  value={form.catalogCategories}
+                  onChange={(e) => set({ catalogCategories: e.target.value })}
+                />
+                <input
+                  className="input"
+                  placeholder="Session URL"
+                  value={form.catalogSourceUrl}
+                  onChange={(e) => set({ catalogSourceUrl: e.target.value })}
+                />
+                <textarea
+                  className="input min-h-[72px] sm:col-span-2"
+                  placeholder="Description"
+                  value={form.catalogDescription}
+                  onChange={(e) => set({ catalogDescription: e.target.value })}
+                />
+                <button
+                  className="btn-secondary sm:col-span-2"
+                  disabled={!form.catalogTitle.trim() || saving === 'catalog'}
+                  onClick={() => save('catalog')}
+                >
+                  {saving === 'catalog' ? <Spinner size={16} /> : 'Add catalog session'}
+                </button>
               </div>
             </details>
           </div>
@@ -3826,17 +4425,46 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
               onRemove={(plan) => archive(`/events/${eventId}/schedule-plans/${plan.id}`, 'Schedule plan')}
             />
             <details className="border-t border-edge/60">
-              <summary className="cursor-pointer list-none py-2 text-sm font-medium text-ink">
-                Add manual plan
-              </summary>
+              <summary className="cursor-pointer list-none py-2 text-sm font-medium text-ink">Add manual plan</summary>
               <div className="grid grid-cols-1 gap-2 border-t border-edge/60 py-3 sm:grid-cols-2">
-                <input className="input" placeholder="Plan title" value={form.planTitle} onChange={(e) => set({ planTitle: e.target.value })} />
-                <input className="input" placeholder="Location" value={form.planLocation} onChange={(e) => set({ planLocation: e.target.value })} />
-                <input className="input" placeholder="Vendor" value={form.planVendor} onChange={(e) => set({ planVendor: e.target.value })} />
+                <input
+                  className="input"
+                  placeholder="Plan title"
+                  value={form.planTitle}
+                  onChange={(e) => set({ planTitle: e.target.value })}
+                />
+                <input
+                  className="input"
+                  placeholder="Location"
+                  value={form.planLocation}
+                  onChange={(e) => set({ planLocation: e.target.value })}
+                />
+                <input
+                  className="input"
+                  placeholder="Vendor"
+                  value={form.planVendor}
+                  onChange={(e) => set({ planVendor: e.target.value })}
+                />
                 <input className="input" placeholder="Booth" value={form.planBooth} onChange={(e) => set({ planBooth: e.target.value })} />
-                <input type="datetime-local" className="input" value={form.planStart} onChange={(e) => set({ planStart: e.target.value })} />
-                <input className="input" placeholder="Location note" value={form.planLocationNotes} onChange={(e) => set({ planLocationNotes: e.target.value })} />
-                <button className="btn-secondary sm:col-span-2" disabled={!form.planTitle.trim() || saving === 'plan'} onClick={() => save('plan')}>{saving === 'plan' ? <Spinner size={16} /> : 'Add plan'}</button>
+                <input
+                  type="datetime-local"
+                  className="input"
+                  value={form.planStart}
+                  onChange={(e) => set({ planStart: e.target.value })}
+                />
+                <input
+                  className="input"
+                  placeholder="Location note"
+                  value={form.planLocationNotes}
+                  onChange={(e) => set({ planLocationNotes: e.target.value })}
+                />
+                <button
+                  className="btn-secondary sm:col-span-2"
+                  disabled={!form.planTitle.trim() || saving === 'plan'}
+                  onClick={() => save('plan')}
+                >
+                  {saving === 'plan' ? <Spinner size={16} /> : 'Add plan'}
+                </button>
               </div>
             </details>
           </div>
@@ -3864,7 +4492,8 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
           </summary>
           <div className="space-y-3 pb-4">
             <p className="text-sm text-dim">
-              Connect your personal Sched iCal link to sync selected sessions into private schedule plans. The URL is encrypted and never shown back here.
+              Connect your personal Sched iCal link to sync selected sessions into private schedule plans. The URL is encrypted and never
+              shown back here.
             </p>
             {icsSource?.has_url ? (
               <div className="border-y border-edge/60 py-3">
@@ -3872,9 +4501,7 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <p className="text-sm text-ink">Personal feed connected</p>
-                      <span className={cx('text-xs', icsHealth.tone === 'error' ? 'text-err' : 'text-ghost')}>
-                        {icsHealth.title}
-                      </span>
+                      <span className={cx('text-xs', icsHealth.tone === 'error' ? 'text-err' : 'text-ghost')}>{icsHealth.title}</span>
                     </div>
                     <p className="mt-1 text-xs text-dim">{icsHealth.detail}</p>
                     <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-xs text-dim sm:grid-cols-2">
@@ -3888,27 +4515,38 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
                       </div>
                       <div>
                         <dt className="text-ghost">Saved from feed</dt>
-                        <dd>{icsSource.last_item_count || 0} item{Number(icsSource.last_item_count || 0) === 1 ? '' : 's'}</dd>
+                        <dd>
+                          {icsSource.last_item_count || 0} item{Number(icsSource.last_item_count || 0) === 1 ? '' : 's'}
+                        </dd>
                       </div>
                       <div>
                         <dt className="text-ghost">State</dt>
                         <dd>{icsSource.sync_status || 'idle'}</dd>
                       </div>
                     </dl>
-                    {icsSource.last_error ? (
-                      <p className="mt-2 text-xs leading-5 text-err">{icsSource.last_error}</p>
-                    ) : null}
+                    {icsSource.last_error ? <p className="mt-2 text-xs leading-5 text-err">{icsSource.last_error}</p> : null}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <button className="btn-secondary btn-sm" disabled={saving === 'ics-sync'} onClick={syncIcs}>{saving === 'ics-sync' ? <Spinner size={16} /> : 'Sync now'}</button>
-                    <button className="btn-ghost btn-sm text-err hover:bg-err/10" disabled={saving === 'ics-remove'} onClick={removeIcs}>Remove</button>
+                    <button className="btn-secondary btn-sm" disabled={saving === 'ics-sync'} onClick={syncIcs}>
+                      {saving === 'ics-sync' ? <Spinner size={16} /> : 'Sync now'}
+                    </button>
+                    <button className="btn-ghost btn-sm text-err hover:bg-err/10" disabled={saving === 'ics-remove'} onClick={removeIcs}>
+                      Remove
+                    </button>
                   </div>
                 </div>
               </div>
             ) : null}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
-              <input className="input" placeholder="https://.../my-schedule.ics" value={form.icsUrl} onChange={(e) => set({ icsUrl: e.target.value })} />
-              <button className="btn-secondary" disabled={!form.icsUrl.trim() || saving === 'ics'} onClick={() => save('ics')}>{saving === 'ics' ? <Spinner size={16} /> : (icsSource?.has_url ? 'Replace feed' : 'Connect feed')}</button>
+              <input
+                className="input"
+                placeholder="https://.../my-schedule.ics"
+                value={form.icsUrl}
+                onChange={(e) => set({ icsUrl: e.target.value })}
+              />
+              <button className="btn-secondary" disabled={!form.icsUrl.trim() || saving === 'ics'} onClick={() => save('ics')}>
+                {saving === 'ics' ? <Spinner size={16} /> : icsSource?.has_url ? 'Replace feed' : 'Connect feed'}
+              </button>
             </div>
           </div>
         </details>
@@ -3948,14 +4586,19 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
               <div className="border-y border-edge/60 py-3">
                 <p className="text-sm font-medium text-ink">You are not added to this event yet</p>
                 <p className="mt-1 text-xs leading-5 text-dim">
-                  Use <span className="font-medium text-ink">Add me to this event</span> above to create the attendee row that represents you. It will be saved as <span className="font-medium text-ink">{selfAttendeeSuggestedName}</span>.
+                  Use <span className="font-medium text-ink">Add me to this event</span> above to create the attendee row that represents
+                  you. It will be saved as <span className="font-medium text-ink">{selfAttendeeSuggestedName}</span>.
                 </p>
               </div>
             ) : null}
             {attendees.length > 0 ? (
               <div className="space-y-2">
                 {attendees.map((person) => {
-                  const context = socialReadback.attendeeContext.get(Number(person?.id || 0)) || { groups: [], nextMeetup: null, nextPlan: null };
+                  const context = socialReadback.attendeeContext.get(Number(person?.id || 0)) || {
+                    groups: [],
+                    nextMeetup: null,
+                    nextPlan: null
+                  };
                   const draft = attendeeDrafts[String(person.id)] || {};
                   return (
                     <details key={person.id} className={cx('border-t border-edge/60', eventVisibilityRowClass(person.visibility))}>
@@ -3967,11 +4610,15 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
                           </div>
                           <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                             {[person.relationship, humanizeEventValue(person.status)].filter(Boolean).map((value) => (
-                              <span key={value} className="text-xs text-dim">{value}</span>
+                              <span key={value} className="text-xs text-dim">
+                                {value}
+                              </span>
                             ))}
                             <EventVisibilityText value={person.visibility} />
                             {person.current_user_attendee ? <span className="text-xs text-ok">Linked to you</span> : null}
-                            {!person.current_user_attendee && person.linked_user?.name ? <span className="text-xs text-dim">Linked to {person.linked_user.name}</span> : null}
+                            {!person.current_user_attendee && person.linked_user?.name ? (
+                              <span className="text-xs text-dim">Linked to {person.linked_user.name}</span>
+                            ) : null}
                           </div>
                           <div className="mt-3 grid grid-cols-1 gap-2 text-xs text-dim sm:grid-cols-3">
                             <div>
@@ -4016,7 +4663,9 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
                               onChange={(e) => setAttendeeDraft(person.id, { status: e.target.value })}
                             >
                               {ATTENDEE_STATUS_OPTIONS.map((option) => (
-                                <option key={option.value} value={option.value}>{option.label}</option>
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
                               ))}
                             </select>
                           </label>
@@ -4028,7 +4677,9 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
                               onChange={(e) => setAttendeeDraft(person.id, { visibility: e.target.value })}
                             >
                               {SOCIAL_VISIBILITY_OPTIONS.map((option) => (
-                                <option key={option.value} value={option.value}>{option.label}</option>
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
                               ))}
                             </select>
                           </label>
@@ -4043,29 +4694,44 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
                           </label>
                         </div>
                         <div className="flex items-end gap-2">
-                          <button className="btn-secondary btn-sm" disabled={saving === `attendee-${person.id}`} onClick={() => updateAttendee(person)}>
+                          <button
+                            className="btn-secondary btn-sm"
+                            disabled={saving === `attendee-${person.id}`}
+                            onClick={() => updateAttendee(person)}
+                          >
                             {saving === `attendee-${person.id}` ? <Spinner size={16} /> : 'Save'}
                           </button>
-                          <button className="btn-ghost btn-sm text-err hover:bg-err/10" onClick={() => archive(`/events/${eventId}/attendees/${person.id}`, 'Attendee')}>Remove</button>
+                          <button
+                            className="btn-ghost btn-sm text-err hover:bg-err/10"
+                            onClick={() => archive(`/events/${eventId}/attendees/${person.id}`, 'Attendee')}
+                          >
+                            Remove
+                          </button>
                         </div>
                       </div>
                     </details>
                   );
                 })}
               </div>
-            ) : <p className="text-sm text-ghost">No attendees yet.</p>}
+            ) : (
+              <p className="text-sm text-ghost">No attendees yet.</p>
+            )}
             {attendeeNameMatch ? (
               <div className="border-y border-warn/40 bg-warn/10 py-3 text-xs leading-5 text-dim">
                 {attendeeNameMatch.kind === 'self-suggestion' ? (
                   <>
                     <p className="font-medium text-ink">This looks like your attendee row.</p>
                     <p className="mt-1">
-                      Use <span className="font-medium text-ink">Add me to this event</span> to save yourself as <span className="font-medium text-ink">{selfAttendeeSuggestedName}</span> with your app identity linked. If this is a different person, you can still add them manually.
+                      Use <span className="font-medium text-ink">Add me to this event</span> to save yourself as{' '}
+                      <span className="font-medium text-ink">{selfAttendeeSuggestedName}</span> with your app identity linked. If this is a
+                      different person, you can still add them manually.
                     </p>
                   </>
                 ) : (
                   <>
-                    <p className="font-medium text-ink">{attendeeNameMatch.attendee?.display_name || 'A matching attendee'} already exists for this event.</p>
+                    <p className="font-medium text-ink">
+                      {attendeeNameMatch.attendee?.display_name || 'A matching attendee'} already exists for this event.
+                    </p>
                     <p className="mt-1">
                       {attendeeNameMatch.kind === 'existing-self'
                         ? 'That row is already linked to you. Use the existing attendee row for groups, meetups, and notification readback.'
@@ -4096,16 +4762,25 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
                   setAttendeeDuplicateOverride('');
                 }}
               />
-              <input className="input" placeholder="Relationship" value={form.attendeeRelationship} onChange={(e) => set({ attendeeRelationship: e.target.value })} />
+              <input
+                className="input"
+                placeholder="Relationship"
+                value={form.attendeeRelationship}
+                onChange={(e) => set({ attendeeRelationship: e.target.value })}
+              />
               <button
                 className="btn-secondary"
-                disabled={!form.attendeeName.trim() || saving === 'attendee' || (Boolean(attendeeNameMatch) && !attendeeDuplicateAcknowledged)}
+                disabled={
+                  !form.attendeeName.trim() || saving === 'attendee' || (Boolean(attendeeNameMatch) && !attendeeDuplicateAcknowledged)
+                }
                 onClick={() => save('attendee')}
               >
                 {saving === 'attendee' ? <Spinner size={16} /> : 'Add'}
               </button>
             </div>
-            <p className="text-xs leading-5 text-ghost">Use this form for other people. Your own event identity is handled through the Add me to this event action above.</p>
+            <p className="text-xs leading-5 text-ghost">
+              Use this form for other people. Your own event identity is handled through the Add me to this event action above.
+            </p>
           </div>
         </details>
 
@@ -4118,7 +4793,11 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
             {groups.length > 0 ? (
               <div className="space-y-2">
                 {groups.map((group) => {
-                  const context = socialReadback.groupContext.get(Number(group?.id || 0)) || { members: group.members || [], nextMeetup: null, nextPlan: null };
+                  const context = socialReadback.groupContext.get(Number(group?.id || 0)) || {
+                    members: group.members || [],
+                    nextMeetup: null,
+                    nextPlan: null
+                  };
                   const draft = groupDrafts[String(group.id)] || {};
                   const selectedMemberIds = Array.isArray(draft.attendee_ids)
                     ? draft.attendee_ids.map((id) => Number(id)).filter(Boolean)
@@ -4167,7 +4846,9 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
                               onChange={(e) => setGroupDraft(group.id, { visibility: e.target.value })}
                             >
                               {SOCIAL_VISIBILITY_OPTIONS.map((option) => (
-                                <option key={option.value} value={option.value}>{option.label}</option>
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
                               ))}
                             </select>
                           </label>
@@ -4184,42 +4865,62 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
                         <div>
                           <p className="label">Members</p>
                           <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                            {attendees.length ? attendees.map((attendee) => {
-                              const checked = selectedMemberIds.includes(Number(attendee.id));
-                              return (
-                                <CheckboxControl
-                                  key={`${group.id}-${attendee.id}`}
-                                  checked={checked}
-                                  onChange={(event) => {
-                                    const nextIds = event.target.checked
-                                      ? [...selectedMemberIds, Number(attendee.id)]
-                                      : selectedMemberIds.filter((id) => id !== Number(attendee.id));
-                                    setGroupDraft(group.id, { attendee_ids: Array.from(new Set(nextIds)) });
-                                  }}
-                                >
-                                  <span className="text-sm text-ink">{attendee.display_name}</span>
-                                </CheckboxControl>
-                              );
-                            }) : (
+                            {attendees.length ? (
+                              attendees.map((attendee) => {
+                                const checked = selectedMemberIds.includes(Number(attendee.id));
+                                return (
+                                  <CheckboxControl
+                                    key={`${group.id}-${attendee.id}`}
+                                    checked={checked}
+                                    onChange={(event) => {
+                                      const nextIds = event.target.checked
+                                        ? [...selectedMemberIds, Number(attendee.id)]
+                                        : selectedMemberIds.filter((id) => id !== Number(attendee.id));
+                                      setGroupDraft(group.id, { attendee_ids: Array.from(new Set(nextIds)) });
+                                    }}
+                                  >
+                                    <span className="text-sm text-ink">{attendee.display_name}</span>
+                                  </CheckboxControl>
+                                );
+                              })
+                            ) : (
                               <p className="text-sm text-ghost">Add attendees first to assign group members.</p>
                             )}
                           </div>
                         </div>
                         <div className="flex items-end gap-2">
-                          <button className="btn-secondary btn-sm" disabled={saving === `group-${group.id}`} onClick={() => updateGroup(group)}>
+                          <button
+                            className="btn-secondary btn-sm"
+                            disabled={saving === `group-${group.id}`}
+                            onClick={() => updateGroup(group)}
+                          >
                             {saving === `group-${group.id}` ? <Spinner size={16} /> : 'Save'}
                           </button>
-                          <button className="btn-ghost btn-sm text-err hover:bg-err/10" onClick={() => archive(`/events/${eventId}/groups/${group.id}`, 'Group')}>Remove</button>
+                          <button
+                            className="btn-ghost btn-sm text-err hover:bg-err/10"
+                            onClick={() => archive(`/events/${eventId}/groups/${group.id}`, 'Group')}
+                          >
+                            Remove
+                          </button>
                         </div>
                       </div>
                     </details>
                   );
                 })}
               </div>
-            ) : <p className="text-sm text-ghost">No groups yet.</p>}
+            ) : (
+              <p className="text-sm text-ghost">No groups yet.</p>
+            )}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
-              <input className="input" placeholder="Group name" value={form.groupName} onChange={(e) => set({ groupName: e.target.value })} />
-              <button className="btn-secondary" disabled={!form.groupName.trim() || saving === 'group'} onClick={() => save('group')}>{saving === 'group' ? <Spinner size={16} /> : 'Add'}</button>
+              <input
+                className="input"
+                placeholder="Group name"
+                value={form.groupName}
+                onChange={(e) => set({ groupName: e.target.value })}
+              />
+              <button className="btn-secondary" disabled={!form.groupName.trim() || saving === 'group'} onClick={() => save('group')}>
+                {saving === 'group' ? <Spinner size={16} /> : 'Add'}
+              </button>
             </div>
           </div>
         </details>
@@ -4243,7 +4944,16 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
                             <p className="truncate text-sm font-medium text-ink">{meetup.title}</p>
                             <EventVisibilityText value={meetup.visibility} />
                           </div>
-                          <p className="mt-1 truncate text-xs text-dim">{[formatDateTime(meetup.start_at), socialPlaceSummary(meetup), meetup.group_name, humanizeEventValue(meetup.status)].filter(Boolean).join(' · ')}</p>
+                          <p className="mt-1 truncate text-xs text-dim">
+                            {[
+                              formatDateTime(meetup.start_at),
+                              socialPlaceSummary(meetup),
+                              meetup.group_name,
+                              humanizeEventValue(meetup.status)
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
                           <div className="mt-3 grid grid-cols-1 gap-2 text-xs text-dim sm:grid-cols-3">
                             <div>
                               <p className="text-ghost">Group</p>
@@ -4261,170 +4971,249 @@ function EventSocialPlanningPanel({ eventId, apiCall, onChanged, currentUser = n
                         </div>
                         <span className="shrink-0 text-xs text-ghost">Edit</span>
                       </summary>
-                    <div className="space-y-3 border-t border-edge/60 px-3 py-3">
-                      <div className="grid grid-cols-1 gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
-                        {meetup.group_name ? (
-                          <div className="min-w-0">
-                            <p className="text-xs text-ghost">Related group</p>
-                            <p className="mt-1 leading-6 text-dim">{meetup.group_name}</p>
+                      <div className="space-y-3 border-t border-edge/60 px-3 py-3">
+                        <div className="grid grid-cols-1 gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
+                          {meetup.group_name ? (
+                            <div className="min-w-0">
+                              <p className="text-xs text-ghost">Related group</p>
+                              <p className="mt-1 leading-6 text-dim">{meetup.group_name}</p>
+                            </div>
+                          ) : null}
+                          {memberPreview ? (
+                            <div className="min-w-0">
+                              <p className="text-xs text-ghost">Group members</p>
+                              <p className="mt-1 leading-6 text-dim">{memberPreview}</p>
+                            </div>
+                          ) : null}
+                          {meetup.location ? (
+                            <div className="min-w-0">
+                              <p className="text-xs text-ghost">Location</p>
+                              <p className="mt-1 leading-6 text-dim">{meetup.location}</p>
+                            </div>
+                          ) : null}
+                          {vendorBoothLabel(meetup) ? (
+                            <div className="min-w-0">
+                              <p className="text-xs text-ghost">Vendor / booth</p>
+                              <p className="mt-1 leading-6 text-dim">{vendorBoothLabel(meetup)}</p>
+                            </div>
+                          ) : null}
+                          {meetup.location_notes ? (
+                            <div className="min-w-0 sm:col-span-2">
+                              <p className="text-xs text-ghost">Location note</p>
+                              <p className="mt-1 leading-6 text-dim">{meetup.location_notes}</p>
+                            </div>
+                          ) : null}
+                          {meetup.notes ? (
+                            <div className="min-w-0 sm:col-span-2">
+                              <p className="text-xs text-ghost">Meetup notes</p>
+                              <p className="mt-1 leading-6 text-dim">{meetup.notes}</p>
+                            </div>
+                          ) : null}
+                        </div>
+                        <div className="grid grid-cols-1 gap-2 border-t border-edge/60 pt-3 sm:grid-cols-[9rem_1fr_7rem]">
+                          <label className="field">
+                            <span className="label">Status</span>
+                            <select
+                              className="input"
+                              value={meetupDrafts[String(meetup.id)]?.status || meetup.status || 'planned'}
+                              onChange={(e) => setMeetupDraft(meetup.id, { status: e.target.value })}
+                            >
+                              {MEETUP_STATUS_OPTIONS.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="field">
+                            <span className="label">Group</span>
+                            <select
+                              className="input"
+                              value={meetupDrafts[String(meetup.id)]?.group_id ?? (meetup.group_id ? String(meetup.group_id) : '')}
+                              onChange={(e) => {
+                                const value = e.target.value;
+                                setMeetupDraft(meetup.id, {
+                                  group_id: value,
+                                  visibility: value
+                                    ? meetupDrafts[String(meetup.id)]?.visibility === 'private'
+                                      ? 'group'
+                                      : meetupDrafts[String(meetup.id)]?.visibility || meetup.visibility || 'group'
+                                    : (meetupDrafts[String(meetup.id)]?.visibility || meetup.visibility) === 'group'
+                                      ? 'private'
+                                      : meetupDrafts[String(meetup.id)]?.visibility || meetup.visibility || 'private'
+                                });
+                              }}
+                            >
+                              <option value="">No group</option>
+                              {groups.map((groupOption) => (
+                                <option key={groupOption.id} value={groupOption.id}>
+                                  {groupOption.name}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="field">
+                            <span className="label">Visibility</span>
+                            <select
+                              className="input"
+                              value={
+                                meetupDrafts[String(meetup.id)]?.visibility || meetup.visibility || (meetup.group_id ? 'group' : 'private')
+                              }
+                              onChange={(e) => setMeetupDraft(meetup.id, { visibility: e.target.value })}
+                            >
+                              {SOCIAL_VISIBILITY_OPTIONS.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="field">
+                            <span className="label">Vendor</span>
+                            <input
+                              className="input"
+                              placeholder="Vendor"
+                              value={meetupDrafts[String(meetup.id)]?.vendor ?? meetup.vendor ?? ''}
+                              onChange={(e) => setMeetupDraft(meetup.id, { vendor: e.target.value })}
+                            />
+                          </label>
+                          <label className="field">
+                            <span className="label">Booth</span>
+                            <input
+                              className="input"
+                              placeholder="Booth"
+                              value={meetupDrafts[String(meetup.id)]?.booth ?? meetup.booth ?? ''}
+                              onChange={(e) => setMeetupDraft(meetup.id, { booth: e.target.value })}
+                            />
+                          </label>
+                          <label className="field sm:col-span-2">
+                            <span className="label">Location note</span>
+                            <input
+                              className="input"
+                              placeholder="Location note"
+                              value={meetupDrafts[String(meetup.id)]?.location_notes ?? meetup.location_notes ?? ''}
+                              onChange={(e) => setMeetupDraft(meetup.id, { location_notes: e.target.value })}
+                            />
+                          </label>
+                          <label className="field">
+                            <span className="label">Notes</span>
+                            <input
+                              className="input"
+                              placeholder="Quick note"
+                              value={meetupDrafts[String(meetup.id)]?.notes ?? meetup.notes ?? ''}
+                              onChange={(e) => setMeetupDraft(meetup.id, { notes: e.target.value })}
+                            />
+                          </label>
+                          <div className="flex items-end gap-2 sm:col-span-3">
+                            <button
+                              className="btn-secondary btn-sm"
+                              disabled={saving === `meetup-${meetup.id}`}
+                              onClick={() => updateMeetup(meetup)}
+                            >
+                              {saving === `meetup-${meetup.id}` ? <Spinner size={16} /> : 'Save'}
+                            </button>
+                            <button
+                              className="btn-ghost btn-sm text-err hover:bg-err/10"
+                              onClick={() => archive(`/events/${eventId}/meetups/${meetup.id}`, 'Meetup')}
+                            >
+                              Remove
+                            </button>
                           </div>
-                        ) : null}
-                        {memberPreview ? (
-                          <div className="min-w-0">
-                            <p className="text-xs text-ghost">Group members</p>
-                            <p className="mt-1 leading-6 text-dim">{memberPreview}</p>
-                          </div>
-                        ) : null}
-                        {meetup.location ? (
-                          <div className="min-w-0">
-                            <p className="text-xs text-ghost">Location</p>
-                            <p className="mt-1 leading-6 text-dim">{meetup.location}</p>
-                          </div>
-                        ) : null}
-                        {vendorBoothLabel(meetup) ? (
-                          <div className="min-w-0">
-                            <p className="text-xs text-ghost">Vendor / booth</p>
-                            <p className="mt-1 leading-6 text-dim">{vendorBoothLabel(meetup)}</p>
-                          </div>
-                        ) : null}
-                        {meetup.location_notes ? (
-                          <div className="min-w-0 sm:col-span-2">
-                            <p className="text-xs text-ghost">Location note</p>
-                            <p className="mt-1 leading-6 text-dim">{meetup.location_notes}</p>
-                          </div>
-                        ) : null}
-                        {meetup.notes ? (
-                          <div className="min-w-0 sm:col-span-2">
-                            <p className="text-xs text-ghost">Meetup notes</p>
-                            <p className="mt-1 leading-6 text-dim">{meetup.notes}</p>
-                          </div>
-                        ) : null}
-                      </div>
-                      <div className="grid grid-cols-1 gap-2 border-t border-edge/60 pt-3 sm:grid-cols-[9rem_1fr_7rem]">
-                        <label className="field">
-                          <span className="label">Status</span>
-                          <select
-                            className="input"
-                            value={meetupDrafts[String(meetup.id)]?.status || meetup.status || 'planned'}
-                            onChange={(e) => setMeetupDraft(meetup.id, { status: e.target.value })}
-                          >
-                            {MEETUP_STATUS_OPTIONS.map((option) => (
-                              <option key={option.value} value={option.value}>{option.label}</option>
-                            ))}
-                          </select>
-                        </label>
-                        <label className="field">
-                          <span className="label">Group</span>
-                          <select
-                            className="input"
-                            value={meetupDrafts[String(meetup.id)]?.group_id ?? (meetup.group_id ? String(meetup.group_id) : '')}
-                            onChange={(e) => {
-                              const value = e.target.value;
-                              setMeetupDraft(meetup.id, {
-                                group_id: value,
-                                visibility: value
-                                  ? (meetupDrafts[String(meetup.id)]?.visibility === 'private' ? 'group' : (meetupDrafts[String(meetup.id)]?.visibility || meetup.visibility || 'group'))
-                                  : ((meetupDrafts[String(meetup.id)]?.visibility || meetup.visibility) === 'group' ? 'private' : (meetupDrafts[String(meetup.id)]?.visibility || meetup.visibility || 'private'))
-                              });
-                            }}
-                          >
-                            <option value="">No group</option>
-                            {groups.map((groupOption) => (
-                              <option key={groupOption.id} value={groupOption.id}>{groupOption.name}</option>
-                            ))}
-                          </select>
-                        </label>
-                        <label className="field">
-                          <span className="label">Visibility</span>
-                          <select
-                            className="input"
-                            value={meetupDrafts[String(meetup.id)]?.visibility || meetup.visibility || (meetup.group_id ? 'group' : 'private')}
-                            onChange={(e) => setMeetupDraft(meetup.id, { visibility: e.target.value })}
-                          >
-                            {SOCIAL_VISIBILITY_OPTIONS.map((option) => (
-                              <option key={option.value} value={option.value}>{option.label}</option>
-                            ))}
-                          </select>
-                        </label>
-                        <label className="field">
-                          <span className="label">Vendor</span>
-                          <input
-                            className="input"
-                            placeholder="Vendor"
-                            value={meetupDrafts[String(meetup.id)]?.vendor ?? meetup.vendor ?? ''}
-                            onChange={(e) => setMeetupDraft(meetup.id, { vendor: e.target.value })}
-                          />
-                        </label>
-                        <label className="field">
-                          <span className="label">Booth</span>
-                          <input
-                            className="input"
-                            placeholder="Booth"
-                            value={meetupDrafts[String(meetup.id)]?.booth ?? meetup.booth ?? ''}
-                            onChange={(e) => setMeetupDraft(meetup.id, { booth: e.target.value })}
-                          />
-                        </label>
-                        <label className="field sm:col-span-2">
-                          <span className="label">Location note</span>
-                          <input
-                            className="input"
-                            placeholder="Location note"
-                            value={meetupDrafts[String(meetup.id)]?.location_notes ?? meetup.location_notes ?? ''}
-                            onChange={(e) => setMeetupDraft(meetup.id, { location_notes: e.target.value })}
-                          />
-                        </label>
-                        <label className="field">
-                          <span className="label">Notes</span>
-                          <input
-                            className="input"
-                            placeholder="Quick note"
-                            value={meetupDrafts[String(meetup.id)]?.notes ?? meetup.notes ?? ''}
-                            onChange={(e) => setMeetupDraft(meetup.id, { notes: e.target.value })}
-                          />
-                        </label>
-                        <div className="flex items-end gap-2 sm:col-span-3">
-                          <button className="btn-secondary btn-sm" disabled={saving === `meetup-${meetup.id}`} onClick={() => updateMeetup(meetup)}>
-                            {saving === `meetup-${meetup.id}` ? <Spinner size={16} /> : 'Save'}
-                          </button>
-                          <button className="btn-ghost btn-sm text-err hover:bg-err/10" onClick={() => archive(`/events/${eventId}/meetups/${meetup.id}`, 'Meetup')}>Remove</button>
                         </div>
                       </div>
-                    </div>
-                  </details>
+                    </details>
                   );
                 })}
               </div>
-            ) : <p className="text-sm text-ghost">No meetups yet.</p>}
+            ) : (
+              <p className="text-sm text-ghost">No meetups yet.</p>
+            )}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <input className="input" placeholder="Meetup title" value={form.meetupTitle} onChange={(e) => set({ meetupTitle: e.target.value })} />
-              <input className="input" placeholder="Location" value={form.meetupLocation} onChange={(e) => set({ meetupLocation: e.target.value })} />
-              <input className="input" placeholder="Vendor" value={form.meetupVendor} onChange={(e) => set({ meetupVendor: e.target.value })} />
-              <input className="input" placeholder="Booth" value={form.meetupBooth} onChange={(e) => set({ meetupBooth: e.target.value })} />
-              <input type="datetime-local" className="input" value={form.meetupStart} onChange={(e) => set({ meetupStart: e.target.value })} />
+              <input
+                className="input"
+                placeholder="Meetup title"
+                value={form.meetupTitle}
+                onChange={(e) => set({ meetupTitle: e.target.value })}
+              />
+              <input
+                className="input"
+                placeholder="Location"
+                value={form.meetupLocation}
+                onChange={(e) => set({ meetupLocation: e.target.value })}
+              />
+              <input
+                className="input"
+                placeholder="Vendor"
+                value={form.meetupVendor}
+                onChange={(e) => set({ meetupVendor: e.target.value })}
+              />
+              <input
+                className="input"
+                placeholder="Booth"
+                value={form.meetupBooth}
+                onChange={(e) => set({ meetupBooth: e.target.value })}
+              />
+              <input
+                type="datetime-local"
+                className="input"
+                value={form.meetupStart}
+                onChange={(e) => set({ meetupStart: e.target.value })}
+              />
               <select className="input" value={form.meetupGroupId} onChange={(e) => set({ meetupGroupId: e.target.value })}>
                 <option value="">No group</option>
-                {groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+                {groups.map((group) => (
+                  <option key={group.id} value={group.id}>
+                    {group.name}
+                  </option>
+                ))}
               </select>
-              <input className="input sm:col-span-2" placeholder="Location note" value={form.meetupLocationNotes} onChange={(e) => set({ meetupLocationNotes: e.target.value })} />
-              <button className="btn-secondary sm:col-span-2" disabled={!form.meetupTitle.trim() || saving === 'meetup'} onClick={() => save('meetup')}>{saving === 'meetup' ? <Spinner size={16} /> : 'Add meetup'}</button>
+              <input
+                className="input sm:col-span-2"
+                placeholder="Location note"
+                value={form.meetupLocationNotes}
+                onChange={(e) => set({ meetupLocationNotes: e.target.value })}
+              />
+              <button
+                className="btn-secondary sm:col-span-2"
+                disabled={!form.meetupTitle.trim() || saving === 'meetup'}
+                onClick={() => save('meetup')}
+              >
+                {saving === 'meetup' ? <Spinner size={16} /> : 'Add meetup'}
+              </button>
             </div>
           </div>
         </details>
-
       </div>
     </section>
   );
 }
 
-function EventScheduleNowNext({ sessions = [], plans = [], attendees = [], groups = [], saving = '', pendingResolution = null, onPlanStatusChange, onPlanIntent, onResolveConflict, onCancelConflict }) {
+function EventScheduleNowNext({
+  sessions = [],
+  plans = [],
+  attendees = [],
+  groups = [],
+  saving = '',
+  pendingResolution = null,
+  onPlanStatusChange,
+  onPlanIntent,
+  onResolveConflict,
+  onCancelConflict
+}) {
   const [mobileWindow, setMobileWindow] = useState('all');
   const snapshot = useMemo(() => getCatalogNowNext(sessions, plans), [sessions, plans]);
-  const getConflicts = useCallback((session) => {
-    if (!session) return [];
-    const plan = snapshot.catalogPlanByRef.get(String(session.id));
-    return findCatalogSessionConflicts(session, plan, plans);
-  }, [plans, snapshot.catalogPlanByRef]);
-  const getAttendance = useCallback((session) => buildScheduleAttendanceSummary(session, plans, attendees, groups), [attendees, groups, plans]);
+  const getConflicts = useCallback(
+    (session) => {
+      if (!session) return [];
+      const plan = snapshot.catalogPlanByRef.get(String(session.id));
+      return findCatalogSessionConflicts(session, plan, plans);
+    },
+    [plans, snapshot.catalogPlanByRef]
+  );
+  const getAttendance = useCallback(
+    (session) => buildScheduleAttendanceSummary(session, plans, attendees, groups),
+    [attendees, groups, plans]
+  );
   const hasSessions = Boolean(snapshot.current || snapshot.next || snapshot.laterToday.length);
   const mobileFilters = [
     { key: 'all', label: 'All', count: Number(Boolean(snapshot.current)) + Number(Boolean(snapshot.next)) + snapshot.laterToday.length },
@@ -4540,7 +5329,20 @@ function EventScheduleNowNext({ sessions = [], plans = [], attendees = [], group
   );
 }
 
-function CatalogNowNextSlot({ label, session, plan = null, conflicts = [], attendance = null, saving = false, pendingResolution = null, onPlanStatusChange, onPlanIntent, onResolveConflict, onCancelConflict, empty }) {
+function CatalogNowNextSlot({
+  label,
+  session,
+  plan = null,
+  conflicts = [],
+  attendance = null,
+  saving = false,
+  pendingResolution = null,
+  onPlanStatusChange,
+  onPlanIntent,
+  onResolveConflict,
+  onCancelConflict,
+  empty
+}) {
   return (
     <div className="grid grid-cols-[4.75rem_1fr] gap-3 px-3 py-3 sm:grid-cols-[5.75rem_1fr]">
       <p className="text-xs font-medium text-dim">{label}</p>
@@ -4564,7 +5366,18 @@ function CatalogNowNextSlot({ label, session, plan = null, conflicts = [], atten
   );
 }
 
-function CatalogNowNextMiniRow({ session, plan = null, conflicts = [], attendance = null, saving = false, pendingResolution = null, onPlanStatusChange, onPlanIntent, onResolveConflict, onCancelConflict }) {
+function CatalogNowNextMiniRow({
+  session,
+  plan = null,
+  conflicts = [],
+  attendance = null,
+  saving = false,
+  pendingResolution = null,
+  onPlanStatusChange,
+  onPlanIntent,
+  onResolveConflict,
+  onCancelConflict
+}) {
   const agendaTime = formatAgendaTime(session?.start_at, session?.end_at);
   const categories = Array.isArray(session?.categories) ? session.categories.filter(Boolean) : [];
   const planStatus = plan?.status || '';
@@ -4575,7 +5388,9 @@ function CatalogNowNextMiniRow({ session, plan = null, conflicts = [], attendanc
     compactLocation(session?.room || session?.location),
     session?.track,
     categories[0]
-  ].filter(Boolean).join(' · ');
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_8.5rem] sm:items-start">
@@ -4636,7 +5451,9 @@ function CatalogPlanStateSelect({ session, plan = null, conflicts = [], source =
       >
         <option value="">Not in schedule</option>
         {QUICK_SCHEDULE_PLAN_STATUS_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>{option.label}</option>
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
         ))}
       </select>
     </label>
@@ -4703,7 +5520,22 @@ function CatalogConflictResolutionPanel({ pendingResolution = null, saving = fal
   );
 }
 
-function EventScheduleCatalog({ sessions, plans = [], attendees = [], groups: socialGroups = [], drafts = {}, saving = '', pendingResolution = null, onDraftChange, onUpdate, onPlanStatusChange, onPlanIntent, onResolveConflict, onCancelConflict, onRemove }) {
+function EventScheduleCatalog({
+  sessions,
+  plans = [],
+  attendees = [],
+  groups: socialGroups = [],
+  drafts = {},
+  saving = '',
+  pendingResolution = null,
+  onDraftChange,
+  onUpdate,
+  onPlanStatusChange,
+  onPlanIntent,
+  onResolveConflict,
+  onCancelConflict,
+  onRemove
+}) {
   const [filters, setFilters] = useState({
     time: 'all',
     plan: 'all',
@@ -4713,15 +5545,19 @@ function EventScheduleCatalog({ sessions, plans = [], attendees = [], groups: so
     conflictsOnly: false,
     sharedOnly: false
   });
-  const resetFilters = useCallback(() => setFilters({
-    time: 'all',
-    plan: 'all',
-    track: CATALOG_METADATA_ALL_VALUE,
-    category: CATALOG_METADATA_ALL_VALUE,
-    place: CATALOG_METADATA_ALL_VALUE,
-    conflictsOnly: false,
-    sharedOnly: false
-  }), []);
+  const resetFilters = useCallback(
+    () =>
+      setFilters({
+        time: 'all',
+        plan: 'all',
+        track: CATALOG_METADATA_ALL_VALUE,
+        category: CATALOG_METADATA_ALL_VALUE,
+        place: CATALOG_METADATA_ALL_VALUE,
+        conflictsOnly: false,
+        sharedOnly: false
+      }),
+    []
+  );
   const catalogPlanByRef = useMemo(() => buildCatalogPlanByRef(plans), [plans]);
   const metadataOptions = useMemo(() => {
     const sourceSessions = Array.isArray(sessions) ? sessions : [];
@@ -4743,11 +5579,17 @@ function EventScheduleCatalog({ sessions, plans = [], attendees = [], groups: so
       places: collect((session) => [session?.room, compactLocation(session?.location)])
     };
   }, [sessions]);
-  const getConflicts = useCallback((session) => {
-    const plan = session?.id ? catalogPlanByRef.get(String(session.id)) : null;
-    return findCatalogSessionConflicts(session, plan, plans);
-  }, [catalogPlanByRef, plans]);
-  const getAttendance = useCallback((session) => buildScheduleAttendanceSummary(session, plans, attendees, socialGroups), [attendees, plans, socialGroups]);
+  const getConflicts = useCallback(
+    (session) => {
+      const plan = session?.id ? catalogPlanByRef.get(String(session.id)) : null;
+      return findCatalogSessionConflicts(session, plan, plans);
+    },
+    [catalogPlanByRef, plans]
+  );
+  const getAttendance = useCallback(
+    (session) => buildScheduleAttendanceSummary(session, plans, attendees, socialGroups),
+    [attendees, plans, socialGroups]
+  );
   const filterNow = useMemo(() => new Date(), []);
   const todayKey = useMemo(() => getPlanDayKey(filterNow), [filterNow]);
   const nextSessionId = useMemo(() => {
@@ -4759,37 +5601,32 @@ function EventScheduleCatalog({ sessions, plans = [], attendees = [], groups: so
     return nextEntry?.session?.id ? String(nextEntry.session.id) : '';
   }, [filterNow, sessions]);
   const filteredSessions = useMemo(() => {
-    return sortPlansForAgenda(Array.isArray(sessions) ? sessions : [])
-      .filter((session) => {
-        const plan = session?.id ? catalogPlanByRef.get(String(session.id)) : null;
-        const planStatus = plan?.status || 'none';
-        if (filters.plan !== 'all' && planStatus !== filters.plan) return false;
-        if (filters.track !== CATALOG_METADATA_ALL_VALUE && String(session?.track || '').trim() !== filters.track) return false;
-        if (filters.category !== CATALOG_METADATA_ALL_VALUE) {
-          const categories = Array.isArray(session?.categories) ? session.categories.map((category) => String(category || '').trim()) : [];
-          if (!categories.includes(filters.category)) return false;
-        }
-        if (filters.place !== CATALOG_METADATA_ALL_VALUE) {
-          const places = [session?.room, compactLocation(session?.location)]
-            .map((value) => String(value || '').trim())
-            .filter(Boolean);
-          if (!places.includes(filters.place)) return false;
-        }
+    return sortPlansForAgenda(Array.isArray(sessions) ? sessions : []).filter((session) => {
+      const plan = session?.id ? catalogPlanByRef.get(String(session.id)) : null;
+      const planStatus = plan?.status || 'none';
+      if (filters.plan !== 'all' && planStatus !== filters.plan) return false;
+      if (filters.track !== CATALOG_METADATA_ALL_VALUE && String(session?.track || '').trim() !== filters.track) return false;
+      if (filters.category !== CATALOG_METADATA_ALL_VALUE) {
+        const categories = Array.isArray(session?.categories) ? session.categories.map((category) => String(category || '').trim()) : [];
+        if (!categories.includes(filters.category)) return false;
+      }
+      if (filters.place !== CATALOG_METADATA_ALL_VALUE) {
+        const places = [session?.room, compactLocation(session?.location)].map((value) => String(value || '').trim()).filter(Boolean);
+        if (!places.includes(filters.place)) return false;
+      }
 
-        if (filters.conflictsOnly && !getConflicts(session).length) return false;
-        if (filters.sharedOnly && !getAttendance(session).hasShared) return false;
+      if (filters.conflictsOnly && !getConflicts(session).length) return false;
+      if (filters.sharedOnly && !getAttendance(session).hasShared) return false;
 
-        if (filters.time === 'all') return true;
-        const window = catalogSessionTimeWindow(session, filterNow);
-        if (filters.time === 'now') return Boolean(window?.isNow);
-        if (filters.time === 'next') return String(session?.id || '') === nextSessionId;
-        if (filters.time === 'later_today') {
-          return Boolean(window?.isUpcoming) &&
-            getPlanDayKey(session?.start_at) === todayKey &&
-            String(session?.id || '') !== nextSessionId;
-        }
-        return true;
-      });
+      if (filters.time === 'all') return true;
+      const window = catalogSessionTimeWindow(session, filterNow);
+      if (filters.time === 'now') return Boolean(window?.isNow);
+      if (filters.time === 'next') return String(session?.id || '') === nextSessionId;
+      if (filters.time === 'later_today') {
+        return Boolean(window?.isUpcoming) && getPlanDayKey(session?.start_at) === todayKey && String(session?.id || '') !== nextSessionId;
+      }
+      return true;
+    });
   }, [catalogPlanByRef, filterNow, filters, getAttendance, getConflicts, nextSessionId, sessions, todayKey]);
   const groups = useMemo(() => {
     return filteredSessions.reduce((acc, session) => {
@@ -4818,10 +5655,7 @@ function EventScheduleCatalog({ sessions, plans = [], attendees = [], groups: so
     filters.sharedOnly
   ].filter(Boolean).length;
 
-  const filterButtonClass = (active) => cx(
-    'btn-ghost btn-sm shrink-0',
-    active && 'border-edge bg-raised text-ink'
-  );
+  const filterButtonClass = (active) => cx('btn-ghost btn-sm shrink-0', active && 'border-edge bg-raised text-ink');
 
   return (
     <div className="border-y border-edge bg-surface" aria-label="Schedule catalog sessions">
@@ -4847,7 +5681,9 @@ function EventScheduleCatalog({ sessions, plans = [], attendees = [], groups: so
               aria-label="Catalog plan state filter"
             >
               {CATALOG_PLAN_FILTER_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
               ))}
             </select>
           </label>
@@ -4861,7 +5697,9 @@ function EventScheduleCatalog({ sessions, plans = [], attendees = [], groups: so
             >
               <option value={CATALOG_METADATA_ALL_VALUE}>Any track</option>
               {metadataOptions.tracks.map((track) => (
-                <option key={track} value={track}>{track}</option>
+                <option key={track} value={track}>
+                  {track}
+                </option>
               ))}
             </select>
           </label>
@@ -4875,7 +5713,9 @@ function EventScheduleCatalog({ sessions, plans = [], attendees = [], groups: so
             >
               <option value={CATALOG_METADATA_ALL_VALUE}>Any category</option>
               {metadataOptions.categories.map((category) => (
-                <option key={category} value={category}>{category}</option>
+                <option key={category} value={category}>
+                  {category}
+                </option>
               ))}
             </select>
           </label>
@@ -4889,7 +5729,9 @@ function EventScheduleCatalog({ sessions, plans = [], attendees = [], groups: so
             >
               <option value={CATALOG_METADATA_ALL_VALUE}>Any room/location</option>
               {metadataOptions.places.map((place) => (
-                <option key={place} value={place}>{place}</option>
+                <option key={place} value={place}>
+                  {place}
+                </option>
               ))}
             </select>
           </label>
@@ -4910,10 +5752,7 @@ function EventScheduleCatalog({ sessions, plans = [], attendees = [], groups: so
             Has shared attendance
           </button>
           {activeFilterCount ? (
-            <button
-              className="btn-ghost btn-sm shrink-0 text-ghost"
-              onClick={resetFilters}
-            >
+            <button className="btn-ghost btn-sm shrink-0 text-ghost" onClick={resetFilters}>
               Clear
             </button>
           ) : null}
@@ -4922,14 +5761,10 @@ function EventScheduleCatalog({ sessions, plans = [], attendees = [], groups: so
           </span>
         </div>
       </div>
-      {!groups.length ? (
-        <p className="px-4 py-3 text-sm text-ghost">No catalog sessions match these filters.</p>
-      ) : null}
+      {!groups.length ? <p className="px-4 py-3 text-sm text-ghost">No catalog sessions match these filters.</p> : null}
       {groups.map((group) => (
         <div key={group.key} className="border-b border-edge last:border-b-0">
-          <div className="border-b border-edge px-4 py-2 text-xs font-medium text-dim">
-            {group.label}
-          </div>
+          <div className="border-b border-edge px-4 py-2 text-xs font-medium text-dim">{group.label}</div>
           <div className="divide-y divide-edge">
             {group.items.map((session) => (
               <ScheduleCatalogRow
@@ -4958,15 +5793,35 @@ function EventScheduleCatalog({ sessions, plans = [], attendees = [], groups: so
   );
 }
 
-function ScheduleCatalogRow({ session, draft = {}, saving = false, adding = false, plan = null, conflicts = [], attendance = null, pendingResolution = null, onDraftChange, onUpdate, onPlanStatusChange, onPlanIntent, onResolveConflict, onCancelConflict, onRemove }) {
+function ScheduleCatalogRow({
+  session,
+  draft = {},
+  saving = false,
+  adding = false,
+  plan = null,
+  conflicts = [],
+  attendance = null,
+  pendingResolution = null,
+  onDraftChange,
+  onUpdate,
+  onPlanStatusChange,
+  onPlanIntent,
+  onResolveConflict,
+  onCancelConflict,
+  onRemove
+}) {
   const categories = Array.isArray(session?.categories) ? session.categories.filter(Boolean) : [];
   const descriptionPreview = plainTextPreview(session?.description, 700);
   const agendaTime = formatAgendaTime(session?.start_at, session?.end_at);
-  const locationLine = [compactLocation(session?.location || session?.room), session?.track, categories.slice(0, 2).join(' · ')].filter(Boolean).join(' · ');
+  const locationLine = [compactLocation(session?.location || session?.room), session?.track, categories.slice(0, 2).join(' · ')]
+    .filter(Boolean)
+    .join(' · ');
   const sourceDetails = [
     scheduleSourceLabel(session),
     session?.source_updated_at ? `Updated ${formatDateTime(session.source_updated_at)}` : ''
-  ].filter(Boolean).join(' · ');
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const draftStatus = draft.status || session?.status || 'active';
   const planStatus = plan?.status || '';
   const conflictSummary = formatConflictSummary(conflicts);
@@ -4986,9 +5841,7 @@ function ScheduleCatalogRow({ session, draft = {}, saving = false, adding = fals
             {planStatus ? <span className="shrink-0 text-xs text-ok">{humanizeEventValue(planStatus)}</span> : null}
             {conflictSummary ? <span className="shrink-0 text-xs text-warn">Conflict</span> : null}
           </div>
-          <p className="mt-1 truncate text-xs text-dim">
-            {locationLine || 'Location pending'}
-          </p>
+          <p className="mt-1 truncate text-xs text-dim">{locationLine || 'Location pending'}</p>
           <ScheduleAttendanceInline attendance={attendance} />
           {conflictSummary ? <p className="mt-1 truncate text-xs text-warn">{conflictSummary}</p> : null}
         </div>
@@ -5040,59 +5893,99 @@ function ScheduleCatalogRow({ session, draft = {}, saving = false, adding = fals
               <p className="mt-1 text-sm leading-6 text-dim">{descriptionPreview}</p>
             </div>
           ) : null}
-          {conflictSummary ? (
-            <div className="border-y border-warn/30 bg-warn/10 py-2 text-sm text-warn">
-              {conflictSummary}
-            </div>
-          ) : null}
+          {conflictSummary ? <div className="border-y border-warn/30 bg-warn/10 py-2 text-sm text-warn">{conflictSummary}</div> : null}
           <ScheduleAttendanceDetails attendance={attendance} />
           <div className="grid grid-cols-1 gap-2 border-t border-edge pt-3 sm:grid-cols-2">
             <label className="field">
               <span className="label">Title</span>
-              <input className="input" value={draft.title ?? session.title ?? ''} onChange={(event) => onDraftChange?.({ title: event.target.value })} />
+              <input
+                className="input"
+                value={draft.title ?? session.title ?? ''}
+                onChange={(event) => onDraftChange?.({ title: event.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Status</span>
               <select className="input" value={draftStatus} onChange={(event) => onDraftChange?.({ status: event.target.value })}>
                 {SCHEDULE_CATALOG_STATUS_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
                 ))}
               </select>
             </label>
             <label className="field">
               <span className="label">Start</span>
-              <input type="datetime-local" className="input" value={draft.start_at ?? ''} onChange={(event) => onDraftChange?.({ start_at: event.target.value })} />
+              <input
+                type="datetime-local"
+                className="input"
+                value={draft.start_at ?? ''}
+                onChange={(event) => onDraftChange?.({ start_at: event.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">End</span>
-              <input type="datetime-local" className="input" value={draft.end_at ?? ''} onChange={(event) => onDraftChange?.({ end_at: event.target.value })} />
+              <input
+                type="datetime-local"
+                className="input"
+                value={draft.end_at ?? ''}
+                onChange={(event) => onDraftChange?.({ end_at: event.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Location</span>
-              <input className="input" value={draft.location ?? session.location ?? ''} onChange={(event) => onDraftChange?.({ location: event.target.value })} />
+              <input
+                className="input"
+                value={draft.location ?? session.location ?? ''}
+                onChange={(event) => onDraftChange?.({ location: event.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Room</span>
-              <input className="input" value={draft.room ?? session.room ?? ''} onChange={(event) => onDraftChange?.({ room: event.target.value })} />
+              <input
+                className="input"
+                value={draft.room ?? session.room ?? ''}
+                onChange={(event) => onDraftChange?.({ room: event.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Track</span>
-              <input className="input" value={draft.track ?? session.track ?? ''} onChange={(event) => onDraftChange?.({ track: event.target.value })} />
+              <input
+                className="input"
+                value={draft.track ?? session.track ?? ''}
+                onChange={(event) => onDraftChange?.({ track: event.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Categories</span>
-              <input className="input" value={draft.categories ?? formatCategoryInput(session.categories)} onChange={(event) => onDraftChange?.({ categories: event.target.value })} />
+              <input
+                className="input"
+                value={draft.categories ?? formatCategoryInput(session.categories)}
+                onChange={(event) => onDraftChange?.({ categories: event.target.value })}
+              />
             </label>
             <label className="field sm:col-span-2">
               <span className="label">Session URL</span>
-              <input className="input" value={draft.source_url ?? session.source_url ?? ''} onChange={(event) => onDraftChange?.({ source_url: event.target.value })} />
+              <input
+                className="input"
+                value={draft.source_url ?? session.source_url ?? ''}
+                onChange={(event) => onDraftChange?.({ source_url: event.target.value })}
+              />
             </label>
             <label className="field sm:col-span-2">
               <span className="label">Description</span>
-              <textarea className="input min-h-[72px]" value={draft.description ?? session.description ?? ''} onChange={(event) => onDraftChange?.({ description: event.target.value })} />
+              <textarea
+                className="input min-h-[72px]"
+                value={draft.description ?? session.description ?? ''}
+                onChange={(event) => onDraftChange?.({ description: event.target.value })}
+              />
             </label>
             <div className="flex items-end sm:col-span-2">
-              <button className="btn-secondary btn-sm w-full sm:w-auto" disabled={saving || !String(draft.title ?? session.title ?? '').trim()} onClick={onUpdate}>
+              <button
+                className="btn-secondary btn-sm w-full sm:w-auto"
+                disabled={saving || !String(draft.title ?? session.title ?? '').trim()}
+                onClick={onUpdate}
+              >
                 {saving ? <Spinner size={16} /> : 'Save catalog session'}
               </button>
             </div>
@@ -5151,7 +6044,25 @@ function ScheduleCatalogRow({ session, draft = {}, saving = false, adding = fals
   );
 }
 
-function EventScheduleAgenda({ plans, attendees = [], groups: socialGroups = [], planDrafts = {}, changePreviews = {}, scheduleNotifications = {}, scheduleNotificationHistory = {}, scheduleNotificationDeliveryAttempts = {}, saving = '', onDraftChange, onUpdate, onPreviewChange, onNotifyChange, onEditNotificationDraft, onSendNotificationDraft, onDiscardNotificationDraft, onRemove }) {
+function EventScheduleAgenda({
+  plans,
+  attendees = [],
+  groups: socialGroups = [],
+  planDrafts = {},
+  changePreviews = {},
+  scheduleNotifications = {},
+  scheduleNotificationHistory = {},
+  scheduleNotificationDeliveryAttempts = {},
+  saving = '',
+  onDraftChange,
+  onUpdate,
+  onPreviewChange,
+  onNotifyChange,
+  onEditNotificationDraft,
+  onSendNotificationDraft,
+  onDiscardNotificationDraft,
+  onRemove
+}) {
   const [filter, setFilter] = useState({ type: 'all', key: 'all' });
   const conflictMap = useMemo(() => buildScheduleConflictMap(plans), [plans]);
 
@@ -5213,37 +6124,51 @@ function EventScheduleAgenda({ plans, attendees = [], groups: socialGroups = [],
     return <p className="text-sm text-ghost">No schedule plans yet.</p>;
   }
 
-  const filterButtonClass = (active) => cx(
-    'btn-ghost btn-sm shrink-0',
-    active && 'border-edge bg-raised text-ink'
-  );
+  const filterButtonClass = (active) => cx('btn-ghost btn-sm shrink-0', active && 'border-edge bg-raised text-ink');
 
   return (
     <div className="border-y border-edge bg-surface">
       <div className="flex gap-2 overflow-x-auto border-b border-edge px-4 py-2 scroll-area">
-        <button className={filterButtonClass(filter.type === 'all')} onClick={() => setFilter({ type: 'all', key: 'all' })}>All</button>
+        <button className={filterButtonClass(filter.type === 'all')} onClick={() => setFilter({ type: 'all', key: 'all' })}>
+          All
+        </button>
         {currentOrNext?.plan ? (
-          <button className={filterButtonClass(filter.type === 'focus')} onClick={() => setFilter({ type: 'focus', key: String(currentOrNext.plan.id) })}>
+          <button
+            className={filterButtonClass(filter.type === 'focus')}
+            onClick={() => setFilter({ type: 'focus', key: String(currentOrNext.plan.id) })}
+          >
             {currentOrNext.label}
           </button>
         ) : null}
         {hasToday ? (
-          <button className={filterButtonClass(filter.type === 'day' && filter.key === todayKey)} onClick={() => setFilter({ type: 'day', key: todayKey })}>Today</button>
+          <button
+            className={filterButtonClass(filter.type === 'day' && filter.key === todayKey)}
+            onClick={() => setFilter({ type: 'day', key: todayKey })}
+          >
+            Today
+          </button>
         ) : null}
         {upcoming.length > 0 ? (
-          <button className={filterButtonClass(filter.type === 'upcoming')} onClick={() => setFilter({ type: 'upcoming', key: 'upcoming' })}>Upcoming</button>
+          <button
+            className={filterButtonClass(filter.type === 'upcoming')}
+            onClick={() => setFilter({ type: 'upcoming', key: 'upcoming' })}
+          >
+            Upcoming
+          </button>
         ) : null}
         {groups.map((group) => (
-          <button key={group.key} className={filterButtonClass(filter.type === 'day' && filter.key === group.key)} onClick={() => setFilter({ type: 'day', key: group.key })}>
+          <button
+            key={group.key}
+            className={filterButtonClass(filter.type === 'day' && filter.key === group.key)}
+            onClick={() => setFilter({ type: 'day', key: group.key })}
+          >
             {group.label}
           </button>
         ))}
       </div>
       {visibleGroups.map((group) => (
         <div key={group.key} className="border-b border-edge last:border-b-0">
-          <div className="border-b border-edge px-4 py-2 text-xs font-medium text-dim">
-            {group.label}
-          </div>
+          <div className="border-b border-edge px-4 py-2 text-xs font-medium text-dim">{group.label}</div>
           <div className="divide-y divide-edge">
             {group.items.map((plan) => (
               <SchedulePlanRow
@@ -5287,8 +6212,16 @@ function ScheduleChangePreviewPanel({ preview }) {
   const groups = Array.isArray(preview?.recipients?.groups) ? preview.recipients.groups : [];
   const conflicts = Array.isArray(preview?.conflicts) ? preview.conflicts : [];
   const template = preview?.message_template || {};
-  const attendeeNames = attendees.map((attendee) => attendee.display_name).filter(Boolean).slice(0, 4).join(', ');
-  const groupNames = groups.map((group) => group.name).filter(Boolean).slice(0, 3).join(', ');
+  const attendeeNames = attendees
+    .map((attendee) => attendee.display_name)
+    .filter(Boolean)
+    .slice(0, 4)
+    .join(', ');
+  const groupNames = groups
+    .map((group) => group.name)
+    .filter(Boolean)
+    .slice(0, 3)
+    .join(', ');
   return (
     <div className="border-y border-edge/60 py-3 text-sm" aria-label="Schedule change preview">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -5297,9 +6230,29 @@ function ScheduleChangePreviewPanel({ preview }) {
       </div>
       <div className="mt-2 space-y-1 text-xs text-dim">
         <p>{summary.label || 'Private change; no recipients.'}</p>
-        {attendeeNames ? <p>People: {attendeeNames}{attendees.length > 4 ? ` +${attendees.length - 4}` : ''}</p> : null}
-        {groupNames ? <p>Groups: {groupNames}{groups.length > 3 ? ` +${groups.length - 3}` : ''}</p> : null}
-        {conflicts.length ? <p className="text-warn">Conflicts: {conflicts.map((conflict) => conflict.title).filter(Boolean).slice(0, 2).join(', ')}{conflicts.length > 2 ? ` +${conflicts.length - 2}` : ''}</p> : null}
+        {attendeeNames ? (
+          <p>
+            People: {attendeeNames}
+            {attendees.length > 4 ? ` +${attendees.length - 4}` : ''}
+          </p>
+        ) : null}
+        {groupNames ? (
+          <p>
+            Groups: {groupNames}
+            {groups.length > 3 ? ` +${groups.length - 3}` : ''}
+          </p>
+        ) : null}
+        {conflicts.length ? (
+          <p className="text-warn">
+            Conflicts:{' '}
+            {conflicts
+              .map((conflict) => conflict.title)
+              .filter(Boolean)
+              .slice(0, 2)
+              .join(', ')}
+            {conflicts.length > 2 ? ` +${conflicts.length - 2}` : ''}
+          </p>
+        ) : null}
         {template.body ? <p className="border-l border-edge/80 pl-2 text-ghost">Suggested: {template.body}</p> : null}
         <p className="text-ghost">No notification will be sent from this preview.</p>
       </div>
@@ -5316,8 +6269,14 @@ function ScheduleNotificationComposer({ plan, status = 'planned', preview = null
   const groups = Array.isArray(preview?.recipients?.groups) ? preview.recipients.groups : [];
   const previewAttendeeIds = attendees.map((attendee) => Number(attendee.id)).filter(Boolean);
   const previewGroupIds = groups.map((group) => Number(group.id)).filter(Boolean);
-  const selectedAttendeeIds = new Set((Array.isArray(draft.recipient_attendee_ids) ? draft.recipient_attendee_ids : previewAttendeeIds).map((id) => Number(id)).filter(Boolean));
-  const selectedGroupIds = new Set((Array.isArray(draft.recipient_group_ids) ? draft.recipient_group_ids : previewGroupIds).map((id) => Number(id)).filter(Boolean));
+  const selectedAttendeeIds = new Set(
+    (Array.isArray(draft.recipient_attendee_ids) ? draft.recipient_attendee_ids : previewAttendeeIds)
+      .map((id) => Number(id))
+      .filter(Boolean)
+  );
+  const selectedGroupIds = new Set(
+    (Array.isArray(draft.recipient_group_ids) ? draft.recipient_group_ids : previewGroupIds).map((id) => Number(id)).filter(Boolean)
+  );
   const selectedCount = selectedAttendeeIds.size + selectedGroupIds.size;
   const setIntent = (nextIntent) => {
     onDraftChange({
@@ -5342,7 +6301,9 @@ function ScheduleNotificationComposer({ plan, status = 'planned', preview = null
           <span className="label">Template</span>
           <select className="input" value={intent} onChange={(event) => setIntent(event.target.value)}>
             {SCHEDULE_MESSAGE_TEMPLATE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
             ))}
           </select>
         </label>
@@ -5351,11 +6312,13 @@ function ScheduleNotificationComposer({ plan, status = 'planned', preview = null
           <textarea
             className="input min-h-[72px]"
             value={body}
-            onChange={(event) => onDraftChange({
-              message_intent: intent,
-              message_title: title,
-              message_body: event.target.value
-            })}
+            onChange={(event) =>
+              onDraftChange({
+                message_intent: intent,
+                message_title: title,
+                message_body: event.target.value
+              })
+            }
           />
         </label>
       </div>
@@ -5401,7 +6364,9 @@ function ScheduleNotificationComposer({ plan, status = 'planned', preview = null
           <p className="mt-2 border-y border-edge/60 py-2 text-xs text-ghost">No eligible recipients for this visibility.</p>
         )}
       </div>
-      <p className="mt-2 text-xs text-ghost">Saved here as an Event-local notice only. Selected recipients are recorded here, not sent by push, device, or email.</p>
+      <p className="mt-2 text-xs text-ghost">
+        Saved here as an Event-local notice only. Selected recipients are recorded here, not sent by push, device, or email.
+      </p>
     </div>
   );
 }
@@ -5418,14 +6383,20 @@ function ScheduleNotificationPanel({ notification }) {
         <span className="text-xs text-ghost">Event-local</span>
       </div>
       <p className="mt-2 text-xs text-dim">{summary.label || 'No recipients selected.'}</p>
-      {notification.message_body ? <p className="mt-1 text-xs leading-5 text-ghost">{plainTextPreview(notification.message_body, 180)}</p> : null}
+      {notification.message_body ? (
+        <p className="mt-1 text-xs leading-5 text-ghost">{plainTextPreview(notification.message_body, 180)}</p>
+      ) : null}
       {sent ? (
         <div className="mt-2 border-t border-edge/60 pt-2 text-xs text-dim" aria-label="Delivery attempt summary">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-medium text-ink">{Number(attemptSummary.total || 0)} local attempt{Number(attemptSummary.total || 0) === 1 ? '' : 's'}</span>
+            <span className="font-medium text-ink">
+              {Number(attemptSummary.total || 0)} local attempt{Number(attemptSummary.total || 0) === 1 ? '' : 's'}
+            </span>
             <span>{Number(attemptSummary.succeeded || 0)} succeeded</span>
           </div>
-          {attemptSummary.latest_completed_at ? <p className="mt-1 text-ghost">Completed {formatDateTime(attemptSummary.latest_completed_at)}</p> : null}
+          {attemptSummary.latest_completed_at ? (
+            <p className="mt-1 text-ghost">Completed {formatDateTime(attemptSummary.latest_completed_at)}</p>
+          ) : null}
         </div>
       ) : null}
       <p className="mt-2 text-xs text-ghost">Recorded in this event only. No push, device, or email delivery was used.</p>
@@ -5435,7 +6406,8 @@ function ScheduleNotificationPanel({ notification }) {
 
 function recipientLabelForDeliveryAttempt(attempt = {}) {
   const snapshot = attempt?.recipient?.recipient || {};
-  if (attempt?.recipient?.recipient_type === 'group') return snapshot.name || `Group #${attempt?.recipient?.group_id || attempt?.recipient_id || ''}`.trim();
+  if (attempt?.recipient?.recipient_type === 'group')
+    return snapshot.name || `Group #${attempt?.recipient?.group_id || attempt?.recipient_id || ''}`.trim();
   return snapshot.display_name || snapshot.name || `Recipient #${attempt?.recipient_id || ''}`.trim();
 }
 
@@ -5452,7 +6424,9 @@ function ScheduleDeliveryAttemptRows({ notification, attempts = [] }) {
   return (
     <div className="mt-2 border-t border-edge/60 pt-2" aria-label="Delivery attempt readback">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="font-medium text-ink">{total} local attempt{total === 1 ? '' : 's'}</span>
+        <span className="font-medium text-ink">
+          {total} local attempt{total === 1 ? '' : 's'}
+        </span>
         <span className="text-ghost">{Number(summary.succeeded || 0)} succeeded</span>
       </div>
       {attempts.length ? (
@@ -5475,7 +6449,14 @@ function ScheduleDeliveryAttemptRows({ notification, attempts = [] }) {
   );
 }
 
-function ScheduleNotificationHistory({ notifications = [], deliveryAttemptsByNotification = {}, saving = '', onEditDraft, onSendDraft, onDiscardDraft }) {
+function ScheduleNotificationHistory({
+  notifications = [],
+  deliveryAttemptsByNotification = {},
+  saving = '',
+  onEditDraft,
+  onSendDraft,
+  onDiscardDraft
+}) {
   const items = Array.isArray(notifications) ? notifications.slice(0, 3) : [];
   if (!items.length) return null;
   return (
@@ -5498,10 +6479,7 @@ function ScheduleNotificationHistory({ notifications = [], deliveryAttemptsByNot
               </div>
               <p className="mt-1 text-xs text-dim">{summary.label || 'No recipients selected.'}</p>
               {item.message_body ? <p className="mt-1 text-xs leading-5 text-ghost">{plainTextPreview(item.message_body, 180)}</p> : null}
-              <ScheduleDeliveryAttemptRows
-                notification={item}
-                attempts={deliveryAttemptsByNotification[Number(item.id)] || []}
-              />
+              <ScheduleDeliveryAttemptRows notification={item} attempts={deliveryAttemptsByNotification[Number(item.id)] || []} />
               {draft ? (
                 <div className="mt-2 flex flex-wrap items-center gap-2" aria-label="Draft notification actions">
                   <button type="button" className="btn-ghost btn-sm" disabled={actionSaving} onClick={() => onEditDraft?.(item)}>
@@ -5510,7 +6488,12 @@ function ScheduleNotificationHistory({ notifications = [], deliveryAttemptsByNot
                   <button type="button" className="btn-secondary btn-sm" disabled={actionSaving} onClick={() => onSendDraft?.(item)}>
                     {saving === `send-notification-${item.id}` ? <Spinner size={14} /> : 'Send draft'}
                   </button>
-                  <button type="button" className="btn-ghost btn-sm text-ghost hover:bg-err/10 hover:text-err" disabled={actionSaving} onClick={() => onDiscardDraft?.(item)}>
+                  <button
+                    type="button"
+                    className="btn-ghost btn-sm text-ghost hover:bg-err/10 hover:text-err"
+                    disabled={actionSaving}
+                    onClick={() => onDiscardDraft?.(item)}
+                  >
                     {saving === `discard-notification-${item.id}` ? <Spinner size={14} /> : 'Discard draft'}
                   </button>
                 </div>
@@ -5547,20 +6530,18 @@ function EventScheduleNotificationInbox({ inbox = {}, deliveryBoundary = null, f
   const items = Array.isArray(inbox.items) ? inbox.items : [];
   const counts = inbox.counts || { total: items.length, unread: 0, read: 0, acknowledged: 0 };
   const activeFilter = filter === 'mine' ? 'mine' : 'all';
-  const emptyCopy = activeFilter === 'mine'
-    ? 'No notifications are linked to you yet.'
-    : 'No local schedule notifications have recipients yet.';
+  const emptyCopy =
+    activeFilter === 'mine' ? 'No notifications are linked to you yet.' : 'No local schedule notifications have recipients yet.';
   const boundaryContract = deliveryBoundary?.contract || {};
   const localOnly = boundaryContract.external_delivery_supported === false;
   const boundaryCopy = localOnly
     ? 'Local event records only. Push, email, device delivery, and global inboxes are not enabled.'
     : 'Delivery capability is not available yet.';
-  const filterButtonClass = (value) => cx(
-    'border px-2.5 py-1 text-xs transition-colors',
-    activeFilter === value
-      ? 'border-muted bg-raised text-ink'
-      : 'border-edge bg-surface text-dim hover:text-ink'
-  );
+  const filterButtonClass = (value) =>
+    cx(
+      'border px-2.5 py-1 text-xs transition-colors',
+      activeFilter === value ? 'border-muted bg-raised text-ink' : 'border-edge bg-surface text-dim hover:text-ink'
+    );
   const boundaryBlock = (
     <div className="border-y border-edge/60 py-2 text-xs text-ghost" aria-label="Notification delivery boundary">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -5575,12 +6556,14 @@ function EventScheduleNotificationInbox({ inbox = {}, deliveryBoundary = null, f
       <div className="space-y-3 px-4 pb-4">
         {boundaryBlock}
         <div className="flex flex-wrap items-center gap-2" aria-label="Notification inbox filter">
-          <button type="button" className={filterButtonClass('all')} onClick={() => onFilterChange?.('all')}>All</button>
-          <button type="button" className={filterButtonClass('mine')} onClick={() => onFilterChange?.('mine')}>Mine</button>
+          <button type="button" className={filterButtonClass('all')} onClick={() => onFilterChange?.('all')}>
+            All
+          </button>
+          <button type="button" className={filterButtonClass('mine')} onClick={() => onFilterChange?.('mine')}>
+            Mine
+          </button>
         </div>
-        <div className="border-y border-edge/60 py-3 text-sm text-dim">
-          {emptyCopy}
-        </div>
+        <div className="border-y border-edge/60 py-3 text-sm text-dim">{emptyCopy}</div>
       </div>
     );
   }
@@ -5588,11 +6571,17 @@ function EventScheduleNotificationInbox({ inbox = {}, deliveryBoundary = null, f
     <div className="space-y-3 px-4 pb-4" aria-label="Schedule notification inbox">
       {boundaryBlock}
       <div className="flex flex-wrap items-center gap-2" aria-label="Notification inbox filter">
-        <button type="button" className={filterButtonClass('all')} onClick={() => onFilterChange?.('all')}>All</button>
-        <button type="button" className={filterButtonClass('mine')} onClick={() => onFilterChange?.('mine')}>Mine</button>
+        <button type="button" className={filterButtonClass('all')} onClick={() => onFilterChange?.('all')}>
+          All
+        </button>
+        <button type="button" className={filterButtonClass('mine')} onClick={() => onFilterChange?.('mine')}>
+          Mine
+        </button>
       </div>
       <div className="flex flex-wrap items-center gap-3 text-xs text-ghost">
-        <span>{counts.total || items.length} local recipient record{(counts.total || items.length) === 1 ? '' : 's'}</span>
+        <span>
+          {counts.total || items.length} local recipient record{(counts.total || items.length) === 1 ? '' : 's'}
+        </span>
         <span>{counts.unread || 0} unread</span>
         <span>{counts.acknowledged || 0} acknowledged</span>
         <span>{counts.mine || 0} linked to you</span>
@@ -5619,11 +6608,11 @@ function EventScheduleNotificationInbox({ inbox = {}, deliveryBoundary = null, f
                   {acknowledged ? 'Acknowledged' : read ? 'Read' : 'Unread'}
                 </span>
               </div>
-              {notification.message_body ? <p className="text-xs leading-5 text-ghost">{plainTextPreview(notification.message_body, 180)}</p> : null}
+              {notification.message_body ? (
+                <p className="text-xs leading-5 text-ghost">{plainTextPreview(notification.message_body, 180)}</p>
+              ) : null}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-ghost">
-                  {notification.sent_at ? formatDateTime(notification.sent_at) : 'Local record'}
-                </p>
+                <p className="text-xs text-ghost">{notification.sent_at ? formatDateTime(notification.sent_at) : 'Local record'}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   {!read ? (
                     <button className="btn-ghost btn-sm" disabled={saving === savingKey} onClick={() => onUpdate?.(item, 'read')}>
@@ -5631,7 +6620,11 @@ function EventScheduleNotificationInbox({ inbox = {}, deliveryBoundary = null, f
                     </button>
                   ) : null}
                   {!acknowledged ? (
-                    <button className="btn-secondary btn-sm" disabled={saving === savingKey} onClick={() => onUpdate?.(item, 'acknowledged')}>
+                    <button
+                      className="btn-secondary btn-sm"
+                      disabled={saving === savingKey}
+                      onClick={() => onUpdate?.(item, 'acknowledged')}
+                    >
                       {saving === savingKey ? <Spinner size={14} /> : 'Acknowledge'}
                     </button>
                   ) : null}
@@ -5696,7 +6689,9 @@ function SchedulePlanRow({
     scheduleSourceLabel(plan),
     plan?.source_updated_at ? `Updated ${formatDateTime(plan.source_updated_at)}` : '',
     plan?.source_sequence !== null && plan?.source_sequence !== undefined ? `Sequence ${plan.source_sequence}` : ''
-  ].filter(Boolean).join(' · ');
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <details className={cx('group', eventVisibilityRowClass(plan?.visibility))}>
@@ -5706,15 +6701,17 @@ function SchedulePlanRow({
           {agendaTime.end ? <div className="whitespace-nowrap text-ghost">{agendaTime.end}</div> : null}
         </div>
         <div className="min-w-0">
-	          <div className="flex min-w-0 items-baseline gap-2">
-	            <p className="truncate text-sm font-medium text-ink">{plan.title}</p>
-	            {marker ? <span className="shrink-0 text-xs text-dim">{marker}</span> : null}
-	            {plan.status && plan.status !== 'planned' ? <span className="shrink-0 text-xs text-ghost">{plan.status}</span> : null}
-	            {conflictSummary ? <span className="shrink-0 text-xs text-warn">Conflict</span> : null}
-	            <EventVisibilityText value={plan.visibility} />
-	          </div>
+          <div className="flex min-w-0 items-baseline gap-2">
+            <p className="truncate text-sm font-medium text-ink">{plan.title}</p>
+            {marker ? <span className="shrink-0 text-xs text-dim">{marker}</span> : null}
+            {plan.status && plan.status !== 'planned' ? <span className="shrink-0 text-xs text-ghost">{plan.status}</span> : null}
+            {conflictSummary ? <span className="shrink-0 text-xs text-warn">Conflict</span> : null}
+            <EventVisibilityText value={plan.visibility} />
+          </div>
           <p className="mt-1 truncate text-xs text-dim">
-            {[socialPlaceSummary(plan), categorySummary, extraCategoryCount ? `+${extraCategoryCount}` : '', fromSched ? 'Sched' : 'Manual'].filter(Boolean).join(' · ')}
+            {[socialPlaceSummary(plan), categorySummary, extraCategoryCount ? `+${extraCategoryCount}` : '', fromSched ? 'Sched' : 'Manual']
+              .filter(Boolean)
+              .join(' · ')}
           </p>
           <ScheduleAttendanceInline attendance={attendance} />
           {conflictSummary ? <p className="mt-1 truncate text-xs text-warn">{conflictSummary}</p> : null}
@@ -5754,40 +6751,38 @@ function SchedulePlanRow({
                 <p className="mt-1 leading-6 text-dim">{sourceDetails}</p>
               </div>
             ) : null}
-	            {plan.status ? (
-	              <div className="min-w-0">
-	                <p className="text-xs text-ghost">Status</p>
-	                <p className="mt-1 capitalize leading-6 text-dim">{plan.status}</p>
-	              </div>
-	            ) : null}
-	            {plan.visibility ? (
-	              <div className="min-w-0">
-	                <p className="text-xs text-ghost">Visibility</p>
-	                <p className={cx('mt-1 leading-6', eventVisibilityTextClass(plan.visibility))}>{eventVisibilityLabel(plan.visibility)}</p>
-	              </div>
-	            ) : null}
-	          </div>
+            {plan.status ? (
+              <div className="min-w-0">
+                <p className="text-xs text-ghost">Status</p>
+                <p className="mt-1 capitalize leading-6 text-dim">{plan.status}</p>
+              </div>
+            ) : null}
+            {plan.visibility ? (
+              <div className="min-w-0">
+                <p className="text-xs text-ghost">Visibility</p>
+                <p className={cx('mt-1 leading-6', eventVisibilityTextClass(plan.visibility))}>{eventVisibilityLabel(plan.visibility)}</p>
+              </div>
+            ) : null}
+          </div>
           {notesPreview ? (
             <div>
               <p className="text-xs text-ghost">Notes</p>
               <p className="mt-1 text-sm leading-6 text-dim">{notesPreview}</p>
             </div>
           ) : null}
-          {conflictSummary ? (
-            <div className="border-y border-warn/30 bg-warn/10 py-2 text-sm text-warn">
-              {conflictSummary}
-            </div>
-          ) : null}
+          {conflictSummary ? <div className="border-y border-warn/30 bg-warn/10 py-2 text-sm text-warn">{conflictSummary}</div> : null}
           <ScheduleAttendanceDetails attendance={attendance} />
           <SchedulePlanDraftIntentActions
             status={draftStatus}
             conflicts={conflicts}
-            onChange={(status, messageIntent) => onDraftChange?.({
-              status,
-              message_intent: messageIntent,
-              message_title: plan.title || 'Schedule update',
-              message_body: buildScheduleMessageBody(plan.title, messageIntent, status)
-            })}
+            onChange={(status, messageIntent) =>
+              onDraftChange?.({
+                status,
+                message_intent: messageIntent,
+                message_title: plan.title || 'Schedule update',
+                message_body: buildScheduleMessageBody(plan.title, messageIntent, status)
+              })
+            }
           />
           <div className="grid grid-cols-1 gap-2 border-t border-edge pt-3 sm:grid-cols-[9rem_11rem_1fr_7rem]">
             <label className="field">
@@ -5795,27 +6790,33 @@ function SchedulePlanRow({
               <select
                 className="input"
                 value={draftStatus}
-                onChange={(event) => onDraftChange?.({
-                  status: event.target.value,
-                  message_intent: SCHEDULE_MESSAGE_INTENTS[event.target.value] || 'status_update',
-                  message_title: plan.title || 'Schedule update',
-                  message_body: buildScheduleMessageBody(plan.title, SCHEDULE_MESSAGE_INTENTS[event.target.value] || 'status_update', event.target.value)
-                })}
+                onChange={(event) =>
+                  onDraftChange?.({
+                    status: event.target.value,
+                    message_intent: SCHEDULE_MESSAGE_INTENTS[event.target.value] || 'status_update',
+                    message_title: plan.title || 'Schedule update',
+                    message_body: buildScheduleMessageBody(
+                      plan.title,
+                      SCHEDULE_MESSAGE_INTENTS[event.target.value] || 'status_update',
+                      event.target.value
+                    )
+                  })
+                }
               >
                 {SCHEDULE_PLAN_STATUS_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
                 ))}
               </select>
             </label>
             <label className="field">
               <span className="label">Visibility</span>
-              <select
-                className="input"
-                value={draftVisibility}
-                onChange={(event) => onDraftChange?.({ visibility: event.target.value })}
-              >
+              <select className="input" value={draftVisibility} onChange={(event) => onDraftChange?.({ visibility: event.target.value })}>
                 {SCHEDULE_PLAN_VISIBILITY_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
                 ))}
               </select>
             </label>
@@ -5873,13 +6874,7 @@ function SchedulePlanRow({
             </div>
           </div>
           {preview ? <ScheduleChangePreviewPanel preview={preview} /> : null}
-          <ScheduleNotificationComposer
-            plan={plan}
-            status={draftStatus}
-            preview={preview}
-            draft={draft}
-            onDraftChange={onDraftChange}
-          />
+          <ScheduleNotificationComposer plan={plan} status={draftStatus} preview={preview} draft={draft} onDraftChange={onDraftChange} />
           <ScheduleNotificationPanel notification={notification} />
           <ScheduleNotificationHistory
             notifications={notificationHistory}
@@ -5947,101 +6942,119 @@ function EventDetailDrawer({ eventId, apiCall, onClose, onEdit, onDeleted, onSav
 
   return (
     <DetailDrawerShell onClose={onClose} testId="event-detail-drawer">
-        <DrawerBackdrop imagePath={event?.image_path} className="h-48" />
-        <div className="px-4 pt-4 pb-3 border-b border-edge sm:px-6 sm:pt-6 sm:pb-4">
-          <div className="flex items-start gap-2">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-baseline gap-2">
-                <h2 className="text-2xl font-semibold tracking-tight text-ink leading-tight">{event?.title || `Event #${eventId}`}</h2>
-                <p className="text-sm text-ghost">#{eventId}</p>
-              </div>
-              <p className="text-sm text-dim mt-1">{toDisplayDate(event?.date_start)}{event?.location ? ` · ${event.location}` : ''}</p>
+      <DrawerBackdrop imagePath={event?.image_path} className="h-48" />
+      <div className="px-4 pt-4 pb-3 border-b border-edge sm:px-6 sm:pt-6 sm:pb-4">
+        <div className="flex items-start gap-2">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-baseline gap-2">
+              <h2 className="text-2xl font-semibold tracking-tight text-ink leading-tight">{event?.title || `Event #${eventId}`}</h2>
+              <p className="text-sm text-ghost">#{eventId}</p>
             </div>
-            <button onClick={onClose} className="btn-icon btn-sm shrink-0"><Icons.X /></button>
+            <p className="text-sm text-dim mt-1">
+              {toDisplayDate(event?.date_start)}
+              {event?.location ? ` · ${event.location}` : ''}
+            </p>
           </div>
+          <button onClick={onClose} className="btn-icon btn-sm shrink-0">
+            <Icons.X />
+          </button>
         </div>
-        {!loading ? (
-          <div className="border-b border-edge px-4 sm:px-6">
-            <SectionTabs
-              tabs={EVENT_DETAIL_TABS}
-              activeId={activeTab}
-              onChange={setActiveTab}
-              showDivider={false}
-              ariaLabel="Event drawer sections"
-              idBase={EVENT_DETAIL_TAB_ID}
-              listClassName="gap-5"
-            />
+      </div>
+      {!loading ? (
+        <div className="border-b border-edge px-4 sm:px-6">
+          <SectionTabs
+            tabs={EVENT_DETAIL_TABS}
+            activeId={activeTab}
+            onChange={setActiveTab}
+            showDivider={false}
+            ariaLabel="Event drawer sections"
+            idBase={EVENT_DETAIL_TAB_ID}
+            listClassName="gap-5"
+          />
+        </div>
+      ) : null}
+      <div className="flex-1 overflow-y-auto scroll-area p-4 space-y-4 sm:p-6 sm:space-y-5">
+        {loading && (
+          <div className="flex items-center gap-2 text-dim">
+            <Spinner size={16} />
+            Loading…
           </div>
-        ) : null}
-        <div className="flex-1 overflow-y-auto scroll-area p-4 space-y-4 sm:p-6 sm:space-y-5">
-          {loading && <div className="flex items-center gap-2 text-dim"><Spinner size={16} />Loading…</div>}
-          {!loading && (
-            <>
-              <SectionTabPanel activeId={activeTab} tabKey="overview" idBase={EVENT_DETAIL_TAB_ID} className="space-y-4">
-                <div className="grid grid-cols-1 gap-x-8 gap-y-5 text-sm md:grid-cols-2">
-                  <DetailField label="Start Date">{toDisplayDate(event?.date_start) || 'Date pending'}</DetailField>
-                  <DetailField label="End Date">{event?.date_end ? toDisplayDate(event.date_end) : 'Single day event'}</DetailField>
-                  <DetailField label="Location">{event?.location}</DetailField>
-                  <DetailField label="Room">{event?.room}</DetailField>
-                  <DetailField label="Time">{event?.time_label}</DetailField>
-                  <DetailField label="Host">{event?.host}</DetailField>
-                  {event?.image_path ? (
-                    <DetailField label="Image">
-                      <a
-                        className="inline-flex items-center gap-2 text-dim transition-colors hover:text-ink"
-                        href={event.image_path}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <Icons.Link />
-                        Open image
-                      </a>
-                    </DetailField>
-                  ) : null}
-                  {event?.url ? (
-                    <DetailField label="Event site">
-                      <a
-                        className="inline-flex items-center gap-2 text-dim transition-colors hover:text-ink"
-                        href={event.url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <Icons.Link />
-                        Open event site
-                      </a>
-                    </DetailField>
-                  ) : null}
-                </div>
-                {event?.notes ? (
-                  <DetailField label="Notes">
-                    <p className="max-w-3xl text-dim leading-7">{event.notes}</p>
+        )}
+        {!loading && (
+          <>
+            <SectionTabPanel activeId={activeTab} tabKey="overview" idBase={EVENT_DETAIL_TAB_ID} className="space-y-4">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-5 text-sm md:grid-cols-2">
+                <DetailField label="Start Date">{toDisplayDate(event?.date_start) || 'Date pending'}</DetailField>
+                <DetailField label="End Date">{event?.date_end ? toDisplayDate(event.date_end) : 'Single day event'}</DetailField>
+                <DetailField label="Location">{event?.location}</DetailField>
+                <DetailField label="Room">{event?.room}</DetailField>
+                <DetailField label="Time">{event?.time_label}</DetailField>
+                <DetailField label="Host">{event?.host}</DetailField>
+                {event?.image_path ? (
+                  <DetailField label="Image">
+                    <a
+                      className="inline-flex items-center gap-2 text-dim transition-colors hover:text-ink"
+                      href={event.image_path}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <Icons.Link />
+                      Open image
+                    </a>
                   </DetailField>
                 ) : null}
-              </SectionTabPanel>
-              <SectionTabPanel activeId={activeTab} tabKey="hunt" idBase={EVENT_DETAIL_TAB_ID}>
-                <EventFieldKitPanel eventId={eventId} apiCall={apiCall} onChanged={onSaved} onToast={onToast} view="hunt" />
-              </SectionTabPanel>
-              <SectionTabPanel activeId={activeTab} tabKey="haul" idBase={EVENT_DETAIL_TAB_ID}>
-                <EventFieldKitPanel eventId={eventId} apiCall={apiCall} onChanged={onSaved} onToast={onToast} view="haul" />
-              </SectionTabPanel>
-              <SectionTabPanel activeId={activeTab} tabKey="plans" idBase={EVENT_DETAIL_TAB_ID}>
-                <EventSocialPlanningPanel eventId={eventId} apiCall={apiCall} onChanged={onSaved} currentUser={currentUser} />
-              </SectionTabPanel>
-              <SectionTabPanel activeId={activeTab} tabKey="purchases" idBase={EVENT_DETAIL_TAB_ID} className="space-y-4">
-                <EventPurchasedItemsReadback eventId={eventId} apiCall={apiCall} />
-                <EventArtifactsEditor eventId={eventId} apiCall={apiCall} onSaved={onSaved} />
-              </SectionTabPanel>
-              <SectionTabPanel activeId={activeTab} tabKey="cleanup" idBase={EVENT_DETAIL_TAB_ID}>
-                <EventFieldKitPanel eventId={eventId} apiCall={apiCall} onChanged={onSaved} onToast={onToast} view="cleanup" />
-              </SectionTabPanel>
-            </>
-          )}
-        </div>
-        <div className="p-4 border-t border-edge flex gap-3 shrink-0">
-          <button onClick={onClose} className="btn-ghost">Close</button>
-          <button onClick={() => onEdit(event)} className="btn-ghost flex-1"><Icons.Edit />Edit</button>
-          <button onClick={deleteEvent} className="btn-ghost text-err hover:bg-err/10"><Icons.Trash />Delete</button>
-        </div>
+                {event?.url ? (
+                  <DetailField label="Event site">
+                    <a
+                      className="inline-flex items-center gap-2 text-dim transition-colors hover:text-ink"
+                      href={event.url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <Icons.Link />
+                      Open event site
+                    </a>
+                  </DetailField>
+                ) : null}
+              </div>
+              {event?.notes ? (
+                <DetailField label="Notes">
+                  <p className="max-w-3xl text-dim leading-7">{event.notes}</p>
+                </DetailField>
+              ) : null}
+            </SectionTabPanel>
+            <SectionTabPanel activeId={activeTab} tabKey="hunt" idBase={EVENT_DETAIL_TAB_ID}>
+              <EventFieldKitPanel eventId={eventId} apiCall={apiCall} onChanged={onSaved} onToast={onToast} view="hunt" />
+            </SectionTabPanel>
+            <SectionTabPanel activeId={activeTab} tabKey="haul" idBase={EVENT_DETAIL_TAB_ID}>
+              <EventFieldKitPanel eventId={eventId} apiCall={apiCall} onChanged={onSaved} onToast={onToast} view="haul" />
+            </SectionTabPanel>
+            <SectionTabPanel activeId={activeTab} tabKey="plans" idBase={EVENT_DETAIL_TAB_ID}>
+              <EventSocialPlanningPanel eventId={eventId} apiCall={apiCall} onChanged={onSaved} currentUser={currentUser} />
+            </SectionTabPanel>
+            <SectionTabPanel activeId={activeTab} tabKey="purchases" idBase={EVENT_DETAIL_TAB_ID} className="space-y-4">
+              <EventPurchasedItemsReadback eventId={eventId} apiCall={apiCall} />
+              <EventArtifactsEditor eventId={eventId} apiCall={apiCall} onSaved={onSaved} />
+            </SectionTabPanel>
+            <SectionTabPanel activeId={activeTab} tabKey="cleanup" idBase={EVENT_DETAIL_TAB_ID}>
+              <EventFieldKitPanel eventId={eventId} apiCall={apiCall} onChanged={onSaved} onToast={onToast} view="cleanup" />
+            </SectionTabPanel>
+          </>
+        )}
+      </div>
+      <div className="p-4 border-t border-edge flex gap-3 shrink-0">
+        <button onClick={onClose} className="btn-ghost">
+          Close
+        </button>
+        <button onClick={() => onEdit(event)} className="btn-ghost flex-1">
+          <Icons.Edit />
+          Edit
+        </button>
+        <button onClick={deleteEvent} className="btn-ghost text-err hover:bg-err/10">
+          <Icons.Trash />
+          Delete
+        </button>
+      </div>
     </DetailDrawerShell>
   );
 }
@@ -6159,14 +7172,25 @@ export default function EventsView({ apiCall, onToast, currentUser = null, focus
         title="Events"
         total={pagination.total || items.length}
         searchValue={search}
-        onSearchChange={(value) => { setSearch(value); setPage(1); }}
+        onSearchChange={(value) => {
+          setSearch(value);
+          setPage(1);
+        }}
         searchPlaceholder="Search title or location…"
-        filters={(
+        filters={
           <FilterMenu
             ariaLabel="Filter Events"
             summary={filterSummary}
             activeCount={dateFilterCount}
-            onClear={dateFilterCount ? () => { setFromDate(''); setToDate(''); setPage(1); } : null}
+            onClear={
+              dateFilterCount
+                ? () => {
+                    setFromDate('');
+                    setToDate('');
+                    setPage(1);
+                  }
+                : null
+            }
             Icons={Icons}
           >
             <label className="block">
@@ -6175,7 +7199,10 @@ export default function EventsView({ apiCall, onToast, currentUser = null, focus
                 type="date"
                 className="input h-9 w-full"
                 value={fromDate}
-                onChange={(e) => { setFromDate(e.target.value); setPage(1); }}
+                onChange={(e) => {
+                  setFromDate(e.target.value);
+                  setPage(1);
+                }}
                 aria-label="Event from date"
               />
             </label>
@@ -6185,18 +7212,24 @@ export default function EventsView({ apiCall, onToast, currentUser = null, focus
                 type="date"
                 className="input h-9 w-full"
                 value={toDate}
-                onChange={(e) => { setToDate(e.target.value); setPage(1); }}
+                onChange={(e) => {
+                  setToDate(e.target.value);
+                  setPage(1);
+                }}
                 aria-label="Event to date"
               />
             </label>
           </FilterMenu>
-        )}
+        }
         filterCount={activeFilterCount}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         viewAriaLabel="Event view mode"
         sortDirection={sortDir}
-        onToggleSort={() => { setSortDir((d) => (d === 'asc' ? 'desc' : 'asc')); setPage(1); }}
+        onToggleSort={() => {
+          setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+          setPage(1);
+        }}
         onAdd={() => setAdding(true)}
         addLabel="Add"
         addAriaLabel="Add event"
@@ -6213,13 +7246,27 @@ export default function EventsView({ apiCall, onToast, currentUser = null, focus
             {search.trim() ? <MetaPill>{`Search: ${search.trim()}`}</MetaPill> : null}
             {fromDate ? <MetaPill>{`From ${toDisplayDate(fromDate)}`}</MetaPill> : null}
             {toDate ? <MetaPill>{`To ${toDisplayDate(toDate)}`}</MetaPill> : null}
-            <button className="btn-ghost btn-sm" onClick={() => { setSearch(''); setFromDate(''); setToDate(''); setPage(1); }}>Clear filters</button>
+            <button
+              className="btn-ghost btn-sm"
+              onClick={() => {
+                setSearch('');
+                setFromDate('');
+                setToDate('');
+                setPage(1);
+              }}
+            >
+              Clear filters
+            </button>
           </div>
         </div>
       ) : null}
       <div className="flex-1 overflow-y-auto scroll-area p-6" onScroll={handleContentScroll}>
         {error && <p className="text-sm text-err mb-4">{error}</p>}
-        {loading && <div className="flex items-center justify-center py-20"><Spinner size={32} /></div>}
+        {loading && (
+          <div className="flex items-center justify-center py-20">
+            <Spinner size={32} />
+          </div>
+        )}
         {!loading && items.length === 0 && (
           <div className="rounded-2xl border border-dashed border-edge bg-surface px-5 py-8 text-sm text-ghost">
             No events found. Start with a convention, screening, meetup, or release event so related artifacts have a home.
@@ -6265,15 +7312,28 @@ export default function EventsView({ apiCall, onToast, currentUser = null, focus
         pageSizeOptions={[25, 50, 100]}
         onPrevious={() => setPage((p) => Math.max(1, p - 1))}
         onNext={() => setPage((p) => p + 1)}
-        onPageSizeChange={(value) => { setPageSize(value); setPage(1); }}
+        onPageSizeChange={(value) => {
+          setPageSize(value);
+          setPage(1);
+        }}
       />
       {(adding || editing) && (
         <EventFormDrawer
           initial={editing}
           apiCall={apiCall}
-          onClose={() => { setAdding(false); setEditing(null); }}
+          onClose={() => {
+            setAdding(false);
+            setEditing(null);
+          }}
           onSave={saveEvent}
-          onDelete={editing?.id ? async () => { await deleteEvent(editing.id); setEditing(null); } : null}
+          onDelete={
+            editing?.id
+              ? async () => {
+                  await deleteEvent(editing.id);
+                  setEditing(null);
+                }
+              : null
+          }
           onClearImage={clearEventImage}
         />
       )}
@@ -6283,7 +7343,10 @@ export default function EventsView({ apiCall, onToast, currentUser = null, focus
           apiCall={apiCall}
           currentUser={currentUser}
           onClose={() => setDetailId(null)}
-          onEdit={(item) => { setDetailId(null); setEditing(item); }}
+          onEdit={(item) => {
+            setDetailId(null);
+            setEditing(item);
+          }}
           onDeleted={load}
           onSaved={load}
           onToast={onToast}
