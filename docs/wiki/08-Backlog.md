@@ -129,6 +129,7 @@ Explicit non-goals for this program:
 
 **Scope**
 - Define explicit concepts and invariants for `work/title`, `edition/release`, `owned copy/item`, `source observation`, and typed relationship after the external-identity foundation proves compatibility with current media rows.
+- Extend provider identity conflict review as duplicate evidence across intake and enrichment. Validate each provider's record and edition boundaries before routing candidates into consolidation. Include CSV and Plex movie/TV overlap, along with books, audio, and games where multiple metadata or intake sources can identify the same record.
 - Preserve and safely project source observations with provider, observed timestamp, normalized facts, safe source reference, and provenance so later rematching does not require trusting the latest flattened row. The initial projection shipped in `3.29.5`, explicit BookOrbit selected-provider attribution shipped in `3.29.6`, read-only comparison shipped in `3.29.7`, deliberate reviewed apply shipped in `3.29.10`, reviewed cover apply shipped in `3.29.11`, and BookOrbit rematch candidate preview shipped in `3.29.12`; actual rematch decisions/mutation remain backlog work.
 - Define conflict/overwrite policy among manual data, reviewed imports, provider refreshes, locked fields, and newer observations.
 - `3.31.0` introduces work/edition/copy tables additively through reviewed single-title Blu-ray intake and preserves compatibility projections for current APIs/UI.

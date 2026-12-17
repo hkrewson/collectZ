@@ -127,6 +127,15 @@ const providerObservationFieldReviewSchema = z.object({
   note: z.preprocess(emptyStringToNull, z.string().trim().max(500).optional().nullable())
 });
 
+const comicLookupSchema = simpleSearchSchema.pick({ title: true }).extend({
+  mediaId: z.number().int().positive().max(2147483647).optional()
+}).passthrough();
+
+const comicVineIdentityConfirmSchema = z.object({
+  mediaId: z.number().int().positive().max(2147483647),
+  issueId: z.string().regex(/^[1-9]\d{0,19}$/)
+}).strict();
+
 const bookOrbitComicLinkListSchema = z.object({
   connectionId: z.string().uuid(),
   page: z.coerce.number().int().min(1).max(10000).default(1),
@@ -1207,6 +1216,8 @@ module.exports = {
   titleArtistSearchSchema,
   dashboardReviewDecisionSchema,
   providerObservationFieldReviewSchema,
+  comicLookupSchema,
+  comicVineIdentityConfirmSchema,
   bookOrbitComicLinkListSchema,
   bookOrbitComicLinkCompareSchema,
   bookOrbitComicLinkConfirmSchema,

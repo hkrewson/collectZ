@@ -6228,6 +6228,34 @@
       "locality": "core_local"
     },
     {
+      "id": "media.js:router:GET:'/comicvine-identity-review':138",
+      "module": "media.js",
+      "router": "router",
+      "method": "GET",
+      "routeExpression": "'/comicvine-identity-review'",
+      "ownership": "workspace",
+      "permission": "workspace.content.read",
+      "scopeSource": "active_workspace_library",
+      "authentication": "required",
+      "csrf": "not_applicable",
+      "reauthentication": "not_required",
+      "locality": "core_local"
+    },
+    {
+      "id": "media.js:router:POST:'/comicvine-identity-review/confirm':139",
+      "module": "media.js",
+      "router": "router",
+      "method": "POST",
+      "routeExpression": "'/comicvine-identity-review/confirm'",
+      "ownership": "workspace",
+      "permission": "workspace.content.manage",
+      "scopeSource": "active_workspace_library",
+      "authentication": "required",
+      "csrf": "global_cookie_policy",
+      "reauthentication": "not_required",
+      "locality": "core_local"
+    },
+    {
       "id": "mobileAuth.js:router:POST:'/auth/login':1",
       "module": "mobileAuth.js",
       "router": "router",

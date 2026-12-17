@@ -1035,7 +1035,7 @@ export default function DashboardCommandCenterView({
         });
         matches = data?.matches || [];
       } else if (mediaType === 'comic_book') {
-        const data = await apiCall('post', '/media/enrich/comic/search', { title });
+        const data = await apiCall('post', '/media/enrich/comic/search', { title, mediaId: record.id });
         matches = data?.matches || [];
       } else if (mediaType === 'audio') {
         const data = await apiCall('post', '/media/enrich/audio/search', {
@@ -1088,7 +1088,9 @@ export default function DashboardCommandCenterView({
       const details = candidate?.type_details || {};
       if (details.series) next.series = details.series;
       if (details.issue_number) next.issue_number = details.issue_number;
-      if (details.provider_issue_id || candidate?.id) next.provider_issue_id = String(details.provider_issue_id || candidate.id);
+      if (candidate?.provider !== 'comicvine' && (details.provider_issue_id || candidate?.id)) {
+        next.provider_issue_id = String(details.provider_issue_id || candidate.id);
+      }
       if (details.publisher) next.publisher = details.publisher;
       if (details.isbn) next.isbn = details.isbn;
       if (details.isbn13) next.isbn13 = details.isbn13;
@@ -1340,6 +1342,9 @@ export default function DashboardCommandCenterView({
             </a>
             <a className="text-accent hover:underline" href="/workspace/review?section=bookorbit-links">
               BookOrbit comic links
+            </a>
+            <a className="text-accent hover:underline" href="/workspace/review?section=comicvine-identities">
+              Comic Vine identities
             </a>
           </div>
         )}

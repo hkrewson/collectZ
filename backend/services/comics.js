@@ -287,6 +287,7 @@ function mapComicVineIssue(issue = {}) {
 
   return {
     id: String(issue?.id || ''),
+    provider: 'comicvine',
     title: title || volumeName || issueName || '',
     year: toYear(coverDate || issue?.date_added),
     release_date: coverDate,
@@ -308,6 +309,27 @@ function mapComicVineIssue(issue = {}) {
       cover_date: coverDate
     }
   };
+}
+
+async function fetchComicVineIssue(issueId, config) {
+  if (!/^[1-9]\d{0,19}$/.test(issueId) || !config.comicsApiKey) {
+    throw Object.assign(new Error('A Comic Vine issue ID and API key are required'), { status: 400 });
+  }
+  const url = new URL(config.comicsApiUrl || COMICS_PRESETS.comicvine.apiUrl);
+  url.pathname = `${url.pathname.replace(/\/search\/?$/, '').replace(/\/$/, '')}/issue/4000-${issueId}/`;
+  url.search = '';
+  url.hash = '';
+  const result = await axios.get(url.toString(), {
+    params: { format: 'json', [config.comicsApiKeyQueryParam || 'api_key']: config.comicsApiKey },
+    headers: { 'User-Agent': process.env.COMICVINE_USER_AGENT || APP_USER_AGENT },
+    maxRedirects: 0,
+    timeout: 20000,
+    validateStatus: () => true
+  }).catch(() => null);
+  if (result?.status !== 200 || Number(result.data?.status_code) !== 1 || String(result.data?.results?.id) !== issueId) {
+    throw Object.assign(new Error('Comic Vine did not return the requested issue.'), { status: 502 });
+  }
+  return mapComicVineIssue(result.data.results);
 }
 
 async function searchComicsByTitle(title, config = {}, limit = 10) {
@@ -577,6 +599,7 @@ async function pushMetronCollectionIssue(config = {}, issueId) {
 
 module.exports = {
   resolveComicsPreset,
+  fetchComicVineIssue,
   searchComicsByTitle,
   fetchMetronCollectionIssues,
   fetchMetronIssueDetails,

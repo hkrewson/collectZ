@@ -3,6 +3,7 @@
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const { normalizeTrustedConnectorHttpUrl } = require('./outboundUrlPolicy');
 
+const COMIC_VINE_INTEGRATION_KEY = 'comics.comicvine';
 const METRON_INTEGRATION_KEY = 'comics.metron';
 const CWA_INTEGRATION_KEY = 'books.cwa_opds';
 const PLEX_INTEGRATION_KEY = 'media.plex';
@@ -136,6 +137,17 @@ function createProviderIntegrationBindingService({ pool } = {}) {
     }, transactionClient);
   }
 
+  async function ensureComicVineBinding(args = {}, transactionClient = null) {
+    return ensureBinding({
+      ...args,
+      integrationKey: COMIC_VINE_INTEGRATION_KEY,
+      providerType: 'comicvine',
+      displayName: 'Comic Vine',
+      settings: { integrationSlot: 'comics' },
+      label: 'Comic Vine'
+    }, transactionClient);
+  }
+
   async function ensureCwaBinding(args = {}, transactionClient = null) {
     return ensureBinding({
       ...args,
@@ -169,7 +181,7 @@ function createProviderIntegrationBindingService({ pool } = {}) {
     }, transactionClient);
   }
 
-  return Object.freeze({ ensureMetronBinding, ensureCwaBinding, ensurePlexBinding, ensureKavitaBinding });
+  return Object.freeze({ ensureComicVineBinding, ensureMetronBinding, ensureCwaBinding, ensurePlexBinding, ensureKavitaBinding });
 }
 
 module.exports = {

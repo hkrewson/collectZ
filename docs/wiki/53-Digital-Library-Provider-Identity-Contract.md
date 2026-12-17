@@ -75,6 +75,12 @@ The public projection includes the observation UUID, safe Provider Connection id
 
 Confirm re-reads native evidence and validates the exact pair, actor, connection revision, and fingerprint. A scoped transaction creates the identity and immutable source observation together. Canonical fields, Editions, Owned Copies, and existing proposal decisions stay intact. The reviewer can use the normal observation workflow for any later metadata decision.
 
+### Direct Comic Vine identity review
+
+For an existing comic, Comic Vine lookup checks active `issue` identities and the latest native BookOrbit observation for each active BookOrbit link. Agreement uses the exact Comic Vine issue. A disagreement, retired identity, or claim on another CollectZ record blocks enrichment and creates a deduplicated review receipt for the comic and issue. Claims outside the active library appear as conflicts without exposing record details.
+
+**Dashboard → Review → Comic Vine identities** shows the BookOrbit-reported issue ID, direct issue IDs, and any claimant in the active library. An administrator can confirm an unlinked issue after exact provider verification. The direct identity uses the workspace's Comic Vine integration binding and the existing external identity registry. BookOrbit provenance and other providers' identifiers remain intact. Cross-record claims stay available as duplicate evidence until resolved through a separate review.
+
 ## Adoption and failure behavior
 
 Repeat sync resolves the authoritative relation before compatibility fields. A same-provider local id on another connection or workspace is a different identity. Manual, reviewed, locked, or differently sourced Canonical Fields remain protected by Canonical Field Controls.

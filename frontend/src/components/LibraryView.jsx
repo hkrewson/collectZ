@@ -4571,7 +4571,7 @@ function MediaForm({ initial = DEFAULT_MEDIA_FORM, onSave, onCancel, onDelete, o
   const resolveLookupProviderLabel = (match) => {
     if (match?.tmdb) return 'TMDB';
     if (match?.book) return 'Google Books';
-    if (isComic && match?.typeEnrichment) return 'Metron';
+    if (isComic && match?.typeEnrichment) return match.typeEnrichment.provider === 'comicvine' ? 'Comic Vine' : 'Metron';
     if (isAudio && match?.typeEnrichment) return 'Discogs';
     if (isGame && match?.typeEnrichment) return 'Game Search';
     if ((match?.lookupSources || []).includes('identifier')) return 'Identifier';
@@ -4633,7 +4633,7 @@ function MediaForm({ initial = DEFAULT_MEDIA_FORM, onSave, onCancel, onDelete, o
     }
 
     if (isComic) {
-      const data = await apiCall('post', '/media/enrich/comic/search', { title });
+      const data = await apiCall('post', '/media/enrich/comic/search', { title, ...(initial.id ? { mediaId: initial.id } : {}) });
       return annotateLookupMatches(
         (data?.matches || []).map((row) => ({
           title: row?.title || '',
@@ -4999,6 +4999,10 @@ function MediaForm({ initial = DEFAULT_MEDIA_FORM, onSave, onCancel, onDelete, o
 
     const typeEnrichment = resolvedMatch?.typeEnrichment || null;
     if (isComic && typeEnrichment) {
+      if (initial.id && typeEnrichment.provider === 'comicvine' && typeEnrichment.comicVineIdentity?.status !== 'linked') {
+        patchLookupPanel({ error: { error: 'Use title lookup on this comic to check its Comic Vine identity before applying metadata.' } });
+        return;
+      }
       const nextOverview = clampOverviewText(typeEnrichment.overview || resolvedMatch?.description || form.overview);
       set({
         title: typeEnrichment.title || resolvedMatch?.normalizedTitle || resolvedMatch?.title || form.title,
@@ -5020,7 +5024,10 @@ function MediaForm({ initial = DEFAULT_MEDIA_FORM, onSave, onCancel, onDelete, o
         comic_inker: typeEnrichment.type_details?.inker || form.comic_inker,
         comic_colorist: typeEnrichment.type_details?.colorist || form.comic_colorist,
         comic_cover_date: typeEnrichment.type_details?.cover_date || form.comic_cover_date,
-        comic_provider_issue_id: typeEnrichment.type_details?.provider_issue_id || typeEnrichment.id || form.comic_provider_issue_id,
+        comic_provider_issue_id:
+          typeEnrichment.provider === 'comicvine'
+            ? form.comic_provider_issue_id
+            : typeEnrichment.type_details?.provider_issue_id || typeEnrichment.id || form.comic_provider_issue_id,
         comic_barcode_addon: typeEnrichment.type_details?.barcode_addon || form.comic_barcode_addon
       });
       patchLookupPanel({

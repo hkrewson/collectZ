@@ -4,6 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const axios = require('axios');
 const pool = require('../db/pool');
+const { createComicVineIdentityReview } = require('../services/comicVineIdentityReview');
 const { withAuthorizedScopeTransaction } = require('../db/scopeBroker');
 const { asyncHandler } = require('../middleware/errors');
 const { authenticateToken, requireRole, requireSessionAuth, requireRecentReauthentication } = require('../middleware/auth');
@@ -35,6 +36,8 @@ const {
   titleAuthorSearchSchema,
   titleArtistSearchSchema,
   providerObservationFieldReviewSchema,
+  comicLookupSchema,
+  comicVineIdentityConfirmSchema,
   bookOrbitComicLinkListSchema,
   bookOrbitComicLinkCompareSchema,
   bookOrbitComicLinkConfirmSchema,
@@ -47,6 +50,7 @@ const {
 const {
   loadScopedIntegrationConfig,
   loadWorkspaceValuationIntegrationConfig,
+  loadWorkspaceComicsIntegrationConfig,
   loadWorkspaceKavitaIntegrationConfig,
   normalizePlexReconciliationSyncSettings,
   normalizePlexReadbackRefreshSettings
@@ -262,6 +266,7 @@ const bookOrbitConnections = createProviderConnectionService({
   pool,
   adapterRegistry: createBookOrbitAdapterRegistry()
 });
+const comicVineIdentityReview = createComicVineIdentityReview({ pool });
 const bookOrbitComicLinks = createBookOrbitComicLinkService({ pool, connections: bookOrbitConnections });
 const durableRequestStore = createAuthorizedDurableRequestStore({ pool });
 const durableWorkerStore = createAuthorizedDurableWorkerStore({ pool });
@@ -13070,12 +13075,32 @@ router.post('/enrich/game/search', validate(simpleSearchSchema.pick({ title: tru
   res.json({ provider: config.gamesProvider || 'igdb', matches });
 }));
 
-router.post('/enrich/comic/search', validate(simpleSearchSchema.pick({ title: true })), asyncHandler(async (req, res) => {
-  const scopeContext = resolveScopeContext(req);
-  const { title } = req.body;
-  const config = await loadScopedIntegrationConfig(scopeContext?.spaceId || null);
+router.post('/enrich/comic/search', validate(comicLookupSchema), asyncHandler(async (req, res) => {
+  const { spaceId, libraryId } = resolveScopeContext(req);
+  const { title, mediaId } = req.body;
+  const config = await loadScopedIntegrationConfig(spaceId || null);
+  const provider = String(config.comicsProvider || 'metron').trim().toLowerCase();
+  if (provider === 'comicvine' && mediaId) {
+    if (!spaceId || !libraryId || extractScopeHints(req).hasHints || req.authContext?.type !== 'session') {
+      return res.status(403).json({ error: 'An active library browser session is required for Comic Vine identity lookup.' });
+    }
+    const workspaceConfig = await loadWorkspaceComicsIntegrationConfig(spaceId);
+    if (String(workspaceConfig.comicsProvider).toLowerCase() !== 'comicvine') {
+      return res.status(409).json({ error: 'Select Comic Vine in the workspace Comics integration before looking up this issue.' });
+    }
+    const result = await comicVineIdentityReview.lookup({ scope: { spaceId, libraryId }, actorId: req.user.id, mediaId }, workspaceConfig, title);
+    res.set('Cache-Control', 'no-store');
+    if (!result.matches.length && result.review.length) {
+      return res.status(409).json({
+        error: 'Open Dashboard Review → Comic Vine identities to review this issue.',
+        provider,
+        ...result
+      });
+    }
+    return res.json({ provider, ...result });
+  }
   const matches = await searchComicsByTitle(title, config, 10);
-  res.json({ provider: config.comicsProvider || 'metron', matches });
+  return res.json({ provider, matches });
 }));
 
 // ── UPC lookup ────────────────────────────────────────────────────────────────
@@ -18766,34 +18791,45 @@ router.get('/search/libraries', requireSessionAuth, asyncHandler(async (req, res
   });
 }));
 
-function bookOrbitComicReviewContext(req, res, next) {
+function comicIdentityReviewContext(req, res, next) {
   const { spaceId, libraryId } = resolveScopeContext(req);
   if (!spaceId || !libraryId || extractScopeHints(req).hasHints) {
     return res.status(403).json({ error: 'An active library without scope overrides is required.' });
   }
-  req.bookOrbitComicReview = { scope: { spaceId, libraryId }, actorId: req.user.id };
+  req.comicIdentityReview = { scope: { spaceId, libraryId }, actorId: req.user.id };
   res.set('Cache-Control', 'no-store');
   return next();
 }
 
-const bookOrbitComicReview = [requireSessionAuth, requireRole('admin'), bookOrbitComicReviewContext];
+const comicIdentityReview = [requireSessionAuth, requireRole('admin'), comicIdentityReviewContext];
 
-router.get('/bookorbit-comic-links', ...bookOrbitComicReview, asyncHandler(async (req, res) => {
+router.get('/bookorbit-comic-links', ...comicIdentityReview, asyncHandler(async (req, res) => {
   const query = bookOrbitComicLinkListSchema.safeParse(req.query);
   if (!query.success) return res.status(400).json({ error: 'Invalid BookOrbit connection or search options.' });
-  return res.json(await bookOrbitComicLinks.list({ ...query.data, ...req.bookOrbitComicReview }));
+  return res.json(await bookOrbitComicLinks.list({ ...query.data, ...req.comicIdentityReview }));
 }));
 
-router.post('/bookorbit-comic-links/compare', ...bookOrbitComicReview, validate(bookOrbitComicLinkCompareSchema),
+router.post('/bookorbit-comic-links/compare', ...comicIdentityReview, validate(bookOrbitComicLinkCompareSchema),
   asyncHandler(async (req, res) => {
-    return res.json(await bookOrbitComicLinks.review({ ...req.body, ...req.bookOrbitComicReview }));
+    return res.json(await bookOrbitComicLinks.review({ ...req.body, ...req.comicIdentityReview }));
   })
 );
 
-router.post('/bookorbit-comic-links/confirm', ...bookOrbitComicReview, validate(bookOrbitComicLinkConfirmSchema),
+router.post('/bookorbit-comic-links/confirm', ...comicIdentityReview, validate(bookOrbitComicLinkConfirmSchema),
   asyncHandler(async (req, res) => {
     const { fingerprint, ...pair } = req.body;
-    return res.status(201).json(await bookOrbitComicLinks.review({ ...pair, ...req.bookOrbitComicReview }, fingerprint));
+    return res.status(201).json(await bookOrbitComicLinks.review({ ...pair, ...req.comicIdentityReview }, fingerprint));
+  })
+);
+
+router.get('/comicvine-identity-review', ...comicIdentityReview, asyncHandler(async (req, res) => {
+  return res.json(await comicVineIdentityReview.list(req.comicIdentityReview));
+}));
+
+router.post('/comicvine-identity-review/confirm', ...comicIdentityReview, validate(comicVineIdentityConfirmSchema),
+  asyncHandler(async (req, res) => {
+    const config = await loadWorkspaceComicsIntegrationConfig(req.comicIdentityReview.scope.spaceId);
+    return res.json(await comicVineIdentityReview.confirm({ ...req.body, ...req.comicIdentityReview }, config));
   })
 );
 

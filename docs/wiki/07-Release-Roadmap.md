@@ -6,6 +6,16 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.41.1 — Check direct Comic Vine identities during comic enrichment
+
+- Look up exact Comic Vine issues for existing comics with a direct identity or BookOrbit-reported issue ID.
+- Hold conflicting record links in Dashboard Review and require explicit confirmation for unlinked candidates.
+- Verify agreement and cross-record conflict using Alpha Flight #21 without mutating canonical fields or reassigning an existing identity.
+
+A migration-built Alpha Flight #21 fixture resolved Comic Vine #25378 by exact ID when the two links shared a CollectZ record. A simulated claim by another record withheld enrichment, created one review entry across repeated lookups, and blocked confirmation. The rehearsal preserved the BookOrbit and Metron identities, Edition, and Owned Copy. Five focused Chromium checks passed. Hosted certification is pending.
+
+References include `docs/releases/v3.41.1.md`, `docs/wiki/53-Digital-Library-Provider-Identity-Contract.md`, and `docs/wiki/17-Release-Go-No-Go-Checklist.md`.
+
 ## 3.41.0 — Review BookOrbit comic links in Dashboard Review
 
 - Find unlinked comics using series and issue evidence from a configured BookOrbit catalog.

@@ -13268,6 +13268,62 @@
         }
       }
     },
+    "/api/media/enrich/comic/search": {
+      "post": {
+        "tags": ["Media"],
+        "summary": "Look up comic metadata",
+        "description": "For an existing comic, Comic Vine lookup resolves the direct identity and BookOrbit evidence in the session's active library. A matching identity uses exact issue detail. Unlinked matches and identity conflicts are held for Dashboard Review.",
+        "security": [{ "cookieSession": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object", "required": ["title"],
+            "properties": { "title": { "type": "string", "maxLength": 255 }, "mediaId": { "type": "integer", "minimum": 1 } }
+          } } }
+        },
+        "responses": {
+          "200": { "description": "Provider and eligible lookup matches" },
+          "403": { "description": "The active library browser session is required for Comic Vine identity lookup" },
+          "404": { "description": "Comic not found in the active library" },
+          "409": { "description": "Comic Vine issue needs review. The response includes an error and review entries." },
+          "502": { "description": "Comic Vine could not return the exact issue" }
+        }
+      }
+    },
+    "/api/media/comicvine-identity-review": {
+      "get": {
+        "tags": ["Media"],
+        "summary": "List current Comic Vine identity decisions for the active library",
+        "description": "Includes BookOrbit-reported issue IDs and any competing CollectZ records in the active library. Records outside the active library are represented only by a conflict flag.",
+        "security": [{ "cookieSession": [] }],
+        "responses": {
+          "200": { "description": "An items array containing each unlinked issue or identity conflict" },
+          "403": { "description": "An administrator browser session and active library are required" }
+        }
+      }
+    },
+    "/api/media/comicvine-identity-review/confirm": {
+      "post": {
+        "tags": ["Media"],
+        "summary": "Confirm an unlinked Comic Vine issue for one comic",
+        "description": "Rechecks the review and verifies the exact provider issue before attaching the direct issue identity. Does not reassign an existing link.",
+        "security": [{ "cookieSession": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object", "required": ["mediaId", "issueId"], "additionalProperties": false,
+            "properties": { "mediaId": { "type": "integer", "minimum": 1 }, "issueId": { "type": "string", "pattern": "^[1-9][0-9]{0,19}$" } }
+          } } }
+        },
+        "responses": {
+          "200": { "description": "Confirmed mediaId and issueId" },
+          "403": { "description": "An administrator browser session and active library are required" },
+          "404": { "description": "Pending link or comic not found in the active library" },
+          "409": { "description": "The identity conflicts or the Comic Vine integration is not configured" },
+          "502": { "description": "Comic Vine could not verify the exact issue" }
+        }
+      }
+    },
     "/api/media/bookorbit-comic-links": {
       "get": {
         "tags": ["Media"],

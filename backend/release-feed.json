@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.41.1",
+      "version": "3.41.1",
+      "date": "2026-12-17",
+      "status": null,
+      "summary": "Comic Vine lookup for an existing comic compares its direct identity with the issue ID reported by BookOrbit. Matching links use exact issue detail. Conflicts identify the other CollectZ record when it belongs to the active library.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Add Comic Vine identities to Dashboard Review.",
+            "Allow an administrator to confirm an unlinked issue after exact provider verification.",
+            "Preserve the existing BookOrbit observation, provider identifiers, and canonical data when confirming a direct link."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.41.0",
       "version": "3.41.0",
       "date": "2026-12-16",
@@ -151,22 +168,6 @@
             "Restored the **Review** sidebar link for local Core administrators.",
             "Books support title, year, release date, author, publisher, series, and series index. The reviewer can approve and apply the change through Provider history.",
             "The queue distinguishes Pending, Stale, and Decided for both media types."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.39.5",
-      "version": "3.39.5",
-      "date": "2026-12-14",
-      "status": null,
-      "summary": "Open **Review → MCP proposals** to see submitted BookOrbit comic changes. Each proposal shows its status, source, submitter, and proposed value. **Open observation** takes you directly to the evidence in the comic drawer.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Pending proposals still match the submitted field snapshot. Stale proposals need fresh evidence or have lost their link to the comic. Decided proposals show a matching human decision.",
-            "Existing field review and Apply controls handle updates to the comic."
           ]
         }
       ]

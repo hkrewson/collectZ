@@ -394,6 +394,53 @@ test.describe('library lifecycle browser regressions', () => {
     }
   });
 
+  test('Comic Vine identity review shows the other record and confirms only an unlinked issue', async ({ page }) => {
+    const context = await createAuthenticatedRequestContext(await createFreshUserCredentials({ role: 'admin', noCache: true }));
+    const conflicted = {
+      mediaId: 1293,
+      title: 'Alpha Flight #21',
+      issueId: '25378',
+      status: 'conflict',
+      reason: 'linked_elsewhere',
+      bookOrbit: [{ bookOrbitId: '587', issueId: '25378' }],
+      directIssueIds: [],
+      linkedRecords: [{ id: 888, title: 'Other comic' }],
+      linkedOutsideLibrary: false
+    };
+    const unlinked = {
+      ...conflicted,
+      mediaId: 1294,
+      title: 'Alpha Flight #22',
+      issueId: '25379',
+      status: 'unlinked',
+      reason: null,
+      bookOrbit: [],
+      linkedRecords: []
+    };
+    const confirmations = [];
+    try {
+      await page.route('**/api/media/comicvine-identity-review', (route) =>
+        route.fulfill({ json: { items: confirmations.length ? [conflicted] : [conflicted, unlinked] } })
+      );
+      await page.route('**/api/media/comicvine-identity-review/confirm', (route) => {
+        confirmations.push(route.request().postDataJSON());
+        return route.fulfill({ json: confirmations[0] });
+      });
+      await page.context().addCookies((await context.storageState()).cookies);
+      await page.goto('/workspace/review?section=comicvine-identities');
+      const review = page.getByRole('region', { name: 'Comic Vine identities' });
+      await expect(review.getByText('BookOrbit #587 reports Comic Vine #25378')).toBeVisible();
+      const conflict = review.getByRole('listitem').filter({ hasText: 'Alpha Flight #21' });
+      await expect(conflict.getByRole('button', { name: 'Other comic · CollectZ #888' })).toBeVisible();
+      await expect(conflict.getByRole('button', { name: 'Confirm link' })).toHaveCount(0);
+      await review.getByRole('button', { name: 'Confirm link' }).click();
+      await expect(review.getByText('Linked Comic Vine #25379 to CollectZ #1294.')).toBeVisible();
+      expect(confirmations).toEqual([{ mediaId: 1294, issueId: '25379' }]);
+    } finally {
+      await context.dispose();
+    }
+  });
+
   test('Alpha Flight first-click observation survives session scope loading', async ({ page }) => {
     const context = await createAuthenticatedRequestContext(await createFreshUserCredentials({ role: 'admin', noCache: true }));
     const title = 'Alpha Flight #21: Love Wrought New Alchemy...';
