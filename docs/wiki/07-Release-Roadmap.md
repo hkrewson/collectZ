@@ -6,6 +6,17 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.41.0 — Review BookOrbit comic links in Dashboard Review
+
+- Find unlinked comics using series and issue evidence from a configured BookOrbit catalog.
+- Compare one CollectZ record and one BookOrbit issue. Show both titles, issue details, existing provider IDs, conflicts, and alternative candidates.
+- Require one explicit confirmation with current evidence. Preserve canonical metadata, ownership, scheduling, and existing proposals.
+- Verify the workflow with Alpha Flight #21 in the canonical development containers.
+
+The development API rehearsal confirmed an Alpha Flight #21 fixture once and preserved its canonical fields, Metron identity, Edition, and Owned Copy. The same rehearsal rejected stale and conflicting evidence, replay, and scope overrides. Four Chromium checks passed for the comic-link drawer and exact MCP observation navigation. Production readback confirmed the existing Alpha Flight proposal is pending and automatic sync is off. Hosted certification is pending.
+
+References include `docs/releases/v3.41.0.md`, `docs/wiki/53-Digital-Library-Provider-Identity-Contract.md`, and `docs/wiki/56-Library-Intake-Repair.md`.
+
 ## 3.40.6 — Update Vite to address the development server advisory
 
 - Upgrade the frontend development dependency to Vite 8.3.7 and resolve a patched Rolldown version and platform bindings.

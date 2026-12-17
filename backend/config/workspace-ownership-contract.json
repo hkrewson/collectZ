@@ -6186,6 +6186,48 @@
       "locality": "core_local"
     },
     {
+      "id": "media.js:router:GET:'/bookorbit-comic-links':135",
+      "module": "media.js",
+      "router": "router",
+      "method": "GET",
+      "routeExpression": "'/bookorbit-comic-links'",
+      "ownership": "workspace",
+      "permission": "workspace.content.read",
+      "scopeSource": "active_workspace_library",
+      "authentication": "required",
+      "csrf": "not_applicable",
+      "reauthentication": "not_required",
+      "locality": "core_local"
+    },
+    {
+      "id": "media.js:router:POST:'/bookorbit-comic-links/compare':136",
+      "module": "media.js",
+      "router": "router",
+      "method": "POST",
+      "routeExpression": "'/bookorbit-comic-links/compare'",
+      "ownership": "workspace",
+      "permission": "workspace.content.manage",
+      "scopeSource": "active_workspace_library",
+      "authentication": "required",
+      "csrf": "global_cookie_policy",
+      "reauthentication": "not_required",
+      "locality": "core_local"
+    },
+    {
+      "id": "media.js:router:POST:'/bookorbit-comic-links/confirm':137",
+      "module": "media.js",
+      "router": "router",
+      "method": "POST",
+      "routeExpression": "'/bookorbit-comic-links/confirm'",
+      "ownership": "workspace",
+      "permission": "workspace.content.manage",
+      "scopeSource": "active_workspace_library",
+      "authentication": "required",
+      "csrf": "global_cookie_policy",
+      "reauthentication": "not_required",
+      "locality": "core_local"
+    },
+    {
       "id": "mobileAuth.js:router:POST:'/auth/login':1",
       "module": "mobileAuth.js",
       "router": "router",

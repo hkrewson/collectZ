@@ -314,6 +314,86 @@ test.describe('library lifecycle browser regressions', () => {
     }
   });
 
+  test('BookOrbit comic link requires comparison and one explicit confirmation', async ({ page }) => {
+    const context = await createAuthenticatedRequestContext(await createFreshUserCredentials({ role: 'admin', noCache: true }));
+    const connectionId = require('node:crypto').randomUUID();
+    const local = {
+      id: 1293,
+      title: 'Alpha Flight #21: Love Wrought New Alchemy...',
+      series: 'Alpha Flight',
+      issue: '21',
+      metronId: '37028'
+    };
+    const provider = { id: 587, title: 'Love Wrought New Alchemy...', series: 'Alpha Flight', issue: '21', comicVineId: '25378' };
+    const alternate = { ...provider, id: 588, title: 'Another issue' };
+    const fingerprint = 'a'.repeat(64);
+    const endpoint = '**/api/media/bookorbit-comic-links';
+    const confirmations = [];
+    try {
+      await page.route('**/api/media/bookorbit-connections', (route) =>
+        route.fulfill({ json: { connections: [{ id: connectionId, displayName: 'BookOrbit' }] } })
+      );
+      await page.route(`${endpoint}?*`, (route) =>
+        route.fulfill({
+          json: {
+            items: confirmations.length
+              ? []
+              : [alternate, provider].map((comic) => ({
+                  local,
+                  provider: comic,
+                  titleEvidence: 'Series and issue match',
+                  alternatives: 2,
+                  localMatches: 1
+                })),
+            pagination: { page: 1, hasMore: false, total: confirmations.length ? 0 : 2 }
+          }
+        })
+      );
+      await page.route(`${endpoint}/compare`, (route) => {
+        const alternateSelected = route.request().postDataJSON().bookOrbitId === alternate.id;
+        return route.fulfill({
+          json: {
+            local,
+            provider: alternateSelected ? alternate : provider,
+            fingerprint,
+            evidence: ['Series and issue match in the catalog'],
+            blockers: alternateSelected ? ['The Comic Vine IDs conflict.'] : []
+          }
+        });
+      });
+      await page.route(`${endpoint}/confirm`, (route) => {
+        confirmations.push(route.request().postDataJSON());
+        return route.fulfill({ status: 201, json: { mediaId: local.id, bookOrbitId: provider.id } });
+      });
+      await page.context().addCookies((await context.storageState()).cookies);
+      await page.goto('/workspace/review?section=bookorbit-links');
+      await expect(page.getByRole('tab', { name: 'BookOrbit comic links' })).toHaveAttribute('aria-selected', 'true');
+      await page.getByRole('button', { name: 'Find matches' }).click();
+      const candidates = page.getByRole('region', { name: 'BookOrbit comic links' });
+      const compare = (id) =>
+        candidates
+          .getByRole('listitem')
+          .filter({ hasText: `BookOrbit #${id} ·` })
+          .getByRole('button', { name: 'Compare' });
+      await compare(alternate.id).click();
+      const drawer = page.getByRole('dialog', { name: 'Compare comic' });
+      await expect(drawer.getByText('The Comic Vine IDs conflict.')).toBeVisible();
+      await expect(drawer.getByRole('button', { name: 'Confirm link' })).toBeDisabled();
+      await drawer.getByRole('button', { name: 'Cancel' }).click();
+      await compare(provider.id).click();
+      await expect(drawer.getByText(local.title, { exact: true })).toBeVisible();
+      await expect(drawer.getByText(provider.title, { exact: true })).toBeVisible();
+      await expect(drawer.getByText(provider.comicVineId)).toBeVisible();
+      expect(confirmations).toEqual([]);
+      await drawer.getByRole('button', { name: 'Confirm link' }).click();
+      await expect(candidates.getByText('Linked CollectZ #1293 to BookOrbit #587.')).toBeVisible();
+      await expect(candidates.getByRole('button', { name: 'Compare' })).toHaveCount(0);
+      expect(confirmations).toEqual([{ connectionId, mediaId: local.id, bookOrbitId: provider.id, fingerprint }]);
+    } finally {
+      await context.dispose();
+    }
+  });
+
   test('Alpha Flight first-click observation survives session scope loading', async ({ page }) => {
     const context = await createAuthenticatedRequestContext(await createFreshUserCredentials({ role: 'admin', noCache: true }));
     const title = 'Alpha Flight #21: Love Wrought New Alchemy...';

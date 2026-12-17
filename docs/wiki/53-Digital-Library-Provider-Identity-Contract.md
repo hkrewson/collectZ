@@ -69,6 +69,12 @@ Each projected observation also carries a read-only comparison against the curre
 
 The public projection includes the observation UUID, safe Provider Connection id/type/label, identity kind and lifecycle state, canonical public UUID recorded at observation time, source kind, schema version, content fingerprint, normalized facts, provider source timestamp, and observation timestamp. It omits workspace implementation ids, actor ids, identity database ids, idempotency keys, connection endpoints/settings, credentials, authorization values, raw provider payloads, and provider reading-progress data. The Library drawer consumes the same projection and shows only the newest bounded history. For BookOrbit native observations it labels a verified explicit metadata source separately from the complete provider-identifier list and shows a validated Provider Edition Group as provenance; it does not choose a provider, create a CollectZ-owned Work/Edition relationship, or alter current fields.
 
+### Reviewed comic links
+
+**Dashboard → Review → BookOrbit comic links** finds initial link candidates in the active library using normalized series and issue numbers from the OPDS catalog. A browser admin with an active library owner or admin role compares a single pair using native issue details. Existing link history excludes a pair from this workflow. A conflicting issue or Comic Vine ID blocks confirmation. Title and year differences and alternatives remain visible to the reviewer.
+
+Confirm re-reads native evidence and validates the exact pair, actor, connection revision, and fingerprint. A scoped transaction creates the identity and immutable source observation together. Canonical fields, Editions, Owned Copies, and existing proposal decisions stay intact. The reviewer can use the normal observation workflow for any later metadata decision.
+
 ## Adoption and failure behavior
 
 Repeat sync resolves the authoritative relation before compatibility fields. A same-provider local id on another connection or workspace is a different identity. Manual, reviewed, locked, or differently sourced Canonical Fields remain protected by Canonical Field Controls.

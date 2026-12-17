@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.41.0",
+      "version": "3.41.0",
+      "date": "2026-12-16",
+      "status": null,
+      "summary": "Open **Dashboard → Review → BookOrbit comic links** to find candidates by series and issue. Compare titles, issue numbers, publication data, and available provider IDs before confirming a link.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Show alternative candidates and differences between the CollectZ and BookOrbit records.",
+            "Fetch current BookOrbit issue details at comparison and confirmation. Block confirmation when the issue or Comic Vine IDs conflict, the reviewed evidence changes, or a link already exists.",
+            "Store the BookOrbit identity and source observation together. Confirmation preserves canonical metadata, editions, owned copies, and proposal decisions."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.40.6",
       "version": "3.40.6",
       "date": "2026-12-16",
@@ -150,22 +167,6 @@
           "bullets": [
             "Pending proposals still match the submitted field snapshot. Stale proposals need fresh evidence or have lost their link to the comic. Decided proposals show a matching human decision.",
             "Existing field review and Apply controls handle updates to the comic."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.39.4",
-      "version": "3.39.4",
-      "date": "2026-12-14",
-      "status": null,
-      "summary": "An authorized MCP client can find a comic using `bookorbit:1264`, inspect its observations, and submit one field change. Open the comic’s Provider history to see the values, rationale, source, and submitter. Review the current observation and use the existing Apply preview to confirm an approved update.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Adds `collectz_submit_metadata_proposal` for MCP credentials with `mcp:read` and `mcp:propose`.",
-            "Binds each proposal to the active library, observation, current plan, and idempotency key."
           ]
         }
       ]

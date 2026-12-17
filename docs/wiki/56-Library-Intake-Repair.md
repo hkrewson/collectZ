@@ -23,3 +23,7 @@ The first preview lists approved repair candidates and counts. The second adds a
 Before an approved Apply, retain a database backup and a fresh dry run. Pass the ordinary fingerprint with `--apply` to repair eligible Kavita display metadata and Google Books cover URLs and attach legacy Metron IDs. Use `--bookorbit CONNECTION_UUID --apply-bookorbit FINGERPRINT` in a separate run to attach approved BookOrbit links and append OPDS observations. A changed plan rolls back. The BookOrbit repair creates no media, inventory, or canonical field changes. Native metadata can be observed on the subsequent configured sync.
 
 The repair script has no delete or merge path. No Apply command was run against production during this audit.
+
+## Reviewed BookOrbit comics
+
+Open **Dashboard → Review → BookOrbit comic links** and select **Find matches** to compare unlinked comics by series and issue. Review the two titles, publication data, IDs, and alternative matches. Select **Confirm link** for each verified pair. This uses the saved OPDS and native API credentials independently of the automatic sync setting.

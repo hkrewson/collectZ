@@ -35,6 +35,9 @@ const {
   titleAuthorSearchSchema,
   titleArtistSearchSchema,
   providerObservationFieldReviewSchema,
+  bookOrbitComicLinkListSchema,
+  bookOrbitComicLinkCompareSchema,
+  bookOrbitComicLinkConfirmSchema,
   upcLookupSchema,
   barcodeLookupSchema,
   barcodeImportSchema,
@@ -85,6 +88,7 @@ const {
   enrichBookOrbitRowsWithNativeMetadata,
   fetchBookOrbitNativeCover
 } = require('../services/bookOrbit');
+const { createBookOrbitComicLinkService } = require('../services/bookOrbitComicLinks');
 const BOOKORBIT_NATIVE_IMPORT_FIELDS = Object.freeze([
   'bookorbit_book_id', 'bookorbit_native_metadata', 'bookorbit_google_id',
   'bookorbit_metadata_source_provider', 'bookorbit_metadata_source_item_id',
@@ -258,6 +262,7 @@ const bookOrbitConnections = createProviderConnectionService({
   pool,
   adapterRegistry: createBookOrbitAdapterRegistry()
 });
+const bookOrbitComicLinks = createBookOrbitComicLinkService({ pool, connections: bookOrbitConnections });
 const durableRequestStore = createAuthorizedDurableRequestStore({ pool });
 const durableWorkerStore = createAuthorizedDurableWorkerStore({ pool });
 const inlineImportJobStore = createAuthorizedInlineImportJobStore({
@@ -18760,5 +18765,36 @@ router.get('/search/libraries', requireSessionAuth, asyncHandler(async (req, res
     pagination: { hasMore: rows.length > limit }
   });
 }));
+
+function bookOrbitComicReviewContext(req, res, next) {
+  const { spaceId, libraryId } = resolveScopeContext(req);
+  if (!spaceId || !libraryId || extractScopeHints(req).hasHints) {
+    return res.status(403).json({ error: 'An active library without scope overrides is required.' });
+  }
+  req.bookOrbitComicReview = { scope: { spaceId, libraryId }, actorId: req.user.id };
+  res.set('Cache-Control', 'no-store');
+  return next();
+}
+
+const bookOrbitComicReview = [requireSessionAuth, requireRole('admin'), bookOrbitComicReviewContext];
+
+router.get('/bookorbit-comic-links', ...bookOrbitComicReview, asyncHandler(async (req, res) => {
+  const query = bookOrbitComicLinkListSchema.safeParse(req.query);
+  if (!query.success) return res.status(400).json({ error: 'Invalid BookOrbit connection or search options.' });
+  return res.json(await bookOrbitComicLinks.list({ ...query.data, ...req.bookOrbitComicReview }));
+}));
+
+router.post('/bookorbit-comic-links/compare', ...bookOrbitComicReview, validate(bookOrbitComicLinkCompareSchema),
+  asyncHandler(async (req, res) => {
+    return res.json(await bookOrbitComicLinks.review({ ...req.body, ...req.bookOrbitComicReview }));
+  })
+);
+
+router.post('/bookorbit-comic-links/confirm', ...bookOrbitComicReview, validate(bookOrbitComicLinkConfirmSchema),
+  asyncHandler(async (req, res) => {
+    const { fingerprint, ...pair } = req.body;
+    return res.status(201).json(await bookOrbitComicLinks.review({ ...pair, ...req.bookOrbitComicReview }, fingerprint));
+  })
+);
 
 module.exports = router;

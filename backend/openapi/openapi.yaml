@@ -13268,6 +13268,209 @@
         }
       }
     },
+    "/api/media/bookorbit-comic-links": {
+      "get": {
+        "tags": ["Media"],
+        "summary": "List reviewed BookOrbit comic link candidates",
+        "description": "Requires an admin browser session with owner or admin access to the active library. Lists pairs with the same normalized series and issue. Makes no changes.",
+        "security": [{"cookieSession": []}],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "connectionId",
+            "schema": {"type": "string", "format": "uuid"},
+            "required": true
+          },
+          {"in": "query", "name": "page", "schema": {"type": "integer", "minimum": 1, "default": 1}},
+          {"in": "query", "name": "search", "schema": {"type": "string", "maxLength": 150}},
+          {"in": "query", "name": "refresh", "schema": {"type": "string", "enum": ["0", "1"]}}
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of comic link candidates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items", "pagination"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "maxItems": 25,
+                      "items": {
+                        "type": "object",
+                        "required": ["local", "provider", "alternatives", "localMatches", "titleEvidence"],
+                        "properties": {
+                          "local": {
+                            "type": "object",
+                            "required": ["id", "title", "series", "issue"],
+                            "properties": {
+                              "id": {"type": "integer", "minimum": 1},
+                              "title": {"type": "string"},
+                              "series": {"type": ["string", "null"]},
+                              "issue": {"type": ["string", "null"]}
+                            }
+                          },
+                          "provider": {
+                            "type": "object",
+                            "required": ["id", "title", "series", "issue"],
+                            "properties": {
+                              "id": {"type": "integer", "minimum": 1},
+                              "title": {"type": "string"},
+                              "series": {"type": ["string", "null"]},
+                              "issue": {"type": ["string", "null"]}
+                            }
+                          },
+                          "alternatives": {"type": "integer", "minimum": 1},
+                          "localMatches": {"type": "integer", "minimum": 1},
+                          "titleEvidence": {"type": "string"}
+                        }
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "required": ["page", "total", "hasMore"],
+                      "properties": {
+                        "page": {"type": "integer", "minimum": 1},
+                        "total": {"type": "integer", "minimum": 0},
+                        "hasMore": {"type": "boolean"}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Invalid connection or search options."},
+          "403": {
+            "description": "An authorized browser session in the active library is required. Scope overrides are denied."
+          },
+          "409": {"description": "BookOrbit configuration or match evidence is stale, conflicting, or already linked."},
+          "502": {"description": "BookOrbit catalog or native details could not be read."}
+        }
+      }
+    },
+    "/api/media/bookorbit-comic-links/compare": {
+      "post": {
+        "tags": ["Media"],
+        "summary": "Compare one BookOrbit comic link",
+        "description": "Requires an admin browser session with owner or admin access to the active library. Fetches live native issue details and returns evidence and a fingerprint.",
+        "security": [{"cookieSession": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["connectionId", "mediaId", "bookOrbitId"],
+                "properties": {
+                  "connectionId": {"type": "string", "format": "uuid"},
+                  "mediaId": {"type": "integer", "minimum": 1},
+                  "bookOrbitId": {"type": "integer", "minimum": 1}
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Match evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["local", "provider", "evidence", "blockers", "fingerprint"],
+                  "properties": {
+                    "local": {
+                      "type": "object",
+                      "required": ["id", "title", "series", "issue"],
+                      "properties": {
+                        "id": {"type": "integer", "minimum": 1},
+                        "title": {"type": "string"},
+                        "series": {"type": ["string", "null"]},
+                        "issue": {"type": ["string", "null"]}
+                      }
+                    },
+                    "provider": {
+                      "type": "object",
+                      "required": ["id", "title", "series", "issue"],
+                      "properties": {
+                        "id": {"type": "integer", "minimum": 1},
+                        "title": {"type": "string"},
+                        "series": {"type": ["string", "null"]},
+                        "issue": {"type": ["string", "null"]}
+                      }
+                    },
+                    "evidence": {"type": "array", "items": {"type": "string"}},
+                    "blockers": {"type": "array", "items": {"type": "string"}},
+                    "fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Invalid comic link request."},
+          "403": {
+            "description": "An authorized browser session in the active library is required. Scope overrides are denied."
+          },
+          "404": {"description": "Comic or connection not found."},
+          "409": {"description": "BookOrbit configuration or match evidence is stale, conflicting, or already linked."},
+          "502": {"description": "BookOrbit catalog or native details could not be read."}
+        }
+      }
+    },
+    "/api/media/bookorbit-comic-links/confirm": {
+      "post": {
+        "tags": ["Media"],
+        "summary": "Confirm one BookOrbit comic link",
+        "description": "Requires an admin browser session with owner or admin access to the active library. Rechecks the evidence and writes one provider identity and observation in a single transaction.",
+        "security": [{"cookieSession": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["connectionId", "mediaId", "bookOrbitId", "fingerprint"],
+                "properties": {
+                  "connectionId": {"type": "string", "format": "uuid"},
+                  "mediaId": {"type": "integer", "minimum": 1},
+                  "bookOrbitId": {"type": "integer", "minimum": 1},
+                  "fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Saved identity and observation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["mediaId", "bookOrbitId", "observationId"],
+                  "properties": {
+                    "mediaId": {"type": "integer", "minimum": 1},
+                    "bookOrbitId": {"type": "integer", "minimum": 1},
+                    "observationId": {"type": "string", "format": "uuid"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Invalid comic link request."},
+          "403": {
+            "description": "An authorized browser session in the active library is required. Scope overrides are denied."
+          },
+          "404": {"description": "Comic or connection not found."},
+          "409": {"description": "BookOrbit configuration or match evidence is stale, conflicting, or already linked."},
+          "502": {"description": "BookOrbit catalog or native details could not be read."}
+        }
+      }
+    },
     "/api/media/{id}/provider-observations": {
       "get": {
         "tags": ["Media"],

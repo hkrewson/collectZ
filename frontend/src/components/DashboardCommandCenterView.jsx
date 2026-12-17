@@ -1325,7 +1325,8 @@ export default function DashboardCommandCenterView({
         <div className="flex flex-wrap gap-2 border-b border-edge pb-3">
           {intakeLinks.map(({ count, label, href }) => (
             <a key={href} className="btn-secondary btn-sm" href={href}>
-              {label}{count > 0 ? ` · ${count}` : ''}
+              {label}
+              {count > 0 ? ` · ${count}` : ''}
             </a>
           ))}
         </div>
@@ -1336,6 +1337,9 @@ export default function DashboardCommandCenterView({
             </a>
             <a className="text-accent hover:underline" href="/workspace/review?section=mcp-proposals">
               Metadata proposals{attentionSummary?.proposals > 0 ? ` · ${attentionSummary.proposals}` : ''}
+            </a>
+            <a className="text-accent hover:underline" href="/workspace/review?section=bookorbit-links">
+              BookOrbit comic links
             </a>
           </div>
         )}

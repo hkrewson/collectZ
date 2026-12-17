@@ -127,6 +127,23 @@ const providerObservationFieldReviewSchema = z.object({
   note: z.preprocess(emptyStringToNull, z.string().trim().max(500).optional().nullable())
 });
 
+const bookOrbitComicLinkListSchema = z.object({
+  connectionId: z.string().uuid(),
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+  search: z.string().trim().max(150).default(''),
+  refresh: z.enum(['0', '1']).default('0').transform((value) => value === '1')
+}).strict();
+
+const bookOrbitComicLinkCompareSchema = z.object({
+  connectionId: z.string().uuid(),
+  mediaId: z.number().int().positive().max(2147483647),
+  bookOrbitId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
+}).strict();
+
+const bookOrbitComicLinkConfirmSchema = bookOrbitComicLinkCompareSchema.extend({
+  fingerprint: z.string().regex(/^[0-9a-f]{64}$/)
+});
+
 const normalizeLookupCode = (value) => {
   const raw = String(value || '');
   return raw
@@ -1190,6 +1207,9 @@ module.exports = {
   titleArtistSearchSchema,
   dashboardReviewDecisionSchema,
   providerObservationFieldReviewSchema,
+  bookOrbitComicLinkListSchema,
+  bookOrbitComicLinkCompareSchema,
+  bookOrbitComicLinkConfirmSchema,
   upcLookupSchema,
   barcodeLookupSchema,
   barcodeImportSchema,
