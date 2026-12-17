@@ -3923,7 +3923,7 @@ results.push(run('active runtime and CI configuration use the patched Node 24.22
 results.push(run('development tooling stays on fixed packages and Node built-in watch mode', () => {
   assert.strictEqual(backendPackageJson.scripts?.dev, 'node --watch server.js');
   assert.ok(!backendPackageJson.devDependencies?.nodemon);
-  assert.strictEqual(frontendPackageJson.devDependencies?.vite, '^8.3.5');
+  assert.strictEqual(frontendPackageJson.devDependencies?.vite, '^8.3.7');
   assert.strictEqual(frontendPackageJson.overrides?.['source-map-js'], '1.2.2');
 }));
 

@@ -6,6 +6,16 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.40.6 — Update Vite to address the development server advisory
+
+- Upgrade the frontend development dependency to Vite 8.3.7 and resolve a patched Rolldown version and platform bindings.
+- Verify frontend installation, build, and browser behavior against the canonical development stack.
+- Keep reviewed BookOrbit linking and production intake Apply outside this release slice.
+
+The clean frontend install resolved Vite 8.3.7 and Rolldown 1.2.19. The full frontend dependency audit and 37 unit tests passed. Four Chromium checks passed on the rebuilt development stack, including Alpha Flight #21's first-click observation and scoped library search. The production intake dry run returned the same fingerprint as the previous preview and made no writes.
+
+References include `docs/releases/v3.40.6.md`, `docs/wiki/10-CI-CD-and-Registry-Deploy.md`, and `docs/wiki/17-Release-Go-No-Go-Checklist.md`.
+
 ## 3.40.5 — Preserve Dashboard Review observation navigation during startup
 
 - Keep the navigation scope stable while the app loads the workspace and library lists for the authenticated session.

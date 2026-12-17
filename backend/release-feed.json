@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.40.6",
+      "version": "3.40.6",
+      "date": "2026-12-16",
+      "status": null,
+      "summary": "The frontend now resolves Vite 8.3.7 and Rolldown 1.2.19 for development and builds.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Raise the minimum Vite version to 8.3.7 and refresh the lockfile for its dependencies and platform bindings."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.40.5",
       "version": "3.40.5",
       "date": "2026-12-16",
@@ -151,22 +166,6 @@
           "bullets": [
             "Adds `collectz_submit_metadata_proposal` for MCP credentials with `mcp:read` and `mcp:propose`.",
             "Binds each proposal to the active library, observation, current plan, and idempotency key."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.39.3",
-      "version": "3.39.3",
-      "date": "2026-12-14",
-      "status": null,
-      "summary": "Paste a BookOrbit book ID or Blu-ray.com product ID into Search. Exact provider matches appear first and identify their source. To search only one provider, use a prefix such as `bookorbit:1264` or `bluray:63965`.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Search resolves saved provider IDs in the current library and opens the linked collection record.",
-            "Calibre staging and Blu-ray review browser tests wait for the library session and control when the test server responds."
           ]
         }
       ]
