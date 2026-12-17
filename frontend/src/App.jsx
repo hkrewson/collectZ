@@ -313,7 +313,8 @@ function CollectZApp() {
         ? false
         : ['owner', 'admin'].includes(activeMembershipRole);
   const fallbackManageableSpace = spaces.find((space) => ['owner', 'admin'].includes(String(space?.membership_role || ''))) || null;
-  const scopeKey = `${activeSpaceId || 'none'}:${activeLibraryId || 'none'}`;
+  // The authenticated session already identifies this scope while the workspace lists load.
+  const scopeKey = `${activeSpaceId ?? user?.active_space_id ?? 'none'}:${activeLibraryId ?? user?.active_library_id ?? 'none'}`;
   const collapsed = !pinnedExpanded;
 
   useEffect(() => {

@@ -6,6 +6,16 @@ Deferred or unscheduled work lives in [08-Backlog.md](08-Backlog.md); this file 
 
 The `3.27.x` through `3.34.x` architecture, provider, import, MCP, reliability, and companion milestones are complete and hosted-certified. `3.35.0` establishes the versioned cryptographic inventory, production-edge evidence, agility contracts, and remediation plan required for post-quantum readiness. `3.35.1` activates the versioned credential envelope, bounded rotation/recovery workflow, and verified certificate-authenticated production origin path.
 
+## 3.40.5 — Preserve Dashboard Review observation navigation during startup
+
+- Keep the navigation scope stable while the app loads the workspace and library lists for the authenticated session.
+- Open the exact BookOrbit observation from the first Dashboard Review click when the initial scope response arrives while the target record is loading.
+- Keep the proposal pending and preserve scope isolation when the user actually changes libraries or workspaces.
+
+The delayed-scope browser regression reproduced the missing drawer on 3.40.4 and passed three times on 3.40.5. Three cold Chromium sessions opened the exact Alpha Flight #21 observation from a real pending MCP receipt backed by the migration-built development fixture. Production readback confirmed the original receipt is still pending.
+
+References include `docs/releases/v3.40.5.md`, `docs/wiki/55-CollectZ-MCP-Server.md`, and `docs/wiki/17-Release-Go-No-Go-Checklist.md`.
+
 ## 3.40.4 — Standardize credential editing and masking
 
 - Use shared keep, replace, and explicit-clear semantics for integration credential fields.

@@ -314,6 +314,106 @@ test.describe('library lifecycle browser regressions', () => {
     }
   });
 
+  test('Alpha Flight first-click observation survives session scope loading', async ({ page }) => {
+    const context = await createAuthenticatedRequestContext(await createFreshUserCredentials({ role: 'admin', noCache: true }));
+    const title = 'Alpha Flight #21: Love Wrought New Alchemy...';
+    const storyTitle = 'Love Wrought New Alchemy...';
+    const { randomUUID } = require('node:crypto');
+    const observationId = randomUUID();
+    let finishScope;
+    const scopeReady = new Promise((resolve) => {
+      finishScope = resolve;
+    });
+    let finishMedia;
+    const mediaReady = new Promise((resolve) => {
+      finishMedia = resolve;
+    });
+    let item;
+    try {
+      item = await (await postWithCsrf(context, '/api/media', { title, media_type: 'comic_book' }, 201)).json();
+      await page.route('**/api/auth/scope', async (route) => {
+        const response = await route.fetch();
+        await scopeReady;
+        await route.fulfill({ response });
+      });
+      await page.route(`**/api/media/${item.id}`, async (route) => {
+        const response = await route.fetch();
+        await mediaReady;
+        await route.fulfill({ response });
+      });
+      await page.route('**/api/media/provider-observation-proposals?page=1', (route) =>
+        route.fulfill({
+          json: {
+            items: [
+              {
+                id: randomUUID(),
+                mediaId: item.id,
+                mediaType: 'comic_book',
+                title,
+                observationId,
+                fieldLabel: 'Title',
+                proposedValue: storyTitle,
+                bookOrbitId: '587',
+                submitterName: 'Catalog Reviewer',
+                status: 'pending',
+                canOpen: true
+              }
+            ],
+            pagination: { page: 1, hasMore: false }
+          }
+        })
+      );
+      await page.route(`**/api/media/${item.id}/provider-observations?*`, (route) => {
+        const isExact = new URL(route.request().url()).searchParams.get('observation_id') === observationId;
+        return route.fulfill({
+          json: {
+            observations: [
+              {
+                id: isExact ? observationId : randomUUID(),
+                sourceKind: 'bookorbit_native',
+                providerConnection: { providerType: 'bookorbit', displayName: isExact ? 'BookOrbit #587' : 'Other observation' },
+                identity: { kind: 'book', active: true },
+                comparison: {
+                  status: 'differs',
+                  differenceCount: 1,
+                  fields: [{ fieldPath: 'media.title', label: 'Title', currentValue: title, observedValue: storyTitle }]
+                }
+              }
+            ],
+            pagination: { total: 1 }
+          }
+        });
+      });
+
+      await page.context().addCookies((await context.storageState()).cookies);
+      await page.goto('/workspace/review?section=mcp-proposals');
+      const proposal = page.getByRole('listitem').filter({ hasText: title });
+      await expect(proposal.getByText('Pending', { exact: true })).toBeVisible();
+      const recordRequest = page.waitForRequest((request) => new URL(request.url()).pathname === `/api/media/${item.id}`);
+      await proposal.getByRole('button', { name: 'Open observation' }).click();
+      await expect(page).toHaveURL(/\/library\/comics$/);
+      await recordRequest;
+
+      // Let the initial library context arrive while the record requested by the click is still loading.
+      const resolvedScope = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/auth/scope');
+      finishScope();
+      await resolvedScope;
+      await expect(page.getByRole('button', { name: 'Search', exact: true }).filter({ visible: true })).toBeVisible();
+      finishMedia();
+
+      const observation = page.getByRole('region', { name: 'Provider observation for Title' });
+      await expect(observation).toBeFocused();
+      await expect(observation.getByText('BookOrbit #587')).toBeVisible();
+      await expect(observation.getByText(`Observed: ${storyTitle}`)).toBeVisible();
+      await expect(page.getByText('Other observation', { exact: true })).toHaveCount(0);
+    } finally {
+      finishScope();
+      finishMedia();
+      if (item?.id) await requestWithCsrf(context, 'DELETE', `/api/media/${item.id}`, undefined, [200, 404]);
+      await context.dispose();
+    }
+  });
+
   for (const [label, mediaType, libraryPath] of [
     ['comic', 'comic_book', 'comics'],
     ['book', 'book', 'books']

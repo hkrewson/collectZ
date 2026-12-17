@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "title": "collectZ v3.40.5",
+      "version": "3.40.5",
+      "date": "2026-12-16",
+      "status": null,
+      "summary": "Open the proposal’s exact observation on the first click, including while the dashboard is loading the authenticated workspace and library.",
+      "details": [
+        {
+          "heading": "Highlights",
+          "bullets": [
+            "Use the scope already returned by the authenticated session while the workspace and library lists load.",
+            "Add a browser regression for Alpha Flight #21 with session scope loading during the proposal click."
+          ]
+        }
+      ]
+    },
+    {
       "title": "collectZ v3.40.4",
       "version": "3.40.4",
       "date": "2026-12-16",
@@ -151,22 +167,6 @@
           "bullets": [
             "Search resolves saved provider IDs in the current library and opens the linked collection record.",
             "Calibre staging and Blu-ray review browser tests wait for the library session and control when the test server responds."
-          ]
-        }
-      ]
-    },
-    {
-      "title": "collectZ v3.39.2",
-      "version": "3.39.2",
-      "date": "2026-12-14",
-      "status": null,
-      "summary": "Open Search from the sidebar, mobile header, or Command/Ctrl+K and jump directly to a result.",
-      "details": [
-        {
-          "heading": "Highlights",
-          "bullets": [
-            "Search Library is now Search. The dialog searches your library and displays results without library labels or a scope selector.",
-            "The sidebar library switcher has been retired."
           ]
         }
       ]
